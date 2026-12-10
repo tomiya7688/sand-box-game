@@ -1,0 +1,98 @@
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+public class PersistentWorldGeneratorTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "sbpwg_" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+    }
+
+    // フォールバック: 全ブロックが dirt の目印チャンクを返す
+    private sealed class MarkerGenerator : IWorldGenerator
+    {
+        private readonly ushort _id;
+        public int Calls;
+        public MarkerGenerator(ushort id) => _id = id;
+        public Chunk Generate(ChunkPos pos, long seed)
+        {
+            Calls++;
+            var c = new Chunk(pos);
+            c.Set(0, 0, 0, _id);
+            return c;
+        }
+    }
+
+    [Fact]
+    public void SavedChunk_IsReturnedInsteadOfFallback()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var save = new WorldSaveService(_dir);
+        var saved = new Chunk(new ChunkPos(2, 3));
+        saved.Set(5, 10, 5, stone);
+        save.SaveChunk(saved, reg);
+
+        var fallback = new MarkerGenerator(dirt);
+        var gen = new PersistentWorldGenerator(save, reg, fallback);
+        var result = gen.Generate(new ChunkPos(2, 3), 1);
+
+        Assert.Equal(stone, result.Get(5, 10, 5));
+        Assert.Equal((ushort)0, result.Get(0, 0, 0));
+        Assert.Equal(0, fallback.Calls);
+        Assert.False(result.SaveDirty);
+    }
+
+    [Fact]
+    public void MissingFile_UsesFallback()
+    {
+        var reg = new BlockRegistry();
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var fallback = new MarkerGenerator(dirt);
+        var gen = new PersistentWorldGenerator(new WorldSaveService(_dir), reg, fallback);
+
+        var result = gen.Generate(new ChunkPos(0, 0), 1);
+
+        Assert.Equal(dirt, result.Get(0, 0, 0));
+        Assert.Equal(1, fallback.Calls);
+        Assert.Empty(gen.Warnings);
+    }
+
+    [Fact]
+    public void CorruptFile_UsesFallback_RecordsWarning_KeepsFile()
+    {
+        var reg = new BlockRegistry();
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var save = new WorldSaveService(_dir);
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        var original = new byte[] { 1, 2, 3, 4, 5 };
+        File.WriteAllBytes(path, original);
+
+        var fallback = new MarkerGenerator(dirt);
+        var gen = new PersistentWorldGenerator(save, reg, fallback);
+        var result = gen.Generate(new ChunkPos(1, 1), 1);
+
+        Assert.Equal(dirt, result.Get(0, 0, 0));
+        Assert.Equal(1, fallback.Calls);
+        Assert.False(result.SaveDirty);
+        Assert.NotEmpty(gen.Warnings);
+        Assert.True(File.Exists(path));
+        Assert.Equal(original, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void TickScheduler_StartTick_RestoresCount()
+    {
+        var reg = new BlockRegistry();
+        var sched = new TickScheduler(new World(reg), reg, ticksPerSecond: 20, startTick: 500);
+        Assert.Equal(500, sched.TickCount);
+        sched.Advance(0.05);
+        Assert.Equal(501, sched.TickCount);
+    }
+}

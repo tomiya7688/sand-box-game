@@ -12,12 +12,13 @@ public sealed class TickScheduler
     private readonly Dictionary<ushort, List<IBlockTicker>> _tickers = new();
     private double _accumulator;
 
-    public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20)
+    public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20, long startTick = 0)
     {
         if (ticksPerSecond <= 0) throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
         _world = world;
         _registry = registry;
         _tickInterval = 1.0 / ticksPerSecond;
+        TickCount = startTick; // 保存済みのティック数から再開する
     }
 
     public long TickCount { get; private set; }

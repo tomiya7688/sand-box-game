@@ -8,7 +8,8 @@ namespace SandBox.GodotLayer;
 public partial class Main : Node3D
 {
     private const int SurfaceY = 8;
-    private const long Seed = 12345;
+    /// <summary>ワールド情報が無いときの初期シード。</summary>
+    private const long DefaultSeed = 12345;
 
     /// <summary>1フレームに作り直すチャンク数の上限。</summary>
     [Export] public int MaxRebuildPerFrame { get; set; } = 4;
@@ -27,28 +28,48 @@ public partial class Main : Node3D
     private TickScheduler _ticks = null!;
     private WorldSaveService _save = null!;
     private string _worldInfoPath = "";
+    private long _seed;
     private double _saveTimer;
     private bool _exitSaved;
 
     public override void _Ready()
     {
         _registry = new BlockRegistry();
-        var generator = new FlatTerrainGenerator(_registry, SurfaceY);
+        var saveDir = ProjectSettings.GlobalizePath("user://world");
+        _save = new WorldSaveService(saveDir);
+        _worldInfoPath = System.IO.Path.Combine(saveDir, "world.json");
+
+        // 保存済みワールド情報があれば復元し、無ければ新規作成して直ちに保存する
+        var info = WorldInfoStore.Load(_worldInfoPath);
+        var playerStart = new Vector3(8, SurfaceY + 4, 8);
+        long startTick = 0;
+        if (info != null)
+        {
+            _seed = info.Seed;
+            playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
+            startTick = info.TickCount;
+        }
+        else
+        {
+            _seed = DefaultSeed;
+            try { WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0)); }
+            catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+            catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+        }
+
+        var generator = new PersistentWorldGenerator(_save, _registry, new FlatTerrainGenerator(_registry, SurfaceY));
         _world = new World(_registry);
-        _manager = new ChunkManager(_world, generator, Seed);
+        _manager = new ChunkManager(_world, generator, _seed);
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
         _manager.OnUnloading += chunk =>
         {
             if (_nodes.Remove(chunk.Pos, out var node)) node.QueueFree();
         };
 
-        _ticks = new TickScheduler(_world, _registry);
-        var saveDir = ProjectSettings.GlobalizePath("user://world");
-        _save = new WorldSaveService(saveDir);
-        _worldInfoPath = System.IO.Path.Combine(saveDir, "world.json");
+        _ticks = new TickScheduler(_world, _registry, startTick: startTick);
 
         _player = GetNode<PlayerController>("Player");
-        _player.Position = new Vector3(8, SurfaceY + 4, 8);
+        _player.Position = playerStart;
         _player.Setup(_world, _registry);
     }
 
@@ -102,7 +123,7 @@ public partial class Main : Node3D
         try
         {
             var p = _player.GlobalPosition;
-            WorldInfoStore.Save(_worldInfoPath, new WorldInfo(Seed, p.X, p.Y, p.Z, _ticks.TickCount));
+            WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount));
         }
         catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
         catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
