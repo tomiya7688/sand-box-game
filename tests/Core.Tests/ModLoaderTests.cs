@@ -1,0 +1,160 @@
+using SandBox.Core;
+
+namespace Core.Tests;
+
+/// <summary>テストデータの絶対パス。</summary>
+internal static class TestPaths
+{
+    private static string Data(string name) => Path.Combine(AppContext.BaseDirectory, "TestData", name);
+    public static string ModsRoot => Data("mods");
+    public static string ModsRootWithBroken => Data("mods_bad");
+    public static string ModsRootDuplicate => Data("mods_dup");
+    public static string ModsRootDanglingItem => Data("mods_dangling");
+}
+
+public class ModLoaderTests : IDisposable
+{
+    private readonly string _tmp = Path.Combine(Path.GetTempPath(), "modloader_" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tmp)) Directory.Delete(_tmp, true);
+    }
+
+    // 一時 mod を作って読み込み、レポートとレジストリを返す
+    private (LoadReport report, BlockRegistry blocks, ItemRegistry items) LoadTemp(string kind, string file, string json)
+    {
+        var dir = Path.Combine(_tmp, "m", kind);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, file), json);
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        var items = new ItemRegistry();
+        new ModLoader(blocks, items, report).LoadMods(_tmp);
+        return (report, blocks, items);
+    }
+
+    [Fact]
+    public void LoadMods_ReadsBlocksAndItems()
+    {
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        var items = new ItemRegistry();
+        new ModLoader(blocks, items, report).LoadMods(TestPaths.ModsRoot);
+        Assert.True(blocks.TryIdOf("base:stone", out var id));
+        Assert.Equal(new Color32(128, 128, 128), blocks.Get(id).Color);
+        Assert.True(blocks.Get(id).IsOpaque);
+        Assert.True(items.TryIdOf("base:stone_item", out var itemId));
+        Assert.Equal(id, items.Get(itemId).PlacesBlock);
+        Assert.Empty(report.Warnings);
+    }
+
+    [Fact]
+    public void BrokenJson_IsSkippedWithWarning_OthersStillLoad()
+    {
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(TestPaths.ModsRootWithBroken);
+        Assert.True(blocks.TryIdOf("bad:good", out _));
+        Assert.False(blocks.TryIdOf("bad:broken", out _));
+        Assert.NotEmpty(report.Warnings);
+    }
+
+    [Fact]
+    public void DuplicateId_KeepsFirstAndWarns()
+    {
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(TestPaths.ModsRootDuplicate);
+        Assert.Single(report.Warnings);
+        Assert.Equal(new Color32(1, 2, 3), blocks.Get(blocks.IdOf("dup:same")).Color);
+    }
+
+    [Fact]
+    public void ItemWithMissingBlock_IsSkippedWithWarning()
+    {
+        var report = new LoadReport();
+        var items = new ItemRegistry();
+        new ModLoader(new BlockRegistry(), items, report).LoadMods(TestPaths.ModsRootDanglingItem);
+        Assert.False(items.TryIdOf("bad:item", out _));
+        Assert.NotEmpty(report.Warnings);
+    }
+
+    [Fact]
+    public void MissingModsRoot_WarnsWithoutThrowing()
+    {
+        var report = new LoadReport();
+        new ModLoader(new BlockRegistry(), new ItemRegistry(), report).LoadMods(Path.Combine(_tmp, "nope"));
+        Assert.NotEmpty(report.Warnings);
+    }
+
+    [Theory]
+    [InlineData("{}")]                                                    // id 欠落
+    [InlineData("{\"id\":\"x:y\"}")]                                      // color 欠落
+    [InlineData("{\"id\":5,\"color\":[1,2,3]}")]                          // id の型違い
+    [InlineData("{\"id\":\"BAD ID\",\"color\":[1,2,3]}")]                 // 不正な ID
+    [InlineData("{\"id\":\"x:y\",\"color\":[1,2]}")]                      // 要素数違い
+    [InlineData("{\"id\":\"x:y\",\"color\":[1,2,300]}")]                  // 範囲外
+    [InlineData("{\"id\":\"x:y\",\"color\":[1,2,\"a\"]}")]                // 要素の型違い
+    [InlineData("{\"id\":\"x:y\",\"color\":[1,2,1.5]}")]                  // 非整数
+    [InlineData("{\"id\":\"x:y\",\"color\":[1,2,3],\"opaque\":\"yes\"}")] // opaque の型違い
+    [InlineData("[1,2,3]")]                                               // ルートが配列
+    [InlineData("")]                                                      // 空ファイル
+    public void InvalidBlock_IsSkippedWithWarning(string json)
+    {
+        var (report, blocks, _) = LoadTemp("blocks", "a.json", json);
+        Assert.Equal(1, blocks.Count);
+        Assert.Single(report.Warnings);
+    }
+
+    [Fact]
+    public void BlockOpaqueDefaultsToTrue_AndCanBeFalse()
+    {
+        var (_, blocks, _) = LoadTemp("blocks", "a.json", "{\"id\":\"x:glass\",\"opaque\":false,\"color\":[1,2,3]}");
+        Assert.False(blocks.Get(blocks.IdOf("x:glass")).IsOpaque);
+    }
+
+    [Fact]
+    public void AirBlockJson_IsIgnoredWithWarning()
+    {
+        var (report, blocks, _) = LoadTemp("blocks", "air.json", "{\"id\":\"base:air\",\"color\":[1,2,3]}");
+        Assert.Equal(1, blocks.Count);
+        Assert.Single(report.Warnings);
+        Assert.False(blocks.Get(0).IsOpaque);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"id\":\"BAD\"}")]
+    [InlineData("{\"id\":\"x:y\",\"places_block\":5}")]
+    [InlineData("{\"id\":\"x:y\",\"places_block\":\"BAD\"}")]
+    [InlineData("{ broken")]
+    public void InvalidItem_IsSkippedWithWarning(string json)
+    {
+        var (report, _, items) = LoadTemp("items", "a.json", json);
+        Assert.Equal(0, items.Count);
+        Assert.Single(report.Warnings);
+    }
+
+    [Fact]
+    public void ItemWithoutPlacesBlock_Loads()
+    {
+        var (report, _, items) = LoadTemp("items", "a.json", "{\"id\":\"x:stick\"}");
+        Assert.Null(items.Get(items.IdOf("x:stick")).PlacesBlock);
+        Assert.Empty(report.Warnings);
+    }
+
+    [Fact]
+    public void DuplicateItem_KeepsFirstAndWarns()
+    {
+        var dir = Path.Combine(_tmp, "m", "items");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "a.json"), "{\"id\":\"x:i\"}");
+        File.WriteAllText(Path.Combine(dir, "b.json"), "{\"id\":\"x:i\"}");
+        var report = new LoadReport();
+        var items = new ItemRegistry();
+        new ModLoader(new BlockRegistry(), items, report).LoadMods(_tmp);
+        Assert.Equal(1, items.Count);
+        Assert.Single(report.Warnings);
+    }
+}

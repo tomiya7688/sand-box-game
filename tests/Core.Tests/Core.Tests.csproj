@@ -21,4 +21,8 @@
     <ProjectReference Include="../../src/Core/Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="TestData/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

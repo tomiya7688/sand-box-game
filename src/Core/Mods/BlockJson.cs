@@ -1,0 +1,50 @@
+using System.Text.Json;
+
+namespace SandBox.Core;
+
+/// <summary>ブロック定義 JSON の読込と検証。</summary>
+internal static class BlockJson
+{
+    /// <summary>成功なら定義を返す。失敗なら null を返し、理由を error に入れる。</summary>
+    public static BlockDefinition? Parse(string json, out string error)
+    {
+        error = "";
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
+
+            if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
+            { error = "id が無いか文字列ではありません"; return null; }
+            var id = idEl.GetString();
+            if (!NamespacedId.TryParse(id, out _)) { error = $"不正な ID です: {id}"; return null; }
+
+            bool opaque = true;
+            if (root.TryGetProperty("opaque", out var opEl))
+            {
+                if (opEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                { error = "opaque が真偽値ではありません"; return null; }
+                opaque = opEl.GetBoolean();
+            }
+
+            if (!root.TryGetProperty("color", out var colEl) || colEl.ValueKind != JsonValueKind.Array)
+            { error = "color が無いか配列ではありません"; return null; }
+            if (colEl.GetArrayLength() != 3) { error = "color は 3 要素である必要があります"; return null; }
+            var c = new byte[3];
+            int i = 0;
+            foreach (var e in colEl.EnumerateArray())
+            {
+                if (e.ValueKind != JsonValueKind.Number || !e.TryGetInt32(out var v) || v < 0 || v > 255)
+                { error = "color の要素は 0〜255 の整数である必要があります"; return null; }
+                c[i++] = (byte)v;
+            }
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]));
+        }
+        catch (JsonException ex)
+        {
+            error = "JSON 構文エラー: " + ex.Message;
+            return null;
+        }
+    }
+}
