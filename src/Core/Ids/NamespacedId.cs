@@ -9,7 +9,7 @@ namespace SandBox.Core;
 public readonly record struct NamespacedId
 {
     // 形式の検証用パターン
-    private static readonly Regex Pattern = new(@"^[a-z0-9_]+:[a-z0-9_]+$", RegexOptions.Compiled);
+    private static readonly Regex Pattern = new(@"^[a-z0-9_]+:[a-z0-9_]+\z", RegexOptions.Compiled);
 
     public string Namespace { get; }
     public string Name { get; }

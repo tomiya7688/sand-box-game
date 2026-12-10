@@ -28,6 +28,7 @@ public class NamespacedIdTests
     [InlineData("base:stone:x")]
     [InlineData("base:")]
     [InlineData("base:ston e")]
+    [InlineData("base:stone\n")]
     [InlineData("")]
     [InlineData(null)]
     public void TryParse_Invalid_ReturnsFalse(string? text)
