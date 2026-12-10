@@ -3,11 +3,11 @@ using System.Text;
 
 namespace SandBox.Core;
 
-/// <summary>チャンクのバイナリ形式（SBCH v1）への変換。</summary>
+/// <summary>チャンクのバイナリ形式（SBCH v2、v1 も読める）への変換。</summary>
 public class ChunkSerializer
 {
     private static readonly byte[] Magic = "SBCH"u8.ToArray();
-    private const byte Version = 1;
+    private const byte Version = 2;
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;
 
     public byte[] Serialize(Chunk chunk, BlockRegistry registry)
@@ -45,6 +45,17 @@ public class ChunkSerializer
         using (var w = new BinaryWriter(gz))
         {
             foreach (var idx in indices) w.Write(idx);
+
+            // 動きの状態。状態名は文字列で書き、数値IDは保存しない
+            w.Write(chunk.BehaviorStates.Count);
+            foreach (var (index, st) in chunk.BehaviorStates)
+            {
+                w.Write(index);
+                w.Write(st.CurrentState);
+                w.Write(st.TicksInState);
+                w.Write((byte)(st.InteractPending ? 1 : 0));
+                w.Write((byte)st.ReceivedSignal);
+            }
         }
         return ms.ToArray();
     }
@@ -58,7 +69,8 @@ public class ChunkSerializer
             using var r = new BinaryReader(ms, Encoding.UTF8, leaveOpen: true);
 
             if (!r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) return Corrupt();
-            if (r.ReadByte() != Version) return Corrupt();
+            var version = r.ReadByte();
+            if (version != 1 && version != 2) return Corrupt();
             var pos = new ChunkPos(r.ReadInt32(), r.ReadInt32());
             if (pos != expected) return Corrupt();
 
@@ -83,9 +95,6 @@ public class ChunkSerializer
             using var gz = new GZipStream(ms, CompressionMode.Decompress, leaveOpen: true);
             var raw = new byte[BlockCount * 2];
             gz.ReadExactly(raw);
-            // 余計なデータが続く場合も破損とみなす
-            if (gz.ReadByte() != -1) return Corrupt();
-
             int i = 0;
             for (int y = 0; y < Chunk.Height; y++)
             for (int z = 0; z < Chunk.SizeXZ; z++)
@@ -95,6 +104,27 @@ public class ChunkSerializer
                 if (idx >= count) return Corrupt();
                 chunk.Set(x, y, z, idByIndex[idx]);
             }
+
+            // バージョン 2 のみ動きの状態の節がある（バージョン 1 には無い）
+            if (version >= 2)
+            {
+                using var gr = new BinaryReader(gz, Encoding.UTF8, leaveOpen: true);
+                int stateCount = gr.ReadInt32();
+                if (stateCount < 0 || stateCount > BlockCount) return Corrupt();
+                for (int k = 0; k < stateCount; k++)
+                {
+                    int index = gr.ReadInt32();
+                    if ((uint)index >= BlockCount) return Corrupt();
+                    var stateName = gr.ReadString();
+                    int ticks = gr.ReadInt32();
+                    bool pending = gr.ReadByte() != 0;
+                    int signal = gr.ReadByte();
+                    chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, pending, signal);
+                }
+            }
+
+            // 余計なデータが続く場合も破損とみなす
+            if (gz.ReadByte() != -1) return Corrupt();
 
             // 読込直後は保存済みの状態。再メッシュは必要
             chunk.SaveDirty = false;

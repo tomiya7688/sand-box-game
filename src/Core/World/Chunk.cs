@@ -46,7 +46,10 @@ public sealed class Chunk
     public BlockBehaviorState? GetBehaviorState(int lx, int y, int lz)
         => BehaviorStates.TryGetValue(Index(lx, y, lz), out var s) ? s : null;
 
-    /// <summary>動きの状態を書き込む。ブロックIDは変更しない。</summary>
+    /// <summary>動きの状態を書き込む。ブロックIDは変更しない。保存対象なので SaveDirty を立てる。</summary>
     public void SetBehaviorState(int lx, int y, int lz, BlockBehaviorState state)
-        => BehaviorStates[Index(lx, y, lz)] = state;
+    {
+        BehaviorStates[Index(lx, y, lz)] = state;
+        SaveDirty = true;
+    }
 }
