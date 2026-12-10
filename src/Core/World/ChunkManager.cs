@@ -48,6 +48,31 @@ public sealed class ChunkManager
         }
     }
 
+    /// <summary>
+    /// SaveDirty のチャンクを保存する。成功したチャンクだけ SaveDirty が下りる。
+    /// 保存で IOException / UnauthorizedAccessException が起きたチャンクは SaveDirty を残したまま
+    /// 次のチャンクへ進み、失敗したチャンクの位置を一覧で返す（空なら全て成功）。ゲームは落とさない。
+    /// maxChunks で1回の保存数を制限できる（残りは次回に持ち越す）。省略時は全件。
+    /// </summary>
+    public IReadOnlyList<ChunkPos> SaveDirtyChunks(WorldSaveService save, BlockRegistry registry, int maxChunks = int.MaxValue)
+    {
+        var failed = new List<ChunkPos>();
+        // 走査中の変更を避けるため、対象を先に集める
+        var targets = new List<Chunk>();
+        foreach (var c in _world.LoadedChunks)
+        {
+            if (targets.Count >= maxChunks) break;
+            if (c.SaveDirty) targets.Add(c);
+        }
+        foreach (var c in targets)
+        {
+            try { save.SaveChunk(c, registry); }
+            catch (IOException) { failed.Add(c.Pos); }
+            catch (UnauthorizedAccessException) { failed.Add(c.Pos); }
+        }
+        return failed;
+    }
+
     private static long DistSq(ChunkPos a, ChunkPos b)
     {
         long dx = a.CX - b.CX, dz = a.CZ - b.CZ;

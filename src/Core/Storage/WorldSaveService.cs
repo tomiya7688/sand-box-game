@@ -40,11 +40,16 @@ public class WorldSaveService
         }
     }
 
-    /// <summary>ファイルが無ければ Chunk は null（Corrupt ではない）。破損ファイルは削除しない。</summary>
+    /// <summary>ファイルが無ければ Chunk は null（Corrupt ではない）。破損ファイルは削除しない。読込時の IO 例外も Corrupt として返す。</summary>
     public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry)
     {
         var path = PathOf(pos);
         if (!File.Exists(path)) return new LoadResult(null, Array.Empty<string>(), false);
-        return _serializer.Deserialize(File.ReadAllBytes(path), pos, registry);
+        try
+        {
+            return _serializer.Deserialize(File.ReadAllBytes(path), pos, registry);
+        }
+        catch (IOException) { return new LoadResult(null, Array.Empty<string>(), true); }
+        catch (UnauthorizedAccessException) { return new LoadResult(null, Array.Empty<string>(), true); }
     }
 }
