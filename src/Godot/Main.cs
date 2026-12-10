@@ -26,6 +26,13 @@ public partial class Main : Node3D
     private ChunkManager _manager = null!;
     private PlayerController _player = null!;
     private TickScheduler _ticks = null!;
+    private BehaviorEngine _engine = null!;
+    private readonly ActiveBehaviorSet _active = new();
+    private readonly AnimationRegistry _animations = new();
+    private readonly Dictionary<ushort, BehaviorDefinition> _behaviorByBlock = new();
+    /// <summary>メッシュから外し、AnimatedBlockNode で描くブロック ID（アニメーションを持つ行動定義のブロック）。</summary>
+    private readonly HashSet<ushort> _animatedBlockIds = new();
+    private readonly Dictionary<WorldPos, AnimatedBlockNode> _animatedNodes = new();
     private WorldSaveService _save = null!;
     private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
@@ -90,7 +97,9 @@ public partial class Main : Node3D
             if (_nodes.Remove(chunk.Pos, out var node)) node.QueueFree();
         };
 
-        _ticks = new TickScheduler(_world, _registry, startTick: startTick);
+        _world.BindBehaviors(_behaviorByBlock, _active);
+        _engine = new BehaviorEngine(_world, _behaviorByBlock, _active);
+        _ticks = new TickScheduler(_world, _registry, startTick: startTick, engine: _engine);
 
         _player = GetNode<PlayerController>("Player");
         _player.Position = playerStart;
@@ -126,9 +135,40 @@ public partial class Main : Node3D
                 AddChild(node); // 原点のまま（頂点がワールド座標のため）
                 _nodes[chunk.Pos] = node;
             }
-            node.Rebuild(_world, chunk.Pos, _registry);
+            node.Rebuild(_world, chunk.Pos, _registry, _animatedBlockIds);
             chunk.MeshDirty = false;
             rebuilt++;
+        }
+
+        SyncAnimatedBlocks();
+    }
+
+    /// <summary>有効な位置ごとに AnimatedBlockNode を用意し、状態に応じたアニメーションへ切り替える。</summary>
+    private void SyncAnimatedBlocks()
+    {
+        foreach (var pos in _active.Positions)
+        {
+            var animId = _engine.CurrentAnimationId(pos);
+            if (animId is null || !_animations.TryGet(animId, out var anim)) continue;
+            if (!_animatedNodes.TryGetValue(pos, out var node))
+            {
+                node = new AnimatedBlockNode();
+                AddChild(node);
+                node.Setup(pos, _registry.Get(_world.GetBlock(pos)).Color);
+                _animatedNodes[pos] = node;
+            }
+            node.Play(anim);
+        }
+
+        // 集合から外れた位置のノードを片付ける
+        List<WorldPos>? stale = null;
+        foreach (var pos in _animatedNodes.Keys)
+            if (!_active.Contains(pos)) (stale ??= new()).Add(pos);
+        if (stale is null) return;
+        foreach (var pos in stale)
+        {
+            _animatedNodes[pos].QueueFree();
+            _animatedNodes.Remove(pos);
         }
     }
 

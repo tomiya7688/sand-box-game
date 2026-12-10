@@ -74,6 +74,17 @@ public sealed class BehaviorEngine
         }
     }
 
+    /// <summary>
+    /// 位置のブロックが今の状態で再生するアニメーションの ID。動きを持たない・未読込・指定なしなら null。
+    /// 描画側が再生を切り替えるために使う。
+    /// </summary>
+    public string? CurrentAnimationId(WorldPos pos)
+    {
+        if (!TryResolve(pos, out var chunk, out var def)) return null;
+        var s = CurrentOrInitial(chunk, pos, def);
+        return def.States[s.CurrentState].Animation;
+    }
+
     /// <summary>1 ブロック分の状態を 1 ティック進めた結果を返す。</summary>
     private static BlockBehaviorState Step(BehaviorDefinition def, BlockBehaviorState s, int receivedSignal)
     {

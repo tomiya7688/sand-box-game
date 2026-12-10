@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using SandBox.Core;
 
@@ -10,11 +11,11 @@ public partial class ChunkNode : MeshInstance3D
 
     public ChunkPos Pos { get; private set; }
 
-    public void Rebuild(World world, ChunkPos pos, BlockRegistry registry)
+    public void Rebuild(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds)
     {
         Pos = pos;
         // 頂点はワールド座標で出力されるため、このノードは原点に置いたままにする（オフセットしない）
-        var data = new ChunkMesher().Build(world, pos, registry);
+        var data = new ChunkMesher().Build(world, pos, registry, animatedBlockIds);
         Mesh = MeshConverter.ToArrayMesh(data);
         _material ??= new StandardMaterial3D { VertexColorUseAsAlbedo = true };
         MaterialOverride = _material;
