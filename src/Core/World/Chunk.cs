@@ -26,6 +26,9 @@ public sealed class Chunk
     public bool MeshDirty { get; set; }
     public bool SaveDirty { get; set; }
 
+    /// <summary>ブロックごとの動きの状態。キーはブロック配列と同じチャンク内インデックス。</summary>
+    public IDictionary<int, BlockBehaviorState> BehaviorStates { get; } = new Dictionary<int, BlockBehaviorState>();
+
     private static int Index(int lx, int y, int lz)
     {
         if ((uint)lx >= SizeXZ) throw new ArgumentOutOfRangeException(nameof(lx));
@@ -38,4 +41,12 @@ public sealed class Chunk
 
     /// <summary>ブロックを書き込む。ダーティフラグは呼び出し側（World）が管理する。</summary>
     public void Set(int lx, int y, int lz, ushort id) => _blocks[Index(lx, y, lz)] = id;
+
+    /// <summary>動きの状態を取得する。保存されていなければ null。</summary>
+    public BlockBehaviorState? GetBehaviorState(int lx, int y, int lz)
+        => BehaviorStates.TryGetValue(Index(lx, y, lz), out var s) ? s : null;
+
+    /// <summary>動きの状態を書き込む。ブロックIDは変更しない。</summary>
+    public void SetBehaviorState(int lx, int y, int lz, BlockBehaviorState state)
+        => BehaviorStates[Index(lx, y, lz)] = state;
 }
