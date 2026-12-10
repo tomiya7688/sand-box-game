@@ -1,0 +1,1 @@
+{ "id": "bad:multi_key", "initial": "a", "states": { "a": { "transitions": [ { "when": { "timer": 5, "player_interact": true }, "to": "a" } ] } } }

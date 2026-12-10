@@ -39,7 +39,15 @@ internal static class BlockJson
                 { error = "color の要素は 0〜255 の整数である必要があります"; return null; }
                 c[i++] = (byte)v;
             }
-            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]));
+
+            string? behavior = null;
+            if (root.TryGetProperty("behavior", out var bhEl) && bhEl.ValueKind != JsonValueKind.Null)
+            {
+                if (bhEl.ValueKind != JsonValueKind.String) { error = "behavior が文字列ではありません"; return null; }
+                behavior = bhEl.GetString();
+                if (!NamespacedId.TryParse(behavior, out _)) { error = $"不正な behavior ID です: {behavior}"; return null; }
+            }
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)

@@ -10,6 +10,7 @@ internal static class TestPaths
     public static string ModsRootWithBroken => Data("mods_bad");
     public static string ModsRootDuplicate => Data("mods_dup");
     public static string ModsRootDanglingItem => Data("mods_dangling");
+    public static string ModsRootBadBehavior => Data("mods_bad_behavior");
 }
 
 public class ModLoaderTests : IDisposable

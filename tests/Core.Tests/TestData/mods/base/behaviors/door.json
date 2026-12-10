@@ -1,0 +1,10 @@
+{
+  "id": "base:door",
+  "initial": "closed",
+  "states": {
+    "closed": { "animation": null, "transitions": [ { "when": { "player_interact": true }, "to": "opening" } ] },
+    "opening": { "animation": "base:door_open", "transitions": [ { "when": { "timer": 20 }, "to": "open" } ] },
+    "open": { "animation": null, "transitions": [ { "when": { "player_interact": true }, "to": "closing" } ] },
+    "closing": { "animation": "base:door_close", "transitions": [ { "when": { "timer": 20 }, "to": "closed" } ] }
+  }
+}

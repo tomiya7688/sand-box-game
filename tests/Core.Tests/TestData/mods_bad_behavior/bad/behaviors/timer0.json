@@ -1,0 +1,1 @@
+{ "id": "bad:timer0", "initial": "a", "states": { "a": { "transitions": [ { "when": { "timer": 0 }, "to": "a" } ] } } }

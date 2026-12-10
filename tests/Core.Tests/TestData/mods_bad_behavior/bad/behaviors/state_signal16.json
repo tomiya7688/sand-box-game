@@ -1,0 +1,1 @@
+{ "id": "bad:state_signal16", "initial": "a", "states": { "a": { "signal": 16, "transitions": [] } } }

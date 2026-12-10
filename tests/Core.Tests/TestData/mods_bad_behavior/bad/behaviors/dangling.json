@@ -1,0 +1,1 @@
+{ "id": "bad:dangling", "initial": "a", "states": { "a": { "transitions": [ { "when": { "timer": 5 }, "to": "ghost" } ] } } }

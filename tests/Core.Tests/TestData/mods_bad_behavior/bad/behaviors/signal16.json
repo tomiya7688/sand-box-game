@@ -1,0 +1,1 @@
+{ "id": "bad:signal16", "initial": "a", "states": { "a": { "transitions": [ { "when": { "signal_at_least": 16 }, "to": "a" } ] } } }

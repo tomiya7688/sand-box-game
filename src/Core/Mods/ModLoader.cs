@@ -8,12 +8,19 @@ public class ModLoader
     private readonly BlockRegistry _blocks;
     private readonly ItemRegistry _items;
     private readonly LoadReport _report;
+    private readonly BehaviorRegistry _behaviors;
 
     public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report)
+        : this(blocks, items, report, new BehaviorRegistry())
+    {
+    }
+
+    public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors)
     {
         _blocks = blocks;
         _items = items;
         _report = report;
+        _behaviors = behaviors;
     }
 
     /// <summary>modsRoot 直下の各フォルダを mod として名前順に読む。</summary>
@@ -32,7 +39,8 @@ public class ModLoader
         }
         Array.Sort(mods, StringComparer.Ordinal);
 
-        // ブロックを先に全て読み、その後アイテムを読む（places_block の解決のため）
+        // 行動定義、ブロック、アイテムの順に読む（behavior と places_block の解決のため）
+        foreach (var mod in mods) LoadBehaviors(Path.Combine(mod, "behaviors"));
         foreach (var mod in mods) LoadBlocks(Path.Combine(mod, "blocks"));
         foreach (var mod in mods) LoadItems(Path.Combine(mod, "items"));
     }
@@ -50,7 +58,28 @@ public class ModLoader
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             if (def.Name == "base:air") { _report.Warn($"{file}: base:air は自動登録済みのため無視します"); continue; }
             if (_blocks.TryIdOf(def.Name, out _)) { _report.Warn($"{file}: ブロック ID が重複しています: {def.Name}"); continue; }
+            if (def.Behavior is { } bh && !_behaviors.TryGet(bh, out _))
+            {
+                _report.Warn($"{file}: behavior が存在しない行動定義を指しています: {bh}");
+                def = def with { Behavior = null };
+            }
             try { _blocks.Register(def); }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
+        }
+    }
+
+    private void LoadBehaviors(string dir)
+    {
+        foreach (var file in JsonFiles(dir))
+        {
+            var text = ReadFile(file);
+            if (text is null) continue;
+            BehaviorDefinition? def;
+            string error;
+            try { def = BehaviorJson.Parse(text, out error); }
+            catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
+            if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            try { _behaviors.Register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
     }
