@@ -135,6 +135,129 @@ public class StorageTests
         Assert.True(chunk.SaveDirty);
     }
 
+    [Fact]
+    public void HostileNameLength_IsCorrupt()
+    {
+        var reg = new BlockRegistry();
+        var bytes = BuildVersion2(new ChunkPos(0, 0), w =>
+        {
+            w.Write(1); w.Write(5);
+            w.Write7BitEncodedInt(int.MaxValue);
+        });
+        var result = new ChunkSerializer().Deserialize(bytes, new ChunkPos(0, 0), reg);
+        Assert.True(result.Corrupt);
+        Assert.Null(result.Chunk);
+    }
+
+    [Fact]
+    public void NameOf257Bytes_IsCorrupt_And256RoundTrips()
+    {
+        var reg = new BlockRegistry();
+        var ser = new ChunkSerializer();
+        var tooLong = BuildVersion2(new ChunkPos(0, 0), w =>
+        {
+            w.Write(1); w.Write(5); w.Write(new string('a', 257));
+            w.Write(0); w.Write((byte)0); w.Write((byte)0);
+        });
+        Assert.True(ser.Deserialize(tooLong, new ChunkPos(0, 0), reg).Corrupt);
+
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        var name = new string('b', 256);
+        chunk.SetBehaviorState(0, 0, 0, new BlockBehaviorState(name, 1, false, 2));
+        var result = ser.Deserialize(ser.Serialize(chunk, reg), new ChunkPos(0, 0), reg);
+        Assert.False(result.Corrupt);
+        Assert.Equal(name, result.Chunk!.GetBehaviorState(0, 0, 0)!.Value.CurrentState);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(65537)]
+    public void BadStateCount_IsCorrupt(int count)
+    {
+        var bytes = BuildVersion2(new ChunkPos(0, 0), w => w.Write(count));
+        Assert.True(new ChunkSerializer().Deserialize(bytes, new ChunkPos(0, 0), new BlockRegistry()).Corrupt);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(65536)]
+    public void BadStateIndex_IsCorrupt(int index)
+    {
+        var bytes = BuildVersion2(new ChunkPos(0, 0), w =>
+        {
+            w.Write(1); w.Write(index); w.Write("x");
+            w.Write(0); w.Write((byte)0); w.Write((byte)0);
+        });
+        Assert.True(new ChunkSerializer().Deserialize(bytes, new ChunkPos(0, 0), new BlockRegistry()).Corrupt);
+    }
+
+    [Fact]
+    public void DuplicateStateIndex_IsCorrupt()
+    {
+        var bytes = BuildVersion2(new ChunkPos(0, 0), w =>
+        {
+            for (int k = 0; k < 2; k++)
+            {
+                if (k == 0) w.Write(2);
+                w.Write(7); w.Write("x");
+                w.Write(0); w.Write((byte)0); w.Write((byte)0);
+            }
+        });
+        Assert.True(new ChunkSerializer().Deserialize(bytes, new ChunkPos(0, 0), new BlockRegistry()).Corrupt);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(256)]
+    public void Serialize_RejectsSignalOutside0To255(int signal)
+    {
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.SetBehaviorState(0, 0, 0, new BlockBehaviorState("x", 0, false, signal));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChunkSerializer().Serialize(chunk, new BlockRegistry()));
+    }
+
+    [Fact]
+    public void Serialize_NullStateName_ThrowsArgumentNull()
+    {
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.SetBehaviorState(0, 0, 0, new BlockBehaviorState(null!, 0, false, 0));
+        Assert.Throws<ArgumentNullException>(() => new ChunkSerializer().Serialize(chunk, new BlockRegistry()));
+    }
+
+    [Fact]
+    public void UnknownVersionByte_IsCorrupt()
+    {
+        var reg = new BlockRegistry();
+        var ser = new ChunkSerializer();
+        var bytes = ser.Serialize(new Chunk(new ChunkPos(0, 0)), reg);
+        bytes[4] = 9;
+        var result = ser.Deserialize(bytes, new ChunkPos(0, 0), reg);
+        Assert.True(result.Corrupt);
+        Assert.Null(result.Chunk);
+    }
+
+    // バージョン 2 のバイト列を、動きの状態の節を任意に書いて組み立てる
+    private static byte[] BuildVersion2(ChunkPos pos, Action<System.IO.BinaryWriter> writeStates)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new System.IO.BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write("SBCH"u8.ToArray());
+            w.Write((byte)2);
+            w.Write(pos.CX);
+            w.Write(pos.CZ);
+            w.Write(1);
+            w.Write("base:air");
+        }
+        using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+        using (var w = new System.IO.BinaryWriter(gz))
+        {
+            for (int i = 0; i < Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ; i++) w.Write((ushort)0);
+            writeStates(w);
+        }
+        return ms.ToArray();
+    }
+
     private static byte[] BuildVersion1(ChunkPos pos, string blockName, int x, int y, int z)
     {
         using var ms = new MemoryStream();

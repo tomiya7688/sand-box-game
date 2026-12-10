@@ -30,6 +30,6 @@ public class BlockBehaviorStateTests
         chunk.Set(1, 2, 3, 9);
         chunk.SetBehaviorState(1, 2, 3, new BlockBehaviorState("a", 0, true, 4));
         Assert.Equal(9, chunk.Get(1, 2, 3));
-        Assert.Equal(1, chunk.BehaviorStates.Count);
+        Assert.Single(chunk.BehaviorStates);
     }
 }
