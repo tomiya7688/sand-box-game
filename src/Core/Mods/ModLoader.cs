@@ -1,3 +1,5 @@
+using System.Security;
+
 namespace SandBox.Core;
 
 /// <summary>mods フォルダから JSON 定義を読み、レジストリへ登録する。不正な定義は警告して捨てる。</summary>
@@ -23,7 +25,7 @@ public class ModLoader
             if (!Directory.Exists(modsRoot)) { _report.Warn($"mods フォルダがありません: {modsRoot}"); return; }
             mods = Directory.GetDirectories(modsRoot);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
             _report.Warn($"mods フォルダを読めません: {modsRoot} ({ex.Message})");
             return;
@@ -41,11 +43,15 @@ public class ModLoader
         {
             var text = ReadFile(file);
             if (text is null) continue;
-            var def = BlockJson.Parse(text, out var error);
+            BlockDefinition? def;
+            string error;
+            try { def = BlockJson.Parse(text, out error); }
+            catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             if (def.Name == "base:air") { _report.Warn($"{file}: base:air は自動登録済みのため無視します"); continue; }
             if (_blocks.TryIdOf(def.Name, out _)) { _report.Warn($"{file}: ブロック ID が重複しています: {def.Name}"); continue; }
-            _blocks.Register(def);
+            try { _blocks.Register(def); }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
     }
 
@@ -55,7 +61,10 @@ public class ModLoader
         {
             var text = ReadFile(file);
             if (text is null) continue;
-            var raw = ItemJson.Parse(text, out var error);
+            ItemJson.Raw? raw;
+            string error;
+            try { raw = ItemJson.Parse(text, out error); }
+            catch (Exception ex) { raw = null; error = "想定外のエラー: " + ex.Message; }
             if (raw is null) { _report.Warn($"{file}: {error}"); continue; }
             if (_items.TryIdOf(raw.Value.Id, out _)) { _report.Warn($"{file}: アイテム ID が重複しています: {raw.Value.Id}"); continue; }
 
@@ -69,7 +78,8 @@ public class ModLoader
                 }
                 places = blockId;
             }
-            _items.Register(new ItemDefinition(raw.Value.Id, places));
+            try { _items.Register(new ItemDefinition(raw.Value.Id, places)); }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
     }
 
@@ -83,7 +93,7 @@ public class ModLoader
             Array.Sort(files, StringComparer.Ordinal);
             return files;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
             _report.Warn($"フォルダを読めません: {dir} ({ex.Message})");
             return Array.Empty<string>();
@@ -93,7 +103,7 @@ public class ModLoader
     private string? ReadFile(string file)
     {
         try { return File.ReadAllText(file); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
             _report.Warn($"{file}: 読込に失敗しました ({ex.Message})");
             return null;

@@ -41,9 +41,10 @@ internal static class BlockJson
             }
             return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]));
         }
-        catch (JsonException ex)
+        // GetString は不正なサロゲートで InvalidOperationException を投げる
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            error = "JSON 構文エラー: " + ex.Message;
+            error = "JSON 不正: " + ex.Message;
             return null;
         }
     }

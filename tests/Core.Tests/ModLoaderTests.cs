@@ -157,4 +157,50 @@ public class ModLoaderTests : IDisposable
         Assert.Equal(1, items.Count);
         Assert.Single(report.Warnings);
     }
+
+    [Fact]
+    public void LoneSurrogateId_IsSkippedWithWarning_SiblingStillLoads()
+    {
+        var dir = Path.Combine(_tmp, "m", "blocks");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "a.json"), "{\"id\":\"\\ud800\",\"color\":[1,2,3]}");
+        File.WriteAllText(Path.Combine(dir, "b.json"), "{\"id\":\"x:ok\",\"color\":[1,2,3]}");
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
+        Assert.True(blocks.TryIdOf("x:ok", out _));
+        Assert.Equal(2, blocks.Count);
+        Assert.Single(report.Warnings);
+    }
+
+    [Fact]
+    public void LoneSurrogateInItem_IsSkippedWithWarning()
+    {
+        var (report, _, items) = LoadTemp("items", "a.json", "{\"id\":\"x:y\",\"places_block\":\"\\ud800\"}");
+        Assert.Equal(0, items.Count);
+        Assert.Single(report.Warnings);
+    }
+
+    [Fact]
+    public void NullPlacesBlock_IsTreatedAsAbsent()
+    {
+        var (report, _, items) = LoadTemp("items", "a.json", "{\"id\":\"x:y\",\"places_block\":null}");
+        Assert.Null(items.Get(items.IdOf("x:y")).PlacesBlock);
+        Assert.Empty(report.Warnings);
+    }
+
+    [Fact]
+    public void RegistryFull_WarnsInsteadOfThrowing()
+    {
+        var blocks = new BlockRegistry();
+        for (int i = blocks.Count; i <= ushort.MaxValue; i++)
+            blocks.Register(new BlockDefinition("f:b" + i, true, new Color32(0, 0, 0)));
+        var dir = Path.Combine(_tmp, "m", "blocks");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "a.json"), "{\"id\":\"x:over\",\"color\":[1,2,3]}");
+        var report = new LoadReport();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
+        Assert.False(blocks.TryIdOf("x:over", out _));
+        Assert.Single(report.Warnings);
+    }
 }

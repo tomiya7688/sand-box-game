@@ -22,7 +22,8 @@ internal static class ItemJson
             if (!NamespacedId.TryParse(id, out _)) { error = $"不正な ID です: {id}"; return null; }
 
             string? places = null;
-            if (root.TryGetProperty("places_block", out var pEl))
+            // null は未指定として扱う
+            if (root.TryGetProperty("places_block", out var pEl) && pEl.ValueKind != JsonValueKind.Null)
             {
                 if (pEl.ValueKind != JsonValueKind.String) { error = "places_block が文字列ではありません"; return null; }
                 places = pEl.GetString();
@@ -30,9 +31,10 @@ internal static class ItemJson
             }
             return new Raw(id!, places);
         }
-        catch (JsonException ex)
+        // GetString は不正なサロゲートで InvalidOperationException を投げる
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            error = "JSON 構文エラー: " + ex.Message;
+            error = "JSON 不正: " + ex.Message;
             return null;
         }
     }
