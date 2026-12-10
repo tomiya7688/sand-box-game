@@ -4,6 +4,7 @@ config_version=5
 [application]
 
 config/name="SandBoxGame"
+run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.3", "C#")
 
 [dotnet]
