@@ -37,6 +37,9 @@ public sealed class Chunk
         return (y * SizeXZ + lz) * SizeXZ + lx;
     }
 
+    /// <summary>その位置の動きの状態を消す。</summary>
+    public void ClearBehaviorState(int lx, int y, int lz) => BehaviorStates.Remove(Index(lx, y, lz));
+
     public ushort Get(int lx, int y, int lz) => _blocks[Index(lx, y, lz)];
 
     /// <summary>ブロックを書き込む。ダーティフラグは呼び出し側（World）が管理する。</summary>

@@ -29,6 +29,8 @@ public sealed class BehaviorEngine
     /// </summary>
     public void Interact(WorldPos pos)
     {
+        // 有効集合にない位置は無視する（InteractPending をどこにも立てない）
+        if (!_active.Contains(pos)) return;
         if (!TryResolve(pos, out var chunk, out var def)) return;
         var current = CurrentOrInitial(chunk, pos, def);
         if (current.InteractPending) return;
@@ -58,8 +60,10 @@ public sealed class BehaviorEngine
         {
             if (!TryResolve(pos, out var chunk, out var def))
             {
-                // 動きを持たないブロックに置き換わった位置は集合から外す（未読込チャンクは残す）
-                if (_world.GetChunk(pos.Chunk) is not null) _active.Remove(pos);
+                // 動きを持たないブロックに置き換わった位置、および未読込チャンクの位置は集合から外す。
+                // 未読込チャンクの除去はエンジンのここで行う（ChunkManager 側は変更しない）。
+                // 再読込時の再登録はチャンク読込側の責務。
+                _active.Remove(pos);
                 continue;
             }
 

@@ -11,6 +11,8 @@ public sealed class ActiveBehaviorSet
     /// <summary>登録済みの位置。</summary>
     public IReadOnlyCollection<WorldPos> Positions => _positions;
 
+    public bool Contains(WorldPos pos) => _positions.Contains(pos);
+
     /// <summary>位置を登録する。登録済みなら何もしない。</summary>
     public void Add(WorldPos pos) => _positions.Add(pos);
 

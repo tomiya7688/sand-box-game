@@ -10,13 +10,15 @@ public sealed class TickScheduler
     private readonly BlockRegistry _registry;
     private readonly double _tickInterval;
     private readonly Dictionary<ushort, List<IBlockTicker>> _tickers = new();
+    private readonly BehaviorEngine? _engine;
     private double _accumulator;
 
-    public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20, long startTick = 0)
+    public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20, long startTick = 0, BehaviorEngine? engine = null)
     {
         if (ticksPerSecond <= 0) throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
         _world = world;
         _registry = registry;
+        _engine = engine; // null なら動きは走らない
         _tickInterval = 1.0 / ticksPerSecond;
         TickCount = startTick; // 保存済みのティック数から再開する
     }
@@ -52,6 +54,7 @@ public sealed class TickScheduler
     private void RunTick()
     {
         TickCount++;
+        _engine?.Tick(); // 動きの状態機械は 1 ティックに 1 回だけ進める
         if (_tickers.Count == 0) return;
 
         // ティック中にチャンクが増減しても安全なようにスナップショットを取る

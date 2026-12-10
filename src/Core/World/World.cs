@@ -9,6 +9,19 @@ public sealed class World
 
     public BlockRegistry Registry { get; }
 
+    private IReadOnlyDictionary<ushort, BehaviorDefinition>? _behaviorByBlock;
+    private ActiveBehaviorSet? _active;
+
+    /// <summary>
+    /// 動きの定義と有効位置の集合を World の外から渡す。以後 SetBlock が登録と状態の初期化・破棄を行う。
+    /// SetBlock が唯一の編集経路なので、ここで一元管理する。
+    /// </summary>
+    public void BindBehaviors(IReadOnlyDictionary<ushort, BehaviorDefinition> behaviorByBlock, ActiveBehaviorSet active)
+    {
+        _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
+        _active = active ?? throw new ArgumentNullException(nameof(active));
+    }
+
     public IEnumerable<Chunk> LoadedChunks => _chunks.Values;
 
     public Chunk? GetChunk(ChunkPos pos) => _chunks.TryGetValue(pos, out var c) ? c : null;
@@ -34,7 +47,9 @@ public sealed class World
             ?? throw new InvalidOperationException($"チャンク {cp} は読み込まれていない。");
 
         int lx = p.LocalX, lz = p.LocalZ;
+        var previous = chunk.Get(lx, p.Y, lz);
         chunk.Set(lx, p.Y, lz, id);
+        if (previous != id) UpdateBehavior(chunk, p, id);
         chunk.MeshDirty = true;
         chunk.SaveDirty = true;
 
@@ -43,6 +58,22 @@ public sealed class World
         if (lx == Chunk.SizeXZ - 1) MarkMeshDirty(new ChunkPos(cp.CX + 1, cp.CZ));
         if (lz == 0) MarkMeshDirty(new ChunkPos(cp.CX, cp.CZ - 1));
         if (lz == Chunk.SizeXZ - 1) MarkMeshDirty(new ChunkPos(cp.CX, cp.CZ + 1));
+    }
+
+    /// <summary>
+    /// ブロックが別のものに変わったとき、古い動きの状態と登録を消し、
+    /// 新しいブロックが動きを持つなら初期状態を作って登録する。
+    /// </summary>
+    private void UpdateBehavior(Chunk chunk, WorldPos p, ushort id)
+    {
+        if (_active is null || _behaviorByBlock is null) return;
+        chunk.ClearBehaviorState(p.LocalX, p.Y, p.LocalZ);
+        _active.Remove(p);
+        if (_behaviorByBlock.TryGetValue(id, out var def))
+        {
+            chunk.SetBehaviorState(p.LocalX, p.Y, p.LocalZ, new BlockBehaviorState(def.Initial, 0, false, 0));
+            _active.Add(p);
+        }
     }
 
     private void MarkMeshDirty(ChunkPos pos)
