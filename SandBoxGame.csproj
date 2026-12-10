@@ -1,0 +1,34 @@
+<Project Sdk="Godot.NET.Sdk/4.3.0">
+
+  <!--
+    Godot は project.godot と同じ階層（リポジトリ直下）にある C# プロジェクトを使う。
+    Godot.NET.Sdk は GodotProjectDir をこの csproj の場所にするため、ここに置くことで
+    生成される ScriptPath が res://src/Godot/*.cs になり、シーンのスクリプト参照と一致する（R38）。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SandBox.GodotLayer</RootNamespace>
+    <!-- project.godot の dotnet/project/assembly_name と一致させること -->
+    <AssemblyName>SandBoxGame</AssemblyName>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Core とテストは別プロジェクトでビルドするため、このプロジェクトのソースから外す -->
+    <Compile Remove="src/Core/**" />
+    <Compile Remove="tests/**" />
+    <Compile Remove=".superpowers/**" />
+    <!-- 各プロジェクトのビルド出力（bin / obj / .godot）も取り込まない -->
+    <Compile Remove="**/bin/**" />
+    <Compile Remove="**/obj/**" />
+    <Compile Remove="**/.godot/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Godot 層は Core を参照してよい（逆は不可） -->
+    <ProjectReference Include="src/Core/Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -18,6 +18,14 @@ public static class MeshConverter
             vertices[i] = new Vector3(v.X, v.Y, v.Z);
         }
 
+        // 法線は面の外向き方向。巻き順の入れ替え（下記）とは無関係にそのまま渡す
+        var normals = new Vector3[data.Normals.Count];
+        for (int i = 0; i < normals.Length; i++)
+        {
+            var n = data.Normals[i];
+            normals[i] = new Vector3(n.X, n.Y, n.Z);
+        }
+
         var colors = new Color[data.Colors.Count];
         for (int i = 0; i < colors.Length; i++)
         {
@@ -38,6 +46,7 @@ public static class MeshConverter
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Color] = colors;
         arrays[(int)Mesh.ArrayType.Index] = indices;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);

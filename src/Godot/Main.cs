@@ -27,7 +27,15 @@ public partial class Main : Node3D
     private PlayerController _player = null!;
     private TickScheduler _ticks = null!;
     private WorldSaveService _save = null!;
+    private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
+    /// <summary>
+    /// world.json へ書いてよいか。読めない world.json を退避できなかった場合は false にし、
+    /// 元のファイルを上書きしないよう、このセッション中はワールド情報を保存しない。
+    /// </summary>
+    private bool _worldInfoWritable = true;
+    /// <summary>解放前の保存に失敗して読込を続けているチャンク。同じ警告を毎フレーム出さないために使う。</summary>
+    private readonly HashSet<ChunkPos> _unloadSaveFailed = new();
     private long _seed;
     private double _saveTimer;
     private bool _exitSaved;
@@ -39,27 +47,43 @@ public partial class Main : Node3D
         _save = new WorldSaveService(saveDir);
         _worldInfoPath = System.IO.Path.Combine(saveDir, "world.json");
 
-        // 保存済みワールド情報があれば復元し、無ければ新規作成して直ちに保存する
-        var info = WorldInfoStore.Load(_worldInfoPath);
+        // 保存済みワールド情報があれば復元する。無ければ新規作成して直ちに保存する。
+        // 読めない場合は退避済みのファイルを残し、起動時には書かずに既定値をメモリ上だけで使う（R39）
+        var load = WorldInfoStore.Load(_worldInfoPath);
         var playerStart = new Vector3(8, SurfaceY + 4, 8);
         long startTick = 0;
-        if (info != null)
+        _seed = DefaultSeed;
+        switch (load.Status)
         {
-            _seed = info.Seed;
-            playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
-            startTick = info.TickCount;
-        }
-        else
-        {
-            _seed = DefaultSeed;
-            try { WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0)); }
-            catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
-            catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+            case WorldInfoLoadStatus.Ok:
+                var info = load.Info!;
+                _seed = info.Seed;
+                playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
+                startTick = info.TickCount;
+                break;
+            case WorldInfoLoadStatus.Missing:
+                try { WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0)); }
+                catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+                catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+                break;
+            case WorldInfoLoadStatus.Unreadable:
+                if (load.BackupPath != null)
+                {
+                    GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。理由: {load.Error}");
+                }
+                else
+                {
+                    // 退避できなかった元のファイルを上書きしないよう、このセッションではワールド情報を保存しない
+                    _worldInfoWritable = false;
+                    GD.PushWarning($"ワールド情報を読めず、退避もできなかった。既定値で起動し、このセッションではワールド情報を保存しない。理由: {load.Error}");
+                }
+                break;
         }
 
-        var generator = new PersistentWorldGenerator(_save, _registry, new FlatTerrainGenerator(_registry, SurfaceY));
+        _generator = new PersistentWorldGenerator(_save, _registry, new FlatTerrainGenerator(_registry, SurfaceY));
         _world = new World(_registry);
-        _manager = new ChunkManager(_world, generator, _seed);
+        // 解放前に編集済みチャンクを保存する（R36）
+        _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
         _manager.OnUnloading += chunk =>
         {
@@ -85,7 +109,10 @@ public partial class Main : Node3D
 
         var p = _player.GlobalPosition;
         var center = ChunkPos.FromWorld(new WorldPos(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y), Mathf.FloorToInt(p.Z)));
-        _manager.Update(center, MaxGeneratePerFrame);
+        var unloadFailed = _manager.Update(center, MaxGeneratePerFrame);
+        ReportUnloadSaveFailures(unloadFailed);
+        // 読込時の警告（破損ファイル・未登録ブロック）を表示する（R40）
+        foreach (var w in _generator.DrainWarnings()) GD.PushWarning(w);
 
         int rebuilt = 0;
         foreach (var chunk in _world.LoadedChunks)
@@ -115,11 +142,25 @@ public partial class Main : Node3D
         }
     }
 
+    /// <summary>
+    /// 解放前の保存に失敗したチャンクを警告する。チャンクは読み込まれたまま残り、毎フレーム再試行されるため、
+    /// 新たに失敗したチャンクだけを警告し、成功または再読込で一覧から消えたものは忘れる。
+    /// </summary>
+    private void ReportUnloadSaveFailures(IReadOnlyList<ChunkPos> failed)
+    {
+        var current = new HashSet<ChunkPos>(failed);
+        foreach (var pos in current)
+            if (_unloadSaveFailed.Add(pos))
+                GD.PushWarning($"チャンク {pos} を解放前に保存できなかった。データを失わないよう読込を続け、再試行する。");
+        _unloadSaveFailed.IntersectWith(current);
+    }
+
     /// <summary>ダーティなチャンクとワールド情報を保存する。失敗してもゲームは続行し、ログに残す。</summary>
     private void SaveAll(int maxChunks)
     {
         var failed = _manager.SaveDirtyChunks(_save, _registry, maxChunks);
         foreach (var pos in failed) GD.PushWarning($"チャンク {pos} の保存に失敗した。次回再試行する。");
+        if (!_worldInfoWritable) return;
         try
         {
             var p = _player.GlobalPosition;

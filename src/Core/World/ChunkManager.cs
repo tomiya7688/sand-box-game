@@ -7,20 +7,36 @@ public sealed class ChunkManager
     private readonly IWorldGenerator _generator;
     private readonly long _seed;
     private readonly int _loadRadius;
+    private readonly WorldSaveService? _save;
+    private readonly BlockRegistry _registry;
 
-    public ChunkManager(World world, IWorldGenerator generator, long seed, int loadRadius = 8)
+    /// <summary>
+    /// save を渡すと、解放する前に SaveDirty のチャンクを保存する（R36）。
+    /// registry を省略した場合は world.Registry を使う。save を省略した場合は保存せずに解放する。
+    /// </summary>
+    public ChunkManager(World world, IWorldGenerator generator, long seed, int loadRadius = 8,
+        WorldSaveService? save = null, BlockRegistry? registry = null)
     {
         if (loadRadius < 0) throw new ArgumentOutOfRangeException(nameof(loadRadius));
         _world = world;
         _generator = generator;
         _seed = seed;
         _loadRadius = loadRadius;
+        _save = save;
+        _registry = registry ?? world.Registry;
     }
 
-    /// <summary>チャンクを World から外す直前に、全ての対象チャンクについて呼ばれる。</summary>
+    /// <summary>
+    /// チャンクを World から外す直前に呼ばれる。保存に失敗して読込を続けるチャンクについては呼ばれない。
+    /// </summary>
     public event Action<Chunk>? OnUnloading;
 
-    public void Update(ChunkPos center, int maxGeneratePerFrame)
+    /// <summary>
+    /// 半径内のチャンクを読み込み、半径外のチャンクを解放する。
+    /// 解放前の保存で IOException / UnauthorizedAccessException が起きたチャンクは、データを失わないよう
+    /// 読み込んだまま残し（SaveDirty も残る）、その位置を一覧で返す（空なら全て成功）。次回の Update で再試行する。
+    /// </summary>
+    public IReadOnlyList<ChunkPos> Update(ChunkPos center, int maxGeneratePerFrame)
     {
         // 半径内の未読込チャンクを、中心に近い順に予算の範囲で生成する
         var missing = new List<ChunkPos>();
@@ -41,11 +57,20 @@ public sealed class ChunkManager
         foreach (var c in _world.LoadedChunks)
             if (Math.Abs(c.Pos.CX - center.CX) > _loadRadius || Math.Abs(c.Pos.CZ - center.CZ) > _loadRadius)
                 toUnload.Add(c);
+        var failed = new List<ChunkPos>();
         foreach (var c in toUnload)
         {
+            // 編集済みのチャンクは解放前に保存する。失敗したら解放しない
+            if (_save != null && c.SaveDirty)
+            {
+                try { _save.SaveChunk(c, _registry); }
+                catch (IOException) { failed.Add(c.Pos); continue; }
+                catch (UnauthorizedAccessException) { failed.Add(c.Pos); continue; }
+            }
             OnUnloading?.Invoke(c);
             _world.RemoveChunk(c.Pos);
         }
+        return failed;
     }
 
     /// <summary>

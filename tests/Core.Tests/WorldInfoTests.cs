@@ -15,29 +15,40 @@ public class WorldInfoTests
         {
             WorldInfoStore.Save(path, new WorldInfo(42, 1, 2, 3, 100));
             var loaded = WorldInfoStore.Load(path);
-            Assert.Equal(new WorldInfo(42, 1, 2, 3, 100), loaded);
+            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
+            Assert.Equal(new WorldInfo(42, 1, 2, 3, 100), loaded.Info);
         }
         finally { File.Delete(path); }
     }
 
     [Fact]
-    public void WorldInfo_BrokenJson_ReturnsNullAndKeepsFile()
+    public void WorldInfo_BrokenJson_IsUnreadable_AndContentIsKeptInBackup()
     {
         var path = TempPath();
+        string? backup = null;
         try
         {
             File.WriteAllText(path, "{ broken");
-            Assert.Null(WorldInfoStore.Load(path));
-            Assert.True(File.Exists(path));
-            Assert.Equal("{ broken", File.ReadAllText(path));
+            var r = WorldInfoStore.Load(path);
+            backup = r.BackupPath;
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+            Assert.Null(r.Info);
+            Assert.NotNull(backup);
+            Assert.Equal("{ broken", File.ReadAllText(backup!));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+            if (backup != null) File.Delete(backup);
+        }
     }
 
     [Fact]
-    public void WorldInfo_MissingFile_ReturnsNull()
+    public void WorldInfo_MissingFile_ReturnsMissing()
     {
-        Assert.Null(WorldInfoStore.Load(TempPath()));
+        var r = WorldInfoStore.Load(TempPath());
+        Assert.Equal(WorldInfoLoadStatus.Missing, r.Status);
+        Assert.Null(r.Info);
     }
 
     [Fact]
@@ -48,8 +59,9 @@ public class WorldInfoTests
         {
             var reg = new BlockRegistry();
             var world = new World(reg);
-            var bad = new Chunk(new ChunkPos(0, 0));
-            var good = new Chunk(new ChunkPos(1, 0));
+            // R37: 新規チャンクは既定で SaveDirty=false なので、編集済みとして明示的に立てる
+            var bad = new Chunk(new ChunkPos(0, 0)) { SaveDirty = true };
+            var good = new Chunk(new ChunkPos(1, 0)) { SaveDirty = true };
             world.AddChunk(bad);
             world.AddChunk(good);
             var manager = new ChunkManager(world, new FlatTerrainGenerator(reg, 8), 1);
@@ -79,7 +91,8 @@ public class WorldInfoTests
         {
             var reg = new BlockRegistry();
             var world = new World(reg);
-            for (int i = 0; i < 3; i++) world.AddChunk(new Chunk(new ChunkPos(i, 0)));
+            // R37: 新規チャンクは既定で SaveDirty=false なので、編集済みとして明示的に立てる
+            for (int i = 0; i < 3; i++) world.AddChunk(new Chunk(new ChunkPos(i, 0)) { SaveDirty = true });
             var manager = new ChunkManager(world, new FlatTerrainGenerator(reg, 8), 1);
 
             var failed = manager.SaveDirtyChunks(new WorldSaveService(dir), reg, maxChunks: 2);

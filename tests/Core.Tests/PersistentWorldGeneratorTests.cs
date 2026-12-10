@@ -60,6 +60,8 @@ public class PersistentWorldGeneratorTests : IDisposable
 
         Assert.Equal(dirt, result.Get(0, 0, 0));
         Assert.Equal(1, fallback.Calls);
+        // R37: フォールバック生成のチャンクは保存対象にしない
+        Assert.False(result.SaveDirty);
         Assert.Empty(gen.Warnings);
     }
 

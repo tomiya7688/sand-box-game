@@ -11,9 +11,11 @@ public sealed class Chunk
     public Chunk(ChunkPos pos)
     {
         Pos = pos;
-        // 新規チャンクは再メッシュ・保存の対象とする
+        // 新規チャンクは再メッシュの対象とする。
+        // 保存は不要（生成は決定論的で、ファイルが無くても同じ内容を作り直せる）。
+        // SaveDirty を true にするのは World.SetBlock による編集だけ（R37）
         MeshDirty = true;
-        SaveDirty = true;
+        SaveDirty = false;
     }
 
     public ChunkPos Pos { get; }

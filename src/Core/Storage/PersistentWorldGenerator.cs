@@ -3,10 +3,20 @@ namespace SandBox.Core;
 /// <summary>保存済みチャンクがあればそれを返し、無い・壊れている場合はフォールバック生成器で作る。</summary>
 public sealed class PersistentWorldGenerator : IWorldGenerator
 {
+    /// <summary>
+    /// 未取り出しの警告を溜めておく最大件数。
+    /// 呼び出し側が DrainWarnings を呼ばない間にメモリが増え続けないよう、上限を 100 件とする。
+    /// 上限を超えた警告は捨て、捨てた件数だけを数えて、次の DrainWarnings で要約1行として返す。
+    /// また、未取り出しの警告と全く同じ文面の警告は重複として捨てる（同じ破損チャンクの再読込など）。
+    /// </summary>
+    public const int MaxPendingWarnings = 100;
+
     private readonly WorldSaveService _save;
     private readonly BlockRegistry _registry;
     private readonly IWorldGenerator _fallback;
     private readonly List<string> _warnings = new();
+    private readonly HashSet<string> _pendingSet = new();
+    private int _droppedCount;
 
     public PersistentWorldGenerator(WorldSaveService save, BlockRegistry registry, IWorldGenerator fallback)
     {
@@ -15,20 +25,50 @@ public sealed class PersistentWorldGenerator : IWorldGenerator
         _fallback = fallback;
     }
 
-    /// <summary>読込時に出た警告（破損ファイル・未登録ブロックなど）。呼び出し側がログへ出す。</summary>
+    /// <summary>まだ取り出していない警告（破損ファイル・未登録ブロックなど）。最大 MaxPendingWarnings 件。</summary>
     public IReadOnlyList<string> Warnings => _warnings;
+
+    /// <summary>
+    /// 溜まっている警告を返し、内部の一覧を空にする。呼び出し側がログへ出す。
+    /// 上限超過で捨てた警告があれば、その件数を末尾の1行で知らせる。
+    /// </summary>
+    public IReadOnlyList<string> DrainWarnings()
+    {
+        if (_warnings.Count == 0 && _droppedCount == 0) return Array.Empty<string>();
+        var result = new List<string>(_warnings);
+        if (_droppedCount > 0)
+            result.Add($"警告が多すぎるため、他 {_droppedCount} 件の警告を省略した。");
+        _warnings.Clear();
+        _pendingSet.Clear();
+        _droppedCount = 0;
+        return result;
+    }
+
+    private void AddWarning(string message)
+    {
+        // 同じ文面が未取り出しで残っていれば捨てる
+        if (_pendingSet.Contains(message)) return;
+        if (_warnings.Count >= MaxPendingWarnings)
+        {
+            _droppedCount++;
+            return;
+        }
+        _warnings.Add(message);
+        _pendingSet.Add(message);
+    }
 
     public Chunk Generate(ChunkPos pos, long seed)
     {
         var result = _save.LoadChunk(pos, _registry);
-        _warnings.AddRange(result.Warnings);
+        foreach (var w in result.Warnings) AddWarning(w);
         if (result.Chunk != null && !result.Corrupt) return result.Chunk;
 
         if (result.Corrupt)
-            _warnings.Add($"チャンク {pos} のファイルが破損しているため、メモリ上で再生成した（ファイルは変更しない）。");
+            AddWarning($"チャンク {pos} のファイルが破損しているため、メモリ上で再生成した（ファイルは変更しない）。");
         var generated = _fallback.Generate(pos, seed);
-        // 破損時は SaveDirty を下ろす（新規チャンクは既定で true）。プレイヤーが編集するまでファイルは置き換わらない
-        if (result.Corrupt) generated.SaveDirty = false;
+        // 生成は決定論的なので、生成しただけのチャンクは保存しない（R37）。
+        // 破損時も同様で、プレイヤーが編集するまでファイルは置き換わらない
+        generated.SaveDirty = false;
         return generated;
     }
 }

@@ -40,8 +40,11 @@ public sealed class ChunkMesher
                 if (registry.Get(neighbor).IsOpaque) continue;
 
                 int start = mesh.Vertices.Count;
+                // 法線は面の外向き方向（隣を調べた方向）そのもの
+                var normal = new Vec3(dx, dy, dz);
                 foreach (var c in corners)
                 {
+                    mesh.Normals.Add(normal);
                     mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
                     mesh.Colors.Add(def.Color);
                 }
