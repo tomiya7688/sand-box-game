@@ -1,0 +1,71 @@
+namespace SandBox.Core;
+
+/// <summary>固定間隔でティックを進める。描画フレームレートとは独立。</summary>
+public sealed class TickScheduler
+{
+    /// <summary>1 回の Advance で進めるティック数の上限（追いつきスパイラル防止）。</summary>
+    public const int MaxTicksPerAdvance = 10;
+
+    private readonly World _world;
+    private readonly BlockRegistry _registry;
+    private readonly double _tickInterval;
+    private readonly Dictionary<ushort, List<IBlockTicker>> _tickers = new();
+    private double _accumulator;
+
+    public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20)
+    {
+        if (ticksPerSecond <= 0) throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
+        _world = world;
+        _registry = registry;
+        _tickInterval = 1.0 / ticksPerSecond;
+    }
+
+    public long TickCount { get; private set; }
+
+    /// <summary>指定ブロックIDにティック処理を登録する。</summary>
+    public void RegisterTicker(ushort blockId, IBlockTicker ticker)
+    {
+        if (!_tickers.TryGetValue(blockId, out var list))
+            _tickers[blockId] = list = new List<IBlockTicker>();
+        list.Add(ticker);
+    }
+
+    /// <summary>経過時間を蓄積し、溜まった分だけ（上限あり）ティックを進める。</summary>
+    public void Advance(double deltaSeconds)
+    {
+        if (deltaSeconds > 0) _accumulator += deltaSeconds;
+
+        int steps = 0;
+        while (_accumulator >= _tickInterval && steps < MaxTicksPerAdvance)
+        {
+            _accumulator -= _tickInterval;
+            RunTick();
+            steps++;
+        }
+
+        // 上限に達したら残りの遅れは捨てる（次回以降に追いつき続けない）
+        if (steps == MaxTicksPerAdvance && _accumulator >= _tickInterval)
+            _accumulator %= _tickInterval;
+    }
+
+    private void RunTick()
+    {
+        TickCount++;
+        if (_tickers.Count == 0) return;
+
+        // ティック中にチャンクが増減しても安全なようにスナップショットを取る
+        foreach (var chunk in _world.LoadedChunks.ToArray())
+        {
+            var origin = chunk.Pos.ToWorldOrigin();
+            for (int y = 0; y < Chunk.Height; y++)
+            for (int z = 0; z < Chunk.SizeXZ; z++)
+            for (int x = 0; x < Chunk.SizeXZ; x++)
+            {
+                var id = chunk.Get(x, y, z);
+                if (!_tickers.TryGetValue(id, out var list)) continue;
+                var pos = new WorldPos(origin.X + x, y, origin.Z + z);
+                foreach (var t in list) t.Tick(_world, pos, id);
+            }
+        }
+    }
+}
