@@ -1,0 +1,193 @@
+namespace SandBox.Core;
+
+/// <summary>
+/// 動きを持つブロックの状態機械をティックごとに進める。
+/// 走査するのは ActiveBehaviorSet に登録された位置だけ。
+/// </summary>
+public sealed class BehaviorEngine
+{
+    private readonly World _world;
+    private readonly IReadOnlyDictionary<ushort, BehaviorDefinition> _behaviorByBlock;
+    private readonly ActiveBehaviorSet _active;
+
+    public BehaviorEngine(
+        World world,
+        IReadOnlyDictionary<ushort, BehaviorDefinition> behaviorByBlock,
+        ActiveBehaviorSet active)
+    {
+        _world = world ?? throw new ArgumentNullException(nameof(world));
+        _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
+        _active = active ?? throw new ArgumentNullException(nameof(active));
+
+        // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
+        foreach (var def in _behaviorByBlock.Values) Validate(def);
+    }
+
+    /// <summary>
+    /// プレイヤーの右クリックを記録する。次の Tick の player_interact で使われる。
+    /// 動きを持たないブロックや未読込チャンクでは何もしない。
+    /// </summary>
+    public void Interact(WorldPos pos)
+    {
+        if (!TryResolve(pos, out var chunk, out var def)) return;
+        var current = CurrentOrInitial(chunk, pos, def);
+        if (current.InteractPending) return;
+        chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, current with { InteractPending = true });
+    }
+
+    /// <summary>
+    /// 1 ティック進める。
+    /// まず全ブロックの受信信号を、このティック開始時の状態から求める（処理順に依存しないため）。
+    /// その後、各ブロックについて TicksInState を進め、遷移を上から評価して最初の 1 つだけ採り、
+    /// InteractPending を消す。状態が変わったブロックだけ書き戻す（チャンクの SaveDirty が立つ）。
+    /// </summary>
+    public void Tick()
+    {
+        // 走査中に集合を変更するため、位置の写しを取る
+        var positions = _active.Positions.ToArray();
+
+        // (1) 受信信号を先に全て求める。出力の変化は次のティックで隣に届く
+        var received = new Dictionary<WorldPos, int>(positions.Length);
+        foreach (var pos in positions)
+        {
+            if (!TryResolve(pos, out _, out _)) continue;
+            received[pos] = SignalCalculator.ReceivedAt(_world, pos, EmittedAt);
+        }
+
+        foreach (var pos in positions)
+        {
+            if (!TryResolve(pos, out var chunk, out var def))
+            {
+                // 動きを持たないブロックに置き換わった位置は集合から外す（未読込チャンクは残す）
+                if (_world.GetChunk(pos.Chunk) is not null) _active.Remove(pos);
+                continue;
+            }
+
+            var before = CurrentOrInitial(chunk, pos, def);
+            var after = Step(def, before, received[pos]);
+            if (after != before)
+                chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, after);
+        }
+    }
+
+    /// <summary>1 ブロック分の状態を 1 ティック進めた結果を返す。</summary>
+    private static BlockBehaviorState Step(BehaviorDefinition def, BlockBehaviorState s, int receivedSignal)
+    {
+        var state = def.States[s.CurrentState];
+
+        // (2) TicksInState を 1 増やす。ただしこの状態のタイマーの最大値で止める。
+        // タイマーを持たない状態では増やさないので、何も起きないティックは状態を変えない
+        int cap = MaxTimer(state);
+        int ticks = s.TicksInState < cap ? s.TicksInState + 1 : s.TicksInState;
+
+        var next = new BlockBehaviorState(s.CurrentState, ticks, s.InteractPending, receivedSignal);
+
+        // (3) 遷移を上から評価し、最初に満たされたものへ 1 回だけ遷移する
+        foreach (var t in state.Transitions)
+        {
+            if (!Evaluate(t.When, next))
+                continue;
+            next = next with { CurrentState = t.To, TicksInState = 0 };
+            break;
+        }
+
+        // (4) 右クリックのフラグを消す
+        return next with { InteractPending = false };
+    }
+
+    private static bool Evaluate(Condition c, BlockBehaviorState s) => c switch
+    {
+        TimerCondition t => s.TicksInState >= t.Ticks,
+        SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
+        PlayerInteractCondition => s.InteractPending,
+        AllCondition all => all.Items.All(i => Evaluate(i, s)),
+        AnyCondition any => any.Items.Any(i => Evaluate(i, s)),
+        _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
+    };
+
+    /// <summary>状態の遷移条件に含まれるタイマーの最大値（無ければ 0）。</summary>
+    private static int MaxTimer(StateDefinition state)
+    {
+        int max = 0;
+        foreach (var t in state.Transitions) max = Math.Max(max, MaxTimer(t.When));
+        return max;
+    }
+
+    private static int MaxTimer(Condition c) => c switch
+    {
+        TimerCondition t => Math.Max(0, t.Ticks),
+        AllCondition all => all.Items.Select(MaxTimer).DefaultIfEmpty(0).Max(),
+        AnyCondition any => any.Items.Select(MaxTimer).DefaultIfEmpty(0).Max(),
+        _ => 0,
+    };
+
+    /// <summary>その位置のブロックが出す信号。今の状態の Signal、無ければ 0。</summary>
+    private int EmittedAt(WorldPos pos)
+    {
+        if (!TryResolve(pos, out var chunk, out var def)) return 0;
+        var s = CurrentOrInitial(chunk, pos, def);
+        return def.States[s.CurrentState].Signal ?? 0;
+    }
+
+    /// <summary>位置のチャンクが読み込み済みで、ブロックが動きを持つときだけ true。</summary>
+    private bool TryResolve(WorldPos pos, out Chunk chunk, out BehaviorDefinition def)
+    {
+        chunk = null!;
+        def = null!;
+        if (pos.Y < 0 || pos.Y >= Chunk.Height) return false;
+        var c = _world.GetChunk(pos.Chunk);
+        if (c is null) return false;
+        if (!_behaviorByBlock.TryGetValue(c.Get(pos.LocalX, pos.Y, pos.LocalZ), out var d)) return false;
+        chunk = c;
+        def = d;
+        return true;
+    }
+
+    /// <summary>保存された状態を返す。無い、または定義に無い状態名なら初期状態を返す。</summary>
+    private static BlockBehaviorState CurrentOrInitial(Chunk chunk, WorldPos pos, BehaviorDefinition def)
+    {
+        var stored = chunk.GetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ);
+        if (stored is { } s && def.States.ContainsKey(s.CurrentState)) return s;
+        return new BlockBehaviorState(def.Initial, 0, stored?.InteractPending ?? false, stored?.ReceivedSignal ?? 0);
+    }
+
+    /// <summary>信号の値が 0〜15 にあり、状態名が全て定義されていることを確かめる。</summary>
+    private static void Validate(BehaviorDefinition def)
+    {
+        if (!def.States.ContainsKey(def.Initial))
+            throw new ArgumentException($"{def.Id}: 初期状態 {def.Initial} が定義されていない。");
+        foreach (var (name, state) in def.States)
+        {
+            if (state.Signal is { } sig)
+                CheckSignal(sig, $"{def.Id}: 状態 {name} の signal");
+            foreach (var t in state.Transitions)
+            {
+                if (!def.States.ContainsKey(t.To))
+                    throw new ArgumentException($"{def.Id}: 遷移先 {t.To} が定義されていない。");
+                CheckCondition(t.When, def.Id, name);
+            }
+        }
+    }
+
+    private static void CheckCondition(Condition c, string defId, string stateName)
+    {
+        switch (c)
+        {
+            case SignalAtLeastCondition s:
+                CheckSignal(s.Level, $"{defId}: 状態 {stateName} の signal_at_least");
+                break;
+            case AllCondition all:
+                foreach (var i in all.Items) CheckCondition(i, defId, stateName);
+                break;
+            case AnyCondition any:
+                foreach (var i in any.Items) CheckCondition(i, defId, stateName);
+                break;
+        }
+    }
+
+    private static void CheckSignal(int value, string what)
+    {
+        if (value < SignalCalculator.MinSignal || value > SignalCalculator.MaxSignal)
+            throw new ArgumentOutOfRangeException(nameof(value), value, $"{what} は 0〜15 の範囲で指定する。");
+    }
+}
