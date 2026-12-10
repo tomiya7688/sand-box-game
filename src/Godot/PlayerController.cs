@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using SandBox.Core;
 
@@ -17,12 +18,16 @@ public partial class PlayerController : Camera3D
     private World? _world;
     private BlockRegistry? _registry;
     private ushort _selectedId;
+    private BehaviorEngine? _engine;
+    private IReadOnlyList<ushort> _placeable = System.Array.Empty<ushort>();
 
     /// <summary>Main から World と Registry を受け取る。設置するブロックは base:stone を初期値にする。</summary>
-    public void Setup(World world, BlockRegistry registry)
+    public void Setup(World world, BlockRegistry registry, BehaviorEngine engine, IReadOnlyList<ushort> placeable)
     {
         _world = world;
         _registry = registry;
+        _engine = engine;
+        _placeable = placeable;
         if (registry.TryIdOf("base:stone", out var id)) _selectedId = id;
     }
 
@@ -40,6 +45,10 @@ public partial class PlayerController : Camera3D
         {
             if (button.ButtonIndex == MouseButton.Left) EditBlock(place: false);
             else if (button.ButtonIndex == MouseButton.Right) EditBlock(place: true);
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key1 })
+        {
+            CycleSelected();
         }
         else if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
@@ -60,6 +69,16 @@ public partial class PlayerController : Camera3D
             GlobalPosition += dir.Normalized() * Speed * (float)delta;
     }
 
+    /// <summary>設置するブロックを、places_block を持つアイテムのブロックの中で順に切り替える。</summary>
+    private void CycleSelected()
+    {
+        if (_placeable.Count == 0) return;
+        int i = -1;
+        for (int k = 0; k < _placeable.Count; k++) if (_placeable[k] == _selectedId) { i = k; break; }
+        _selectedId = _placeable[(i + 1) % _placeable.Count];
+        GD.Print($"設置ブロック: {_registry!.Get(_selectedId).Name}");
+    }
+
     /// <summary>視線の先のブロックを破壊（Air化）または設置する。編集は World.SetBlock のみで行う。</summary>
     private void EditBlock(bool place)
     {
@@ -70,6 +89,13 @@ public partial class PlayerController : Camera3D
         var hit = VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), ReachDistance,
             id => registry.Get(id).IsOpaque);
         if (hit is not { } h) return;
+
+        // 動きを持つブロックへの右クリックは設置ではなく操作（Interact）にする
+        if (place && _engine is not null && _world.GetBlock(h.Block) is var hitId && _registry.Get(hitId).Behavior is not null)
+        {
+            _engine.Interact(h.Block);
+            return;
+        }
 
         var target = place ? h.Adjacent : h.Block;
         // 視点がブロック内（Adjacent == Block）の場合は設置しない

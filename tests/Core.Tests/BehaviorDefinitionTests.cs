@@ -44,6 +44,7 @@ public class BehaviorDefinitionTests : IDisposable
     [InlineData("bad:timer0")]
     [InlineData("bad:initial_missing")]
     [InlineData("bad:nested_bad")]
+    [InlineData("bad:unknown_keys")]
     public void InvalidDefinition_IsDroppedWithWarning(string id)
     {
         var report = new LoadReport();
@@ -55,7 +56,7 @@ public class BehaviorDefinitionTests : IDisposable
     }
 
     [Fact]
-    public void BrokenJsonAndUnknownKeys_DoNotBreakLoading()
+    public void BrokenJson_DoesNotBreakLoading_AndValidSiblingLoads()
     {
         var report = new LoadReport();
         var behaviors = new BehaviorRegistry();

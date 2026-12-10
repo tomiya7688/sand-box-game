@@ -1,1 +1,1 @@
-{ "id": "base:door", "opaque": false, "color": [139, 90, 43], "behavior": "base:door" }
+{ "id": "base:door", "opaque": true, "color": [139, 90, 43], "behavior": "base:door" }

@@ -5,6 +5,8 @@ namespace SandBox.Core;
 /// <summary>ブロック定義 JSON の読込と検証。</summary>
 internal static class BlockJson
 {
+    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior" };
+
     /// <summary>成功なら定義を返す。失敗なら null を返し、理由を error に入れる。</summary>
     public static BlockDefinition? Parse(string json, out string error)
     {
@@ -14,6 +16,8 @@ internal static class BlockJson
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
+            if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
+            { error = $"未知のキーです: {unknownKey}"; return null; }
 
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
             { error = "id が無いか文字列ではありません"; return null; }

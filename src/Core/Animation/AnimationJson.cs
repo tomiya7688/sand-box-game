@@ -2,11 +2,14 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>アニメーション JSON の読込と検証。未知のキーは無視し、違反は定義ごと捨てる。</summary>
+/// <summary>アニメーション JSON の読込と検証。未知のキーを含め、違反は定義ごと捨てる。</summary>
 internal static class AnimationJson
 {
     /// <summary>先頭が 0・末尾が duration の判定に使う許容誤差。</summary>
     public const float Tolerance = 1e-4f;
+
+    private static readonly string[] Allowed = { "id", "duration", "loop", "keyframes" };
+    private static readonly string[] KeyframeAllowed = { "time", "position", "rotation", "scale" };
 
     public static AnimationDefinition? Parse(string json, out string error)
     {
@@ -16,6 +19,8 @@ internal static class AnimationJson
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
+            if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
+            { error = $"未知のキーです: {unknownKey}"; return null; }
 
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
             { error = "id が無いか文字列ではありません"; return null; }
@@ -63,6 +68,8 @@ internal static class AnimationJson
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = "keyframe がオブジェクトではありません"; return null; }
+        if (JsonKeys.TryFindUnknown(el, KeyframeAllowed, out var unknownKey))
+        { error = $"keyframe に未知のキーがあります: {unknownKey}"; return null; }
         if (!el.TryGetProperty("time", out var tEl) || !TryFloat(tEl, out var time))
         { error = "keyframe の time が無いか数値ではありません"; return null; }
 

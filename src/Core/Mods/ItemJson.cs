@@ -5,6 +5,8 @@ namespace SandBox.Core;
 /// <summary>アイテム定義 JSON の読込と検証。places_block は名前のまま返し、解決は呼び出し側が行う。</summary>
 internal static class ItemJson
 {
+    private static readonly string[] Allowed = { "id", "places_block" };
+
     public readonly record struct Raw(string Id, string? PlacesBlock);
 
     public static Raw? Parse(string json, out string error)
@@ -15,6 +17,8 @@ internal static class ItemJson
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
+            if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
+            { error = $"未知のキーです: {unknownKey}"; return null; }
 
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
             { error = "id が無いか文字列ではありません"; return null; }

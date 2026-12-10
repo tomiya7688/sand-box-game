@@ -66,6 +66,8 @@ public sealed class ChunkManager
                 try { _save.SaveChunk(c, _registry); }
                 catch (IOException) { failed.Add(c.Pos); continue; }
                 catch (UnauthorizedAccessException) { failed.Add(c.Pos); continue; }
+                // 不正な状態名などでシリアライズできないチャンクは、他を止めないよう失敗として扱う（SaveDirty は残る）
+                catch (ArgumentException) { failed.Add(c.Pos); continue; }
             }
             OnUnloading?.Invoke(c);
             _world.RemoveChunk(c.Pos);
@@ -94,6 +96,7 @@ public sealed class ChunkManager
             try { save.SaveChunk(c, registry); }
             catch (IOException) { failed.Add(c.Pos); }
             catch (UnauthorizedAccessException) { failed.Add(c.Pos); }
+            catch (ArgumentException) { failed.Add(c.Pos); }
         }
         return failed;
     }

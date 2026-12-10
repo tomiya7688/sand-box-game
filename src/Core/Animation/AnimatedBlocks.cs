@@ -4,9 +4,9 @@ namespace SandBox.Core;
 public static class AnimatedBlocks
 {
     /// <summary>
-    /// 行動定義の全ての状態が、登録済みのアニメーションを持つブロックだけを返す。
-    /// どの状態でもノードが必ず描けるブロックに限るので、メッシュから外しても消えない。
-    /// 1 つでも状態にアニメーションが無い（または未登録）ブロックは含めず、通常どおりメッシュで描く。
+    /// いずれかの状態に、登録済みのアニメーションを持つブロックを返す。
+    /// これらはメッシュから外し、常に AnimatedBlockNode で描く（アニメーションの無い状態では最後の姿勢を保つ）。
+    /// どの状態にも使えるアニメーションが無いブロックは含めず、通常どおりメッシュで描く。
     /// </summary>
     public static HashSet<ushort> Compute(
         IReadOnlyDictionary<ushort, BehaviorDefinition> behaviorByBlock,
@@ -15,10 +15,8 @@ public static class AnimatedBlocks
         var ids = new HashSet<ushort>();
         foreach (var (blockId, def) in behaviorByBlock)
         {
-            var all = def.States.Count > 0;
             foreach (var state in def.States.Values)
-                if (state.Animation is not { } a || !animations.TryGet(a, out _)) { all = false; break; }
-            if (all) ids.Add(blockId);
+                if (state.Animation is { } a && animations.TryGet(a, out _)) { ids.Add(blockId); break; }
         }
         return ids;
     }

@@ -29,6 +29,7 @@ public partial class Main : Node3D
     private BehaviorEngine _engine = null!;
     private readonly ActiveBehaviorSet _active = new();
     private readonly AnimationRegistry _animations = new();
+    private readonly ItemRegistry _items = new();
     private readonly Dictionary<ushort, BehaviorDefinition> _behaviorByBlock = new();
     /// <summary>メッシュから外し、AnimatedBlockNode で描くブロック ID（アニメーションを持つ行動定義のブロック）。</summary>
     private readonly HashSet<ushort> _animatedBlockIds = new();
@@ -54,7 +55,7 @@ public partial class Main : Node3D
         // 最初に mod を読む（ブロック・アイテム・行動定義・アニメーション）。地形生成はここで登録された ID を使う
         var report = new LoadReport();
         var behaviors = new BehaviorRegistry();
-        new ModLoader(_registry, new ItemRegistry(), report, behaviors, _animations)
+        new ModLoader(_registry, _items, report, behaviors, _animations)
             .LoadMods(ProjectSettings.GlobalizePath("res://mods"));
         foreach (var w in report.Warnings) GD.PushWarning(w);
         for (int id = 0; id < _registry.Count; id++)
@@ -113,7 +114,7 @@ public partial class Main : Node3D
             ReleaseAnimatedBlocks(chunk.Pos);
         };
 
-        // 全状態にアニメーションを持つブロックだけをメッシュから外す（ノードが必ず描ける）
+        // いずれかの状態にアニメーションを持つブロックをメッシュから外し、ノードで描く
         _animatedBlockIds.Clear();
         _animatedBlockIds.UnionWith(AnimatedBlocks.Compute(_behaviorByBlock, _animations));
         _engine = new BehaviorEngine(_world, _behaviorByBlock, _active);
@@ -121,7 +122,11 @@ public partial class Main : Node3D
 
         _player = GetNode<PlayerController>("Player");
         _player.Position = playerStart;
-        _player.Setup(_world, _registry);
+        // places_block を持つアイテムが置くブロックを、数字キー 1 で切り替えられるようにする
+        var placeable = new List<ushort>();
+        for (int i = 0; i < _items.Count; i++)
+            if (_items.Get((ushort)i).PlacesBlock is { } placed && !placeable.Contains(placed)) placeable.Add(placed);
+        _player.Setup(_world, _registry, _engine, placeable);
     }
 
     public override void _Process(double delta)
@@ -181,8 +186,6 @@ public partial class Main : Node3D
         {
             // メッシュから外したブロックは、必ずノードで描く
             if (!_animatedBlockIds.Contains(_world.GetBlock(pos))) continue;
-            var animId = _engine.CurrentAnimationId(pos);
-            if (animId is null || !_animations.TryGet(animId, out var anim)) continue;
             if (!_animatedNodes.TryGetValue(pos, out var node))
             {
                 node = new AnimatedBlockNode();
@@ -190,7 +193,9 @@ public partial class Main : Node3D
                 node.Setup(pos, _registry.Get(_world.GetBlock(pos)).Color);
                 _animatedNodes[pos] = node;
             }
-            node.Play(anim);
+            // アニメーションの無い状態では Play せず、ノードは最後の姿勢を保つ（未再生なら単位姿勢）
+            var animId = _engine.CurrentAnimationId(pos);
+            if (animId is not null && _animations.TryGet(animId, out var anim)) node.Play(anim);
         }
 
         // 集合から外れた位置のノードを片付ける

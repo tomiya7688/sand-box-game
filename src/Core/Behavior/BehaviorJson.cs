@@ -2,10 +2,13 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>行動定義 JSON の読込と検証。未知のキーは無視し、違反は定義ごと捨てる。</summary>
+/// <summary>行動定義 JSON の読込と検証。未知のキーを含め、違反は定義ごと捨てる。</summary>
 internal static class BehaviorJson
 {
     private const int MaxDepth = 16;
+    private static readonly string[] Allowed = { "id", "initial", "states" };
+    private static readonly string[] StateAllowed = { "animation", "signal", "transitions" };
+    private static readonly string[] TransitionAllowed = { "to", "when" };
 
     public static BehaviorDefinition? Parse(string json, out string error)
     {
@@ -15,6 +18,8 @@ internal static class BehaviorJson
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
+            if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
+            { error = $"未知のキーです: {unknownKey}"; return null; }
 
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
             { error = "id が無いか文字列ではありません"; return null; }
@@ -31,6 +36,9 @@ internal static class BehaviorJson
             var states = new Dictionary<string, StateDefinition>();
             foreach (var prop in statesEl.EnumerateObject())
             {
+                if (prop.Name.Length == 0) { error = "状態名が空です"; return null; }
+                if (System.Text.Encoding.UTF8.GetByteCount(prop.Name) > BehaviorDefinition.MaxStateNameBytes)
+                { error = $"状態名が長すぎます（UTF-8 で {BehaviorDefinition.MaxStateNameBytes} バイトまで）"; return null; }
                 var st = ParseState(prop.Value, prop.Name, out error);
                 if (st is null) return null;
                 states[prop.Name] = st;
@@ -57,6 +65,9 @@ internal static class BehaviorJson
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = $"状態 {name} がオブジェクトではありません"; return null; }
 
+        if (JsonKeys.TryFindUnknown(el, StateAllowed, out var unknownKey))
+        { error = $"状態 {name} に未知のキーがあります: {unknownKey}"; return null; }
+
         string? animation = null;
         if (el.TryGetProperty("animation", out var animEl) && animEl.ValueKind != JsonValueKind.Null)
         {
@@ -79,6 +90,8 @@ internal static class BehaviorJson
             foreach (var t in trEl.EnumerateArray())
             {
                 if (t.ValueKind != JsonValueKind.Object) { error = $"状態 {name} の遷移がオブジェクトではありません"; return null; }
+                if (JsonKeys.TryFindUnknown(t, TransitionAllowed, out var unknownT))
+                { error = $"状態 {name} の遷移に未知のキーがあります: {unknownT}"; return null; }
                 if (!t.TryGetProperty("to", out var toEl) || toEl.ValueKind != JsonValueKind.String)
                 { error = $"状態 {name} の遷移に to がありません"; return null; }
                 if (!t.TryGetProperty("when", out var whenEl))
@@ -98,6 +111,9 @@ internal static class BehaviorJson
         error = "";
         if (depth > MaxDepth) { error = "条件の入れ子が深すぎます"; return null; }
         if (el.ValueKind != JsonValueKind.Object) { error = "when がオブジェクトではありません"; return null; }
+
+        if (JsonKeys.TryFindUnknown(el, ConditionKeys, out var unknownC))
+        { error = $"条件に未知のキーがあります: {unknownC}"; return null; }
 
         string? key = null;
         foreach (var k in ConditionKeys)

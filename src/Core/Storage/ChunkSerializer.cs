@@ -8,7 +8,7 @@ public class ChunkSerializer
 {
     private static readonly byte[] Magic = "SBCH"u8.ToArray();
     private const byte Version = 2;
-    private const int MaxStateNameBytes = 256;
+    private const int MaxStateNameBytes = BehaviorDefinition.MaxStateNameBytes;
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;
 
     public byte[] Serialize(Chunk chunk, BlockRegistry registry)

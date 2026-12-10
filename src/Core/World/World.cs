@@ -38,8 +38,22 @@ public sealed class World
     /// </summary>
     private void RegisterBehaviors(Chunk chunk)
     {
-        if (_active is null || _behaviorByBlock is null || _behaviorByBlock.Count == 0) return;
+        if (_active is null || _behaviorByBlock is null) return;
         var origin = chunk.Pos.ToWorldOrigin();
+        // 動きを持たないブロックの位置に残った保存済み状態（mod の削除など）は捨てる
+        List<int>? orphans = null;
+        foreach (var index in chunk.BehaviorStates.Keys)
+        {
+            // 添字は (y * SizeXZ + z) * SizeXZ + x の並び（Chunk.Index と同じ）
+            int x = index % Chunk.SizeXZ, z = index / Chunk.SizeXZ % Chunk.SizeXZ, y = index / (Chunk.SizeXZ * Chunk.SizeXZ);
+            if (!_behaviorByBlock.ContainsKey(chunk.Get(x, y, z))) (orphans ??= new()).Add(index);
+        }
+        if (orphans is not null)
+        {
+            foreach (var index in orphans) chunk.BehaviorStates.Remove(index);
+            chunk.SaveDirty = true;
+        }
+        if (_behaviorByBlock.Count == 0) return;
         for (int y = 0; y < Chunk.Height; y++)
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)
