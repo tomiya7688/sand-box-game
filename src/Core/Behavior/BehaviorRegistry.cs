@@ -14,6 +14,17 @@ public class BehaviorRegistry
             throw new InvalidOperationException($"行動定義の ID が重複しています: {def.Id}");
     }
 
+    /// <summary>登録済みの全定義。</summary>
+    public IEnumerable<BehaviorDefinition> All => _byId.Values;
+
+    /// <summary>登録済みの定義を同じ ID の定義で置き換える。未登録なら例外。</summary>
+    internal void Replace(BehaviorDefinition def)
+    {
+        if (!_byId.ContainsKey(def.Id))
+            throw new InvalidOperationException($"未登録の行動定義です: {def.Id}");
+        _byId[def.Id] = def;
+    }
+
     public bool TryGet(string id, out BehaviorDefinition def) => _byId.TryGetValue(id, out def!);
 
     /// <summary>未登録なら例外。</summary>

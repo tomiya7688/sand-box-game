@@ -9,6 +9,7 @@ public class ModLoader
     private readonly ItemRegistry _items;
     private readonly LoadReport _report;
     private readonly BehaviorRegistry _behaviors;
+    private readonly AnimationRegistry _animations;
 
     public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report)
         : this(blocks, items, report, new BehaviorRegistry())
@@ -16,7 +17,13 @@ public class ModLoader
     }
 
     public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors)
+        : this(blocks, items, report, behaviors, new AnimationRegistry())
     {
+    }
+
+    public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors, AnimationRegistry animations)
+    {
+        _animations = animations;
         _blocks = blocks;
         _items = items;
         _report = report;
@@ -39,8 +46,10 @@ public class ModLoader
         }
         Array.Sort(mods, StringComparer.Ordinal);
 
-        // 行動定義、ブロック、アイテムの順に読む（behavior と places_block の解決のため）
+        // アニメーション、行動定義、ブロック、アイテムの順に読む（animation / behavior / places_block の解決のため）
+        foreach (var mod in mods) LoadAnimations(Path.Combine(mod, "animations"));
         foreach (var mod in mods) LoadBehaviors(Path.Combine(mod, "behaviors"));
+        ResolveBehaviorAnimations();
         foreach (var mod in mods) LoadBlocks(Path.Combine(mod, "blocks"));
         foreach (var mod in mods) LoadItems(Path.Combine(mod, "items"));
     }
@@ -65,6 +74,39 @@ public class ModLoader
             }
             try { _blocks.Register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
+        }
+    }
+
+    private void LoadAnimations(string dir)
+    {
+        foreach (var file in JsonFiles(dir))
+        {
+            var text = ReadFile(file);
+            if (text is null) continue;
+            AnimationDefinition? def;
+            string error;
+            try { def = AnimationJson.Parse(text, out error); }
+            catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
+            if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            try { _animations.Register(def); }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
+        }
+    }
+
+    // 行動定義の状態が指す animation を解決し、存在しなければ null にして警告する
+    private void ResolveBehaviorAnimations()
+    {
+        foreach (var def in _behaviors.All.ToList())
+        {
+            Dictionary<string, StateDefinition>? fixedStates = null;
+            foreach (var (name, state) in def.States)
+            {
+                if (state.Animation is not { } anim || _animations.TryGet(anim, out _)) continue;
+                _report.Warn($"行動定義 {def.Id} の状態 {name}: animation が存在しないアニメーションを指しています: {anim}");
+                fixedStates ??= new Dictionary<string, StateDefinition>(def.States);
+                fixedStates[name] = state with { Animation = null };
+            }
+            if (fixedStates is not null) _behaviors.Replace(def with { States = fixedStates });
         }
     }
 
