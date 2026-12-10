@@ -72,4 +72,31 @@ public class ChunkManagerTests
         Assert.Equal(reg.IdOf("base:stone"), a.Get(3, 59, 3));
         Assert.Equal(0, a.Get(3, 61, 3));
     }
+
+    [Fact]
+    public void Generator_UsesIdsFromRegistry_NotHardcodedOnes()
+    {
+        var reg = new BlockRegistry();
+        reg.Register(new BlockDefinition("other:filler", true, new Color32(1, 1, 1)));
+        var grass = reg.Register(new BlockDefinition("base:grass", true, new Color32(0, 200, 0)));
+        var stone = reg.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
+        var chunk = new FlatTerrainGenerator(reg, 10).Generate(new ChunkPos(0, 0), 1);
+        Assert.Equal(grass, chunk.Get(0, 10, 0));
+        Assert.Equal(stone, chunk.Get(0, 9, 0));
+        Assert.Equal(4, reg.Count); // air, filler, grass, stone のみ。生成器は登録しない
+    }
+
+    [Theory]
+    [InlineData("base:stone")]
+    [InlineData("base:grass")]
+    public void Generator_MissingRequiredBlock_FailsLoudly(string missing)
+    {
+        var reg = new BlockRegistry();
+        foreach (var name in new[] { "base:stone", "base:grass" })
+            if (name != missing) reg.Register(new BlockDefinition(name, true, new Color32(1, 2, 3)));
+        var before = reg.Count;
+        var ex = Assert.Throws<InvalidOperationException>(() => new FlatTerrainGenerator(reg, 10));
+        Assert.Contains(missing, ex.Message);
+        Assert.Equal(before, reg.Count);
+    }
 }

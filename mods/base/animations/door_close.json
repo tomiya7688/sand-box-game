@@ -1,0 +1,9 @@
+{
+  "id": "base:door_close",
+  "duration": 1.0,
+  "loop": false,
+  "keyframes": [
+    { "time": 0.0, "rotation": [0, 90, 0] },
+    { "time": 1.0, "rotation": [0, 0, 0] }
+  ]
+}

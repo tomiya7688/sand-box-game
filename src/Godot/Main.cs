@@ -50,6 +50,19 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         _registry = new BlockRegistry();
+
+        // 最初に mod を読む（ブロック・アイテム・行動定義・アニメーション）。地形生成はここで登録された ID を使う
+        var report = new LoadReport();
+        var behaviors = new BehaviorRegistry();
+        new ModLoader(_registry, new ItemRegistry(), report, behaviors, _animations)
+            .LoadMods(ProjectSettings.GlobalizePath("res://mods"));
+        foreach (var w in report.Warnings) GD.PushWarning(w);
+        for (int id = 0; id < _registry.Count; id++)
+        {
+            var def = _registry.Get((ushort)id);
+            if (def.Behavior is { } bh && behaviors.TryGet(bh, out var bd)) _behaviorByBlock[(ushort)id] = bd;
+        }
+
         var saveDir = ProjectSettings.GlobalizePath("user://world");
         _save = new WorldSaveService(saveDir);
         _worldInfoPath = System.IO.Path.Combine(saveDir, "world.json");
@@ -89,6 +102,8 @@ public partial class Main : Node3D
 
         _generator = new PersistentWorldGenerator(_save, _registry, new FlatTerrainGenerator(_registry, SurfaceY));
         _world = new World(_registry);
+        // チャンクを 1 つも追加する前に動きを結び付ける。以後に追加されるチャンクは AddChunk 経由で登録される
+        _world.BindBehaviors(_behaviorByBlock, _active);
         // 解放前に編集済みチャンクを保存する（R36）
         _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
@@ -101,7 +116,6 @@ public partial class Main : Node3D
         // 全状態にアニメーションを持つブロックだけをメッシュから外す（ノードが必ず描ける）
         _animatedBlockIds.Clear();
         _animatedBlockIds.UnionWith(AnimatedBlocks.Compute(_behaviorByBlock, _animations));
-        _world.BindBehaviors(_behaviorByBlock, _active);
         _engine = new BehaviorEngine(_world, _behaviorByBlock, _active);
         _ticks = new TickScheduler(_world, _registry, startTick: startTick, engine: _engine);
 

@@ -58,6 +58,8 @@ public class WorldInfoTests
         try
         {
             var reg = new BlockRegistry();
+            reg.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
+            reg.Register(new BlockDefinition("base:grass", true, new Color32(60, 170, 60)));
             var world = new World(reg);
             // R37: 新規チャンクは既定で SaveDirty=false なので、編集済みとして明示的に立てる
             var bad = new Chunk(new ChunkPos(0, 0)) { SaveDirty = true };
@@ -90,6 +92,8 @@ public class WorldInfoTests
         try
         {
             var reg = new BlockRegistry();
+            reg.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
+            reg.Register(new BlockDefinition("base:grass", true, new Color32(60, 170, 60)));
             var world = new World(reg);
             // R37: 新規チャンクは既定で SaveDirty=false なので、編集済みとして明示的に立てる
             for (int i = 0; i < 3; i++) world.AddChunk(new Chunk(new ChunkPos(i, 0)) { SaveDirty = true });
