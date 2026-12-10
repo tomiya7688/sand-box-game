@@ -95,8 +95,12 @@ public partial class Main : Node3D
         _manager.OnUnloading += chunk =>
         {
             if (_nodes.Remove(chunk.Pos, out var node)) node.QueueFree();
+            ReleaseAnimatedBlocks(chunk.Pos);
         };
 
+        // 全状態にアニメーションを持つブロックだけをメッシュから外す（ノードが必ず描ける）
+        _animatedBlockIds.Clear();
+        _animatedBlockIds.UnionWith(AnimatedBlocks.Compute(_behaviorByBlock, _animations));
         _world.BindBehaviors(_behaviorByBlock, _active);
         _engine = new BehaviorEngine(_world, _behaviorByBlock, _active);
         _ticks = new TickScheduler(_world, _registry, startTick: startTick, engine: _engine);
@@ -143,11 +147,26 @@ public partial class Main : Node3D
         SyncAnimatedBlocks();
     }
 
+    /// <summary>解放されるチャンクの位置を有効集合から外し、その AnimatedBlockNode を解放する。</summary>
+    private void ReleaseAnimatedBlocks(ChunkPos chunkPos)
+    {
+        var gone = new List<WorldPos>();
+        foreach (var pos in _active.Positions) if (pos.Chunk == chunkPos) gone.Add(pos);
+        foreach (var pos in _animatedNodes.Keys) if (pos.Chunk == chunkPos && !gone.Contains(pos)) gone.Add(pos);
+        foreach (var pos in gone)
+        {
+            _active.Remove(pos);
+            if (_animatedNodes.Remove(pos, out var n)) n.QueueFree();
+        }
+    }
+
     /// <summary>有効な位置ごとに AnimatedBlockNode を用意し、状態に応じたアニメーションへ切り替える。</summary>
     private void SyncAnimatedBlocks()
     {
         foreach (var pos in _active.Positions)
         {
+            // メッシュから外したブロックは、必ずノードで描く
+            if (!_animatedBlockIds.Contains(_world.GetBlock(pos))) continue;
             var animId = _engine.CurrentAnimationId(pos);
             if (animId is null || !_animations.TryGet(animId, out var anim)) continue;
             if (!_animatedNodes.TryGetValue(pos, out var node))
