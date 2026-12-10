@@ -34,6 +34,7 @@ public partial class Main : Node3D
 
         _player = GetNode<PlayerController>("Player");
         _player.Position = new Vector3(8, SurfaceY + 4, 8);
+        _player.Setup(_world, _registry);
     }
 
     public override void _Process(double delta)
