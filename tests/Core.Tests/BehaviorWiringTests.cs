@@ -146,4 +146,51 @@ public class BehaviorWiringTests
         rig.Engine.Tick();
         Assert.DoesNotContain(pos, rig.Active.Positions);
     }
+
+    [Fact]
+    public void AddChunk_WithDoorAndNoSavedState_RegistersAndInitializes()
+    {
+        var rig = new Rig();
+        var chunk = new Chunk(new ChunkPos(1, 0));
+        chunk.Set(2, 10, 3, rig.DoorId);
+        rig.World.AddChunk(chunk);
+
+        var pos = new WorldPos(16 + 2, 10, 3);
+        Assert.Contains(pos, rig.Active.Positions);
+        Assert.Equal(new BlockBehaviorState("closed", 0, false, 0), chunk.GetBehaviorState(2, 10, 3)!.Value);
+    }
+
+    [Fact]
+    public void AddChunk_WithSavedState_KeepsIt()
+    {
+        var rig = new Rig();
+        var chunk = new Chunk(new ChunkPos(1, 0));
+        chunk.Set(2, 10, 3, rig.DoorId);
+        chunk.SetBehaviorState(2, 10, 3, new BlockBehaviorState("opening", 7, false, 0));
+        rig.World.AddChunk(chunk);
+
+        Assert.Contains(new WorldPos(18, 10, 3), rig.Active.Positions);
+        Assert.Equal(new BlockBehaviorState("opening", 7, false, 0), chunk.GetBehaviorState(2, 10, 3)!.Value);
+    }
+
+    [Fact]
+    public void SavedDoor_AfterLoadAndAddChunk_StillAdvances()
+    {
+        var src = new Rig();
+        var saved = new Chunk(new ChunkPos(1, 0));
+        saved.Set(2, 10, 3, src.DoorId);
+        saved.SetBehaviorState(2, 10, 3, new BlockBehaviorState("opening", 7, false, 0));
+        var serializer = new ChunkSerializer();
+        var bytes = serializer.Serialize(saved, src.World.Registry);
+
+        var dst = new Rig();
+        var loaded = serializer.Deserialize(bytes, new ChunkPos(1, 0), dst.World.Registry);
+        Assert.False(loaded.Corrupt);
+        dst.World.AddChunk(loaded.Chunk!);
+        dst.Engine.Tick();
+
+        var s = loaded.Chunk!.GetBehaviorState(2, 10, 3)!.Value;
+        Assert.Equal("opening", s.CurrentState);
+        Assert.Equal(8, s.TicksInState);
+    }
 }

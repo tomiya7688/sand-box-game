@@ -26,7 +26,30 @@ public sealed class World
 
     public Chunk? GetChunk(ChunkPos pos) => _chunks.TryGetValue(pos, out var c) ? c : null;
 
-    public void AddChunk(Chunk chunk) => _chunks[chunk.Pos] = chunk;
+    public void AddChunk(Chunk chunk)
+    {
+        _chunks[chunk.Pos] = chunk;
+        RegisterBehaviors(chunk);
+    }
+
+    /// <summary>
+    /// 追加されたチャンク内の動きを持つブロックを有効集合に登録する。
+    /// 保存済みの状態があれば保持し、無い位置だけ初期状態を作る。生成経路と読込経路の両方がここを通る。
+    /// </summary>
+    private void RegisterBehaviors(Chunk chunk)
+    {
+        if (_active is null || _behaviorByBlock is null || _behaviorByBlock.Count == 0) return;
+        var origin = chunk.Pos.ToWorldOrigin();
+        for (int y = 0; y < Chunk.Height; y++)
+        for (int z = 0; z < Chunk.SizeXZ; z++)
+        for (int x = 0; x < Chunk.SizeXZ; x++)
+        {
+            if (!_behaviorByBlock.TryGetValue(chunk.Get(x, y, z), out var def)) continue;
+            if (chunk.GetBehaviorState(x, y, z) is null)
+                chunk.SetBehaviorState(x, y, z, new BlockBehaviorState(def.Initial, 0, false, 0));
+            _active.Add(new WorldPos(origin.X + x, y, origin.Z + z));
+        }
+    }
 
     public bool RemoveChunk(ChunkPos pos) => _chunks.Remove(pos);
 
