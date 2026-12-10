@@ -1,0 +1,44 @@
+namespace SandBox.Core;
+
+/// <summary>ブロックIDと定義を対応させるレジストリ。ID 0 は常に base:air。</summary>
+public class BlockRegistry
+{
+    private readonly List<BlockDefinition> _definitions = new();
+    private readonly Dictionary<string, ushort> _idsByName = new();
+
+    public BlockRegistry()
+    {
+        // 空気は常に ID 0。
+        Register(new BlockDefinition("base:air", false, new Color32(0, 0, 0)));
+    }
+
+    /// <summary>登録済みブロック数。</summary>
+    public int Count => _definitions.Count;
+
+    /// <summary>定義を登録し、登録順に振ったIDを返す。</summary>
+    public ushort Register(BlockDefinition def)
+    {
+        if (_idsByName.ContainsKey(def.Name))
+            throw new InvalidOperationException($"ブロック名が重複しています: {def.Name}");
+        // ID は 0 から始まるため、Count が ushort.MaxValue + 1 に達したら満杯。
+        if (_definitions.Count > ushort.MaxValue)
+            throw new InvalidOperationException("ブロックIDの上限を超えました。");
+
+        var id = (ushort)_definitions.Count;
+        _definitions.Add(def);
+        _idsByName[def.Name] = id;
+        return id;
+    }
+
+    /// <summary>名前からIDを引く。未登録なら例外。</summary>
+    public ushort IdOf(string name) =>
+        _idsByName.TryGetValue(name, out var id)
+            ? id
+            : throw new InvalidOperationException($"未登録のブロック名です: {name}");
+
+    /// <summary>名前からIDを引く。未登録なら false。</summary>
+    public bool TryIdOf(string name, out ushort id) => _idsByName.TryGetValue(name, out id);
+
+    /// <summary>IDから定義を引く。</summary>
+    public BlockDefinition Get(ushort id) => _definitions[id];
+}
