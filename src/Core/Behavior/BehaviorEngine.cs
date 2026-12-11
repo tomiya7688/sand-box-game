@@ -343,20 +343,20 @@ public sealed class BehaviorEngine
         switch (effect)
         {
             case PushEffect p:
-                CheckRange(p.Limit, 1, EffectLimits.MaxPushLimit, $"{defId}: 状態 {stateName} の push の limit");
-                CheckRange(p.Ticks, 1, EffectLimits.MaxTicks, $"{defId}: 状態 {stateName} の push の ticks");
+                CheckRange(p.Limit, 1, EffectLimits.MaxPushLimit, "Limit", $"{defId}: 状態 {stateName} の push の limit");
+                CheckRange(p.Ticks, 1, EffectLimits.MaxTicks, "Ticks", $"{defId}: 状態 {stateName} の push の ticks");
                 break;
             case RetractEffect r:
-                CheckRange(r.Pull, 0, 1, $"{defId}: 状態 {stateName} の retract の pull");
-                CheckRange(r.Ticks, 1, EffectLimits.MaxTicks, $"{defId}: 状態 {stateName} の retract の ticks");
+                CheckRange(r.Pull, 0, 1, "Pull", $"{defId}: 状態 {stateName} の retract の pull");
+                CheckRange(r.Ticks, 1, EffectLimits.MaxTicks, "Ticks", $"{defId}: 状態 {stateName} の retract の ticks");
                 break;
         }
     }
 
-    private static void CheckRange(int value, int min, int max, string what)
+    private static void CheckRange(int value, int min, int max, string paramName, string what)
     {
         if (value < min || value > max)
-            throw new ArgumentOutOfRangeException(nameof(value), value, $"{what} は {min}〜{max} の範囲で指定する。");
+            throw new ArgumentOutOfRangeException(paramName, value, $"{what} は {min}〜{max} の範囲で指定する。");
     }
 
     private static void CheckCondition(Condition c, string defId, string stateName)

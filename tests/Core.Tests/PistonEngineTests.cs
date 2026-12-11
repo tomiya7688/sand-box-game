@@ -462,4 +462,23 @@ public class PistonEngineTests
         Build(new PushEffect(NeighborDir.Front, 12, null, 20));
         Build(new RetractEffect(NeighborDir.Front, null, 1, 1));
     }
+
+    [Fact]
+    public void Constructor_RangeException_NamesTheField()
+    {
+        var registry = new BlockRegistry();
+        registry.Register(new BlockDefinition("test:p_block", true, Gray, "test:p"));
+        var def = new BehaviorDefinition("test:p", "idle", new Dictionary<string, StateDefinition>
+        {
+            ["idle"] = new(null, null, Array.Empty<Transition>())
+            {
+                OnEnter = new StateEffect[] { new PushEffect(NeighborDir.Front, 13, null, 2) },
+            },
+        });
+        var world = new World(registry);
+
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition> { [1] = def }, new ActiveBehaviorSet()));
+        Assert.Equal("Limit", ex.ParamName);
+    }
 }
