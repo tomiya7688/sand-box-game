@@ -39,3 +39,27 @@ public sealed record BlockAtExpect(WorldPos Pos, string Block) : Expectation;
 
 /// <summary>指定位置のブロックの状態名。</summary>
 public sealed record StateAtExpect(WorldPos Pos, string State) : Expectation;
+
+/// <summary>画面高さに対する帯。0..1、Top &lt; Bottom。</summary>
+public readonly record struct Band(double Top, double Bottom);
+
+/// <summary>閉区間 [Min, Max]。</summary>
+public readonly record struct Range(double Min, double Max);
+
+/// <summary>ワールド座標の点。</summary>
+public readonly record struct WorldPoint(double X, double Y, double Z);
+
+/// <summary>帯 A の平均輝度 − 帯 B の平均輝度 が MinDelta 以上。</summary>
+public sealed record BandLuminanceDeltaExpect(Band A, Band B, double MinDelta) : Expectation;
+
+/// <summary>(青 − 赤) の帯 A − 帯 B が MinDelta 以上。</summary>
+public sealed record BandBlueRedDeltaExpect(Band A, Band B, double MinDelta) : Expectation;
+
+/// <summary>全画面の平均色（各チャンネル 0..255）と彩度（0..1）が範囲内。</summary>
+public sealed record ImageMeanColorExpect(Range R, Range G, Range B, Range Saturation) : Expectation;
+
+/// <summary>5x5 窓の輝度の比 lum(A)/lum(B) が Min 以上・Max 以下。Min / Max は少なくとも一方。</summary>
+public sealed record PointLuminanceRatioExpect(WorldPoint A, WorldPoint B, double? Min, double? Max) : Expectation;
+
+/// <summary>|near−Fog| − |far−Fog| が MinGain 以上（RGB のユークリッド距離）。</summary>
+public sealed record PointFogDistanceExpect(WorldPoint Near, WorldPoint Far, double MinGain) : Expectation;

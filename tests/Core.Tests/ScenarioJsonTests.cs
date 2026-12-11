@@ -1,3 +1,4 @@
+using Range = SandBox.Core.Range;
 using SandBox.Core;
 
 namespace Core.Tests;
@@ -156,5 +157,86 @@ public class ScenarioJsonTests
         var s = ScenarioJson.Parse(json, out _);
 
         Assert.Null(s);
+    }
+
+    private static string SnapWith(string expectJson) =>
+        "{\"name\":\"n\",\"steps\":[{\"snap\":\"a\",\"expect\":[" + expectJson + "]}]}";
+
+    [Fact]
+    public void Parse_BandLuminanceDelta()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"band_luminance_delta\":{\"a\":[0.1,0.3],\"b\":[0.6,0.9],\"min_delta\":12.5}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new BandLuminanceDeltaExpect(new Band(0.1, 0.3), new Band(0.6, 0.9), 12.5), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_BandBlueRedDelta()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"band_blue_red_delta\":{\"a\":[0,0.5],\"b\":[0.5,1],\"min_delta\":-3}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new BandBlueRedDeltaExpect(new Band(0, 0.5), new Band(0.5, 1), -3), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_ImageMeanColor_WithDefaults()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"image_mean_color\":{\"r\":[100,200],\"saturation\":[0,0.4]}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new ImageMeanColorExpect(new Range(100, 200), new Range(0, 255), new Range(0, 255), new Range(0, 0.4)), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_PointLuminanceRatio()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_luminance_ratio\":{\"a\":[1,2,3],\"b\":[4,5,6],\"min\":1.2}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new PointLuminanceRatioExpect(new WorldPoint(1, 2, 3), new WorldPoint(4, 5, 6), 1.2, null), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_PointFogDistance()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_fog_distance\":{\"near\":[1,2,3],\"far\":[4,5,6],\"min_gain\":20}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new PointFogDistanceExpect(new WorldPoint(1, 2, 3), new WorldPoint(4, 5, 6), 20), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_ImageExpectation_UnknownKey_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"band_luminance_delta\":{\"a\":[0,0.5],\"b\":[0.5,1],\"min_delta\":1,\"oops\":1}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("未知のキー", error);
+        Assert.Contains("oops", error);
+    }
+
+    [Fact]
+    public void Parse_BandLuminanceDelta_MissingMinDelta_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"band_luminance_delta\":{\"a\":[0,0.5],\"b\":[0.5,1]}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("min_delta", error);
+    }
+
+    [Fact]
+    public void Parse_Band_OutOfRange_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"band_luminance_delta\":{\"a\":[0,1.5],\"b\":[0.5,1],\"min_delta\":1}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("expect[0]", error);
+    }
+
+    [Fact]
+    public void Parse_Band_TopNotLessThanBottom_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"band_blue_red_delta\":{\"a\":[0.5,0.5],\"b\":[0.5,1],\"min_delta\":1}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("top", error);
     }
 }

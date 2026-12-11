@@ -9,7 +9,8 @@ public static class ScenarioJson
     private static readonly string[] RootAllowed = { "name", "setup", "steps" };
     private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks" };
     private static readonly string[] BlockAllowed = { "block", "pos", "facing" };
-    private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at" };
+    private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
+        "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance" };
     private static readonly string[] BlockAtAllowed = { "pos", "block" };
     private static readonly string[] StateAtAllowed = { "pos", "state" };
 
@@ -210,6 +211,58 @@ public static class ScenarioJson
                 var pos = ParseVec3Int(RequireElement(inner, "pos", bp), JsonPath.Prop(bp, "pos"));
                 return new BlockAtExpect(pos, RequireId(inner, "block", bp));
             }
+            case "band_luminance_delta":
+            case "band_blue_red_delta":
+            {
+                var kind = kinds[0];
+                CheckKeys(el, new[] { kind }, path);
+                var kp = JsonPath.Prop(path, kind);
+                var inner = el.GetProperty(kind);
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, $"{kind} がオブジェクトではありません");
+                CheckKeys(inner, new[] { "a", "b", "min_delta" }, kp);
+                var a = ParseBand(RequireElement(inner, "a", kp), JsonPath.Prop(kp, "a"));
+                var b = ParseBand(RequireElement(inner, "b", kp), JsonPath.Prop(kp, "b"));
+                var md = RequireNumber(inner, "min_delta", kp);
+                return kind == "band_luminance_delta"
+                    ? new BandLuminanceDeltaExpect(a, b, md)
+                    : new BandBlueRedDeltaExpect(a, b, md);
+            }
+            case "image_mean_color":
+            {
+                CheckKeys(el, new[] { "image_mean_color" }, path);
+                var kp = JsonPath.Prop(path, "image_mean_color");
+                var inner = el.GetProperty("image_mean_color");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "image_mean_color がオブジェクトではありません");
+                CheckKeys(inner, new[] { "r", "g", "b", "saturation" }, kp);
+                return new ImageMeanColorExpect(
+                    OptionalRange(inner, "r", kp, 0, 255), OptionalRange(inner, "g", kp, 0, 255),
+                    OptionalRange(inner, "b", kp, 0, 255), OptionalRange(inner, "saturation", kp, 0, 1));
+            }
+            case "point_luminance_ratio":
+            {
+                CheckKeys(el, new[] { "point_luminance_ratio" }, path);
+                var kp = JsonPath.Prop(path, "point_luminance_ratio");
+                var inner = el.GetProperty("point_luminance_ratio");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "point_luminance_ratio がオブジェクトではありません");
+                CheckKeys(inner, new[] { "a", "b", "min", "max" }, kp);
+                var a = ParseWorldPoint(RequireElement(inner, "a", kp), JsonPath.Prop(kp, "a"));
+                var b = ParseWorldPoint(RequireElement(inner, "b", kp), JsonPath.Prop(kp, "b"));
+                double? min = inner.TryGetProperty("min", out _) ? RequireNumber(inner, "min", kp) : null;
+                double? max = inner.TryGetProperty("max", out _) ? RequireNumber(inner, "max", kp) : null;
+                if (min is null && max is null) throw Fail(kp, "min と max の少なくとも一方が必要です");
+                return new PointLuminanceRatioExpect(a, b, min, max);
+            }
+            case "point_fog_distance":
+            {
+                CheckKeys(el, new[] { "point_fog_distance" }, path);
+                var kp = JsonPath.Prop(path, "point_fog_distance");
+                var inner = el.GetProperty("point_fog_distance");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "point_fog_distance がオブジェクトではありません");
+                CheckKeys(inner, new[] { "near", "far", "min_gain" }, kp);
+                var near = ParseWorldPoint(RequireElement(inner, "near", kp), JsonPath.Prop(kp, "near"));
+                var far = ParseWorldPoint(RequireElement(inner, "far", kp), JsonPath.Prop(kp, "far"));
+                return new PointFogDistanceExpect(near, far, RequireNumber(inner, "min_gain", kp));
+            }
             default:
             {
                 CheckKeys(el, new[] { "state_at" }, path);
@@ -266,6 +319,53 @@ public static class ScenarioJson
         if (v.ValueKind != JsonValueKind.Number || !v.TryGetDouble(out var d) || d < min || d > max)
             throw Fail(p, $"{key} は {min}〜{max} の数である必要があります");
         return d;
+    }
+
+    private static double RequireNumber(JsonElement obj, string key, string path)
+    {
+        var v = RequireElement(obj, key, path);
+        if (v.ValueKind != JsonValueKind.Number || !v.TryGetDouble(out var d))
+            throw Fail(JsonPath.Prop(path, key), $"{key} が数ではありません");
+        return d;
+    }
+
+    private static (double, double) ParsePair(JsonElement el, string path, string what)
+    {
+        if (el.ValueKind != JsonValueKind.Array || el.GetArrayLength() != 2)
+            throw Fail(path, $"{what} の 2 つの数である必要があります");
+        var values = new double[2];
+        var i = 0;
+        foreach (var v in el.EnumerateArray())
+        {
+            if (v.ValueKind != JsonValueKind.Number || !v.TryGetDouble(out values[i]))
+                throw Fail(path, $"{what} の 2 つの数である必要があります");
+            i++;
+        }
+        return (values[0], values[1]);
+    }
+
+    private static Band ParseBand(JsonElement el, string path)
+    {
+        var (top, bottom) = ParsePair(el, path, "[top,bottom]");
+        if (top < 0 || bottom > 1) throw Fail(path, "top と bottom は 0〜1 の範囲である必要があります");
+        if (!(top < bottom)) throw Fail(path, "top は bottom より小さい必要があります（top < bottom）");
+        return new Band(top, bottom);
+    }
+
+    private static Range OptionalRange(JsonElement obj, string key, string path, double lo, double hi)
+    {
+        if (!obj.TryGetProperty(key, out var el)) return new Range(lo, hi);
+        var p = JsonPath.Prop(path, key);
+        var (min, max) = ParsePair(el, p, "[min,max]");
+        if (min < lo || max > hi || min > max)
+            throw Fail(p, $"{key} は {lo}〜{hi} の範囲で min <= max である必要があります");
+        return new Range(min, max);
+    }
+
+    private static WorldPoint ParseWorldPoint(JsonElement el, string path)
+    {
+        var (x, y, z) = ParseVec3Double(el, path);
+        return new WorldPoint(x, y, z);
     }
 
     private static (double, double, double) ParseVec3Double(JsonElement el, string path)
