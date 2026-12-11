@@ -153,6 +153,53 @@ public class ImageMetricsTests
     }
 
     [Fact]
+    public void Band_Height100_ZeroToSevenPercent_IsSevenRows()
+    {
+        var img = Solid(1, 100, 0, 0, 0);
+
+        var r = ImageMetrics.Band(img, 0.0, 0.07);
+
+        Assert.Equal(0, r.Y);
+        Assert.Equal(7, r.Height);
+    }
+
+    [Fact]
+    public void Band_Height100_From29Percent_StartsAtRow29()
+    {
+        var img = Solid(1, 100, 0, 0, 0);
+
+        var r = ImageMetrics.Band(img, 0.29, 0.5);
+
+        Assert.Equal(29, r.Y);
+        Assert.Equal(21, r.Height);
+    }
+
+    [Theory]
+    [InlineData(-0.1, 0.5)]
+    [InlineData(0.0, 1.1)]
+    [InlineData(0.5, 0.5)]
+    [InlineData(0.6, 0.4)]
+    public void Band_InvalidRange_Throws(double top, double bottom)
+    {
+        var img = Solid(1, 100, 0, 0, 0);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ImageMetrics.Band(img, top, bottom));
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(3, 0)]
+    [InlineData(0, -1)]
+    [InlineData(0, 2)]
+    [InlineData(2, 2)]
+    public void PixelBuffer_At_OutOfRange_Throws(int x, int y)
+    {
+        var img = Solid(3, 2, 0, 0, 0);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => img.At(x, y));
+    }
+
+    [Fact]
     public void MeanColor_RectOutsideImage_Throws()
     {
         var img = Solid(2, 2, 0, 0, 0);

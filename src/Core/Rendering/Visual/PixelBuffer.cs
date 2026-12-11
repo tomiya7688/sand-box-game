@@ -6,9 +6,9 @@ namespace SandBox.Core;
 public sealed record PixelBuffer(int Width, int Height, byte[] Rgba)
 {
     /// <summary>幅・高さが正で、Rgba の長さが Width × Height × 4 と一致していること。</summary>
-    private readonly bool _valid = Validate(Width, Height, Rgba);
+    public int Width { get; init; } = Validate(Width, Height, Rgba);
 
-    private static bool Validate(int width, int height, byte[] rgba)
+    private static int Validate(int width, int height, byte[] rgba)
     {
         if (width <= 0 || height <= 0)
         {
@@ -20,7 +20,7 @@ public sealed record PixelBuffer(int Width, int Height, byte[] Rgba)
             throw new ArgumentException("Rgba の長さは Width × Height × 4 と一致する必要があります。");
         }
 
-        return true;
+        return width;
     }
 
     /// <summary>(x, y) の画素の RGB を返す。範囲外は ArgumentOutOfRangeException。</summary>

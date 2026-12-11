@@ -23,8 +23,8 @@ public static class ImageMetrics
             throw new ArgumentOutOfRangeException(nameof(top01), "0 <= top01 < bottom01 <= 1 である必要があります。");
         }
 
-        var y = (int)Math.Floor(top01 * img.Height);
-        var end = (int)Math.Ceiling(bottom01 * img.Height);
+        var y = (int)Math.Floor(Math.Round(top01 * img.Height, 9));
+        var end = (int)Math.Ceiling(Math.Round(bottom01 * img.Height, 9));
         var height = Math.Max(1, end - y);
         return new PixelRect(0, y, img.Width, height);
     }
