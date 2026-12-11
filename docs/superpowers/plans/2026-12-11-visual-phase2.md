@@ -26,7 +26,7 @@
   - 遮蔽する = 不透明 かつ 形なし かつ 非アニメ（`ChunkMesher.Covers` と同じ判定）。
   - `level(side1, side2, corner) = side1 && side2 ? 0 : 3 - side1 - side2 - corner`（bool は 1/0）。
   - `AO_CURVE = {0.55, 0.72, 0.86, 1.00}`（level 0..3）。頂点色 = 基本色 × `AO_CURVE[level]`（各チャンネル同係数、四捨五入で byte）。
-  - 対角線: 頂点 0〜3 の level を a0..a3 として、`a0 + a2 > a1 + a3` なら現状の分割 (0,1,2)(0,2,3)、そうでなければ (1,2,3)(1,3,0)。
+  - 対角線: 頂点 0〜3 の level を a0..a3 として、`a0 + a2 >= a1 + a3` なら現状の分割 (0,1,2)(0,2,3)、そうでなければ (1,2,3)(1,3,0)。（設計書は `>` と書くが、同値を現状の分割に保つため `>=` とする。決定事項を参照。）
   - **水平な開けた地面は level 3 で色は現状と同じ**。
   - 形のあるブロック（`EmitBox`）は AO なし（初期段階）。
 - コミット末尾に `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` と controller 指定の `Claude-Session:` 行。コミットのたびに `git push origin ccr-59a6814a-w3dcsv` と `git push origin ccr-59a6814a-w3dcsv:refs/heads/main`（CLAUDE.md §4）。PR は作らない。
