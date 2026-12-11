@@ -70,6 +70,7 @@ public static class ScenarioJson
             steps.Add(ParseStep(stepEl, JsonPath.Index("steps", i), names));
             i++;
         }
+        if (!steps.Any(st => st is SnapStep)) throw Fail("steps", "撮影するステップ（snap）が 1 つもありません");
         return new Scenario(name, setup, steps);
     }
 
@@ -171,6 +172,7 @@ public static class ScenarioJson
                         i++;
                     }
                 }
+                if (expect.Count == 0) throw Fail(JsonPath.Prop(path, "expect"), "検査（expect）が 1 つもありません");
                 var within = Number(el, "within_seconds", path, 0, 30, 0);
                 return new SnapStep(name, expect, within);
             }

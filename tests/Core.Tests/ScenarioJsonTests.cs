@@ -7,7 +7,7 @@ public class ScenarioJsonTests
     [Fact]
     public void Parse_Minimal()
     {
-        var s = ScenarioJson.Parse("{\"name\":\"n\",\"steps\":[{\"wait\":0.5}]}", out var error);
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"steps\":[{\"wait\":0.5},{\"snap\":\"a\",\"expect\":[{\"look_block\":null}]}]}", out var error);
 
         Assert.Equal("", error);
         Assert.NotNull(s);
@@ -18,8 +18,8 @@ public class ScenarioJsonTests
         Assert.Equal(0, s.Setup.YawDegrees);
         Assert.Equal(0, s.Setup.PitchDegrees);
         Assert.Empty(s.Setup.Blocks);
-        var step = Assert.Single(s.Steps);
-        Assert.Equal(new WaitStep(0.5), step);
+        Assert.Equal(2, s.Steps.Count);
+        Assert.Equal(new WaitStep(0.5), s.Steps[0]);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class ScenarioJsonTests
         const string json = @"{
           ""name"": ""blocks"",
           ""setup"": { ""blocks"": [ { ""block"": ""base:door"", ""pos"": [8, 9, 4], ""facing"": ""south"" } ] },
-          ""steps"": [{ ""wait"": 1 }]
+          ""steps"": [{ ""snap"": ""a"", ""expect"": [{ ""look_block"": null }] }]
         }";
 
         var s = ScenarioJson.Parse(json, out var error);
@@ -91,7 +91,7 @@ public class ScenarioJsonTests
     [InlineData("{\"name\":\"n\",\"steps\":[{\"wait\":61}]}", "steps[0].wait")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"key\":\"a b\"}]}", "steps[0].key")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"key\":\"a\",\"extra\":1}]}", "steps[0]")]
-    [InlineData("{\"name\":\"n\",\"steps\":[{\"wait\":1},{\"snap\":\"s\"},{\"snap\":\"s\"}]}", "steps[2].snap")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]},{\"snap\":\"s\"}]}", "steps[1].snap")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"snap\":\"s\",\"expect\":[{\"selected_block\":\"base:a\",\"look_block\":null}]}]}", "steps[0].expect[0]")]
     [InlineData("{\"name\":\"n\",\"setup\":{\"pitch_degrees\":90},\"steps\":[{\"wait\":1}]}", "setup.pitch_degrees")]
     [InlineData("{\"name\":\"n\",\"setup\":{\"blocks\":[{\"block\":\"BAD\",\"pos\":[0,0,0]}]},\"steps\":[{\"wait\":1}]}", "setup.blocks[0].block")]
@@ -103,6 +103,48 @@ public class ScenarioJsonTests
         Assert.Null(s);
         Assert.False(string.IsNullOrEmpty(error));
         Assert.Contains(expectedInError, error);
+    }
+
+    [Fact]
+    public void Parse_NoSnapStep_Fails()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"steps\":[{\"key\":\"1\"}]}", out var error);
+
+        Assert.Null(s);
+        Assert.Contains("steps", error);
+        Assert.Contains("撮影するステップ（snap）が 1 つもありません", error);
+    }
+
+    [Fact]
+    public void Parse_SnapWithoutExpect_Fails()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"steps\":[{\"snap\":\"a\"}]}", out var error);
+
+        Assert.Null(s);
+        Assert.Contains("steps[0].expect", error);
+        Assert.Contains("検査（expect）が 1 つもありません", error);
+    }
+
+    [Fact]
+    public void Parse_SnapWithEmptyExpect_Fails()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"steps\":[{\"snap\":\"a\",\"expect\":[]}]}", out var error);
+
+        Assert.Null(s);
+        Assert.Contains("steps[0].expect", error);
+        Assert.Contains("検査（expect）が 1 つもありません", error);
+    }
+
+    [Fact]
+    public void Parse_ValidScenarioWithSnapAndExpect_Succeeds()
+    {
+        var s = ScenarioJson.Parse(
+            "{\"name\":\"n\",\"steps\":[{\"key\":\"1\"},{\"snap\":\"a\",\"expect\":[{\"selected_block\":\"base:stone\"}]}]}",
+            out var error);
+
+        Assert.Equal("", error);
+        Assert.NotNull(s);
+        Assert.Equal(2, s!.Steps.Count);
     }
 
     [Theory]
