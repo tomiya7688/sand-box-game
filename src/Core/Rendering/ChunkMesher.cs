@@ -14,6 +14,9 @@ public sealed class ChunkMesher
         (0, 0, -1, new[] { new Vec3(0, 0, 0), new Vec3(0, 1, 0), new Vec3(1, 1, 0), new Vec3(1, 0, 0) }),
     };
 
+    // 面の 4 頂点に対応するセル内 UV（Faces の頂点順と同じ並び）
+    private static readonly (float U, float V)[] CornerUvs = { (0, 0), (0, 1), (1, 1), (1, 0) };
+
     public MeshData Build(World world, ChunkPos pos, BlockRegistry registry) =>
         Build(world, pos, registry, EmptyIds);
 
@@ -40,13 +43,14 @@ public sealed class ChunkMesher
             if (id == 0) continue;
             var def = registry.Get(id);
             int wx = baseX + lx, wz = baseZ + lz;
+            var pattern = def.Texture ?? TextureAtlasLayout.DefaultPattern;
 
             // 形のあるブロックは不透明かどうかに関わらず、箱ごとに面を出す
             if (def.Shape is not null)
             {
                 if (animatedBlockIds.Contains(id)) continue;
                 foreach (var box in ShapeResolver.Resolve(world, new WorldPos(wx, y, wz), registry))
-                    EmitBox(mesh, world, registry, animatedBlockIds, box, wx, y, wz, def.Color);
+                    EmitBox(mesh, world, registry, animatedBlockIds, box, wx, y, wz, def.Color, pattern);
                 continue;
             }
 
@@ -69,6 +73,7 @@ public sealed class ChunkMesher
                     mesh.Normals.Add(normal);
                     mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
                     mesh.Colors.Add(AmbientOcclusion.Apply(def.Color, levels[i]));
+                    mesh.Uvs.Add(TextureAtlasLayout.CellUv(pattern, CornerUvs[i].U, CornerUvs[i].V));
                 }
                 if (AmbientOcclusion.UseDefaultSplit(levels[0], levels[1], levels[2], levels[3]))
                     mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
@@ -120,7 +125,7 @@ public sealed class ChunkMesher
     }
 
     private static void EmitBox(MeshData mesh, World world, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,
-        Box box, int wx, int y, int wz, Color32 color)
+        Box box, int wx, int y, int wz, Color32 color, string pattern)
     {
         foreach (var (dx, dy, dz, corners) in Faces)
         {
@@ -133,9 +138,11 @@ public sealed class ChunkMesher
 
             int start = mesh.Vertices.Count;
             var normal = new Vec3(dx, dy, dz);
-            foreach (var c in corners)
+            for (int i = 0; i < 4; i++)
             {
+                var c = corners[i];
                 mesh.Normals.Add(normal);
+                mesh.Uvs.Add(TextureAtlasLayout.CellUv(pattern, CornerUvs[i].U, CornerUvs[i].V));
                 mesh.Vertices.Add(new Vec3(
                     wx + box.Min.X + c.X * (box.Max.X - box.Min.X),
                     y + box.Min.Y + c.Y * (box.Max.Y - box.Min.Y),

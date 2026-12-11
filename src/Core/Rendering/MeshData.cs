@@ -10,5 +10,7 @@ public sealed class MeshData
     public List<Color32> Colors { get; } = new();
     /// <summary>頂点ごとの法線（面の外向き方向）。Vertices と同じ数だけ入る。</summary>
     public List<Vec3> Normals { get; } = new();
+    /// <summary>頂点ごとの atlas UV。Vertices と同じ数だけ入る。</summary>
+    public List<Vec2> Uvs { get; } = new();
     public List<int> Indices { get; } = new();
 }

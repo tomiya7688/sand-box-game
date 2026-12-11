@@ -74,6 +74,11 @@ public class ModLoader
                 _report.Warn($"{file}: behavior が存在しない行動定義を指しています: {bh}");
                 def = def with { Behavior = null };
             }
+            if (def.Texture is { } tx && !TextureAtlasLayout.IsKnown(tx))
+            {
+                _report.Warn($"{file}: texture が未知のパターンです: {tx}");
+                def = def with { Texture = null };
+            }
             try { _blocks.Register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
