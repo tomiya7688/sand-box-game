@@ -5,7 +5,7 @@ public static class ShapeResolver
 {
     /// <summary>
     /// 形が無ければ空。あれば Center、続けて条件を満たす腕を定義の順で返す（ブロック内 0〜1 の座標）。
-    /// NeighborFacing 付きの条件は不一致として扱う（向きの対応は後続）。
+    /// 向きを持つ形は自分の向きの分だけ時計回りに回す。NeighborFacing は自分の向きからの相対で比べる。
     /// 未読込の隣は World.GetBlock が Air を返すので接続なしになる。
     /// </summary>
     public static IReadOnlyList<Box> Resolve(World world, WorldPos pos, BlockRegistry registry)
@@ -13,16 +13,38 @@ public static class ShapeResolver
         var shape = registry.Get(world.GetBlock(pos)).Shape;
         if (shape is null) return Array.Empty<Box>();
 
-        var parts = new List<Box> { shape.Center };
+        int turns = shape.HasFacing ? (int)(world.GetFacing(pos) ?? Facing.North) : 0;
+        var parts = new List<Box> { Rotate(shape.Center, turns) };
         foreach (var arm in shape.Arms)
         {
-            if (arm.When is null) { parts.Add(arm.Part); continue; }
-            if (arm.When.NeighborFacing is not null) continue;
-            var n = Offset(pos, arm.When.Dir);
-            if (registry.Get(world.GetBlock(n)).Shape?.Group == arm.When.NeighborGroup)
-                parts.Add(arm.Part);
+            if (arm.When is null) { parts.Add(Rotate(arm.Part, turns)); continue; }
+            var n = Offset(pos, RotateDir(arm.When.Dir, turns));
+            var nShape = registry.Get(world.GetBlock(n)).Shape;
+            if (nShape?.Group != arm.When.NeighborGroup) continue;
+            if (arm.When.NeighborFacing is { } want)
+            {
+                if (!nShape.HasFacing) continue;
+                int nf = (int)(world.GetFacing(n) ?? Facing.North);
+                if ((nf - turns + 4) % 4 != (int)want) continue;
+            }
+            parts.Add(Rotate(arm.Part, turns));
         }
         return parts;
+    }
+
+    /// <summary>水平の向きを時計回りに turns 回進める（上下は不変）。</summary>
+    private static Direction RotateDir(Direction d, int turns) =>
+        d <= Direction.West ? (Direction)(((int)d + turns) % 4) : d;
+
+    /// <summary>箱を時計回りに turns 回、(x, z) → (1 - z, x) で回す。</summary>
+    private static Box Rotate(Box b, int turns)
+    {
+        for (int i = 0; i < turns; i++)
+        {
+            float x0 = 1 - b.Max.Z, x1 = 1 - b.Min.Z, z0 = b.Min.X, z1 = b.Max.X;
+            b = new Box(new Vec3(x0, b.Min.Y, z0), new Vec3(x1, b.Max.Y, z1));
+        }
+        return b;
     }
 
     private static WorldPos Offset(WorldPos p, Direction d) => d switch
