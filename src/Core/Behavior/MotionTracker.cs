@@ -35,7 +35,7 @@ public sealed class MotionTracker
     private readonly List<MotionRecord> _records = new();
 
     /// <summary>現在の記録（追加された順）。</summary>
-    public IReadOnlyList<MotionRecord> Records => _records;
+    public IReadOnlyList<MotionRecord> Records => _records.AsReadOnly();
 
     /// <summary>記録が増減するたびに 1 増える。</summary>
     public int Version { get; private set; }

@@ -78,6 +78,21 @@ public class MotionTrackerTests
         Assert.Equal(otherFrom, tracker.Records[0].From);
     }
 
+    [Fact]
+    public void Records_IsReadOnlyView()
+    {
+        var tracker = new MotionTracker();
+        tracker.Add(Rec(new WorldPos(0, 0, 0), new WorldPos(1, 0, 0)));
+
+        Assert.IsNotType<System.Collections.Generic.List<MotionRecord>>(tracker.Records);
+
+        // Writing through the view must be rejected and must not change the records.
+        var extra = Rec(new WorldPos(2, 0, 0), new WorldPos(3, 0, 0));
+        Assert.Throws<NotSupportedException>(() =>
+            ((System.Collections.Generic.ICollection<MotionRecord>)tracker.Records).Add(extra));
+        Assert.Single(tracker.Records);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(21)]
