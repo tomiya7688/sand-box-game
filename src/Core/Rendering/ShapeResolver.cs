@@ -18,7 +18,7 @@ public static class ShapeResolver
         foreach (var arm in shape.Arms)
         {
             if (arm.When is null) { parts.Add(Rotate(arm.Part, turns)); continue; }
-            var n = Offset(pos, RotateDir(arm.When.Dir, turns));
+            var n = DirectionMath.Offset(pos, RotateDir(arm.When.Dir, turns));
             var nShape = registry.Get(world.GetBlock(n)).Shape;
             if (nShape?.Group != arm.When.NeighborGroup) continue;
             if (arm.When.NeighborFacing is { } want)
@@ -46,14 +46,4 @@ public static class ShapeResolver
         }
         return b;
     }
-
-    private static WorldPos Offset(WorldPos p, Direction d) => d switch
-    {
-        Direction.North => p with { Z = p.Z - 1 },
-        Direction.South => p with { Z = p.Z + 1 },
-        Direction.East => p with { X = p.X + 1 },
-        Direction.West => p with { X = p.X - 1 },
-        Direction.Up => p with { Y = p.Y + 1 },
-        _ => p with { Y = p.Y - 1 },
-    };
 }

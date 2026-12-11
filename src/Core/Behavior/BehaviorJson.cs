@@ -118,7 +118,8 @@ internal static class BehaviorJson
         return new StateDefinition(animation, signal, transitions);
     }
 
-    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any" };
+    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor" };
+    private static readonly string[] NeighborAllowed = { "dir", "block", "state" };
 
     private static Condition? ParseCondition(JsonElement el, string path, int depth, out string error)
     {
@@ -153,6 +154,15 @@ internal static class BehaviorJson
             case "player_interact":
                 if (v.ValueKind != JsonValueKind.True) { error = JsonPath.Error(keyPath, "player_interact は true である必要があります"); return null; }
                 return new PlayerInteractCondition();
+            case "not":
+            {
+                if (v.ValueKind != JsonValueKind.Object)
+                { error = JsonPath.Error(keyPath, "not は条件オブジェクト 1 つである必要があります"); return null; }
+                var inner = ParseCondition(v, keyPath, depth + 1, out error);
+                return inner is null ? null : new NotCondition(inner);
+            }
+            case "neighbor":
+                return ParseNeighbor(v, keyPath, out error);
             default:
                 if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() == 0)
                 { error = JsonPath.Error(keyPath, $"{key} は空でない配列である必要があります"); return null; }
@@ -166,5 +176,50 @@ internal static class BehaviorJson
                 }
                 return key == "all" ? new AllCondition(items) : new AnyCondition(items);
         }
+    }
+
+    private static readonly string[] DirNames = { "north", "east", "south", "west", "up", "down", "front", "back", "left", "right" };
+
+    private static NeighborCondition? ParseNeighbor(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "neighbor はオブジェクトである必要があります"); return null; }
+        if (JsonKeys.TryFindUnknown(v, NeighborAllowed, out var unknown))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknown}"); return null; }
+
+        var dirPath = JsonPath.Prop(path, "dir");
+        if (!v.TryGetProperty("dir", out var dirEl) || dirEl.ValueKind != JsonValueKind.String)
+        { error = JsonPath.Error(dirPath, "dir が無いか文字列ではありません"); return null; }
+        var dirIdx = Array.IndexOf(DirNames, dirEl.GetString());
+        if (dirIdx < 0)
+        { error = JsonPath.Error(dirPath, $"不正な方向です: {dirEl.GetString()}"); return null; }
+
+        string? block = null;
+        if (v.TryGetProperty("block", out var blockEl))
+        {
+            var blockPath = JsonPath.Prop(path, "block");
+            if (blockEl.ValueKind != JsonValueKind.String)
+            { error = JsonPath.Error(blockPath, "block が文字列ではありません"); return null; }
+            block = blockEl.GetString();
+            if (!NamespacedId.TryParse(block, out _))
+            { error = JsonPath.Error(blockPath, $"不正な ID です: {block}"); return null; }
+        }
+
+        string? state = null;
+        if (v.TryGetProperty("state", out var stateEl))
+        {
+            var statePath = JsonPath.Prop(path, "state");
+            if (stateEl.ValueKind != JsonValueKind.String)
+            { error = JsonPath.Error(statePath, "state が文字列ではありません"); return null; }
+            state = stateEl.GetString();
+            if (string.IsNullOrEmpty(state))
+            { error = JsonPath.Error(statePath, "state が空です"); return null; }
+            if (System.Text.Encoding.UTF8.GetByteCount(state) > BehaviorDefinition.MaxStateNameBytes)
+            { error = JsonPath.Error(statePath, $"state が長すぎます（UTF-8 で {BehaviorDefinition.MaxStateNameBytes} バイトまで）"); return null; }
+        }
+
+        if (block is null && state is null)
+        { error = JsonPath.Error(path, "block と state のどちらかが必要です"); return null; }
+        return new NeighborCondition((NeighborDir)dirIdx, block, state);
     }
 }

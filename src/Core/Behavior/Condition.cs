@@ -17,3 +17,12 @@ public sealed record AllCondition(IReadOnlyList<Condition> Items) : Condition;
 
 /// <summary>いずれかの条件を満たす。</summary>
 public sealed record AnyCondition(IReadOnlyList<Condition> Items) : Condition;
+
+/// <summary>中の条件を否定する。</summary>
+public sealed record NotCondition(Condition Inner) : Condition;
+
+/// <summary>隣のブロック（と状態）が一致する。Block か State の少なくとも一方を持つ。</summary>
+public sealed record NeighborCondition(NeighborDir Dir, string? Block, string? State) : Condition;
+
+/// <summary>常に偽（存在しない参照を持つ条件の置き換え用）。</summary>
+public sealed record NeverCondition : Condition;
