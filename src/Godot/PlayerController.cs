@@ -79,15 +79,41 @@ public partial class PlayerController : Camera3D
         GD.Print($"設置ブロック: {_registry!.Get(_selectedId).Name}");
     }
 
+    /// <summary>設置するブロックの名前（"base:stone" など）。</summary>
+    public string SelectedBlockName => _registry is null ? "" : _registry.Get(_selectedId).Name;
+
+    /// <summary>視線の先のブロックの名前。何にも当たらなければ null。</summary>
+    public string? LookBlockName()
+    {
+        if (RaycastLook() is not { } hit || _world is null || _registry is null) return null;
+        return _registry.Get(_world.GetBlock(hit.Block)).Name;
+    }
+
+    /// <summary>視点を設定する。yawDegrees は 0 が北（-Z）で、正で左回り。</summary>
+    public void SetLook(double yawDegrees, double pitchDegrees)
+    {
+        _yaw = Mathf.DegToRad((float)yawDegrees);
+        _pitch = Mathf.DegToRad((float)pitchDegrees);
+        Rotation = new Vector3(_pitch, _yaw, 0);
+    }
+
+    /// <summary>視線の先のブロックを探す。</summary>
+    private RayHit? RaycastLook()
+    {
+        if (_world is null || _registry is null) return null;
+        var o = GlobalPosition;
+        var d = -GlobalTransform.Basis.Z;
+        var registry = _registry;
+        return VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), ReachDistance,
+            id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null);
+    }
+
     /// <summary>視線の先のブロックを破壊（Air化）または設置する。編集は World.SetBlock のみで行う。</summary>
     private void EditBlock(bool place)
     {
         if (_world is null || _registry is null) return;
-        var o = GlobalPosition;
         var d = -GlobalTransform.Basis.Z;
-        var registry = _registry;
-        var hit = VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), ReachDistance,
-            id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null);
+        var hit = RaycastLook();
         if (hit is not { } h) return;
 
         // 動きを持つブロックへの右クリックは設置ではなく操作（Interact）にする

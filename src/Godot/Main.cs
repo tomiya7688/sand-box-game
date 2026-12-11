@@ -127,6 +127,52 @@ public partial class Main : Node3D
         for (int i = 0; i < _items.Count; i++)
             if (_items.Get((ushort)i).PlacesBlock is { } placed && !placeable.Contains(placed)) placeable.Add(placed);
         _player.Setup(_world, _registry, _engine, placeable);
+
+        SetupVisualCheck();
+    }
+
+    /// <summary>--visual-check が付いているときだけ、確認用ハーネスを足す。無ければ何もしない。</summary>
+    private void SetupVisualCheck()
+    {
+        var args = VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out var argError);
+        if (args is null)
+        {
+            if (argError != "") GD.PushWarning($"確認用の引数が不正なため通常起動する: {argError}");
+            return;
+        }
+
+        string? error = null;
+        Scenario? scenario = null;
+        try
+        {
+            scenario = ScenarioJson.Parse(System.IO.File.ReadAllText(args.ScenarioPath), out var parseError);
+            if (scenario is null) error = $"台本を読めない: {parseError}";
+        }
+        catch (System.Exception e) when (e is System.IO.IOException or System.UnauthorizedAccessException)
+        {
+            error = $"台本を読めない: {e.Message}";
+        }
+
+        if (scenario is null)
+        {
+            GD.PushError(error!);
+            try
+            {
+                System.IO.Directory.CreateDirectory(args.OutDir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(args.OutDir, "result.json"),
+                    new VisualCheckResult("", System.Array.Empty<SnapResult>(), error).ToJson());
+            }
+            catch (System.Exception e) when (e is System.IO.IOException or System.UnauthorizedAccessException)
+            {
+                GD.PushError($"result.json を書けない: {e.Message}");
+            }
+            GetTree().Quit(1);
+            return;
+        }
+
+        var harness = new VisualCheckHarness();
+        AddChild(harness);
+        harness.Setup(args, scenario, _world, _registry, _engine, _player);
     }
 
     public override void _Process(double delta)
