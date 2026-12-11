@@ -5,7 +5,7 @@ namespace SandBox.Core;
 /// <summary>ブロック定義 JSON の読込と検証。</summary>
 internal static class BlockJson
 {
-    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior" };
+    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape" };
 
     /// <summary>成功なら定義を返す。失敗なら null を返し、理由を error に入れる。</summary>
     public static BlockDefinition? Parse(string json, out string error)
@@ -51,7 +51,14 @@ internal static class BlockJson
                 behavior = bhEl.GetString();
                 if (!NamespacedId.TryParse(behavior, out _)) { error = $"不正な behavior ID です: {behavior}"; return null; }
             }
-            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior);
+
+            BlockShape? shape = null;
+            if (root.TryGetProperty("shape", out var shEl))
+            {
+                shape = ShapeJson.Parse(shEl, out error);
+                if (shape is null) return null;
+            }
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
