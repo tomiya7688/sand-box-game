@@ -20,6 +20,8 @@
     <Compile Remove="src/Core/**" />
     <Compile Remove="tests/**" />
     <Compile Remove=".superpowers/**" />
+    <!-- 検証ツール（tools/ModCheck）は Godot のプロジェクトに含めない -->
+    <Compile Remove="tools/**" />
     <!-- 各プロジェクトのビルド出力（bin / obj / .godot）も取り込まない -->
     <Compile Remove="**/bin/**" />
     <Compile Remove="**/obj/**" />

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.csproj" />
+    <ProjectReference Include="../../tools/ModCheck/ModCheck.csproj" />
   </ItemGroup>
 
   <ItemGroup>
