@@ -48,6 +48,17 @@ public static class MeshConverter
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Color] = colors;
+        // UV は頂点数と一致するときだけ渡す（不一致なら UV なしで進む）。V は反転しない。
+        if (data.Uvs.Count == data.Vertices.Count)
+        {
+            var uvs = new Vector2[data.Uvs.Count];
+            for (int i = 0; i < uvs.Length; i++)
+            {
+                var uv = data.Uvs[i];
+                uvs[i] = new Vector2(uv.X, uv.Y);
+            }
+            arrays[(int)Mesh.ArrayType.TexUV] = uvs;
+        }
         arrays[(int)Mesh.ArrayType.Index] = indices;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

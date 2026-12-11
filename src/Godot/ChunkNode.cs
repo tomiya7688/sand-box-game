@@ -17,7 +17,7 @@ public partial class ChunkNode : MeshInstance3D
         // 頂点はワールド座標で出力されるため、このノードは原点に置いたままにする（オフセットしない）
         var data = new ChunkMesher().Build(world, pos, registry, animatedBlockIds);
         Mesh = MeshConverter.ToArrayMesh(data);
-        _material ??= new StandardMaterial3D { VertexColorUseAsAlbedo = true };
+        _material ??= BlockMaterialFactory.Create(AtlasTextureBuilder.Build());
         MaterialOverride = _material;
     }
 }
