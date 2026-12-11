@@ -23,6 +23,33 @@ public class FacingStorageTests
         return w;
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(-1)]
+    public void SetBlock_RejectsOutOfRangeFacing_AndLeavesBlockUnchanged(int bad)
+    {
+        var (reg, stone, stairs) = Setup();
+        var w = NewWorld(reg);
+        var p = new WorldPos(2, 10, 2);
+        w.SetBlock(p, stone);
+        var before = w.GetBlock(p);
+        Assert.Throws<ArgumentOutOfRangeException>(() => w.SetBlock(p, stairs, (Facing)bad));
+        Assert.Equal(before, w.GetBlock(p));
+        Assert.Null(w.GetFacing(p));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void SetBlock_AcceptsBoundaryFacing(int ok)
+    {
+        var (reg, _, stairs) = Setup();
+        var w = NewWorld(reg);
+        var p = new WorldPos(2, 10, 2);
+        w.SetBlock(p, stairs, (Facing)ok);
+        Assert.Equal((Facing)ok, w.GetFacing(p));
+    }
+
     [Fact]
     public void SetBlock_StoresFacingOnlyForFacingBlocks()
     {

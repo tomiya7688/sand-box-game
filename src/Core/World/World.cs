@@ -95,6 +95,8 @@ public sealed class World
     {
         if (p.Y < 0 || p.Y >= Chunk.Height)
             throw new ArgumentOutOfRangeException(nameof(p), "Y は 0〜255 の範囲で指定する。");
+        if ((int)facing < 0 || (int)facing > 3)
+            throw new ArgumentOutOfRangeException(nameof(facing), facing, "向きは 0〜3 の範囲で指定する。");
         var cp = p.Chunk;
         var chunk = GetChunk(cp)
             ?? throw new InvalidOperationException($"チャンク {cp} は読み込まれていない。");
