@@ -17,16 +17,25 @@ public sealed class ChunkMesher
     // 面の 4 頂点に対応するセル内 UV（Faces の頂点順と同じ並び）
     private static readonly (float U, float V)[] CornerUvs = { (0, 0), (0, 1), (1, 1), (1, 0) };
 
-    public MeshData Build(World world, ChunkPos pos, BlockRegistry registry) =>
-        Build(world, pos, registry, EmptyIds);
-
     private static readonly IReadOnlySet<ushort> EmptyIds = new HashSet<ushort>();
+    private static readonly IReadOnlySet<WorldPos> EmptyCells = new HashSet<WorldPos>();
+
+    public MeshData Build(World world, ChunkPos pos, BlockRegistry registry) =>
+        Build(world, pos, registry, EmptyIds, EmptyCells);
 
     /// <summary>
     /// animatedBlockIds のブロックは面を出さない（AnimatedBlockNode が描く）。
     /// 動くブロックは隣の面を隠さない（不透明扱いにしない）。
     /// </summary>
-    public MeshData Build(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds)
+    public MeshData Build(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds) =>
+        Build(world, pos, registry, animatedBlockIds, EmptyCells);
+
+    /// <summary>
+    /// hiddenCells のマスは面を出さず、隣の面の判定と AO の読み取りでも空気として扱う
+    /// （動いている最中のブロックを静的メッシュに描かないため）。
+    /// </summary>
+    public MeshData Build(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,
+        IReadOnlySet<WorldPos> hiddenCells)
     {
         var mesh = new MeshData();
         var chunk = world.GetChunk(pos);
@@ -41,8 +50,9 @@ public sealed class ChunkMesher
         {
             var id = chunk.Get(lx, y, lz);
             if (id == 0) continue;
-            var def = registry.Get(id);
             int wx = baseX + lx, wz = baseZ + lz;
+            if (hiddenCells.Contains(new WorldPos(wx, y, wz))) continue;
+            var def = registry.Get(id);
             var pattern = def.Texture ?? TextureAtlasLayout.DefaultPattern;
 
             // 形のあるブロックは不透明かどうかに関わらず、箱ごとに面を出す
@@ -50,7 +60,7 @@ public sealed class ChunkMesher
             {
                 if (animatedBlockIds.Contains(id)) continue;
                 foreach (var box in ShapeResolver.Resolve(world, new WorldPos(wx, y, wz), registry))
-                    EmitBox(mesh, world, registry, animatedBlockIds, box, wx, y, wz, def.Color, pattern);
+                    EmitBox(mesh, world, registry, animatedBlockIds, hiddenCells, box, wx, y, wz, def.Color, pattern);
                 continue;
             }
 
@@ -59,7 +69,7 @@ public sealed class ChunkMesher
             foreach (var (dx, dy, dz, corners) in Faces)
             {
                 // 未読込チャンクや高さ範囲外は World が Air を返すので、面は描かれる
-                var neighbor = world.GetBlock(new WorldPos(wx + dx, y + dy, wz + dz));
+                var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
                 if (Covers(registry, animatedBlockIds, neighbor)) continue;
 
                 int start = mesh.Vertices.Count;
@@ -69,7 +79,7 @@ public sealed class ChunkMesher
                 for (int i = 0; i < 4; i++)
                 {
                     var c = corners[i];
-                    levels[i] = VertexLevel(world, registry, animatedBlockIds, wx, y, wz, dx, dy, dz, c);
+                    levels[i] = VertexLevel(world, registry, animatedBlockIds, hiddenCells, wx, y, wz, dx, dy, dz, c);
                     mesh.Normals.Add(normal);
                     mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
                     mesh.Colors.Add(AmbientOcclusion.Apply(def.Color, levels[i]));
@@ -89,7 +99,7 @@ public sealed class ChunkMesher
     /// 法線以外の 2 軸 u, v について、corner が 1 なら +1、0 なら -1 の向きの 3 ブロックを調べる。
     /// </summary>
     private static int VertexLevel(World world, BlockRegistry registry, IReadOnlySet<ushort> animated,
-        int wx, int y, int wz, int dx, int dy, int dz, Vec3 corner)
+        IReadOnlySet<WorldPos> hiddenCells, int wx, int y, int wz, int dx, int dy, int dz, Vec3 corner)
     {
         int bx = wx + dx, by = y + dy, bz = wz + dz;
         // 法線軸でない 2 軸の接線方向 (ux,uy,uz) と (vx,vy,vz)
@@ -110,12 +120,18 @@ public sealed class ChunkMesher
             vy = corner.Y >= 0.5f ? 1 : -1;
         }
 
-        bool side1 = Covers(registry, animated, world.GetBlock(new WorldPos(bx + ux, by + uy, bz + uz)));
-        bool side2 = Covers(registry, animated, world.GetBlock(new WorldPos(bx + vx, by + vy, bz + vz)));
+        bool side1 = Covers(registry, animated, ReadCell(world, hiddenCells, new WorldPos(bx + ux, by + uy, bz + uz)));
+        bool side2 = Covers(registry, animated, ReadCell(world, hiddenCells, new WorldPos(bx + vx, by + vy, bz + vz)));
         bool cornerB = Covers(registry, animated,
-            world.GetBlock(new WorldPos(bx + ux + vx, by + uy + vy, bz + uz + vz)));
+            ReadCell(world, hiddenCells, new WorldPos(bx + ux + vx, by + uy + vy, bz + uz + vz)));
         return AmbientOcclusion.Level(side1, side2, cornerB);
     }
+
+    /// <summary>
+    /// メッシャーがワールドを読む唯一の入口。隠すマスは空気（0）として返す。
+    /// </summary>
+    private static ushort ReadCell(World world, IReadOnlySet<WorldPos> hiddenCells, WorldPos p) =>
+        hiddenCells.Contains(p) ? (ushort)0 : world.GetBlock(p);
 
     /// <summary>隣の面を完全に覆えるのは、不透明・形なし・非アニメのブロックだけ。</summary>
     private static bool Covers(BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds, ushort id)
@@ -125,7 +141,7 @@ public sealed class ChunkMesher
     }
 
     private static void EmitBox(MeshData mesh, World world, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,
-        Box box, int wx, int y, int wz, Color32 color, string pattern)
+        IReadOnlySet<WorldPos> hiddenCells, Box box, int wx, int y, int wz, Color32 color, string pattern)
     {
         foreach (var (dx, dy, dz, corners) in Faces)
         {
@@ -134,7 +150,8 @@ public sealed class ChunkMesher
                 (dx == 1 && box.Max.X >= 1f) || (dx == -1 && box.Min.X <= 0f) ||
                 (dy == 1 && box.Max.Y >= 1f) || (dy == -1 && box.Min.Y <= 0f) ||
                 (dz == 1 && box.Max.Z >= 1f) || (dz == -1 && box.Min.Z <= 0f);
-            if (onBoundary && Covers(registry, animatedBlockIds, world.GetBlock(new WorldPos(wx + dx, y + dy, wz + dz)))) continue;
+            if (onBoundary && Covers(registry, animatedBlockIds,
+                    ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz)))) continue;
 
             int start = mesh.Vertices.Count;
             var normal = new Vec3(dx, dy, dz);
