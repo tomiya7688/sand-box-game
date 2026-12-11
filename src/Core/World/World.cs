@@ -30,6 +30,12 @@ public sealed class World
     {
         _chunks[chunk.Pos] = chunk;
         RegisterBehaviors(chunk);
+        // 隣のチャンクの接続（塀の腕など）は、このチャンクの中身で変わりうるので再メッシュ対象にする
+        var pos = chunk.Pos;
+        MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ));
+        MarkMeshDirty(new ChunkPos(pos.CX + 1, pos.CZ));
+        MarkMeshDirty(new ChunkPos(pos.CX, pos.CZ - 1));
+        MarkMeshDirty(new ChunkPos(pos.CX, pos.CZ + 1));
     }
 
     /// <summary>
