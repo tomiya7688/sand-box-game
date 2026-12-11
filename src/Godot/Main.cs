@@ -55,6 +55,7 @@ public partial class Main : Node3D
     /// <summary>graphics.json へ書いてよいか。確認用の起動、または読めない設定を退避できなかった場合は false。</summary>
     private bool _graphicsWritable = true;
     private GraphicsHud? _hud;
+    private Godot.Environment _environment = null!;
 
     public override void _Ready()
     {
@@ -146,6 +147,10 @@ public partial class Main : Node3D
     /// <summary>グラフィック設定を読み、起動時のプリセットを当てる。確認用の起動では読まず・書かず Medium を当てる。</summary>
     private void SetupGraphics()
     {
+        _environment = EnvironmentBuilder.Build(false);
+        AddChild(new WorldEnvironment { Environment = _environment });
+        if (GetNodeOrNull<DirectionalLight3D>("Sun") is { } sun) SunBuilder.Apply(sun);
+
         _graphicsPath = ProjectSettings.GlobalizePath("user://graphics.json");
         if (VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is not null)
         {
@@ -187,7 +192,7 @@ public partial class Main : Node3D
         _manager.LoadRadius = preset.ViewDistanceChunks;
         MaxRebuildPerFrame = preset.MaxRebuildPerFrame;
         MaxGeneratePerFrame = preset.MaxGeneratePerFrame;
-        GraphicsApplier.Apply(preset, GetViewport(), GetNodeOrNull<DirectionalLight3D>("Sun"));
+        GraphicsApplier.Apply(preset, GetViewport(), GetNodeOrNull<DirectionalLight3D>("Sun"), _environment);
         if (announce) _hud?.ShowMessage($"グラフィック: {id}");
     }
 
