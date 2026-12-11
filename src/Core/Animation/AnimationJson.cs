@@ -8,8 +8,8 @@ internal static class AnimationJson
     /// <summary>先頭が 0・末尾が duration の判定に使う許容誤差。</summary>
     public const float Tolerance = 1e-4f;
 
-    private static readonly string[] Allowed = { "id", "duration", "loop", "keyframes" };
-    private static readonly string[] KeyframeAllowed = { "time", "position", "rotation", "scale" };
+    private static readonly string[] Allowed = { "id", "duration", "loop", "keyframes", "pivot" };
+    private static readonly string[] KeyframeAllowed = { "time", "position", "rotation", "scale", "ease" };
 
     public static AnimationDefinition? Parse(string json, out string error)
     {
@@ -38,6 +38,8 @@ internal static class AnimationJson
                 loop = loopEl.GetBoolean();
             }
 
+            if (!TryPivot(root, out var pivot, out error)) return null;
+
             if (!root.TryGetProperty("keyframes", out var kfEl) || kfEl.ValueKind != JsonValueKind.Array || kfEl.GetArrayLength() == 0)
             { error = JsonPath.Error("keyframes", "keyframes が無いか空の配列ではありません"); return null; }
 
@@ -58,7 +60,7 @@ internal static class AnimationJson
             if (MathF.Abs(frames[^1].Time - duration) > Tolerance)
             { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", frames.Count - 1), "time"), "末尾の keyframe の time が duration と一致しません"); return null; }
 
-            return new AnimationDefinition(id!, duration, loop, frames);
+            return new AnimationDefinition(id!, duration, loop, frames, pivot);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
@@ -79,7 +81,49 @@ internal static class AnimationJson
         if (!TryVec(el, path, "position", new Vec3(0, 0, 0), out var pos, out error)) return null;
         if (!TryVec(el, path, "rotation", new Vec3(0, 0, 0), out var rot, out error)) return null;
         if (!TryVec(el, path, "scale", new Vec3(1, 1, 1), out var scale, out error)) return null;
-        return new Keyframe(time, pos, rot, scale);
+        if (!TryEase(el, path, out var ease, out error)) return null;
+        return new Keyframe(time, pos, rot, scale, ease);
+    }
+
+    // ease は省略・null なら linear。最後のキーフレームの ease も同じ規則で読む（警告はしない）。
+    private static bool TryEase(JsonElement el, string path, out Ease ease, out string error)
+    {
+        error = "";
+        ease = Ease.Linear;
+        if (!el.TryGetProperty("ease", out var v) || v.ValueKind == JsonValueKind.Null) return true;
+        if (v.ValueKind == JsonValueKind.String)
+        {
+            switch (v.GetString())
+            {
+                case "linear": ease = Ease.Linear; return true;
+                case "in": ease = Ease.In; return true;
+                case "out": ease = Ease.Out; return true;
+                case "in_out": ease = Ease.InOut; return true;
+            }
+        }
+        error = JsonPath.Error(JsonPath.Prop(path, "ease"), "ease は linear / in / out / in_out のいずれかである必要があります");
+        return false;
+    }
+
+    // pivot は省略・null なら既定値（null）。各成分は 0〜1 の有限な数。
+    private static bool TryPivot(JsonElement root, out Vec3? pivot, out string error)
+    {
+        error = "";
+        pivot = null;
+        if (!root.TryGetProperty("pivot", out var v) || v.ValueKind == JsonValueKind.Null) return true;
+        if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() != 3)
+        { error = JsonPath.Error("pivot", "pivot は 3 要素の配列である必要があります"); return false; }
+        var n = new float[3];
+        var i = 0;
+        foreach (var c in v.EnumerateArray())
+        {
+            var p = JsonPath.Index("pivot", i);
+            if (!TryFloat(c, out n[i])) { error = JsonPath.Error(p, "pivot の要素が数値ではありません"); return false; }
+            if (n[i] < 0f || n[i] > 1f) { error = JsonPath.Error(p, "pivot の各成分は 0〜1 の範囲である必要があります"); return false; }
+            i++;
+        }
+        pivot = new Vec3(n[0], n[1], n[2]);
+        return true;
     }
 
     private static bool TryVec(JsonElement el, string path, string name, Vec3 fallback, out Vec3 result, out string error)
