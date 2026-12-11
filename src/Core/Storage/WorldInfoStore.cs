@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace SandBox.Core;
@@ -64,21 +63,6 @@ public static class WorldInfoStore
         catch (IOException e) { error = e.Message; }
         catch (UnauthorizedAccessException e) { error = e.Message; }
 
-        return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, TryBackup(path, now ?? DateTime.Now), error);
-    }
-
-    /// <summary>読めないファイルを退避名へ移す。同じ名前が既にあれば連番を付ける。失敗したら null。</summary>
-    private static string? TryBackup(string path, DateTime now)
-    {
-        var baseName = path + ".corrupt-" + now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
-        try
-        {
-            var target = baseName;
-            for (int n = 1; File.Exists(target); n++) target = $"{baseName}-{n}";
-            File.Move(path, target, overwrite: false);
-            return target;
-        }
-        catch (IOException) { return null; }
-        catch (UnauthorizedAccessException) { return null; }
+        return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, CorruptFileBackup.TryMove(path, now ?? DateTime.Now), error);
     }
 }
