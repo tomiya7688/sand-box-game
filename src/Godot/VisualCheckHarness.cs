@@ -198,6 +198,7 @@ public sealed partial class VisualCheckHarness : Node
         var allPassed = true;
         foreach (var e in snap.Expect)
         {
+            if (ExpectationEvaluator.IsImageExpectation(e)) continue; // 画素の期待値は保存後に 1 回だけ評価する
             var o = ExpectationEvaluator.Evaluate(_probe, e);
             outcomes.Add(o);
             if (!o.Passed) allPassed = false;
@@ -217,6 +218,7 @@ public sealed partial class VisualCheckHarness : Node
             // 検査が通った時点の描画が終わるのを 1 フレーム待ってから画面を保存する
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             string? image = null;
+            Image? img = null;
             var fileName = snap.Name + ".png";
             if (SnapPath(fileName) is not { } path)
             {
@@ -224,13 +226,26 @@ public sealed partial class VisualCheckHarness : Node
             }
             else
             {
-                var img = GetViewport().GetTexture()?.GetImage();
+                img = GetViewport().GetTexture()?.GetImage();
                 if (img is null)
                     RecordSnapError(outcomes, $"画面を取得できなかった: {fileName}");
                 else if (img.SavePng(path) is var err && err != Error.Ok)
                     RecordSnapError(outcomes, $"画面を保存できなかった: {fileName}: {err}");
                 else
                     image = fileName;
+            }
+
+            // 画素の期待値は、撮った画像に対して 1 回だけ評価する。画像が無ければ Screen() が null で失敗になる
+            var imageExpects = snap.Expect.Where(ExpectationEvaluator.IsImageExpectation).ToList();
+            if (imageExpects.Count > 0)
+            {
+                var imageProbe = new ScreenProbe(img, GetViewport().GetCamera3D());
+                foreach (var e in imageExpects)
+                {
+                    var o = ExpectationEvaluator.EvaluateImage(imageProbe, e);
+                    outcomes.Add(o);
+                    if (!o.Passed) passed = false;
+                }
             }
 
             // 画面が保存できなかったスナップは合格にしない
@@ -332,5 +347,38 @@ public sealed partial class VisualCheckHarness : Node
         }
 
         public string? StateAt(WorldPos pos) => _engine.CurrentStateName(pos);
+    }
+
+    /// <summary>撮った画像とカメラを、画素の検査へ渡す。</summary>
+    private sealed class ScreenProbe : IImageProbe
+    {
+        private readonly Image? _image;
+        private readonly Camera3D? _camera;
+
+        public ScreenProbe(Image? image, Camera3D? camera)
+        {
+            _image = image;
+            _camera = camera;
+        }
+
+        public PixelBuffer? Screen()
+        {
+            if (_image is null) return null;
+            var copy = (Image)_image.Duplicate();
+            copy.Convert(Image.Format.Rgba8);
+            return new PixelBuffer(copy.GetWidth(), copy.GetHeight(), copy.GetData());
+        }
+
+        public (int X, int Y)? ProjectToScreen(WorldPoint p)
+        {
+            if (_image is null || _camera is null) return null;
+            var v = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+            if (_camera.IsPositionBehind(v)) return null;
+            var s = _camera.UnprojectPosition(v);
+            var x = Mathf.RoundToInt(s.X);
+            var y = Mathf.RoundToInt(s.Y);
+            if (x < 0 || y < 0 || x >= _image.GetWidth() || y >= _image.GetHeight()) return null;
+            return (x, y);
+        }
     }
 }
