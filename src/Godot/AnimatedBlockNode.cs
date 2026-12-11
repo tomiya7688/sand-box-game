@@ -10,6 +10,22 @@ public partial class AnimatedBlockNode : Node3D
     private float _time;
     private Vector3 _center;
     private Facing _facing;
+    private Vector3 _slide;
+
+    /// <summary>移動記録の滑らせ量（移動先の中心から見たずれ）。Rest と Apply の原点に足す。既定は 0。</summary>
+    public Vector3 Slide
+    {
+        get => _slide;
+        set
+        {
+            if (_slide == value) return;
+            _slide = value;
+            if (_def is null) Transform = WithSlide(KeyframePlayer.Rest(_center, _facing));
+            else Apply();
+        }
+    }
+
+    private Transform3D WithSlide(Transform3D t) => new(t.Basis, t.Origin + _slide);
 
     /// <summary>
     /// ブロックの中心を原点に、parts を北向き基準のまま BoxMesh で並べる。parts が空なら 1×1×1 の箱 1 つ。
@@ -38,7 +54,7 @@ public partial class AnimatedBlockNode : Node3D
                 });
             }
         }
-        Transform = KeyframePlayer.Rest(_center, _facing);
+        Transform = WithSlide(KeyframePlayer.Rest(_center, _facing));
     }
 
     /// <summary>再生するアニメーションを切り替える。同じ定義なら続行し、別の定義なら startSeconds から。</summary>
@@ -57,5 +73,5 @@ public partial class AnimatedBlockNode : Node3D
         Apply();
     }
 
-    private void Apply() => Transform = KeyframePlayer.Evaluate(_def!, _time, _center, _facing);
+    private void Apply() => Transform = WithSlide(KeyframePlayer.Evaluate(_def!, _time, _center, _facing));
 }

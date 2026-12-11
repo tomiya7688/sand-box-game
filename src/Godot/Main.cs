@@ -37,6 +37,17 @@ public partial class Main : Node3D
     /// <summary>メッシュから外し、AnimatedBlockNode で描くブロック ID（アニメーションを持つ行動定義のブロック）。</summary>
     private readonly HashSet<ushort> _animatedBlockIds = new();
     private readonly Dictionary<WorldPos, AnimatedBlockNode> _animatedNodes = new();
+    /// <summary>メッシュから隠すマス（アニメーションを持たないブロックの移動記録の To）。</summary>
+    private readonly HashSet<WorldPos> _hiddenCells = new();
+    /// <summary>前回 _hiddenCells を作ったときの記録。増減の差分でチャンクを作り直し対象にする。</summary>
+    private HashSet<MotionRecord> _knownMotions = new();
+    private int _motionVersion;
+    /// <summary>記録を初めて見た時刻（Time.GetTicksMsec）。</summary>
+    private readonly Dictionary<MotionRecord, ulong> _motionSeenMsec = new();
+    /// <summary>アニメーションを持たないブロックの滑らせ用の一時ノード。</summary>
+    private readonly Dictionary<MotionRecord, AnimatedBlockNode> _motionNodes = new();
+    /// <summary>Slide を設定した _animatedNodes の位置（記録が消えたら 0 に戻す）。</summary>
+    private readonly HashSet<WorldPos> _slidAnimated = new();
     private WorldSaveService _save = null!;
     private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
@@ -123,6 +134,8 @@ public partial class Main : Node3D
         {
             if (_nodes.Remove(chunk.Pos, out var node)) node.QueueFree();
             ReleaseAnimatedBlocks(chunk.Pos);
+            _engine.Motions.RemoveChunk(chunk.Pos);
+            ReleaseMotionNodes(chunk.Pos);
         };
 
         // いずれかの状態にアニメーションを持つブロックをメッシュから外し、ノードで描く
@@ -267,6 +280,8 @@ public partial class Main : Node3D
         // 読込時の警告（破損ファイル・未登録ブロック）を表示する（R40）
         foreach (var w in _generator.DrainWarnings()) GD.PushWarning(w);
 
+        RefreshHiddenCells();
+
         int rebuilt = 0;
         foreach (var chunk in _world.LoadedChunks)
         {
@@ -279,12 +294,105 @@ public partial class Main : Node3D
                 AddChild(node); // 原点のまま（頂点がワールド座標のため）
                 _nodes[chunk.Pos] = node;
             }
-            node.Rebuild(_world, chunk.Pos, _registry, _animatedBlockIds);
+            node.Rebuild(_world, chunk.Pos, _registry, _animatedBlockIds, _hiddenCells);
             chunk.MeshDirty = false;
             rebuilt++;
         }
 
         SyncAnimatedBlocks();
+        SyncMotionSlides();
+    }
+
+    /// <summary>移動記録の増減を見て _hiddenCells を作り直し、増減した記録の From と To のチャンクを作り直し対象にする。</summary>
+    private void RefreshHiddenCells()
+    {
+        if (_engine.Motions.Version == _motionVersion) return;
+        _motionVersion = _engine.Motions.Version;
+
+        var current = new HashSet<MotionRecord>(_engine.Motions.Records);
+        _hiddenCells.Clear();
+        foreach (var r in current)
+        {
+            if (!_animatedBlockIds.Contains(r.BlockId)) _hiddenCells.Add(r.To);
+            if (!_knownMotions.Contains(r)) MarkMotionChunksDirty(r);
+        }
+        foreach (var r in _knownMotions)
+            if (!current.Contains(r)) MarkMotionChunksDirty(r);
+        _knownMotions = current;
+    }
+
+    private void MarkMotionChunksDirty(MotionRecord r)
+    {
+        if (_world.GetChunk(r.From.Chunk) is { } a) a.MeshDirty = true;
+        if (_world.GetChunk(r.To.Chunk) is { } b) b.MeshDirty = true;
+    }
+
+    /// <summary>各記録の滑らせ量（Core の SlideOffset）を、描画ノードの Slide に反映する。</summary>
+    private void SyncMotionSlides()
+    {
+        var now = Time.GetTicksMsec();
+        var live = new HashSet<MotionRecord>();
+        var slidNow = new HashSet<WorldPos>();
+        foreach (var r in _engine.Motions.Records)
+        {
+            live.Add(r);
+            if (!_motionSeenMsec.TryGetValue(r, out var seen)) _motionSeenMsec[r] = seen = now;
+            var elapsedTicks = (now - seen) / 1000.0 * BehaviorEngine.TicksPerSecond;
+            var o = r.SlideOffset(elapsedTicks);
+            var slide = new Vector3(o.X, o.Y, o.Z);
+
+            if (_animatedBlockIds.Contains(r.BlockId))
+            {
+                if (_animatedNodes.TryGetValue(r.To, out var an))
+                {
+                    an.Slide = slide;
+                    slidNow.Add(r.To);
+                }
+                continue;
+            }
+            if (!_motionNodes.TryGetValue(r, out var node))
+            {
+                node = new AnimatedBlockNode();
+                AddChild(node);
+                var def = _registry.Get(r.BlockId);
+                var parts = def.Shape is { } shape ? ShapeResolver.StaticParts(shape) : Array.Empty<Box>();
+                node.Setup(r.To, def.Color, parts, _world.GetFacing(r.To) ?? Facing.North);
+                _motionNodes[r] = node;
+            }
+            node.Slide = slide;
+        }
+
+        foreach (var pos in _slidAnimated)
+            if (!slidNow.Contains(pos) && _animatedNodes.TryGetValue(pos, out var n)) n.Slide = Vector3.Zero;
+        _slidAnimated.Clear();
+        _slidAnimated.UnionWith(slidNow);
+
+        List<MotionRecord>? gone = null;
+        foreach (var r in _motionNodes.Keys) if (!live.Contains(r)) (gone ??= new()).Add(r);
+        if (gone is not null)
+            foreach (var r in gone)
+            {
+                _motionNodes[r].QueueFree();
+                _motionNodes.Remove(r);
+            }
+        List<MotionRecord>? forgotten = null;
+        foreach (var r in _motionSeenMsec.Keys) if (!live.Contains(r)) (forgotten ??= new()).Add(r);
+        if (forgotten is not null) foreach (var r in forgotten) _motionSeenMsec.Remove(r);
+    }
+
+    /// <summary>解放されるチャンクに関わる一時ノードと時刻を片付ける。</summary>
+    private void ReleaseMotionNodes(ChunkPos chunkPos)
+    {
+        var gone = new List<MotionRecord>();
+        foreach (var r in _motionNodes.Keys)
+            if (r.From.Chunk == chunkPos || r.To.Chunk == chunkPos) gone.Add(r);
+        foreach (var r in gone)
+        {
+            _motionNodes[r].QueueFree();
+            _motionNodes.Remove(r);
+        }
+        foreach (var r in _motionSeenMsec.Keys.ToList())
+            if (r.From.Chunk == chunkPos || r.To.Chunk == chunkPos) _motionSeenMsec.Remove(r);
     }
 
     /// <summary>解放されるチャンクの位置を有効集合から外し、その AnimatedBlockNode を解放する。</summary>

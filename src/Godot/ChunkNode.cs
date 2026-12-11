@@ -11,11 +11,11 @@ public partial class ChunkNode : MeshInstance3D
 
     public ChunkPos Pos { get; private set; }
 
-    public void Rebuild(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds)
+    public void Rebuild(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds, IReadOnlySet<WorldPos> hiddenCells)
     {
         Pos = pos;
         // 頂点はワールド座標で出力されるため、このノードは原点に置いたままにする（オフセットしない）
-        var data = new ChunkMesher().Build(world, pos, registry, animatedBlockIds);
+        var data = new ChunkMesher().Build(world, pos, registry, animatedBlockIds, hiddenCells);
         Mesh = MeshConverter.ToArrayMesh(data);
         _material ??= BlockMaterialFactory.Create(AtlasTextureBuilder.Build());
         MaterialOverride = _material;
