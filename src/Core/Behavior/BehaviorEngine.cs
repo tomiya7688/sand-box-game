@@ -1,5 +1,8 @@
 namespace SandBox.Core;
 
+/// <summary>隣のブロックの ID と、動きを持つならその状態名（それ以外は null）。</summary>
+internal readonly record struct NeighborInfo(ushort BlockId, string? State);
+
 /// <summary>
 /// 動きを持つブロックの状態機械をティックごとに進める。
 /// 走査するのは ActiveBehaviorSet に登録された位置だけ。
@@ -9,6 +12,11 @@ public sealed class BehaviorEngine
     private readonly World _world;
     private readonly IReadOnlyDictionary<ushort, BehaviorDefinition> _behaviorByBlock;
     private readonly ActiveBehaviorSet _active;
+    private static readonly IReadOnlyDictionary<NeighborDir, NeighborInfo> NoNeighbors =
+        new Dictionary<NeighborDir, NeighborInfo>();
+
+    // 定義ごとに、neighbor 条件が使う dir（重複なし）
+    private readonly Dictionary<BehaviorDefinition, NeighborDir[]> _neighborDirs = new();
 
     public BehaviorEngine(
         World world,
@@ -20,7 +28,14 @@ public sealed class BehaviorEngine
         _active = active ?? throw new ArgumentNullException(nameof(active));
 
         // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
-        foreach (var def in _behaviorByBlock.Values) Validate(def);
+        foreach (var def in _behaviorByBlock.Values)
+        {
+            Validate(def);
+            var dirs = new HashSet<NeighborDir>();
+            foreach (var st in def.States.Values)
+                foreach (var t in st.Transitions) CollectDirs(t.When, dirs);
+            _neighborDirs[def] = dirs.ToArray();
+        }
     }
 
     /// <summary>
@@ -50,10 +65,14 @@ public sealed class BehaviorEngine
 
         // (1) 受信信号を先に全て求める。出力の変化は次のティックで隣に届く
         var received = new Dictionary<WorldPos, int>(positions.Length);
+        // 隣の情報も、ブロックの書き戻しが始まる前に全位置分を集める（neighbor を使う定義の位置だけ）
+        var neighbors = new Dictionary<WorldPos, IReadOnlyDictionary<NeighborDir, NeighborInfo>>();
         foreach (var pos in positions)
         {
-            if (!TryResolve(pos, out _, out _)) continue;
+            if (!TryResolve(pos, out _, out var d)) continue;
             received[pos] = SignalCalculator.ReceivedAt(_world, pos, EmittedAt);
+            var dirs = _neighborDirs[d];
+            if (dirs.Length > 0) neighbors[pos] = CollectNeighbors(pos, dirs);
         }
 
         foreach (var pos in positions)
@@ -68,7 +87,7 @@ public sealed class BehaviorEngine
             }
 
             var before = CurrentOrInitial(chunk, pos, def);
-            var after = Step(def, before, received[pos]);
+            var after = Step(def, before, received[pos], neighbors.GetValueOrDefault(pos) ?? NoNeighbors);
             if (after != before)
                 chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, after);
         }
@@ -86,7 +105,9 @@ public sealed class BehaviorEngine
     }
 
     /// <summary>1 ブロック分の状態を 1 ティック進めた結果を返す。</summary>
-    private static BlockBehaviorState Step(BehaviorDefinition def, BlockBehaviorState s, int receivedSignal)
+    private BlockBehaviorState Step(
+        BehaviorDefinition def, BlockBehaviorState s, int receivedSignal,
+        IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors)
     {
         var state = def.States[s.CurrentState];
 
@@ -100,7 +121,7 @@ public sealed class BehaviorEngine
         // (3) 遷移を上から評価し、最初に満たされたものへ 1 回だけ遷移する
         foreach (var t in state.Transitions)
         {
-            if (!Evaluate(t.When, next))
+            if (!Evaluate(t.When, next, neighbors))
                 continue;
             next = next with { CurrentState = t.To, TicksInState = 0 };
             break;
@@ -110,15 +131,59 @@ public sealed class BehaviorEngine
         return next with { InteractPending = false };
     }
 
-    private static bool Evaluate(Condition c, BlockBehaviorState s) => c switch
+    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors) => c switch
     {
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
-        AllCondition all => all.Items.All(i => Evaluate(i, s)),
-        AnyCondition any => any.Items.Any(i => Evaluate(i, s)),
+        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors)),
+        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors)),
+        NotCondition n => !Evaluate(n.Inner, s, neighbors),
+        NeverCondition => false,
+        NeighborCondition nb => MatchNeighbor(nb, neighbors),
         _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
     };
+
+    /// <summary>集めておいた隣の情報と照らす。</summary>
+    private bool MatchNeighbor(NeighborCondition nb, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors)
+    {
+        if (!neighbors.TryGetValue(nb.Dir, out var info)) return false;
+        if (nb.Block is not null && _world.Registry.Get(info.BlockId).Name != nb.Block) return false;
+        if (nb.State is not null && info.State != nb.State) return false;
+        return true;
+    }
+
+    /// <summary>条件を再帰的にたどり、neighbor の dir を集める。</summary>
+    private static void CollectDirs(Condition c, HashSet<NeighborDir> dirs)
+    {
+        switch (c)
+        {
+            case NeighborCondition nb: dirs.Add(nb.Dir); break;
+            case NotCondition n: CollectDirs(n.Inner, dirs); break;
+            case AllCondition all: foreach (var i in all.Items) CollectDirs(i, dirs); break;
+            case AnyCondition any: foreach (var i in any.Items) CollectDirs(i, dirs); break;
+        }
+    }
+
+    /// <summary>
+    /// 位置の隣を、ティック開始時のワールドから引く。相対方向は自分の向きで絶対方向に直す
+    /// （向きが無ければ North として扱う）。結果のキーは条件に書かれた dir のまま。
+    /// </summary>
+    private IReadOnlyDictionary<NeighborDir, NeighborInfo> CollectNeighbors(WorldPos pos, NeighborDir[] dirs)
+    {
+        var facing = _world.GetFacing(pos) ?? Facing.North;
+        var result = new Dictionary<NeighborDir, NeighborInfo>(dirs.Length);
+        foreach (var dir in dirs)
+        {
+            var np = DirectionMath.Offset(pos, DirectionMath.Resolve(dir, facing));
+            // 高さ範囲外・未読込チャンクは Air で状態なし（GetBlock が 0 を返し、TryResolve が false になる）
+            string? state = null;
+            if (TryResolve(np, out var chunk, out var def))
+                state = CurrentOrInitial(chunk, np, def).CurrentState;
+            result[dir] = new NeighborInfo(_world.GetBlock(np), state);
+        }
+        return result;
+    }
 
     /// <summary>状態の遷移条件に含まれるタイマーの最大値（無ければ 0）。</summary>
     private static int MaxTimer(StateDefinition state)
@@ -133,6 +198,7 @@ public sealed class BehaviorEngine
         TimerCondition t => Math.Max(0, t.Ticks),
         AllCondition all => all.Items.Select(MaxTimer).DefaultIfEmpty(0).Max(),
         AnyCondition any => any.Items.Select(MaxTimer).DefaultIfEmpty(0).Max(),
+        NotCondition n => MaxTimer(n.Inner),
         _ => 0,
     };
 
@@ -197,6 +263,11 @@ public sealed class BehaviorEngine
             case AnyCondition any:
                 foreach (var i in any.Items) CheckCondition(i, defId, stateName);
                 break;
+            case NotCondition n:
+                CheckCondition(n.Inner, defId, stateName);
+                break;
+            case NeighborCondition nb when nb.Block is null && nb.State is null:
+                throw new ArgumentException($"{defId}: 状態 {stateName} の neighbor は block か state の少なくとも一方が必要。");
         }
     }
 
