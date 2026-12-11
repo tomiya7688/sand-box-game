@@ -312,4 +312,56 @@ public class ExpectationEvaluatorTests
         Assert.True(ExpectationEvaluator.IsImageExpectation(new PointFogDistanceExpect(PA, PB, 1)));
         Assert.False(ExpectationEvaluator.IsImageExpectation(new SelectedBlockExpect("base:stone")));
     }
+
+    // ---- region_variation ----
+
+    private static PixelBuffer Checker()
+    {
+        const int size = 10;
+        var rgba = new byte[size * size * 4];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var v = (byte)((x + y) % 2 == 0 ? 220 : 40);
+                var i = (y * size + x) * 4;
+                rgba[i] = v; rgba[i + 1] = v; rgba[i + 2] = v; rgba[i + 3] = 255;
+            }
+        }
+        return new PixelBuffer(size, size, rgba);
+    }
+
+    [Fact]
+    public void RegionVariation_Checkerboard_Passes()
+    {
+        var probe = new FakeImageProbe { Image = Checker() };
+        probe.Projections[PA] = (5, 5);
+        var r = ExpectationEvaluator.EvaluateImage(probe, new RegionVariationExpect(PA, 2, 1.0));
+        Assert.Equal("region_variation", r.Kind);
+        Assert.True(r.Passed);
+    }
+
+    [Fact]
+    public void RegionVariation_Uniform_Fails()
+    {
+        var probe = new FakeImageProbe { Image = Rows(_ => ((byte)100, (byte)100, (byte)100)) };
+        probe.Projections[PA] = (5, 5);
+        var r = ExpectationEvaluator.EvaluateImage(probe, new RegionVariationExpect(PA, 2, 1.0));
+        Assert.False(r.Passed);
+    }
+
+    [Fact]
+    public void RegionVariation_ProjectionNull_FailsWithReason()
+    {
+        var probe = new FakeImageProbe { Image = Checker() };
+        var r = ExpectationEvaluator.EvaluateImage(probe, new RegionVariationExpect(PA, 2, 1.0));
+        Assert.False(r.Passed);
+        Assert.Contains("投影", r.Actual);
+    }
+
+    [Fact]
+    public void IsImageExpectation_TrueForRegionVariation()
+    {
+        Assert.True(ExpectationEvaluator.IsImageExpectation(new RegionVariationExpect(PA, 4, 1.0)));
+    }
 }

@@ -10,7 +10,7 @@ public static class ScenarioJson
     private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks" };
     private static readonly string[] BlockAllowed = { "block", "pos", "facing" };
     private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
-        "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance" };
+        "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance", "region_variation" };
     private static readonly string[] BlockAtAllowed = { "pos", "block" };
     private static readonly string[] StateAtAllowed = { "pos", "state" };
 
@@ -262,6 +262,22 @@ public static class ScenarioJson
                 var near = ParseWorldPoint(RequireElement(inner, "near", kp), JsonPath.Prop(kp, "near"));
                 var far = ParseWorldPoint(RequireElement(inner, "far", kp), JsonPath.Prop(kp, "far"));
                 return new PointFogDistanceExpect(near, far, RequireNumber(inner, "min_gain", kp));
+            }
+            case "region_variation":
+            {
+                CheckKeys(el, new[] { "region_variation" }, path);
+                var kp = JsonPath.Prop(path, "region_variation");
+                var inner = el.GetProperty("region_variation");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "region_variation がオブジェクトではありません");
+                CheckKeys(inner, new[] { "at", "half", "min_stddev" }, kp);
+                var at = ParseWorldPoint(RequireElement(inner, "at", kp), JsonPath.Prop(kp, "at"));
+                var half = 4;
+                if (inner.TryGetProperty("half", out var halfEl))
+                {
+                    if (halfEl.ValueKind != JsonValueKind.Number || !halfEl.TryGetInt32(out half) || half < 0 || half > 32)
+                        throw Fail(JsonPath.Prop(kp, "half"), "half は 0〜32 の整数である必要があります");
+                }
+                return new RegionVariationExpect(at, half, RequireNumber(inner, "min_stddev", kp));
             }
             default:
             {

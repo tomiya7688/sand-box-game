@@ -22,7 +22,7 @@ public static class ExpectationEvaluator
     /// <summary>画素の期待値か。呼び出し側はこれで Evaluate と EvaluateImage を振り分ける。</summary>
     public static bool IsImageExpectation(Expectation e) =>
         e is BandLuminanceDeltaExpect or BandBlueRedDeltaExpect or ImageMeanColorExpect
-            or PointLuminanceRatioExpect or PointFogDistanceExpect;
+            or PointLuminanceRatioExpect or PointFogDistanceExpect or RegionVariationExpect;
 
     /// <summary>画素の期待値を評価する。例外は外へ出さず、Passed=false と Actual の理由で返す。</summary>
     public static CheckOutcome EvaluateImage(IImageProbe probe, Expectation e)
@@ -40,6 +40,7 @@ public static class ExpectationEvaluator
                 ImageMeanColorExpect m => MeanColor(kind, expected, img, m),
                 PointLuminanceRatioExpect r => LuminanceRatio(kind, expected, probe, img, r),
                 PointFogDistanceExpect f => FogDistance(kind, expected, probe, img, f),
+                RegionVariationExpect v => Variation(kind, expected, probe, img, v),
                 _ => throw new InvalidOperationException($"未対応の検査です: {e.GetType().Name}"),
             };
         }
@@ -56,6 +57,7 @@ public static class ExpectationEvaluator
         ImageMeanColorExpect => "image_mean_color",
         PointLuminanceRatioExpect => "point_luminance_ratio",
         PointFogDistanceExpect => "point_fog_distance",
+        RegionVariationExpect => "region_variation",
         _ => throw new InvalidOperationException($"未対応の検査です: {e.GetType().Name}"),
     };
 
@@ -66,6 +68,7 @@ public static class ExpectationEvaluator
         ImageMeanColorExpect m => $"R{R(m.R)} G{R(m.G)} B{R(m.B)} 彩度{R(m.Saturation)}",
         PointLuminanceRatioExpect r => $"輝度比 {(r.Min is null ? "" : ">= " + F(r.Min.Value))}{(r.Min is not null && r.Max is not null ? " かつ " : "")}{(r.Max is null ? "" : "<= " + F(r.Max.Value))}",
         PointFogDistanceExpect f => $"霧距離の差 >= {F(f.MinGain)}",
+        RegionVariationExpect v => $"輝度の標準偏差 >= {F(v.MinStdDev)}",
         _ => "",
     };
 
@@ -109,6 +112,16 @@ public static class ExpectationEvaluator
         var ratio = ImageMetrics.MeanLuminance(img, a.Value) / lb;
         var passed = (e.Min is null || ratio >= e.Min) && (e.Max is null || ratio <= e.Max);
         return new CheckOutcome(kind, passed, expected, F(ratio));
+    }
+
+    private static CheckOutcome Variation(string kind, string expected, IImageProbe probe, PixelBuffer img, RegionVariationExpect e)
+    {
+        var s = probe.ProjectToScreen(e.At);
+        if (s is null || s.Value.X < 0 || s.Value.Y < 0 || s.Value.X >= img.Width || s.Value.Y >= img.Height)
+            return new CheckOutcome(kind, false, expected, "投影できません（カメラの後ろか画面外）");
+        var window = ImageMetrics.WindowAround(img, s.Value.X, s.Value.Y, e.Half);
+        var sd = ImageMetrics.LuminanceStdDev(img, window);
+        return new CheckOutcome(kind, sd >= e.MinStdDev, expected, F(sd));
     }
 
     private static CheckOutcome FogDistance(string kind, string expected, IImageProbe probe, PixelBuffer img, PointFogDistanceExpect e)

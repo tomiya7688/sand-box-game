@@ -227,4 +227,40 @@ public class ImageMetricsTests
 
         Assert.Equal(new PixelRect(0, 0, 3, 3), r);
     }
+
+    // ---- LuminanceStdDev ----
+
+    [Fact]
+    public void LuminanceStdDev_Uniform_IsZero()
+    {
+        var img = Solid(6, 6, 90, 120, 200);
+
+        Assert.Equal(0, ImageMetrics.LuminanceStdDev(img, new PixelRect(1, 1, 4, 4)), 9);
+    }
+
+    [Fact]
+    public void LuminanceStdDev_BlackAndWhite_Is127Point5()
+    {
+        var img = Solid(2, 1, 0, 0, 0);
+        SetPixel(img, 1, 0, 255, 255, 255);
+
+        Assert.Equal(127.5, ImageMetrics.LuminanceStdDev(img, new PixelRect(0, 0, 2, 1)), 1e-6);
+    }
+
+    [Fact]
+    public void LuminanceStdDev_IgnoresPixelsOutsideRect()
+    {
+        var img = Solid(6, 6, 100, 100, 100);
+        SetPixel(img, 5, 5, 255, 0, 0);
+
+        Assert.Equal(0, ImageMetrics.LuminanceStdDev(img, new PixelRect(0, 0, 4, 4)), 9);
+    }
+
+    [Fact]
+    public void LuminanceStdDev_RectOutsideImage_Throws()
+    {
+        var img = Solid(4, 4, 0, 0, 0);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ImageMetrics.LuminanceStdDev(img, new PixelRect(2, 2, 3, 3)));
+    }
 }

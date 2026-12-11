@@ -1,0 +1,19 @@
+{
+  "name": "visual-texture",
+  "setup": {
+    "player": [10.5, 11.5, 6.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -60,
+    "blocks": [
+      { "block": "base:stone", "pos": [10, 9, 4] },
+      { "block": "base:stone", "pos": [11, 9, 4] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-texture", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [10, 9, 4], "block": "base:stone" } },
+        { "region_variation": { "at": [10.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } },
+        { "point_luminance_ratio": { "a": [11.0, 10.0, 4.5], "b": [10.5, 10.0, 4.5], "max": 0.97 } } ] }
+  ]
+}

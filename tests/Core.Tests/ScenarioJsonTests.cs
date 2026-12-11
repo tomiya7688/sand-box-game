@@ -267,7 +267,7 @@ public class ScenarioJsonTests
         var dir = AppContext.BaseDirectory;
         while (dir is not null && !Directory.Exists(Path.Combine(dir, "tests", "visual", "scenarios"))) dir = Path.GetDirectoryName(dir);
         Assert.NotNull(dir);
-        foreach (var file in new[] { "visual-sky-fog.json", "visual-light.json", "visual-ao-corner.json" })
+        foreach (var file in new[] { "visual-sky-fog.json", "visual-light.json", "visual-ao-corner.json", "visual-texture.json" })
         {
             var json = File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", file));
             var s = ScenarioJson.Parse(json, out var error);
@@ -347,5 +347,95 @@ public class ScenarioJsonTests
         Assert.Equal(10, ao.Setup.Blocks.Count);
         Assert.All(ao.Setup.Blocks, b => Assert.Equal("base:stone", b.Block));
         Assert.All(ao.Setup.Blocks, b => Assert.Equal(9, b.Pos.Y));
+    }
+
+    // ---- region_variation ----
+
+    [Fact]
+    public void Parse_RegionVariation_HalfOmitted_DefaultsToFour()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"region_variation\":{\"at\":[1,2,3],\"min_stddev\":1.5}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new RegionVariationExpect(new WorldPoint(1, 2, 3), 4, 1.5), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_RegionVariation_HalfGiven()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"region_variation\":{\"at\":[1,2,3],\"half\":7,\"min_stddev\":2}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new RegionVariationExpect(new WorldPoint(1, 2, 3), 7, 2), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_RegionVariation_AtMissing_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"region_variation\":{\"min_stddev\":1}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("region_variation", error);
+        Assert.Contains("at", error);
+    }
+
+    [Fact]
+    public void Parse_RegionVariation_MinStdDevMissing_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"region_variation\":{\"at\":[1,2,3]}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("region_variation", error);
+        Assert.Contains("min_stddev", error);
+    }
+
+    [Theory]
+    [InlineData("0.5")]
+    [InlineData("-1")]
+    [InlineData("33")]
+    public void Parse_RegionVariation_BadHalf_Fails(string half)
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"region_variation\":{\"at\":[1,2,3],\"half\":" + half + ",\"min_stddev\":1}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("half", error);
+    }
+
+    [Fact]
+    public void Parse_RegionVariation_UnknownKey_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"region_variation\":{\"at\":[1,2,3],\"min_stddev\":1,\"bogus\":1}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("未知のキー", error);
+        Assert.Contains("bogus", error);
+    }
+
+    [Fact]
+    public void Parse_TextureScenario_MatchesBrief()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !Directory.Exists(Path.Combine(dir, "tests", "visual", "scenarios"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        var t = ScenarioJson.Parse(File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", "visual-texture.json")), out var error)!;
+        Assert.Equal("", error);
+        Assert.Equal("visual-texture", t.Name);
+        var snap = Assert.Single(t.Steps.OfType<SnapStep>());
+        Assert.Equal("01-texture", snap.Name);
+        Assert.Equal(5, snap.WithinSeconds);
+        Assert.Equal(3, snap.Expect.Count);
+        var blockAt = Assert.IsType<BlockAtExpect>(snap.Expect[0]);
+        Assert.Equal(new WorldPos(10, 9, 4), blockAt.Pos);
+        Assert.Equal("base:stone", blockAt.Block);
+        var rv = Assert.IsType<RegionVariationExpect>(snap.Expect[1]);
+        Assert.Equal(new WorldPoint(10.5, 10.0, 4.5), rv.At);
+        Assert.Equal(4, rv.Half);
+        Assert.Equal(1.0, rv.MinStdDev);
+        var ratio = Assert.IsType<PointLuminanceRatioExpect>(snap.Expect[2]);
+        Assert.Equal(new WorldPoint(11.0, 10.0, 4.5), ratio.A);
+        Assert.Equal(new WorldPoint(10.5, 10.0, 4.5), ratio.B);
+        Assert.Equal(0.97, ratio.Max);
+        Assert.Null(ratio.Min);
+        Assert.Equal(10.5, t.Setup.PlayerX);
+        Assert.Equal(11.5, t.Setup.PlayerY);
+        Assert.Equal(6.5, t.Setup.PlayerZ);
+        Assert.Equal(-60, t.Setup.PitchDegrees);
+        Assert.Equal(2, t.Setup.Blocks.Count);
     }
 }

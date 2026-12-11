@@ -63,3 +63,6 @@ public sealed record PointLuminanceRatioExpect(WorldPoint A, WorldPoint B, doubl
 
 /// <summary>|near−Fog| − |far−Fog| が MinGain 以上（RGB のユークリッド距離）。</summary>
 public sealed record PointFogDistanceExpect(WorldPoint Near, WorldPoint Far, double MinGain) : Expectation;
+
+/// <summary>At の画素を中心とした (2 × Half + 1) 四方の窓の輝度の標準偏差が MinStdDev 以上（模様の有無）。</summary>
+public sealed record RegionVariationExpect(WorldPoint At, int Half, double MinStdDev) : Expectation;

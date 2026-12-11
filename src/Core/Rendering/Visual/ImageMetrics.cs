@@ -98,6 +98,50 @@ public static class ImageMetrics
         return Luminance(m.R, m.G, m.B);
     }
 
+    /// <summary>
+    /// 矩形内の画素ごとの輝度の母標準偏差（0〜255）。矩形が画像の外または空なら ArgumentOutOfRangeException。
+    /// </summary>
+    public static double LuminanceStdDev(PixelBuffer img, PixelRect r)
+    {
+        ArgumentNullException.ThrowIfNull(img);
+        if (r.Width <= 0 || r.Height <= 0
+            || r.X < 0 || r.Y < 0
+            || r.X + r.Width > img.Width || r.Y + r.Height > img.Height)
+        {
+            throw new ArgumentOutOfRangeException(nameof(r), "矩形が画像の外、または空です。");
+        }
+
+        var n = (double)r.Width * r.Height;
+        double sum = 0;
+        for (var py = r.Y; py < r.Y + r.Height; py++)
+        {
+            for (var px = r.X; px < r.X + r.Width; px++)
+            {
+                sum += PixelLuminance(img, px, py);
+            }
+        }
+
+        // 2 パスで求める（一様な矩形で正確に 0 になる）
+        var mean = sum / n;
+        double sq = 0;
+        for (var py = r.Y; py < r.Y + r.Height; py++)
+        {
+            for (var px = r.X; px < r.X + r.Width; px++)
+            {
+                var d = PixelLuminance(img, px, py) - mean;
+                sq += d * d;
+            }
+        }
+
+        return Math.Sqrt(sq / n);
+    }
+
+    private static double PixelLuminance(PixelBuffer img, int x, int y)
+    {
+        var i = (y * img.Width + x) * 4;
+        return Luminance(img.Rgba[i], img.Rgba[i + 1], img.Rgba[i + 2]);
+    }
+
     /// <summary>彩度 (max − min) / max。max が 0 なら 0。</summary>
     public static double Saturation(RgbMean m)
     {
