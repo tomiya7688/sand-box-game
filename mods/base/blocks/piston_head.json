@@ -1,0 +1,12 @@
+{
+  "id": "base:piston_head",
+  "opaque": false,
+  "color": [170, 150, 110],
+  "movable": false,
+  "shape": {
+    "group": "piston_head",
+    "facing": true,
+    "center": { "min": [0, 0, 0], "max": [1, 1, 0.25] },
+    "arms": []
+  }
+}

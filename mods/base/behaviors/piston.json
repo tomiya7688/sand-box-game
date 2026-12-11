@@ -1,0 +1,32 @@
+{
+  "id": "base:piston",
+  "initial": "idle",
+  "states": {
+    "idle": {
+      "transitions": [
+        { "when": { "signal_at_least": 1 }, "to": "extending" }
+      ]
+    },
+    "extending": {
+      "on_enter": [
+        { "push": { "dir": "front", "limit": 12, "fill": "base:piston_head", "ticks": 2 } }
+      ],
+      "transitions": [
+        { "when": { "timer": 2 }, "to": "extended" }
+      ]
+    },
+    "extended": {
+      "transitions": [
+        { "when": { "not": { "signal_at_least": 1 } }, "to": "retracting" }
+      ]
+    },
+    "retracting": {
+      "on_enter": [
+        { "retract": { "dir": "front", "clear": "base:piston_head", "pull": 0, "ticks": 2 } }
+      ],
+      "transitions": [
+        { "when": { "timer": 2 }, "to": "idle" }
+      ]
+    }
+  }
+}

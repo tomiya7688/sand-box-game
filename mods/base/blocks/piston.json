@@ -1,0 +1,13 @@
+{
+  "id": "base:piston",
+  "opaque": false,
+  "color": [130, 110, 80],
+  "movable": false,
+  "behavior": "base:piston",
+  "shape": {
+    "group": "piston",
+    "facing": true,
+    "center": { "min": [0, 0, 0], "max": [1, 1, 1] },
+    "arms": []
+  }
+}

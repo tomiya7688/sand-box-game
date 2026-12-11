@@ -1,0 +1,27 @@
+{
+  "name": "piston-push-and-retract",
+  "setup": {
+    "player": [8.5, 10.0, 11.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -10,
+    "blocks": [
+      { "block": "base:piston", "pos": [8, 9, 8], "facing": "north" },
+      { "block": "base:stone", "pos": [8, 9, 7] },
+      { "block": "base:lever", "pos": [8, 9, 9] }
+    ]
+  },
+  "steps": [
+    { "snap": "01-start", "expect": [
+        { "block_at": { "pos": [8, 9, 7], "block": "base:stone" } },
+        { "state_at": { "pos": [8, 9, 8], "state": "idle" } } ] },
+    { "click": "right" },
+    { "snap": "02-extended", "within_seconds": 3, "expect": [
+        { "state_at": { "pos": [8, 9, 8], "state": "extended" } },
+        { "block_at": { "pos": [8, 9, 6], "block": "base:stone" } },
+        { "block_at": { "pos": [8, 9, 7], "block": "base:piston_head" } } ] },
+    { "click": "right" },
+    { "snap": "03-retracted", "within_seconds": 3, "expect": [
+        { "state_at": { "pos": [8, 9, 8], "state": "idle" } },
+        { "block_at": { "pos": [8, 9, 7], "block": "base:air" } } ] }
+  ]
+}
