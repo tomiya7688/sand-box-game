@@ -29,6 +29,9 @@ public sealed class Chunk
     /// <summary>ブロックごとの動きの状態。キーはブロック配列と同じチャンク内インデックス。</summary>
     public IDictionary<int, BlockBehaviorState> BehaviorStates { get; } = new Dictionary<int, BlockBehaviorState>();
 
+    /// <summary>向きを持つブロックの向き。疎に持ち、キーはブロック配列と同じチャンク内インデックス。</summary>
+    public IDictionary<int, Facing> Facings { get; } = new Dictionary<int, Facing>();
+
     private static int Index(int lx, int y, int lz)
     {
         if ((uint)lx >= SizeXZ) throw new ArgumentOutOfRangeException(nameof(lx));
@@ -55,4 +58,18 @@ public sealed class Chunk
         BehaviorStates[Index(lx, y, lz)] = state;
         SaveDirty = true;
     }
+
+    /// <summary>向きを取得する。無ければ null。</summary>
+    public Facing? GetFacing(int lx, int y, int lz)
+        => Facings.TryGetValue(Index(lx, y, lz), out var f) ? f : null;
+
+    /// <summary>向きを書き込む。保存対象なので SaveDirty を立てる。</summary>
+    public void SetFacing(int lx, int y, int lz, Facing facing)
+    {
+        Facings[Index(lx, y, lz)] = facing;
+        SaveDirty = true;
+    }
+
+    /// <summary>その位置の向きを消す。</summary>
+    public void ClearFacing(int lx, int y, int lz) => Facings.Remove(Index(lx, y, lz));
 }

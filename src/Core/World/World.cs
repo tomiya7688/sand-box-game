@@ -81,7 +81,17 @@ public sealed class World
         return chunk is null ? (ushort)0 : chunk.Get(p.LocalX, p.Y, p.LocalZ);
     }
 
-    public void SetBlock(WorldPos p, ushort id)
+    /// <summary>向きを返す。未読込・範囲外・向き無しは null。</summary>
+    public Facing? GetFacing(WorldPos p)
+    {
+        if (p.Y < 0 || p.Y >= Chunk.Height) return null;
+        return GetChunk(p.Chunk)?.GetFacing(p.LocalX, p.Y, p.LocalZ);
+    }
+
+    public void SetBlock(WorldPos p, ushort id) => SetBlock(p, id, Facing.North);
+
+    /// <summary>向きを持つ形のブロックだけ向きを保存し、それ以外では向きを消す。</summary>
+    public void SetBlock(WorldPos p, ushort id, Facing facing)
     {
         if (p.Y < 0 || p.Y >= Chunk.Height)
             throw new ArgumentOutOfRangeException(nameof(p), "Y は 0〜255 の範囲で指定する。");
@@ -92,6 +102,8 @@ public sealed class World
         int lx = p.LocalX, lz = p.LocalZ;
         var previous = chunk.Get(lx, p.Y, lz);
         chunk.Set(lx, p.Y, lz, id);
+        if (Registry.Get(id).Shape?.HasFacing == true) chunk.SetFacing(lx, p.Y, lz, facing);
+        else chunk.ClearFacing(lx, p.Y, lz);
         if (previous != id) UpdateBehavior(chunk, p, id);
         chunk.MeshDirty = true;
         chunk.SaveDirty = true;

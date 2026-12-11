@@ -3,11 +3,11 @@ using System.Text;
 
 namespace SandBox.Core;
 
-/// <summary>チャンクのバイナリ形式（SBCH v2、v1 も読める）への変換。</summary>
+/// <summary>チャンクのバイナリ形式（SBCH v3、v1 と v2 も読める）への変換。</summary>
 public class ChunkSerializer
 {
     private static readonly byte[] Magic = "SBCH"u8.ToArray();
-    private const byte Version = 2;
+    private const byte Version = 3;
     private const int MaxStateNameBytes = BehaviorDefinition.MaxStateNameBytes;
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;
 
@@ -42,6 +42,15 @@ public class ChunkSerializer
                 throw new ArgumentOutOfRangeException(nameof(chunk), "ReceivedSignal は 0..255 の範囲で指定してください。");
         }
 
+        // 向きは、向きを持つ形のブロックの分だけ書く
+        var facings = new List<KeyValuePair<int, Facing>>();
+        foreach (var kv in chunk.Facings)
+        {
+            if ((uint)kv.Key >= BlockCount) continue;
+            if (!Enum.IsDefined(kv.Value)) throw new ArgumentOutOfRangeException(nameof(chunk), "向きが範囲外です。");
+            if (registry.Get(chunk.Get(kv.Key % Chunk.SizeXZ, kv.Key / (Chunk.SizeXZ * Chunk.SizeXZ), kv.Key / Chunk.SizeXZ % Chunk.SizeXZ)).Shape?.HasFacing == true) facings.Add(kv);
+        }
+
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
         {
@@ -67,6 +76,14 @@ public class ChunkSerializer
                 w.Write((byte)(st.InteractPending ? 1 : 0));
                 w.Write((byte)st.ReceivedSignal);
             }
+
+            // 向き（バージョン 3）
+            w.Write(facings.Count);
+            foreach (var (index, facing) in facings)
+            {
+                w.Write(index);
+                w.Write((byte)facing);
+            }
         }
         return ms.ToArray();
     }
@@ -81,7 +98,7 @@ public class ChunkSerializer
 
             if (!r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) return Corrupt();
             var version = r.ReadByte();
-            if (version != 1 && version != 2) return Corrupt();
+            if (version is < 1 or > 3) return Corrupt();
             var pos = new ChunkPos(r.ReadInt32(), r.ReadInt32());
             if (pos != expected) return Corrupt();
 
@@ -116,7 +133,7 @@ public class ChunkSerializer
                 chunk.Set(x, y, z, idByIndex[idx]);
             }
 
-            // バージョン 2 のみ動きの状態の節がある（バージョン 1 には無い）
+            // バージョン 2 以降のみ動きの状態の節がある（バージョン 1 には無い）
             if (version >= 2)
             {
                 using var gr = new BinaryReader(gz, Encoding.UTF8, leaveOpen: true);
@@ -138,6 +155,22 @@ public class ChunkSerializer
                     // 同じインデックスの重複は破損とみなす
                     if (chunk.BehaviorStates.ContainsKey(index)) return Corrupt();
                     chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, pending, signal);
+                }
+
+                // バージョン 3 のみ向きの節がある
+                if (version >= 3)
+                {
+                    int facingCount = gr.ReadInt32();
+                    if (facingCount < 0 || facingCount > BlockCount) return Corrupt();
+                    for (int k = 0; k < facingCount; k++)
+                    {
+                        int index = gr.ReadInt32();
+                        if ((uint)index >= BlockCount) return Corrupt();
+                        byte f = gr.ReadByte();
+                        if (f > (byte)Facing.West) return Corrupt();
+                        if (chunk.Facings.ContainsKey(index)) return Corrupt();
+                        chunk.Facings[index] = (Facing)f;
+                    }
                 }
             }
 
