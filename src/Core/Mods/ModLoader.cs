@@ -117,7 +117,8 @@ public class ModLoader
         }
     }
 
-    // neighbor.block が存在しないブロックを指していたら、その条件を NeverCondition に置き換えて警告する
+    // neighbor.block が存在しないブロックを指していたら、その条件を NeverCondition に置き換えて警告する。
+    // on_enter の push.fill / retract.clear が存在しないブロックを指していたら、その値を null に置き換えて警告する（定義は残す）。
     private void ResolveBehaviorBlocks()
     {
         foreach (var def in _behaviors.All.ToList())
@@ -140,9 +141,33 @@ public class ModLoader
                     fixedTransitions ??= new List<Transition>(state.Transitions);
                     fixedTransitions[i] = t with { When = when };
                 }
-                if (fixedTransitions is null) continue;
+                List<StateEffect>? fixedEffects = null;
+                for (var i = 0; i < state.OnEnter.Count; i++)
+                {
+                    var effect = state.OnEnter[i];
+                    var effectWhere = $"states.{name}.on_enter[{i}]";
+                    var fixedEffect = effect;
+                    if (effect is PushEffect { Fill: { } fill } push && !_blocks.TryIdOf(fill, out _))
+                    {
+                        _report.Warn($"行動定義 {def.Id}: {effectWhere}.push.fill が存在しないブロックを指しています: {fill}");
+                        fixedEffect = push with { Fill = null };
+                    }
+                    else if (effect is RetractEffect { Clear: { } clear } retract && !_blocks.TryIdOf(clear, out _))
+                    {
+                        _report.Warn($"行動定義 {def.Id}: {effectWhere}.retract.clear が存在しないブロックを指しています: {clear}");
+                        fixedEffect = retract with { Clear = null };
+                    }
+                    if (ReferenceEquals(fixedEffect, effect)) continue;
+                    fixedEffects ??= new List<StateEffect>(state.OnEnter);
+                    fixedEffects[i] = fixedEffect;
+                }
+                if (fixedTransitions is null && fixedEffects is null) continue;
                 fixedStates ??= new Dictionary<string, StateDefinition>(def.States);
-                fixedStates[name] = state with { Transitions = fixedTransitions };
+                fixedStates[name] = state with
+                {
+                    Transitions = fixedTransitions ?? state.Transitions,
+                    OnEnter = fixedEffects ?? state.OnEnter,
+                };
             }
             if (fixedStates is not null) _behaviors.Replace(def with { States = fixedStates });
         }
