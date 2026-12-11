@@ -17,6 +17,10 @@ public class ConditionJsonTests : IDisposable
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "x.json"),
             "{\"id\":\"t:x\",\"initial\":\"a\",\"states\":{\"a\":{\"transitions\":[{\"to\":\"a\",\"when\":" + when + "}]}}}");
+        // neighbor.block の参照先を解決できるよう、ブロックを 1 つ定義しておく
+        var blocks = Path.Combine(_tmp, "m", "blocks");
+        Directory.CreateDirectory(blocks);
+        File.WriteAllText(Path.Combine(blocks, "door.json"), "{\"id\":\"base:door\",\"color\":[1,2,3]}");
         var report = new LoadReport();
         var reg = new BehaviorRegistry();
         new ModLoader(new BlockRegistry(), new ItemRegistry(), report, reg).LoadMods(_tmp);

@@ -51,6 +51,8 @@ public class ModLoader
         foreach (var mod in mods) LoadBehaviors(Path.Combine(mod, "behaviors"));
         ResolveBehaviorAnimations();
         foreach (var mod in mods) LoadBlocks(Path.Combine(mod, "blocks"));
+        ResolveBehaviorBlocks();
+        WarnUnreachableStates();
         foreach (var mod in mods) LoadItems(Path.Combine(mod, "items"));
     }
 
@@ -107,6 +109,82 @@ public class ModLoader
                 fixedStates[name] = state with { Animation = null };
             }
             if (fixedStates is not null) _behaviors.Replace(def with { States = fixedStates });
+        }
+    }
+
+    // neighbor.block が存在しないブロックを指していたら、その条件を NeverCondition に置き換えて警告する
+    private void ResolveBehaviorBlocks()
+    {
+        foreach (var def in _behaviors.All.ToList())
+        {
+            Dictionary<string, StateDefinition>? fixedStates = null;
+            foreach (var (name, state) in def.States)
+            {
+                List<Transition>? fixedTransitions = null;
+                for (var i = 0; i < state.Transitions.Count; i++)
+                {
+                    var t = state.Transitions[i];
+                    var where = $"states.{name}.transitions[{i}]";
+                    var when = RewriteCondition(t.When, c =>
+                    {
+                        if (c is not NeighborCondition { Block: { } block } || _blocks.TryIdOf(block, out _)) return c;
+                        _report.Warn($"行動定義 {def.Id}: {where}: neighbor.block が存在しないブロックを指しています: {block}");
+                        return new NeverCondition();
+                    });
+                    if (ReferenceEquals(when, t.When)) continue;
+                    fixedTransitions ??= new List<Transition>(state.Transitions);
+                    fixedTransitions[i] = t with { When = when };
+                }
+                if (fixedTransitions is null) continue;
+                fixedStates ??= new Dictionary<string, StateDefinition>(def.States);
+                fixedStates[name] = state with { Transitions = fixedTransitions };
+            }
+            if (fixedStates is not null) _behaviors.Replace(def with { States = fixedStates });
+        }
+    }
+
+    // 条件を再帰的に歩き、葉に fix を適用する。変わらなければ元の参照を返す。
+    private static Condition RewriteCondition(Condition c, Func<Condition, Condition> fix)
+    {
+        switch (c)
+        {
+            case AllCondition all:
+            {
+                var items = all.Items.Select(x => RewriteCondition(x, fix)).ToList();
+                return items.Zip(all.Items).All(p => ReferenceEquals(p.First, p.Second)) ? c : new AllCondition(items);
+            }
+            case AnyCondition any:
+            {
+                var items = any.Items.Select(x => RewriteCondition(x, fix)).ToList();
+                return items.Zip(any.Items).All(p => ReferenceEquals(p.First, p.Second)) ? c : new AnyCondition(items);
+            }
+            case NotCondition not:
+            {
+                var inner = RewriteCondition(not.Inner, fix);
+                return ReferenceEquals(inner, not.Inner) ? c : new NotCondition(inner);
+            }
+            default:
+                return fix(c);
+        }
+    }
+
+    // initial から遷移をたどって入れない状態を警告する（条件の真偽は見ない）
+    private void WarnUnreachableStates()
+    {
+        foreach (var def in _behaviors.All)
+        {
+            var seen = new HashSet<string> { def.Initial };
+            var stack = new Stack<string>();
+            stack.Push(def.Initial);
+            while (stack.Count > 0)
+            {
+                if (!def.States.TryGetValue(stack.Pop(), out var state)) continue;
+                foreach (var t in state.Transitions)
+                    if (seen.Add(t.To)) stack.Push(t.To);
+            }
+            foreach (var name in def.States.Keys)
+                if (!seen.Contains(name))
+                    _report.Warn($"行動定義 {def.Id}: 状態 {name} は initial（{def.Initial}）からどの遷移でも入れません");
         }
     }
 
