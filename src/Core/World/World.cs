@@ -128,7 +128,14 @@ public sealed class World
         chunk.MeshDirty = true;
         chunk.SaveDirty = true;
 
-        // 境界のブロックなら、読み込み済みの隣接チャンクも再メッシュ対象にする
+        MarkBoundaryNeighborsDirty(cp, lx, lz);
+    }
+
+    /// <summary>
+    /// 境界のブロックなら、読み込み済みの隣接チャンク（辺と、AO のための角）も再メッシュ対象にする。
+    /// </summary>
+    private void MarkBoundaryNeighborsDirty(ChunkPos cp, int lx, int lz)
+    {
         if (lx == 0) MarkMeshDirty(new ChunkPos(cp.CX - 1, cp.CZ));
         if (lx == Chunk.SizeXZ - 1) MarkMeshDirty(new ChunkPos(cp.CX + 1, cp.CZ));
         if (lz == 0) MarkMeshDirty(new ChunkPos(cp.CX, cp.CZ - 1));
@@ -139,6 +146,75 @@ public sealed class World
             int dx = lx == 0 ? -1 : 1;
             if (lz == 0) MarkMeshDirty(new ChunkPos(cp.CX + dx, cp.CZ - 1));
             if (lz == Chunk.SizeXZ - 1) MarkMeshDirty(new ChunkPos(cp.CX + dx, cp.CZ + 1));
+        }
+    }
+
+    /// <summary>
+    /// ブロックを ID・向き・動きの状態ごと移す。列の順に 1 組ずつ適用する。
+    /// 先に全体を検証し、違反があれば何も変えずに例外を投げる（この呼び出しで先の移動が空けた位置は空きとして扱う）。
+    /// SetBlock の初期化経路は通らず、状態は作り直さない。空の列は何もしない。
+    /// </summary>
+    public void MoveBlocks(IReadOnlyList<(WorldPos From, WorldPos To)> moves)
+    {
+        ArgumentNullException.ThrowIfNull(moves);
+        if (moves.Count == 0) return;
+
+        foreach (var (from, to) in moves)
+        {
+            if (from.Y < 0 || from.Y >= Chunk.Height)
+                throw new ArgumentOutOfRangeException(nameof(moves), "Y は 0〜255 の範囲で指定する。");
+            if (to.Y < 0 || to.Y >= Chunk.Height)
+                throw new ArgumentOutOfRangeException(nameof(moves), "Y は 0〜255 の範囲で指定する。");
+        }
+        foreach (var (from, to) in moves)
+        {
+            if (GetChunk(from.Chunk) is null)
+                throw new InvalidOperationException($"チャンク {from.Chunk} は読み込まれていない。");
+            if (GetChunk(to.Chunk) is null)
+                throw new InvalidOperationException($"チャンク {to.Chunk} は読み込まれていない。");
+        }
+
+        // 順に模擬する。ここまでの移動で変わった位置の「ブロックがあるか」だけを覚える。
+        var occupied = new Dictionary<WorldPos, bool>();
+        bool IsOccupied(WorldPos p) => occupied.TryGetValue(p, out var o) ? o : GetBlock(p) != 0;
+        foreach (var (from, to) in moves)
+        {
+            if (!IsOccupied(from))
+                throw new InvalidOperationException($"移動元 {from} にブロックが無い。");
+            if (IsOccupied(to))
+                throw new InvalidOperationException($"移動先 {to} が埋まっている。");
+            occupied[from] = false;
+            occupied[to] = true;
+        }
+
+        foreach (var (from, to) in moves)
+        {
+            var src = GetChunk(from.Chunk)!;
+            var dst = GetChunk(to.Chunk)!;
+            int sx = from.LocalX, sz = from.LocalZ, dx = to.LocalX, dz = to.LocalZ;
+
+            var id = src.Get(sx, from.Y, sz);
+            var facing = src.GetFacing(sx, from.Y, sz);
+            var state = src.GetBehaviorState(sx, from.Y, sz);
+
+            src.Set(sx, from.Y, sz, 0);
+            src.ClearFacing(sx, from.Y, sz);
+            src.ClearBehaviorState(sx, from.Y, sz);
+            _active?.Remove(from);
+
+            dst.Set(dx, to.Y, dz, id);
+            if (facing is { } f) dst.SetFacing(dx, to.Y, dz, f);
+            if (state is { } s) dst.SetBehaviorState(dx, to.Y, dz, s);
+            if (_active is not null && _behaviorByBlock is not null && _behaviorByBlock.TryGetValue(id, out var def))
+            {
+                if (state is null) dst.SetBehaviorState(dx, to.Y, dz, new BlockBehaviorState(def.Initial, 0, false, 0));
+                _active.Add(to);
+            }
+
+            src.MeshDirty = true; src.SaveDirty = true;
+            dst.MeshDirty = true; dst.SaveDirty = true;
+            MarkBoundaryNeighborsDirty(from.Chunk, sx, sz);
+            MarkBoundaryNeighborsDirty(to.Chunk, dx, dz);
         }
     }
 
