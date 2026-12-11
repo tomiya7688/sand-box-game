@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Godot;
 using SandBox.Core;
 
@@ -17,6 +18,8 @@ public sealed partial class VisualCheckHarness : Node
     private const int SettleFrames = 30;
     /// <summary>準備が整わないまま待ち続けてよい時間（秒）。超えたら失敗にする。</summary>
     private const double ReadyTimeoutSeconds = 60.0;
+    /// <summary>実行中に、最後に指示を処理してから何も進まないまま待ってよい時間（秒）。超えたら失敗にする。</summary>
+    private const double RunningIdleTimeoutSeconds = 300.0;
 
     private enum Phase { WaitReady, Settle, Running, Finished }
 
@@ -35,6 +38,10 @@ public sealed partial class VisualCheckHarness : Node
     private string _doneDir = "";
     private readonly HashSet<int> _handled = new();
     private readonly List<SnapResult> _snaps = new();
+    /// <summary>画面の保存などで起きた失敗。1 つでもあれば result.json の Error に入れ、終了コード 1 にする。</summary>
+    private readonly List<string> _errors = new();
+    private string _outDirFull = "";
+    private double _idleElapsed;
 
     // 実行中の SnapStep（無ければ null）
     private int _snapIndex;
@@ -52,14 +59,17 @@ public sealed partial class VisualCheckHarness : Node
         _engine = engine;
         _player = player;
         _probe = new Probe(world, registry, engine, player);
-        _cmdDir = Path.Combine(args.OutDir, "cmd");
-        _doneDir = Path.Combine(args.OutDir, "done");
         try
         {
+            // System.IO と Image.SavePng で同じ場所を指すよう、出力先は最初に絶対パスにしておく
+            _outDirFull = Path.GetFullPath(args.OutDir);
+            _cmdDir = Path.Combine(_outDirFull, "cmd");
+            _doneDir = Path.Combine(_outDirFull, "done");
             Directory.CreateDirectory(_cmdDir);
             Directory.CreateDirectory(_doneDir);
         }
-        catch (System.Exception e) when (e is IOException or System.UnauthorizedAccessException)
+        catch (System.Exception e) when (e is IOException or System.UnauthorizedAccessException
+                                             or System.ArgumentException or System.NotSupportedException)
         {
             Fail($"出力先を作れない: {e.Message}");
             return;
@@ -84,8 +94,9 @@ public sealed partial class VisualCheckHarness : Node
             case Phase.Settle:
                 if (_frames >= _settleUntil)
                 {
-                    TryWrite(Path.Combine(_args.OutDir, "ready"), "");
+                    TryWrite(Path.Combine(_outDirFull, "ready"), "");
                     _phase = Phase.Running;
+                    _idleElapsed = 0;
                 }
                 break;
             case Phase.Running:
@@ -127,6 +138,13 @@ public sealed partial class VisualCheckHarness : Node
 
     private void Run(double delta)
     {
+        _idleElapsed += delta;
+        if (_idleElapsed > RunningIdleTimeoutSeconds)
+        {
+            Fail($"指示が {RunningIdleTimeoutSeconds:0} 秒間進まなかった（finish が来ていない）");
+            return;
+        }
+
         if (_snap is not null)
         {
             StepSnap(delta);
@@ -138,6 +156,7 @@ public sealed partial class VisualCheckHarness : Node
         if (next is { } n)
         {
             _handled.Add(n);
+            _idleElapsed = 0;
             if (n >= 0 && n < _scenario.Steps.Count && _scenario.Steps[n] is SnapStep snap)
             {
                 _snapIndex = n;
@@ -192,26 +211,77 @@ public sealed partial class VisualCheckHarness : Node
 
     private async System.Threading.Tasks.Task SaveSnapAsync(SnapStep snap, List<CheckOutcome> outcomes, bool passed)
     {
-        // 検査が通った時点の描画が終わるのを 1 フレーム待ってから画面を保存する
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        string? image = null;
-        var fileName = snap.Name + ".png";
-        var img = GetViewport().GetTexture()?.GetImage();
-        if (img is not null && img.SavePng(Path.Combine(_args.OutDir, fileName)) == Error.Ok) image = fileName;
-        else GD.PushWarning($"画面を保存できなかった: {fileName}");
-
-        _snaps.Add(new SnapResult(_snapIndex, snap.Name, image, passed, outcomes));
         var index = _snapIndex;
-        _snap = null;
-        MarkDone(index);
+        try
+        {
+            // 検査が通った時点の描画が終わるのを 1 フレーム待ってから画面を保存する
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            string? image = null;
+            var fileName = snap.Name + ".png";
+            if (SnapPath(fileName) is not { } path)
+            {
+                RecordSnapError(outcomes, $"スナップの名前が出力先の外を指す: {snap.Name}");
+            }
+            else
+            {
+                var img = GetViewport().GetTexture()?.GetImage();
+                if (img is null)
+                    RecordSnapError(outcomes, $"画面を取得できなかった: {fileName}");
+                else if (img.SavePng(path) is var err && err != Error.Ok)
+                    RecordSnapError(outcomes, $"画面を保存できなかった: {fileName}: {err}");
+                else
+                    image = fileName;
+            }
+
+            // 画面が保存できなかったスナップは合格にしない
+            _snaps.Add(new SnapResult(index, snap.Name, image, passed && image is not null, outcomes));
+        }
+        catch (System.Exception e)
+        {
+            RecordSnapError(outcomes, $"スナップの保存中に例外: {snap.Name}: {e.Message}");
+            _snaps.Add(new SnapResult(index, snap.Name, null, false, outcomes));
+        }
+        finally
+        {
+            _snap = null;
+            _snapSaving = false;
+            _idleElapsed = 0;
+            MarkDone(index);
+        }
+    }
+
+    /// <summary>スナップの失敗を、検査結果と result.json の Error の両方に残す。</summary>
+    private void RecordSnapError(List<CheckOutcome> outcomes, string error)
+    {
+        GD.PushError(error);
+        outcomes.Add(new CheckOutcome("image", false, "png saved", error));
+        _errors.Add(error);
+    }
+
+    /// <summary>出力先の中に収まるときだけ、保存先の絶対パスを返す。区切り文字や ".." を含む名前は拒否する。</summary>
+    private string? SnapPath(string fileName)
+    {
+        if (fileName.Contains("..") || fileName.IndexOfAny(new[] { '/', '\\' }) >= 0) return null;
+        var full = Path.GetFullPath(Path.Combine(_outDirFull, fileName));
+        var root = Path.EndsInDirectorySeparator(_outDirFull) ? _outDirFull : _outDirFull + Path.DirectorySeparatorChar;
+        return full.StartsWith(root, System.StringComparison.Ordinal) ? full : null;
     }
 
     private void MarkDone(int index) => TryWrite(Path.Combine(_doneDir, index.ToString(CultureInfo.InvariantCulture)), "");
 
     private void Finish()
     {
-        var result = new VisualCheckResult(_scenario.Name, _snaps, null);
-        TryWrite(Path.Combine(_args.OutDir, "result.json"), result.ToJson());
+        var errors = new List<string>(_errors);
+        // 台本の SnapStep が 1 つでも実行されていなければ合格にしない
+        var snapped = _snaps.Select(s => s.Index).ToHashSet();
+        var missing = new List<int>();
+        for (var i = 0; i < _scenario.Steps.Count; i++)
+            if (_scenario.Steps[i] is SnapStep && !snapped.Contains(i)) missing.Add(i);
+        if (missing.Count > 0)
+            errors.Add($"未実行のステップがあります: {string.Join(", ", missing.Select(i => i.ToString(CultureInfo.InvariantCulture)))}");
+
+        var result = new VisualCheckResult(_scenario.Name, _snaps, errors.Count > 0 ? string.Join("; ", errors) : null);
+        TryWrite(Path.Combine(_outDirFull, "result.json"), result.ToJson());
         _phase = Phase.Finished;
         GetTree().Quit(result.Passed ? 0 : 1);
     }
@@ -221,7 +291,7 @@ public sealed partial class VisualCheckHarness : Node
     {
         GD.PushError(error);
         var result = new VisualCheckResult(_scenario.Name, _snaps, error);
-        TryWrite(Path.Combine(_args.OutDir, "result.json"), result.ToJson());
+        TryWrite(Path.Combine(_outDirFull.Length > 0 ? _outDirFull : _args.OutDir, "result.json"), result.ToJson());
         _phase = Phase.Finished;
         GetTree().Quit(1);
     }
