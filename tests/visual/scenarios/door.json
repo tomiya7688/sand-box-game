@@ -1,0 +1,27 @@
+{
+  "name": "door-and-hotbar",
+  "setup": {
+    "player": [8.5, 10.0, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -10,
+    "blocks": [
+      { "block": "base:door", "pos": [8, 9, 5], "facing": "north" }
+    ]
+  },
+  "steps": [
+    { "snap": "01-start", "expect": [
+        { "block_at": { "pos": [8, 9, 5], "block": "base:door" } },
+        { "state_at": { "pos": [8, 9, 5], "state": "closed" } },
+        { "look_block": "base:door" },
+        { "selected_block": "base:stone" } ] },
+    { "key": "1" },
+    { "wait": 0.3 },
+    { "snap": "02-after-key-1", "expect": [ { "selected_block": "demo:hinged_door" } ] },
+    { "click": "right" },
+    { "snap": "03-door-opening", "within_seconds": 2, "expect": [ { "state_at": { "pos": [8, 9, 5], "state": "opening" } } ] },
+    { "snap": "04-door-open", "within_seconds": 3, "expect": [ { "state_at": { "pos": [8, 9, 5], "state": "open" } } ] },
+    { "click": "right" },
+    { "snap": "05-door-closing", "within_seconds": 2, "expect": [ { "state_at": { "pos": [8, 9, 5], "state": "closing" } } ] },
+    { "snap": "06-door-closed", "within_seconds": 3, "expect": [ { "state_at": { "pos": [8, 9, 5], "state": "closed" } } ] }
+  ]
+}
