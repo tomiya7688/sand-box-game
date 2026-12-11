@@ -15,7 +15,7 @@ public partial class GraphicsHud : CanvasLayer
     }
 
     /// <summary>左上の Label に text を出し、seconds 秒後に隠す。GD.Print も呼ぶ。</summary>
-    public void Show(string text, double seconds = 3.0)
+    public void ShowMessage(string text, double seconds = 3.0)
     {
         GD.Print(text);
         if (_label is null) return;

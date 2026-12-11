@@ -11,7 +11,10 @@ public partial class Main : Node3D
     /// <summary>ワールド情報が無いときの初期シード。</summary>
     private const long DefaultSeed = 12345;
 
-    /// <summary>1フレームに作り直すチャンク数の上限。</summary>
+    /// <summary>
+    /// 1フレームに作り直すチャンク数の上限。
+    /// この [Export] の既定値（4/4）は、起動時に適用するグラフィックプリセットが上書きする。
+    /// </summary>
     [Export] public int MaxRebuildPerFrame { get; set; } = 4;
     [Export] public int MaxGeneratePerFrame { get; set; } = 4;
 
@@ -47,6 +50,11 @@ public partial class Main : Node3D
     private long _seed;
     private double _saveTimer;
     private bool _exitSaved;
+    private GraphicsPresetId _graphics = GraphicsPresets.Default;
+    private string _graphicsPath = "";
+    /// <summary>graphics.json へ書いてよいか。確認用の起動、または読めない設定を退避できなかった場合は false。</summary>
+    private bool _graphicsWritable = true;
+    private GraphicsHud? _hud;
 
     public override void _Ready()
     {
@@ -122,6 +130,8 @@ public partial class Main : Node3D
         _engine = new BehaviorEngine(_world, _behaviorByBlock, _active);
         _ticks = new TickScheduler(_world, _registry, startTick: startTick, engine: _engine);
 
+        SetupGraphics();
+
         _player = GetNode<PlayerController>("Player");
         _player.Position = playerStart;
         // places_block を持つアイテムが置くブロックを、数字キー 1 で切り替えられるようにする
@@ -131,6 +141,64 @@ public partial class Main : Node3D
         _player.Setup(_world, _registry, _engine, placeable);
 
         SetupVisualCheck();
+    }
+
+    /// <summary>グラフィック設定を読み、起動時のプリセットを当てる。確認用の起動では読まず・書かず Medium を当てる。</summary>
+    private void SetupGraphics()
+    {
+        _graphicsPath = ProjectSettings.GlobalizePath("user://graphics.json");
+        if (VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is not null)
+        {
+            _graphicsWritable = false;
+            ApplyGraphics(GraphicsPresets.Default, announce: false);
+            return;
+        }
+
+        _hud = new GraphicsHud();
+        AddChild(_hud);
+
+        var load = GraphicsSettingsStore.Load(_graphicsPath);
+        foreach (var w in load.Warnings) GD.PushWarning($"グラフィック設定: {w}");
+        switch (load.Status)
+        {
+            case GraphicsSettingsLoadStatus.Unreadable:
+                if (load.BackupPath != null)
+                {
+                    GD.PushWarning($"グラフィック設定を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。");
+                }
+                else
+                {
+                    _graphicsWritable = false;
+                    GD.PushWarning("グラフィック設定を読めず、退避もできなかった。既定値で起動し、このセッションでは設定を保存しない。");
+                }
+                break;
+            case GraphicsSettingsLoadStatus.ValueRejected:
+                GD.PushWarning("グラフィック設定の値が使えないため既定値で起動する。");
+                break;
+        }
+        ApplyGraphics(load.Preset, announce: true);
+    }
+
+    /// <summary>プリセットをチャンク管理・Viewport・太陽へ当てる。announce なら HUD に 3 秒出す。</summary>
+    private void ApplyGraphics(GraphicsPresetId id, bool announce)
+    {
+        _graphics = id;
+        var preset = GraphicsPresets.Get(id);
+        _manager.LoadRadius = preset.ViewDistanceChunks;
+        MaxRebuildPerFrame = preset.MaxRebuildPerFrame;
+        MaxGeneratePerFrame = preset.MaxGeneratePerFrame;
+        GraphicsApplier.Apply(preset, GetViewport(), GetNodeOrNull<DirectionalLight3D>("Sun"));
+        if (announce) _hud?.ShowMessage($"グラフィック: {id}");
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.F2 }) return;
+        ApplyGraphics(GraphicsPresets.Next(_graphics), announce: true);
+        if (!_graphicsWritable) return;
+        try { GraphicsSettingsStore.Save(_graphicsPath, _graphics); }
+        catch (System.IO.IOException e) { GD.PushWarning($"グラフィック設定の保存に失敗した: {e.Message}"); }
+        catch (System.UnauthorizedAccessException e) { GD.PushWarning($"グラフィック設定の保存に失敗した: {e.Message}"); }
     }
 
     /// <summary>--visual-check が付いているときだけ、確認用ハーネスを足す。無ければ何もしない。</summary>
