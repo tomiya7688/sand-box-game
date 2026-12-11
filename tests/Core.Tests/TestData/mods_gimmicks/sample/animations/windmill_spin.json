@@ -1,0 +1,9 @@
+{
+  "id": "sample:windmill_spin",
+  "duration": 4.0,
+  "loop": true,
+  "keyframes": [
+    { "time": 0.0, "rotation": [0, 0, 0], "ease": "linear" },
+    { "time": 4.0, "rotation": [0, 0, 360] }
+  ]
+}

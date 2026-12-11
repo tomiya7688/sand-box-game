@@ -1,0 +1,15 @@
+{
+  "id": "sample:windmill",
+  "opaque": false,
+  "color": [200, 180, 140],
+  "behavior": "sample:windmill",
+  "shape": {
+    "group": "windmill",
+    "facing": true,
+    "center": { "min": [0.45, 0.45, 0.2], "max": [0.55, 0.55, 0.8] },
+    "arms": [
+      { "min": [0.05, 0.47, 0.45], "max": [0.95, 0.53, 0.55] },
+      { "min": [0.47, 0.05, 0.45], "max": [0.53, 0.95, 0.55] }
+    ]
+  }
+}

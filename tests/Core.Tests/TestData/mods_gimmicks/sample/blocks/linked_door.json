@@ -1,0 +1,12 @@
+{
+  "id": "sample:linked_door",
+  "opaque": false,
+  "color": [139, 90, 43],
+  "behavior": "sample:linked_door",
+  "shape": {
+    "group": "linked_door",
+    "facing": true,
+    "center": { "min": [0, 0, 0.4375], "max": [1, 1, 0.5625] },
+    "arms": []
+  }
+}

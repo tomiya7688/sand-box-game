@@ -16,7 +16,7 @@
         { "selected_block": "base:stone" } ] },
     { "key": "1" },
     { "wait": 0.3 },
-    { "snap": "02-after-key-1", "expect": [ { "selected_block": "demo:hinged_door" } ] },
+    { "snap": "02-after-key-1", "expect": [ { "selected_block": "base:button" } ] },
     { "click": "right" },
     { "snap": "03-door-opening", "within_seconds": 2, "expect": [ { "state_at": { "pos": [8, 9, 5], "state": "opening" } } ] },
     { "snap": "04-door-open", "within_seconds": 3, "expect": [ { "state_at": { "pos": [8, 9, 5], "state": "open" } } ] },

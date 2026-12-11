@@ -23,7 +23,11 @@ if [ -z "${VC_INNER:-}" ]; then
 fi
 
 rm -rf "$OUT"; mkdir -p "$OUT/cmd" "$OUT/done"
-DATA="$(mktemp -d)"; trap 'rm -rf "$DATA"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true' EXIT
+DATA="$(mktemp -d)"
+# 検査はエンジン部分（mods/base）だけで動かす。ゲーム内容（mods/demo など）の有無で結果が変わらないようにする
+MODS_ONLY_BASE="$(mktemp -d)"; cp -r "$ROOT/mods/base" "$MODS_ONLY_BASE/base"
+export SANDBOX_MODS_DIR="$MODS_ONLY_BASE"
+trap 'rm -rf "$DATA" "$MODS_ONLY_BASE"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true' EXIT
 wait_file() { # ファイル 秒
   local f="$1" n=$(( $2 * 10 ))
   while [ ! -e "$f" ] && [ "$n" -gt 0 ]; do

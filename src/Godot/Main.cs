@@ -56,7 +56,9 @@ public partial class Main : Node3D
         var report = new LoadReport();
         var behaviors = new BehaviorRegistry();
         new ModLoader(_registry, _items, report, behaviors, _animations)
-            .LoadMods(ProjectSettings.GlobalizePath("res://mods"));
+            .LoadMods(System.Environment.GetEnvironmentVariable("SANDBOX_MODS_DIR") is { Length: > 0 } modsDir
+                ? modsDir // 検査用: エンジン部分（mods/base）だけで動かすときなどに差し替える
+                : ProjectSettings.GlobalizePath("res://mods"));
         foreach (var w in report.Warnings) GD.PushWarning(w);
         for (int id = 0; id < _registry.Count; id++)
         {
