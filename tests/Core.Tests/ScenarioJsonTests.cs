@@ -260,4 +260,19 @@ public class ScenarioJsonTests
         Assert.Null(s);
         Assert.Contains("top", error);
     }
+
+    [Fact]
+    public void Parse_VisualScenarioFiles()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !Directory.Exists(Path.Combine(dir, "tests", "visual", "scenarios"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        foreach (var file in new[] { "visual-sky-fog.json", "visual-light.json" })
+        {
+            var json = File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", file));
+            var s = ScenarioJson.Parse(json, out var error);
+            Assert.Equal("", error);
+            Assert.NotNull(s);
+        }
+    }
 }

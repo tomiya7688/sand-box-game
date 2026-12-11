@@ -1,0 +1,20 @@
+{
+  "name": "visual-sky-fog",
+  "setup": {
+    "player": [8.5, 10.5, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": 8,
+    "blocks": [
+      { "block": "base:stone", "pos": [12, 9, 12] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-sky-fog", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [12, 9, 12], "block": "base:stone" } },
+        { "band_luminance_delta": { "a": [0.38, 0.46], "b": [0.0, 0.08], "min_delta": 10 } },
+        { "band_blue_red_delta": { "a": [0.0, 0.08], "b": [0.38, 0.46], "min_delta": 26 } },
+        { "image_mean_color": { "r": [100, 185], "g": [130, 240], "b": [105, 200], "saturation": [0.14, 0.4] } },
+        { "point_fog_distance": { "near": [8.5, 9, 2.5], "far": [8.5, 9, -100], "min_gain": 68 } } ] }
+  ]
+}

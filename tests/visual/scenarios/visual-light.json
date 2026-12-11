@@ -1,0 +1,17 @@
+{
+  "name": "visual-light",
+  "setup": {
+    "player": [8.5, 12, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -25,
+    "blocks": [
+      { "block": "base:stone", "pos": [10, 9, 4] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-light", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [10, 9, 4], "block": "base:stone" } },
+        { "point_luminance_ratio": { "a": [10.5, 10.0, 4.5], "b": [10.0, 9.5, 4.5], "min": 1.32 } } ] }
+  ]
+}
