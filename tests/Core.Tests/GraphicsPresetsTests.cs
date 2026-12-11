@@ -78,4 +78,63 @@ public class GraphicsPresetsTests
         Assert.Contains(errors, e => e.Contains("ViewDistanceChunks"));
         Assert.Contains(errors, e => e.Contains("Msaa"));
     }
+
+    private static GraphicsPreset Medium() => GraphicsPresets.Get(GraphicsPresetId.Medium);
+
+    private static void AssertOnly(GraphicsPreset p, string key, bool valid)
+    {
+        var errors = GraphicsPresets.Validate(p);
+        if (valid)
+            Assert.Empty(errors);
+        else
+            Assert.Contains(errors, e => e.Contains(key));
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(16, true)]
+    [InlineData(17, false)]
+    public void Validate_ViewDistanceChunks_Boundaries(int value, bool valid)
+        => AssertOnly(Medium() with { ViewDistanceChunks = value }, "ViewDistanceChunks", valid);
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    public void Validate_Msaa_Boundaries(int value, bool valid)
+        => AssertOnly(Medium() with { Msaa = value }, "Msaa", valid);
+
+    [Theory]
+    [InlineData(0.49f, false)]
+    [InlineData(0.5f, true)]
+    [InlineData(1.0f, true)]
+    [InlineData(1.01f, false)]
+    [InlineData(float.NaN, false)]
+    public void Validate_RenderScale_Boundaries(float value, bool valid)
+        => AssertOnly(Medium() with { RenderScale = value }, "RenderScale", valid);
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(16, true)]
+    [InlineData(17, false)]
+    public void Validate_MaxRebuildPerFrame_Boundaries(int value, bool valid)
+        => AssertOnly(Medium() with { MaxRebuildPerFrame = value }, "MaxRebuildPerFrame", valid);
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(16, true)]
+    [InlineData(17, false)]
+    public void Validate_MaxGeneratePerFrame_Boundaries(int value, bool valid)
+        => AssertOnly(Medium() with { MaxGeneratePerFrame = value }, "MaxGeneratePerFrame", valid);
+
+    [Theory]
+    [InlineData(1000, false)]
+    [InlineData(2048, true)]
+    public void Validate_ShadowAtlasSize_Boundaries(int value, bool valid)
+        => AssertOnly(Medium() with { ShadowAtlasSize = value }, "ShadowAtlasSize", valid);
 }
