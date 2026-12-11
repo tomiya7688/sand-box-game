@@ -76,7 +76,20 @@ public sealed class World
         }
     }
 
-    public bool RemoveChunk(ChunkPos pos) => _chunks.Remove(pos);
+    public bool RemoveChunk(ChunkPos pos)
+    {
+        if (!_chunks.Remove(pos)) return false;
+        // 消えたチャンクを向きの計算に使っていた隣は、再メッシュ対象にする
+        MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ));
+        MarkMeshDirty(new ChunkPos(pos.CX + 1, pos.CZ));
+        MarkMeshDirty(new ChunkPos(pos.CX, pos.CZ - 1));
+        MarkMeshDirty(new ChunkPos(pos.CX, pos.CZ + 1));
+        MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ - 1));
+        MarkMeshDirty(new ChunkPos(pos.CX + 1, pos.CZ - 1));
+        MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ + 1));
+        MarkMeshDirty(new ChunkPos(pos.CX + 1, pos.CZ + 1));
+        return true;
+    }
 
     /// <summary>未読込チャンクや高さ範囲外は Air(0) を返す。</summary>
     public ushort GetBlock(WorldPos p)
