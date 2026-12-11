@@ -36,6 +36,11 @@ public sealed class World
         MarkMeshDirty(new ChunkPos(pos.CX + 1, pos.CZ));
         MarkMeshDirty(new ChunkPos(pos.CX, pos.CZ - 1));
         MarkMeshDirty(new ChunkPos(pos.CX, pos.CZ + 1));
+        // AO は斜めの隣のブロックも読むので、斜めの 4 つも対象にする
+        MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ - 1));
+        MarkMeshDirty(new ChunkPos(pos.CX + 1, pos.CZ - 1));
+        MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ + 1));
+        MarkMeshDirty(new ChunkPos(pos.CX + 1, pos.CZ + 1));
     }
 
     /// <summary>
@@ -115,6 +120,13 @@ public sealed class World
         if (lx == Chunk.SizeXZ - 1) MarkMeshDirty(new ChunkPos(cp.CX + 1, cp.CZ));
         if (lz == 0) MarkMeshDirty(new ChunkPos(cp.CX, cp.CZ - 1));
         if (lz == Chunk.SizeXZ - 1) MarkMeshDirty(new ChunkPos(cp.CX, cp.CZ + 1));
+        // 角のブロックなら斜めの隣も（AO が斜めのブロックを読むため）
+        if (lx == 0 || lx == Chunk.SizeXZ - 1)
+        {
+            int dx = lx == 0 ? -1 : 1;
+            if (lz == 0) MarkMeshDirty(new ChunkPos(cp.CX + dx, cp.CZ - 1));
+            if (lz == Chunk.SizeXZ - 1) MarkMeshDirty(new ChunkPos(cp.CX + dx, cp.CZ + 1));
+        }
     }
 
     /// <summary>
