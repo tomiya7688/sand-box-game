@@ -1,0 +1,26 @@
+{
+  "name": "visual-ao-corner",
+  "setup": {
+    "player": [10.5, 13, 9.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -45,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 4] },
+      { "block": "base:stone", "pos": [9, 9, 4] },
+      { "block": "base:stone", "pos": [10, 9, 4] },
+      { "block": "base:stone", "pos": [11, 9, 4] },
+      { "block": "base:stone", "pos": [12, 9, 4] },
+      { "block": "base:stone", "pos": [13, 9, 4] },
+      { "block": "base:stone", "pos": [13, 9, 5] },
+      { "block": "base:stone", "pos": [13, 9, 6] },
+      { "block": "base:stone", "pos": [13, 9, 7] },
+      { "block": "base:stone", "pos": [13, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-ao-corner", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [13, 9, 4], "block": "base:stone" } },
+        { "point_luminance_ratio": { "a": [12.85, 9.0, 5.15], "b": [9.5, 9.0, 7.0], "max": 0.85 } } ] }
+  ]
+}

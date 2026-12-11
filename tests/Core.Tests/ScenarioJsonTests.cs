@@ -267,7 +267,7 @@ public class ScenarioJsonTests
         var dir = AppContext.BaseDirectory;
         while (dir is not null && !Directory.Exists(Path.Combine(dir, "tests", "visual", "scenarios"))) dir = Path.GetDirectoryName(dir);
         Assert.NotNull(dir);
-        foreach (var file in new[] { "visual-sky-fog.json", "visual-light.json" })
+        foreach (var file in new[] { "visual-sky-fog.json", "visual-light.json", "visual-ao-corner.json" })
         {
             var json = File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", file));
             var s = ScenarioJson.Parse(json, out var error);
@@ -314,5 +314,38 @@ public class ScenarioJsonTests
         Assert.Equal(new WorldPoint(10.0, 9.5, 4.5), ratio.B);
         Assert.Equal(1.32, ratio.Min);
         Assert.Null(ratio.Max);
+
+        var ao = ScenarioJson.Parse(File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", "visual-ao-corner.json")), out var e3)!;
+        Assert.Equal("", e3);
+        Assert.Equal("visual-ao-corner", ao.Name);
+        var aoSnap = Assert.Single(ao.Steps.OfType<SnapStep>());
+        Assert.Equal("01-ao-corner", aoSnap.Name);
+        Assert.Equal(5, aoSnap.WithinSeconds);
+        var aoBlock = Assert.IsType<BlockAtExpect>(aoSnap.Expect[0]);
+        Assert.Equal(new WorldPos(13, 9, 4), aoBlock.Pos);
+        Assert.Equal("base:stone", aoBlock.Block);
+        var aoRatio = Assert.IsType<PointLuminanceRatioExpect>(aoSnap.Expect[1]);
+        Assert.Equal(new WorldPoint(12.85, 9.0, 5.15), aoRatio.A);
+        Assert.Equal(new WorldPoint(9.5, 9.0, 7.0), aoRatio.B);
+        Assert.Equal(0.85, aoRatio.Max);
+        Assert.Null(aoRatio.Min);
+    }
+
+    [Fact]
+    public void Parse_AoCornerScenario_SetupMatchesBrief()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !Directory.Exists(Path.Combine(dir, "tests", "visual", "scenarios"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        var ao = ScenarioJson.Parse(File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", "visual-ao-corner.json")), out var error)!;
+        Assert.Equal("", error);
+        Assert.Equal(10.5, ao.Setup.PlayerX);
+        Assert.Equal(13, ao.Setup.PlayerY);
+        Assert.Equal(9.5, ao.Setup.PlayerZ);
+        Assert.Equal(0, ao.Setup.YawDegrees);
+        Assert.Equal(-45, ao.Setup.PitchDegrees);
+        Assert.Equal(10, ao.Setup.Blocks.Count);
+        Assert.All(ao.Setup.Blocks, b => Assert.Equal("base:stone", b.Block));
+        Assert.All(ao.Setup.Blocks, b => Assert.Equal(9, b.Pos.Y));
     }
 }
