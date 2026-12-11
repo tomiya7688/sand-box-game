@@ -1,0 +1,15 @@
+{
+  "id": "base:glass_pane",
+  "opaque": false,
+  "color": [190, 225, 235],
+  "shape": {
+    "group": "pane",
+    "center": { "min": [0.4375, 0, 0.4375], "max": [0.5625, 1, 0.5625] },
+    "arms": [
+      { "when": { "neighbor_group": "pane", "dir": "north" }, "min": [0.4375, 0, 0], "max": [0.5625, 1, 0.4375] },
+      { "when": { "neighbor_group": "pane", "dir": "south" }, "min": [0.4375, 0, 0.5625], "max": [0.5625, 1, 1] },
+      { "when": { "neighbor_group": "pane", "dir": "east" },  "min": [0.5625, 0, 0.4375], "max": [1, 1, 0.5625] },
+      { "when": { "neighbor_group": "pane", "dir": "west" },  "min": [0, 0, 0.4375], "max": [0.4375, 1, 0.5625] }
+    ]
+  }
+}

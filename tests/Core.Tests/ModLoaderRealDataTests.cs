@@ -89,4 +89,31 @@ public class ModLoaderRealDataTests
         Assert.True(items.TryIdOf("base:door_item", out var di));
         Assert.Equal(door, items.Get(di).PlacesBlock);
     }
+
+    [Fact]
+    public void RealMods_ConnectedBlocksLoad()
+    {
+        var (report, blocks, items, _, _) = Load();
+        Assert.Empty(report.Warnings);
+
+        var fence = blocks.Get(blocks.IdOf("base:fence")).Shape!;
+        Assert.Equal("fence", fence.Group);
+        Assert.Equal(4, fence.Arms.Count);
+
+        var pane = blocks.Get(blocks.IdOf("base:glass_pane")).Shape!;
+        Assert.Equal("pane", pane.Group);
+        Assert.Equal(4, pane.Arms.Count);
+        Assert.Equal(new Box(new Vec3(0.4375f, 0, 0.4375f), new Vec3(0.5625f, 1, 0.5625f)), pane.Center);
+
+        var stairs = blocks.Get(blocks.IdOf("base:stairs")).Shape!;
+        Assert.True(stairs.HasFacing);
+        Assert.Equal(3, stairs.Arms.Count);
+        Assert.Null(stairs.Arms[0].When);
+
+        foreach (var name in new[] { "fence", "glass_pane", "stairs" })
+        {
+            Assert.True(items.TryIdOf("base:" + name + "_item", out var iid));
+            Assert.Equal(blocks.IdOf("base:" + name), items.Get(iid).PlacesBlock);
+        }
+    }
 }
