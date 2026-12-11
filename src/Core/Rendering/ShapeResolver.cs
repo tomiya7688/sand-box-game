@@ -32,6 +32,18 @@ public static class ShapeResolver
         return parts;
     }
 
+    /// <summary>
+    /// 隣に左右されない固定のパーツ（Center と When が無い腕）を定義の順に、向きの回転をかけずに返す。
+    /// 動くブロックを AnimatedBlockNode で描くときに使う（向きはノードの Transform で回す）。
+    /// </summary>
+    public static IReadOnlyList<Box> StaticParts(BlockShape shape)
+    {
+        var parts = new List<Box> { shape.Center };
+        foreach (var arm in shape.Arms)
+            if (arm.When is null) parts.Add(arm.Part);
+        return parts;
+    }
+
     /// <summary>水平の向きを時計回りに turns 回進める（上下は不変）。</summary>
     private static Direction RotateDir(Direction d, int turns) =>
         d <= Direction.West ? (Direction)(((int)d + turns) % 4) : d;

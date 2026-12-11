@@ -190,12 +190,14 @@ public partial class Main : Node3D
             {
                 node = new AnimatedBlockNode();
                 AddChild(node);
-                node.Setup(pos, _registry.Get(_world.GetBlock(pos)).Color);
+                var def = _registry.Get(_world.GetBlock(pos));
+                var parts = def.Shape is { } shape ? ShapeResolver.StaticParts(shape) : Array.Empty<Box>();
+                node.Setup(pos, def.Color, parts, _world.GetFacing(pos) ?? Facing.North);
                 _animatedNodes[pos] = node;
             }
             // アニメーションの無い状態では Play せず、ノードは最後の姿勢を保つ（未再生なら単位姿勢）
-            var animId = _engine.CurrentAnimationId(pos);
-            if (animId is not null && _animations.TryGet(animId, out var anim)) node.Play(anim);
+            if (_engine.CurrentPlayback(pos) is { } playback && _animations.TryGet(playback.AnimationId, out var anim))
+                node.Play(anim, playback.StartSeconds);
         }
 
         // 集合から外れた位置のノードを片付ける

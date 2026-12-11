@@ -1,5 +1,8 @@
 namespace SandBox.Core;
 
+/// <summary>再生するアニメーションの ID と、開始時刻（秒）。</summary>
+public readonly record struct AnimationPlayback(string AnimationId, float StartSeconds);
+
 /// <summary>隣のブロックの ID と、動きを持つならその状態名（それ以外は null）。</summary>
 internal readonly record struct NeighborInfo(ushort BlockId, string? State);
 
@@ -9,6 +12,9 @@ internal readonly record struct NeighborInfo(ushort BlockId, string? State);
 /// </summary>
 public sealed class BehaviorEngine
 {
+    /// <summary>1 秒あたりのティック数（TickScheduler の既定と同じ）。</summary>
+    public const int TicksPerSecond = 20;
+
     private readonly World _world;
     private readonly IReadOnlyDictionary<ushort, BehaviorDefinition> _behaviorByBlock;
     private readonly ActiveBehaviorSet _active;
@@ -102,6 +108,18 @@ public sealed class BehaviorEngine
         if (!TryResolve(pos, out var chunk, out var def)) return null;
         var s = CurrentOrInitial(chunk, pos, def);
         return def.States[s.CurrentState].Animation;
+    }
+
+    /// <summary>
+    /// 位置のブロックが今の状態で再生するアニメーションと、その開始時刻（状態に入ってからの経過秒）。
+    /// アニメーションを持たない状態・動きを持たない・未読込なら null。再読込後も保存された経過から続きを出せる。
+    /// </summary>
+    public AnimationPlayback? CurrentPlayback(WorldPos pos)
+    {
+        if (!TryResolve(pos, out var chunk, out var def)) return null;
+        var s = CurrentOrInitial(chunk, pos, def);
+        var anim = def.States[s.CurrentState].Animation;
+        return anim is null ? null : new AnimationPlayback(anim, s.TicksInState / (float)TicksPerSecond);
     }
 
     /// <summary>1 ブロック分の状態を 1 ティック進めた結果を返す。</summary>

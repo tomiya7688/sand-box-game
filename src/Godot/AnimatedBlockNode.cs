@@ -8,26 +8,45 @@ public partial class AnimatedBlockNode : Node3D
 {
     private AnimationDefinition? _def;
     private float _time;
-    private Vector3 _origin;
+    private Vector3 _center;
+    private Facing _facing;
 
-    /// <summary>ブロックの中心を原点にした 1 辺 1 の箱を作る。見た目は最小限。</summary>
-    public void Setup(WorldPos pos, Color32 color)
+    /// <summary>
+    /// ブロックの中心を原点に、parts を北向き基準のまま BoxMesh で並べる。parts が空なら 1×1×1 の箱 1 つ。
+    /// 向きはノードの Transform で回す。
+    /// </summary>
+    public void Setup(WorldPos pos, Color32 color, IReadOnlyList<Box> parts, Facing facing)
     {
-        _origin = new Vector3(pos.X + 0.5f, pos.Y + 0.5f, pos.Z + 0.5f);
-        AddChild(new MeshInstance3D
+        _center = new Vector3(pos.X + 0.5f, pos.Y + 0.5f, pos.Z + 0.5f);
+        _facing = facing;
+        var material = new StandardMaterial3D { AlbedoColor = new Color(color.R / 255f, color.G / 255f, color.B / 255f) };
+        if (parts.Count == 0)
         {
-            Mesh = new BoxMesh { Size = Vector3.One },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(color.R / 255f, color.G / 255f, color.B / 255f) },
-        });
-        Transform = new Transform3D(Basis.Identity, _origin);
+            AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One }, MaterialOverride = material });
+        }
+        else
+        {
+            foreach (var b in parts)
+            {
+                var size = new Vector3(b.Max.X - b.Min.X, b.Max.Y - b.Min.Y, b.Max.Z - b.Min.Z);
+                var mid = new Vector3((b.Min.X + b.Max.X) / 2f - 0.5f, (b.Min.Y + b.Max.Y) / 2f - 0.5f, (b.Min.Z + b.Max.Z) / 2f - 0.5f);
+                AddChild(new MeshInstance3D
+                {
+                    Mesh = new BoxMesh { Size = size },
+                    MaterialOverride = material,
+                    Position = mid,
+                });
+            }
+        }
+        Transform = KeyframePlayer.Rest(_center, _facing);
     }
 
-    /// <summary>再生するアニメーションを切り替える。同じ定義なら続行し、別の定義なら先頭から。</summary>
-    public void Play(AnimationDefinition def)
+    /// <summary>再生するアニメーションを切り替える。同じ定義なら続行し、別の定義なら startSeconds から。</summary>
+    public void Play(AnimationDefinition def, float startSeconds)
     {
         if (ReferenceEquals(_def, def)) return;
         _def = def;
-        _time = 0f;
+        _time = startSeconds;
         Apply();
     }
 
@@ -38,5 +57,5 @@ public partial class AnimatedBlockNode : Node3D
         Apply();
     }
 
-    private void Apply() => Transform = KeyframePlayer.Evaluate(_def!, _time, _origin);
+    private void Apply() => Transform = KeyframePlayer.Evaluate(_def!, _time, _center, _facing);
 }
