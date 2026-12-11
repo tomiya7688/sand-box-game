@@ -1,0 +1,30 @@
+{
+  "id": "demo:linked_door",
+  "initial": "closed",
+  "states": {
+    "closed": {
+      "animation": null,
+      "transitions": [
+        { "when": { "neighbor": { "dir": "right", "block": "demo:hinged_door", "state": "open" } }, "to": "opening" }
+      ]
+    },
+    "opening": {
+      "animation": "demo:door_open",
+      "transitions": [
+        { "when": { "timer": 10 }, "to": "open" }
+      ]
+    },
+    "open": {
+      "animation": "demo:door_held",
+      "transitions": [
+        { "when": { "not": { "neighbor": { "dir": "right", "block": "demo:hinged_door", "state": "open" } } }, "to": "closing" }
+      ]
+    },
+    "closing": {
+      "animation": "demo:door_close",
+      "transitions": [
+        { "when": { "timer": 10 }, "to": "closed" }
+      ]
+    }
+  }
+}

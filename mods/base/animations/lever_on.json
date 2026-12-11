@@ -1,0 +1,10 @@
+{
+  "id": "base:lever_on",
+  "duration": 0.2,
+  "loop": false,
+  "pivot": [0.5, 0, 0.5],
+  "keyframes": [
+    { "time": 0.0, "rotation": [0, 0, 0], "ease": "out" },
+    { "time": 0.2, "rotation": [0, 0, -35] }
+  ]
+}

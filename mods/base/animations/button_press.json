@@ -1,0 +1,10 @@
+{
+  "id": "base:button_press",
+  "duration": 0.2,
+  "loop": false,
+  "pivot": [0.5, 0, 0.5],
+  "keyframes": [
+    { "time": 0.0, "scale": [1, 1, 1], "ease": "out" },
+    { "time": 0.2, "scale": [1, 0.4, 1] }
+  ]
+}

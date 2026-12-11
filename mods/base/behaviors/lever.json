@@ -1,0 +1,19 @@
+{
+  "id": "base:lever",
+  "initial": "off",
+  "states": {
+    "off": {
+      "animation": "base:lever_off",
+      "transitions": [
+        { "when": { "player_interact": true }, "to": "on" }
+      ]
+    },
+    "on": {
+      "animation": "base:lever_on",
+      "signal": 15,
+      "transitions": [
+        { "when": { "player_interact": true }, "to": "off" }
+      ]
+    }
+  }
+}

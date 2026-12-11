@@ -1,0 +1,30 @@
+{
+  "id": "demo:hinged_door",
+  "initial": "closed",
+  "states": {
+    "closed": {
+      "animation": null,
+      "transitions": [
+        { "when": { "signal_at_least": 1 }, "to": "opening" }
+      ]
+    },
+    "opening": {
+      "animation": "demo:door_open",
+      "transitions": [
+        { "when": { "timer": 10 }, "to": "open" }
+      ]
+    },
+    "open": {
+      "animation": "demo:door_held",
+      "transitions": [
+        { "when": { "not": { "signal_at_least": 1 } }, "to": "closing" }
+      ]
+    },
+    "closing": {
+      "animation": "demo:door_close",
+      "transitions": [
+        { "when": { "timer": 10 }, "to": "closed" }
+      ]
+    }
+  }
+}

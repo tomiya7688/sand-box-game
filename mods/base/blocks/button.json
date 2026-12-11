@@ -1,0 +1,11 @@
+{
+  "id": "base:button",
+  "opaque": false,
+  "color": [160, 160, 160],
+  "behavior": "base:button",
+  "shape": {
+    "group": "button",
+    "center": { "min": [0.3, 0, 0.3], "max": [0.7, 0.5, 0.7] },
+    "arms": []
+  }
+}

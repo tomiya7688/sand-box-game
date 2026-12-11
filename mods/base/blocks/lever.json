@@ -1,0 +1,11 @@
+{
+  "id": "base:lever",
+  "opaque": false,
+  "color": [120, 85, 50],
+  "behavior": "base:lever",
+  "shape": {
+    "group": "lever",
+    "center": { "min": [0.4375, 0, 0.4375], "max": [0.5625, 0.75, 0.5625] },
+    "arms": []
+  }
+}

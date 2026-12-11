@@ -1,0 +1,10 @@
+{
+  "id": "demo:windmill",
+  "initial": "spin",
+  "states": {
+    "spin": {
+      "animation": "demo:windmill_spin",
+      "transitions": []
+    }
+  }
+}

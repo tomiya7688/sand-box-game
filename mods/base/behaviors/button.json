@@ -1,0 +1,19 @@
+{
+  "id": "base:button",
+  "initial": "idle",
+  "states": {
+    "idle": {
+      "animation": "base:button_release",
+      "transitions": [
+        { "when": { "player_interact": true }, "to": "pressed" }
+      ]
+    },
+    "pressed": {
+      "animation": "base:button_press",
+      "signal": 15,
+      "transitions": [
+        { "when": { "timer": 20 }, "to": "idle" }
+      ]
+    }
+  }
+}
