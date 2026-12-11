@@ -18,11 +18,21 @@ public sealed class BehaviorEngine
     private readonly World _world;
     private readonly IReadOnlyDictionary<ushort, BehaviorDefinition> _behaviorByBlock;
     private readonly ActiveBehaviorSet _active;
+    private readonly EffectPlanner _planner;
     private static readonly IReadOnlyDictionary<NeighborDir, NeighborInfo> NoNeighbors =
         new Dictionary<NeighborDir, NeighborInfo>();
 
     // 定義ごとに、neighbor 条件が使う dir（重複なし）
     private readonly Dictionary<BehaviorDefinition, NeighborDir[]> _neighborDirs = new();
+
+    /// <summary>ブロックの見た目の移動記録。エンジンが所有し、保存しない。</summary>
+    public MotionTracker Motions { get; } = new();
+
+    /// <summary>
+    /// エンジン自身のティック数。Tick の最初に 1 増える。保存しない。
+    /// TickScheduler の TickCount とは別のカウンタ。
+    /// </summary>
+    public long TickCount { get; private set; }
 
     public BehaviorEngine(
         World world,
@@ -32,6 +42,7 @@ public sealed class BehaviorEngine
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
+        _planner = new EffectPlanner(_world);
 
         // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
         foreach (var def in _behaviorByBlock.Values)
@@ -66,8 +77,20 @@ public sealed class BehaviorEngine
     /// </summary>
     public void Tick()
     {
-        // 走査中に集合を変更するため、位置の写しを取る
+        // (1) カウンタを進め、期限の切れた移動記録を捨てる。両端のチャンクは見た目が変わるので再メッシュ対象にする
+        TickCount++;
+        foreach (var r in Motions.Prune(TickCount))
+        {
+            if (_world.GetChunk(r.To.Chunk) is { } toChunk) toChunk.MeshDirty = true;
+            if (_world.GetChunk(r.From.Chunk) is { } fromChunk) fromChunk.MeshDirty = true;
+        }
+
+        // 走査中に集合を変更するため、位置の写しを取り、処理順を固定する（Y、Z、X の昇順）
         var positions = _active.Positions.ToArray();
+        Array.Sort(positions, WorldPosOrder.Instance);
+
+        // このティックに作用が触れた位置（移動元・移動先・設置先）。残りのティックでは処理を飛ばす
+        var touched = new HashSet<WorldPos>();
 
         // (1) 受信信号を先に全て求める。出力の変化は次のティックで隣に届く
         var received = new Dictionary<WorldPos, int>(positions.Length);
@@ -83,6 +106,7 @@ public sealed class BehaviorEngine
 
         foreach (var pos in positions)
         {
+            if (touched.Contains(pos)) continue;
             if (!TryResolve(pos, out var chunk, out var def))
             {
                 // 動きを持たないブロックに置き換わった位置、および未読込チャンクの位置は集合から外す。
@@ -93,7 +117,8 @@ public sealed class BehaviorEngine
             }
 
             var before = CurrentOrInitial(chunk, pos, def);
-            var after = Step(def, before, received[pos], neighbors.GetValueOrDefault(pos) ?? NoNeighbors);
+            var after = Step(def, pos, before, received.GetValueOrDefault(pos),
+                neighbors.GetValueOrDefault(pos) ?? NoNeighbors, touched);
             if (after != before)
                 chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, after);
         }
@@ -134,8 +159,8 @@ public sealed class BehaviorEngine
 
     /// <summary>1 ブロック分の状態を 1 ティック進めた結果を返す。</summary>
     private BlockBehaviorState Step(
-        BehaviorDefinition def, BlockBehaviorState s, int receivedSignal,
-        IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors)
+        BehaviorDefinition def, WorldPos pos, BlockBehaviorState s, int receivedSignal,
+        IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, HashSet<WorldPos> touched)
     {
         var state = def.States[s.CurrentState];
 
@@ -151,12 +176,46 @@ public sealed class BehaviorEngine
         {
             if (!Evaluate(t.When, next, neighbors))
                 continue;
+
+            // 遷移先に入ったときの作用を計画する。失敗なら何も変えずにこの遷移を飛ばし、次の遷移を評価する
+            var onEnter = def.States[t.To].OnEnter;
+            if (onEnter.Count > 0)
+            {
+                var plan = _planner.TryPlan(pos, onEnter);
+                if (plan is null) continue;
+                ApplyPlan(plan, touched);
+            }
+
             next = next with { CurrentState = t.To, TicksInState = 0 };
             break;
         }
 
         // (4) 右クリックのフラグを消す
         return next with { InteractPending = false };
+    }
+
+    /// <summary>計画された編集を世界に適用し、触れた位置と移動記録を残す。</summary>
+    private void ApplyPlan(IReadOnlyList<PlannedEdit> plan, HashSet<WorldPos> touched)
+    {
+        foreach (var edit in plan)
+        {
+            switch (edit)
+            {
+                case MoveEdit move:
+                    _world.MoveBlocks(move.Moves.Select(m => (m.From, m.To)).ToArray());
+                    foreach (var m in move.Moves)
+                    {
+                        Motions.Add(new MotionRecord(m.From, m.To, m.BlockId, TickCount, m.Ticks));
+                        touched.Add(m.From);
+                        touched.Add(m.To);
+                    }
+                    break;
+                case PlaceEdit place:
+                    _world.SetBlock(place.Pos, place.BlockId, place.Facing);
+                    touched.Add(place.Pos);
+                    break;
+            }
+        }
     }
 
     private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors) => c switch
@@ -275,7 +334,29 @@ public sealed class BehaviorEngine
                     throw new ArgumentException($"{def.Id}: 遷移先 {t.To} が定義されていない。");
                 CheckCondition(t.When, def.Id, name);
             }
+            foreach (var effect in state.OnEnter) CheckEffect(effect, def.Id, name);
         }
+    }
+
+    private static void CheckEffect(StateEffect effect, string defId, string stateName)
+    {
+        switch (effect)
+        {
+            case PushEffect p:
+                CheckRange(p.Limit, 1, EffectLimits.MaxPushLimit, $"{defId}: 状態 {stateName} の push の limit");
+                CheckRange(p.Ticks, 1, EffectLimits.MaxTicks, $"{defId}: 状態 {stateName} の push の ticks");
+                break;
+            case RetractEffect r:
+                CheckRange(r.Pull, 0, 1, $"{defId}: 状態 {stateName} の retract の pull");
+                CheckRange(r.Ticks, 1, EffectLimits.MaxTicks, $"{defId}: 状態 {stateName} の retract の ticks");
+                break;
+        }
+    }
+
+    private static void CheckRange(int value, int min, int max, string what)
+    {
+        if (value < min || value > max)
+            throw new ArgumentOutOfRangeException(nameof(value), value, $"{what} は {min}〜{max} の範囲で指定する。");
     }
 
     private static void CheckCondition(Condition c, string defId, string stateName)
