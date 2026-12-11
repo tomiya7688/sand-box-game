@@ -111,6 +111,16 @@ public sealed class BehaviorEngine
     }
 
     /// <summary>
+    /// 位置のブロックの今の状態名。動きを持たない・未読込なら null。保存された状態が無ければ初期状態の名前。
+    /// 確認用の検査が状態を読むために使う。
+    /// </summary>
+    public string? CurrentStateName(WorldPos pos)
+    {
+        if (!TryResolve(pos, out var chunk, out var def)) return null;
+        return CurrentOrInitial(chunk, pos, def).CurrentState;
+    }
+
+    /// <summary>
     /// 位置のブロックが今の状態で再生するアニメーションと、その開始時刻（状態に入ってからの経過秒）。
     /// アニメーションを持たない状態・動きを持たない・未読込なら null。再読込後も保存された経過から続きを出せる。
     /// </summary>
