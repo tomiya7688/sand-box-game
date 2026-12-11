@@ -1,0 +1,17 @@
+namespace SandBox.Core;
+
+/// <summary>状態に入ったときに起こす作用。Fill / Clear はブロック名の文字列（ID への解決は実行時）。</summary>
+public abstract record StateEffect;
+
+/// <summary>向きの隣へブロックを押し出す作用。Limit は一度に押せる最大数。</summary>
+public sealed record PushEffect(NeighborDir Dir, int Limit, string? Fill, int Ticks) : StateEffect;
+
+/// <summary>向きの隣のブロックを引き戻す作用。Pull は 0 か 1。</summary>
+public sealed record RetractEffect(NeighborDir Dir, string? Clear, int Pull, int Ticks) : StateEffect;
+
+/// <summary>作用の上限値。</summary>
+public static class EffectLimits
+{
+    public const int MaxPushLimit = 12;
+    public const int MaxTicks = 20;
+}

@@ -7,7 +7,10 @@ internal static class BehaviorJson
 {
     private const int MaxDepth = 16;
     private static readonly string[] Allowed = { "id", "initial", "states" };
-    private static readonly string[] StateAllowed = { "animation", "signal", "transitions" };
+    private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
+    private static readonly string[] EffectKeys = { "push", "retract" };
+    private static readonly string[] PushAllowed = { "dir", "limit", "fill", "ticks" };
+    private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
     private static readonly string[] TransitionAllowed = { "to", "when" };
 
     public static BehaviorDefinition? Parse(string json, out string error)
@@ -115,7 +118,113 @@ internal static class BehaviorJson
                 transitions.Add(new Transition(cond, toEl.GetString()!));
             }
         }
-        return new StateDefinition(animation, signal, transitions);
+        IReadOnlyList<StateEffect> onEnter = Array.Empty<StateEffect>();
+        if (el.TryGetProperty("on_enter", out var onEnterEl))
+        {
+            var parsed = ParseOnEnter(onEnterEl, JsonPath.Prop(path, "on_enter"), out error);
+            if (parsed is null) return null;
+            onEnter = parsed;
+        }
+        return new StateDefinition(animation, signal, transitions) { OnEnter = onEnter };
+    }
+
+    private static List<StateEffect>? ParseOnEnter(JsonElement el, string path, out string error)
+    {
+        error = "";
+        if (el.ValueKind != JsonValueKind.Array) { error = JsonPath.Error(path, "on_enter が配列ではありません"); return null; }
+        var effects = new List<StateEffect>();
+        var i = 0;
+        foreach (var item in el.EnumerateArray())
+        {
+            var effect = ParseEffect(item, JsonPath.Index(path, i++), out error);
+            if (effect is null) return null;
+            effects.Add(effect);
+        }
+        return effects;
+    }
+
+    private static StateEffect? ParseEffect(JsonElement el, string path, out string error)
+    {
+        error = "";
+        if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "作用がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(el, EffectKeys, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+
+        var hasPush = el.TryGetProperty("push", out var pushEl);
+        var hasRetract = el.TryGetProperty("retract", out var retractEl);
+        if (hasPush && hasRetract)
+        { error = JsonPath.Error(path, "push と retract はどちらか 1 つだけ指定してください"); return null; }
+        if (hasPush) return ParsePush(pushEl, JsonPath.Prop(path, "push"), out error);
+        if (hasRetract) return ParseRetract(retractEl, JsonPath.Prop(path, "retract"), out error);
+        error = JsonPath.Error(path, "push か retract が必要です");
+        return null;
+    }
+
+    private static PushEffect? ParsePush(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "push がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, PushAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        if (!TryEffectDir(v, path, out var dir, out error)) return null;
+        if (!TryRangedInt(v, path, "limit", 1, EffectLimits.MaxPushLimit, out var limit, out error)) return null;
+        if (!TryBlockName(v, path, "fill", out var fill, out error)) return null;
+        if (!TryRangedInt(v, path, "ticks", 1, EffectLimits.MaxTicks, out var ticks, out error)) return null;
+        return new PushEffect(dir, limit, fill, ticks);
+    }
+
+    private static RetractEffect? ParseRetract(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "retract がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, RetractAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        if (!TryEffectDir(v, path, out var dir, out error)) return null;
+        if (!TryBlockName(v, path, "clear", out var clear, out error)) return null;
+        var pull = 0;
+        if (v.TryGetProperty("pull", out var pullEl) && pullEl.ValueKind != JsonValueKind.Null)
+        {
+            if (pullEl.ValueKind != JsonValueKind.Number || !pullEl.TryGetInt32(out pull) || (pull != 0 && pull != 1))
+            { error = JsonPath.Error(JsonPath.Prop(path, "pull"), "0 か 1 である必要があります"); return null; }
+        }
+        if (!TryRangedInt(v, path, "ticks", 1, EffectLimits.MaxTicks, out var ticks, out error)) return null;
+        return new RetractEffect(dir, clear, pull, ticks);
+    }
+
+    private static bool TryEffectDir(JsonElement v, string path, out NeighborDir dir, out string error)
+    {
+        dir = default;
+        error = "";
+        var dirPath = JsonPath.Prop(path, "dir");
+        if (!v.TryGetProperty("dir", out var dirEl) || dirEl.ValueKind != JsonValueKind.String)
+        { error = JsonPath.Error(dirPath, "dir が無いか文字列ではありません"); return false; }
+        var idx = Array.IndexOf(DirNames, dirEl.GetString());
+        if (idx < 0)
+        { error = JsonPath.Error(dirPath, $"不正な方向です: {dirEl.GetString()}"); return false; }
+        dir = (NeighborDir)idx;
+        return true;
+    }
+
+    private static bool TryRangedInt(JsonElement v, string path, string key, int min, int max, out int value, out string error)
+    {
+        value = 0;
+        error = "";
+        if (!v.TryGetProperty(key, out var el) || el.ValueKind != JsonValueKind.Number || !el.TryGetInt32(out value) || value < min || value > max)
+        { error = JsonPath.Error(JsonPath.Prop(path, key), $"{min}〜{max} の整数である必要があります"); return false; }
+        return true;
+    }
+
+    private static bool TryBlockName(JsonElement v, string path, string key, out string? name, out string error)
+    {
+        name = null;
+        error = "";
+        if (!v.TryGetProperty(key, out var el) || el.ValueKind == JsonValueKind.Null) return true;
+        var keyPath = JsonPath.Prop(path, key);
+        if (el.ValueKind != JsonValueKind.String) { error = JsonPath.Error(keyPath, $"{key} が文字列ではありません"); return false; }
+        var s = el.GetString()!;
+        if (!NamespacedId.TryParse(s, out _)) { error = JsonPath.Error(keyPath, $"不正な ID です: {s}"); return false; }
+        name = s;
+        return true;
     }
 
     private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor" };
