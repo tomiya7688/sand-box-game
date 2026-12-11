@@ -230,6 +230,27 @@ public class ScenarioJsonTests
         var s = ScenarioJson.Parse(SnapWith("{\"band_luminance_delta\":{\"a\":[0,1.5],\"b\":[0.5,1],\"min_delta\":1}}"), out var error);
         Assert.Null(s);
         Assert.Contains("expect[0]", error);
+        Assert.Contains("band_luminance_delta", error);
+        Assert.Contains("a", error);
+        Assert.Contains("0〜1 の範囲", error);
+    }
+
+    [Fact]
+    public void Parse_PointLuminanceRatio_MinAndMaxMissing_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_luminance_ratio\":{\"a\":[1,2,3],\"b\":[4,5,6]}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("point_luminance_ratio", error);
+        Assert.Contains("min と max の少なくとも一方が必要です", error);
+    }
+
+    [Fact]
+    public void Parse_ImageMeanColor_ReversedRange_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"image_mean_color\":{\"r\":[200,100]}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("image_mean_color", error);
+        Assert.Contains("min <= max", error);
     }
 
     [Fact]

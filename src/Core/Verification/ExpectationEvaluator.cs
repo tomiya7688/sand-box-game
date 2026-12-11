@@ -43,7 +43,7 @@ public static class ExpectationEvaluator
                 _ => throw new InvalidOperationException($"未対応の検査です: {e.GetType().Name}"),
             };
         }
-        catch (Exception ex) when (ex is not InvalidOperationException)
+        catch (Exception ex)
         {
             return new CheckOutcome(kind, false, expected, "評価に失敗: " + ex.Message);
         }
@@ -92,33 +92,35 @@ public static class ExpectationEvaluator
         return new CheckOutcome(kind, passed, expected, $"R={F(m.R)} G={F(m.G)} B={F(m.B)} 彩度={F(sat)}");
     }
 
-    private static RgbMean? PointMean(IImageProbe probe, PixelBuffer img, WorldPoint p)
+    private static PixelRect? PointWindow(IImageProbe probe, PixelBuffer img, WorldPoint p)
     {
         var s = probe.ProjectToScreen(p);
         if (s is null || s.Value.X < 0 || s.Value.Y < 0 || s.Value.X >= img.Width || s.Value.Y >= img.Height) return null;
-        return ImageMetrics.MeanColor(img, ImageMetrics.WindowAround(img, s.Value.X, s.Value.Y, PointWindowHalf));
+        return ImageMetrics.WindowAround(img, s.Value.X, s.Value.Y, PointWindowHalf);
     }
 
     private static CheckOutcome LuminanceRatio(string kind, string expected, IImageProbe probe, PixelBuffer img, PointLuminanceRatioExpect e)
     {
-        var a = PointMean(probe, img, e.A);
-        var b = PointMean(probe, img, e.B);
+        var a = PointWindow(probe, img, e.A);
+        var b = PointWindow(probe, img, e.B);
         if (a is null || b is null) return new CheckOutcome(kind, false, expected, "投影できません（カメラの後ろか画面外）");
-        var lb = ImageMetrics.Luminance(b.Value.R, b.Value.G, b.Value.B);
+        var lb = ImageMetrics.MeanLuminance(img, b.Value);
         if (lb <= 0) return new CheckOutcome(kind, false, expected, "B の輝度が 0 のため比を計算できません");
-        var ratio = ImageMetrics.Luminance(a.Value.R, a.Value.G, a.Value.B) / lb;
+        var ratio = ImageMetrics.MeanLuminance(img, a.Value) / lb;
         var passed = (e.Min is null || ratio >= e.Min) && (e.Max is null || ratio <= e.Max);
         return new CheckOutcome(kind, passed, expected, F(ratio));
     }
 
     private static CheckOutcome FogDistance(string kind, string expected, IImageProbe probe, PixelBuffer img, PointFogDistanceExpect e)
     {
-        var near = PointMean(probe, img, e.Near);
-        var far = PointMean(probe, img, e.Far);
-        if (near is null || far is null) return new CheckOutcome(kind, false, expected, "投影できません（カメラの後ろか画面外）");
+        var nearRect = PointWindow(probe, img, e.Near);
+        var farRect = PointWindow(probe, img, e.Far);
+        if (nearRect is null || farRect is null) return new CheckOutcome(kind, false, expected, "投影できません（カメラの後ろか画面外）");
+        var near = ImageMetrics.MeanColor(img, nearRect.Value);
+        var far = ImageMetrics.MeanColor(img, farRect.Value);
         var fog = VisualPalette.Fog;
         double Dist(RgbMean m) => Math.Sqrt(Math.Pow(m.R - fog.R, 2) + Math.Pow(m.G - fog.G, 2) + Math.Pow(m.B - fog.B, 2));
-        var gain = Dist(near.Value) - Dist(far.Value);
+        var gain = Dist(near) - Dist(far);
         return new CheckOutcome(kind, gain >= e.MinGain, expected, F(gain));
     }
 

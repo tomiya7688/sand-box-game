@@ -205,6 +205,30 @@ public class ExpectationEvaluatorTests
     }
 
     [Fact]
+    public void BandBlueRedDelta_Fails_WhenDeltaBelowMin()
+    {
+        // 上: B-R = 150、下: B-R = -150 なので差は 300
+        var probe = new FakeImageProbe { Image = Rows(y => y < 5 ? ((byte)50, (byte)100, (byte)200) : ((byte)200, (byte)100, (byte)50)) };
+        var r = ExpectationEvaluator.EvaluateImage(probe, new BandBlueRedDeltaExpect(Upper, Lower, 301));
+        Assert.False(r.Passed);
+        Assert.Equal("300", r.Actual);
+    }
+
+    private sealed class ThrowingImageProbe : IImageProbe
+    {
+        public PixelBuffer? Screen() => throw new InvalidOperationException("boom");
+        public (int X, int Y)? ProjectToScreen(WorldPoint p) => null;
+    }
+
+    [Fact]
+    public void EvaluateImage_InvalidOperationFromProbe_ReturnsFailedWithReason()
+    {
+        var r = ExpectationEvaluator.EvaluateImage(new ThrowingImageProbe(), new BandLuminanceDeltaExpect(Upper, Lower, 1));
+        Assert.False(r.Passed);
+        Assert.Contains("boom", r.Actual);
+    }
+
+    [Fact]
     public void ImageMeanColor_Passes()
     {
         var probe = new FakeImageProbe { Image = Rows(_ => ((byte)100, (byte)150, (byte)200)) };
