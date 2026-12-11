@@ -17,3 +17,14 @@ public sealed record ShapeArm(ArmCondition? When, Box Part);
 
 /// <summary>接続するブロックの形。</summary>
 public sealed record BlockShape(string Group, bool HasFacing, Box Center, IReadOnlyList<ShapeArm> Arms);
+
+/// <summary>視線から設置時の向きを決める（Godot に依存しないので単体テストできる）。</summary>
+public static class FacingMath
+{
+    /// <summary>水平の視線ベクトルから向きを返す。|dx| &gt; |dz| なら東西、それ以外は南北（同値は Z 軸、零ベクトルは北）。</summary>
+    public static Facing FromLook(float dx, float dz)
+    {
+        if (MathF.Abs(dx) > MathF.Abs(dz)) return dx > 0 ? Facing.East : Facing.West;
+        return dz > 0 ? Facing.South : Facing.North;
+    }
+}

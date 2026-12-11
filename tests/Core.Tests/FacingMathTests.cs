@@ -1,0 +1,19 @@
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+public class FacingMathTests
+{
+    [Theory]
+    [InlineData(0f, -1f, Facing.North)]
+    [InlineData(1f, 0f, Facing.East)]
+    [InlineData(0f, 1f, Facing.South)]
+    [InlineData(-1f, 0f, Facing.West)]
+    [InlineData(0.8f, -0.6f, Facing.East)]
+    [InlineData(0.6f, -0.8f, Facing.North)]
+    [InlineData(0.7f, 0.7f, Facing.South)]
+    [InlineData(0f, 0f, Facing.North)]
+    public void FromLook_PicksHorizontalFacing(float dx, float dz, Facing expected)
+        => Assert.Equal(expected, FacingMath.FromLook(dx, dz));
+}

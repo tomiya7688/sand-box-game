@@ -87,7 +87,7 @@ public partial class PlayerController : Camera3D
         var d = -GlobalTransform.Basis.Z;
         var registry = _registry;
         var hit = VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), ReachDistance,
-            id => registry.Get(id).IsOpaque);
+            id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null);
         if (hit is not { } h) return;
 
         // 動きを持つブロックへの右クリックは設置ではなく操作（Interact）にする
@@ -103,6 +103,7 @@ public partial class PlayerController : Camera3D
         // 未読込チャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
         if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
 
-        _world.SetBlock(target, place ? _selectedId : (ushort)0);
+        if (place) _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z));
+        else _world.SetBlock(target, 0);
     }
 }
