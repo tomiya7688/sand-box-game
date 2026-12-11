@@ -61,16 +61,55 @@ public sealed class ChunkMesher
                 int start = mesh.Vertices.Count;
                 // 法線は面の外向き方向（隣を調べた方向）そのもの
                 var normal = new Vec3(dx, dy, dz);
-                foreach (var c in corners)
+                var levels = new int[4];
+                for (int i = 0; i < 4; i++)
                 {
+                    var c = corners[i];
+                    levels[i] = VertexLevel(world, registry, animatedBlockIds, wx, y, wz, dx, dy, dz, c);
                     mesh.Normals.Add(normal);
                     mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
-                    mesh.Colors.Add(def.Color);
+                    mesh.Colors.Add(AmbientOcclusion.Apply(def.Color, levels[i]));
                 }
-                mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+                if (AmbientOcclusion.UseDefaultSplit(levels[0], levels[1], levels[2], levels[3]))
+                    mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+                else
+                    mesh.Indices.AddRange(new[] { start + 1, start + 2, start + 3, start + 1, start + 3, start });
             }
         }
         return mesh;
+    }
+
+    /// <summary>
+    /// 面 (dx,dy,dz) の頂点 corner（頂点オフセット 0/1）の AO level。
+    /// 法線以外の 2 軸 u, v について、corner が 1 なら +1、0 なら -1 の向きの 3 ブロックを調べる。
+    /// </summary>
+    private static int VertexLevel(World world, BlockRegistry registry, IReadOnlySet<ushort> animated,
+        int wx, int y, int wz, int dx, int dy, int dz, Vec3 corner)
+    {
+        int bx = wx + dx, by = y + dy, bz = wz + dz;
+        // 法線軸でない 2 軸の接線方向 (ux,uy,uz) と (vx,vy,vz)
+        int ux = 0, uy = 0, uz = 0, vx = 0, vy = 0, vz = 0;
+        if (dx != 0)
+        {
+            uy = corner.Y >= 0.5f ? 1 : -1;
+            vz = corner.Z >= 0.5f ? 1 : -1;
+        }
+        else if (dy != 0)
+        {
+            ux = corner.X >= 0.5f ? 1 : -1;
+            vz = corner.Z >= 0.5f ? 1 : -1;
+        }
+        else
+        {
+            ux = corner.X >= 0.5f ? 1 : -1;
+            vy = corner.Y >= 0.5f ? 1 : -1;
+        }
+
+        bool side1 = Covers(registry, animated, world.GetBlock(new WorldPos(bx + ux, by + uy, bz + uz)));
+        bool side2 = Covers(registry, animated, world.GetBlock(new WorldPos(bx + vx, by + vy, bz + vz)));
+        bool cornerB = Covers(registry, animated,
+            world.GetBlock(new WorldPos(bx + ux + vx, by + uy + vy, bz + uz + vz)));
+        return AmbientOcclusion.Level(side1, side2, cornerB);
     }
 
     /// <summary>隣の面を完全に覆えるのは、不透明・形なし・非アニメのブロックだけ。</summary>
