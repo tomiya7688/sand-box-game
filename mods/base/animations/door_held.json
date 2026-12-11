@@ -1,0 +1,10 @@
+{
+  "id": "base:door_held",
+  "duration": 1.0,
+  "loop": false,
+  "pivot": [0, 0.5, 0.5],
+  "keyframes": [
+    { "time": 0.0, "rotation": [0, -90, 0] },
+    { "time": 1.0, "rotation": [0, -90, 0] }
+  ]
+}

@@ -70,7 +70,7 @@ public class GimmickSamplesTests
             "demo:windmill_spin", "demo:door_open", "demo:door_close", "demo:door_held",
         };
         foreach (var id in added) Assert.True(r.Animations.TryGet(id, out _), id);
-        Assert.Equal(added.Length + 2, r.Animations.Count); // base:door_open / door_close を含む
+        Assert.Equal(added.Length + 3, r.Animations.Count); // base:door_open / door_close / door_held を含む
 
         Assert.True(r.Animations.TryGet("demo:windmill_spin", out var spin));
         Assert.True(spin.Loop);

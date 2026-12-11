@@ -1,1 +1,12 @@
-{ "id": "base:door", "opaque": true, "color": [139, 90, 43], "behavior": "base:door" }
+{
+  "id": "base:door",
+  "opaque": false,
+  "color": [139, 90, 43],
+  "behavior": "base:door",
+  "shape": {
+    "group": "hinged_door",
+    "facing": true,
+    "center": { "min": [0, 0, 0.4375], "max": [1, 1, 0.5625] },
+    "arms": []
+  }
+}

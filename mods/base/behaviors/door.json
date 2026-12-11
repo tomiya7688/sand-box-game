@@ -15,7 +15,7 @@
       ]
     },
     "open": {
-      "animation": null,
+      "animation": "base:door_held",
       "transitions": [
         { "when": { "player_interact": true }, "to": "closing" }
       ]

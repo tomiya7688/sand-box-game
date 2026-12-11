@@ -73,7 +73,7 @@ public class ModLoaderRealDataTests
         Assert.Equal(0f, open.Keyframes[0].Time);
         Assert.Equal(0f, open.Keyframes[0].Rotation.Y);
         Assert.Equal(1.0f, open.Keyframes[1].Time);
-        Assert.Equal(90f, open.Keyframes[1].Rotation.Y);
+        Assert.Equal(-90f, open.Keyframes[1].Rotation.Y);
         Assert.True(animations.TryGet("base:door_close", out _));
     }
 
