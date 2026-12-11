@@ -6,7 +6,7 @@ public sealed class ChunkManager
     private readonly World _world;
     private readonly IWorldGenerator _generator;
     private readonly long _seed;
-    private readonly int _loadRadius;
+    private int _loadRadius;
     private readonly WorldSaveService? _save;
     private readonly BlockRegistry _registry;
 
@@ -27,6 +27,20 @@ public sealed class ChunkManager
     }
 
     /// <summary>
+    /// 読込半径（チャンク数）。変更は次の Update から反映される。縮めた場合は、新しい半径の外にある
+    /// チャンクが次の Update で解放される（編集済みなら従来どおり解放前に保存する）。負の値は設定できない。
+    /// </summary>
+    public int LoadRadius
+    {
+        get => _loadRadius;
+        set
+        {
+            if (value < 0) throw new ArgumentOutOfRangeException(nameof(value));
+            _loadRadius = value;
+        }
+    }
+
+    /// <summary>
     /// チャンクを World から外す直前に呼ばれる。保存に失敗して読込を続けるチャンクについては呼ばれない。
     /// </summary>
     public event Action<Chunk>? OnUnloading;
@@ -40,8 +54,8 @@ public sealed class ChunkManager
     {
         // 半径内の未読込チャンクを、中心に近い順に予算の範囲で生成する
         var missing = new List<ChunkPos>();
-        for (int dz = -_loadRadius; dz <= _loadRadius; dz++)
-        for (int dx = -_loadRadius; dx <= _loadRadius; dx++)
+        for (int dz = -LoadRadius; dz <= LoadRadius; dz++)
+        for (int dx = -LoadRadius; dx <= LoadRadius; dx++)
         {
             var p = new ChunkPos(center.CX + dx, center.CZ + dz);
             if (_world.GetChunk(p) is null) missing.Add(p);
@@ -55,7 +69,7 @@ public sealed class ChunkManager
         // 半径外のチャンクを解放する（走査中に変更しないよう先に集める）
         var toUnload = new List<Chunk>();
         foreach (var c in _world.LoadedChunks)
-            if (Math.Abs(c.Pos.CX - center.CX) > _loadRadius || Math.Abs(c.Pos.CZ - center.CZ) > _loadRadius)
+            if (Math.Abs(c.Pos.CX - center.CX) > LoadRadius || Math.Abs(c.Pos.CZ - center.CZ) > LoadRadius)
                 toUnload.Add(c);
         var failed = new List<ChunkPos>();
         foreach (var c in toUnload)
