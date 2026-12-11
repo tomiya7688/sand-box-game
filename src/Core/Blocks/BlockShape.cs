@@ -27,4 +27,7 @@ public static class FacingMath
         if (MathF.Abs(dx) > MathF.Abs(dz)) return dx > 0 ? Facing.East : Facing.West;
         return dz > 0 ? Facing.South : Facing.North;
     }
+
+    /// <summary>向きに対応する Y 軸回りの角度（度）。北 0、東 -90、南 -180、西 -270（上から見て時計回り）。</summary>
+    public static float YawDegrees(Facing facing) => -90f * (int)facing;
 }

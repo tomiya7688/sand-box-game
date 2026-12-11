@@ -16,4 +16,12 @@ public class FacingMathTests
     [InlineData(0f, 0f, Facing.North)]
     public void FromLook_PicksHorizontalFacing(float dx, float dz, Facing expected)
         => Assert.Equal(expected, FacingMath.FromLook(dx, dz));
+
+    [Theory]
+    [InlineData(Facing.North, 0f)]
+    [InlineData(Facing.East, -90f)]
+    [InlineData(Facing.South, -180f)]
+    [InlineData(Facing.West, -270f)]
+    public void YawDegrees_IsMinusNinetyPerTurn(Facing facing, float expected)
+        => Assert.Equal(expected, FacingMath.YawDegrees(facing));
 }
