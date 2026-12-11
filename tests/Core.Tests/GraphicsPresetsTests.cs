@@ -22,14 +22,24 @@ public class GraphicsPresetsTests
     public void Get_ReturnsTableValues()
     {
         Assert.Equal(
-            new GraphicsPreset(GraphicsPresetId.Low, 4, false, 2048, 64, 0, false, 0.75f, 2, 2),
+            new GraphicsPreset(GraphicsPresetId.Low, 4, false, 2048, 64, 0, false, 0.75f, 2, 2, false),
             GraphicsPresets.Get(GraphicsPresetId.Low));
         Assert.Equal(
-            new GraphicsPreset(GraphicsPresetId.Medium, 8, false, 2048, 64, 2, false, 1.0f, 4, 4),
+            new GraphicsPreset(GraphicsPresetId.Medium, 8, false, 2048, 64, 2, false, 1.0f, 4, 4, false),
             GraphicsPresets.Get(GraphicsPresetId.Medium));
         Assert.Equal(
-            new GraphicsPreset(GraphicsPresetId.High, 12, true, 2048, 64, 4, true, 1.0f, 6, 6),
+            new GraphicsPreset(GraphicsPresetId.High, 12, true, 2048, 64, 4, true, 1.0f, 6, 6, true),
             GraphicsPresets.Get(GraphicsPresetId.High));
+    }
+
+    [Fact]
+    public void Glow_OnlyOnHigh()
+    {
+        var glow = GraphicsPresets.All.ToDictionary(p => p.Id, p => p.GlowEnabled);
+
+        Assert.False(glow[GraphicsPresetId.Low]);
+        Assert.False(glow[GraphicsPresetId.Medium]);
+        Assert.True(glow[GraphicsPresetId.High]);
     }
 
     [Fact]

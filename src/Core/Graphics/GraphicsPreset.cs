@@ -17,4 +17,5 @@ public sealed record GraphicsPreset(
     bool Fxaa,
     float RenderScale,
     int MaxRebuildPerFrame,
-    int MaxGeneratePerFrame);
+    int MaxGeneratePerFrame,
+    bool GlowEnabled);
