@@ -274,5 +274,45 @@ public class ScenarioJsonTests
             Assert.Equal("", error);
             Assert.NotNull(s);
         }
+
+        var sky = ScenarioJson.Parse(File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", "visual-sky-fog.json")), out var e1)!;
+        Assert.Equal("", e1);
+        var skySnap = Assert.Single(sky.Steps.OfType<SnapStep>());
+        Assert.Equal("01-sky-fog", skySnap.Name);
+        Assert.Equal(5, skySnap.WithinSeconds);
+        Assert.Equal(5, skySnap.Expect.Count);
+        var blockAt = Assert.IsType<BlockAtExpect>(skySnap.Expect[0]);
+        Assert.Equal("base:stone", blockAt.Block);
+        Assert.Equal(new WorldPos(12, 9, 12), blockAt.Pos);
+        var lum = Assert.IsType<BandLuminanceDeltaExpect>(skySnap.Expect[1]);
+        Assert.Equal(new Band(0.38, 0.46), lum.A);
+        Assert.Equal(new Band(0.0, 0.08), lum.B);
+        Assert.Equal(10, lum.MinDelta);
+        var br = Assert.IsType<BandBlueRedDeltaExpect>(skySnap.Expect[2]);
+        Assert.Equal(new Band(0.0, 0.08), br.A);
+        Assert.Equal(new Band(0.38, 0.46), br.B);
+        Assert.Equal(26, br.MinDelta);
+        var mean = Assert.IsType<ImageMeanColorExpect>(skySnap.Expect[3]);
+        Assert.Equal(new SandBox.Core.Range(100, 185), mean.R);
+        Assert.Equal(new SandBox.Core.Range(130, 240), mean.G);
+        Assert.Equal(new SandBox.Core.Range(105, 200), mean.B);
+        Assert.Equal(new SandBox.Core.Range(0.14, 0.4), mean.Saturation);
+        var fog = Assert.IsType<PointFogDistanceExpect>(skySnap.Expect[4]);
+        Assert.Equal(new WorldPoint(8.5, 9, 2.5), fog.Near);
+        Assert.Equal(new WorldPoint(8.5, 9, -100), fog.Far);
+        Assert.Equal(68, fog.MinGain);
+
+        var light = ScenarioJson.Parse(File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", "visual-light.json")), out var e2)!;
+        Assert.Equal("", e2);
+        var lightSnap = Assert.Single(light.Steps.OfType<SnapStep>());
+        Assert.Equal("01-light", lightSnap.Name);
+        Assert.Equal(2, lightSnap.Expect.Count);
+        var lb = Assert.IsType<BlockAtExpect>(lightSnap.Expect[0]);
+        Assert.Equal(new WorldPos(10, 9, 4), lb.Pos);
+        var ratio = Assert.IsType<PointLuminanceRatioExpect>(lightSnap.Expect[1]);
+        Assert.Equal(new WorldPoint(10.5, 10.0, 4.5), ratio.A);
+        Assert.Equal(new WorldPoint(10.0, 9.5, 4.5), ratio.B);
+        Assert.Equal(1.32, ratio.Min);
+        Assert.Null(ratio.Max);
     }
 }
