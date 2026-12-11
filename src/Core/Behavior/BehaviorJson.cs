@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>行動定義 JSON の読込と検証。未知のキーを含め、違反は定義ごと捨てる。</summary>
+/// <summary>行動定義 JSON の読込と検証。未知のキーを含め、違反は定義ごと捨てる。誤りの警告にはルートからの JSON パスを付ける。</summary>
 internal static class BehaviorJson
 {
     private const int MaxDepth = 16;
@@ -19,36 +19,46 @@ internal static class BehaviorJson
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
-            { error = $"未知のキーです: {unknownKey}"; return null; }
+            { error = JsonPath.Error("", $"未知のキーです: {unknownKey}"); return null; }
 
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
-            { error = "id が無いか文字列ではありません"; return null; }
+            { error = JsonPath.Error("id", "id が無いか文字列ではありません"); return null; }
             var id = idEl.GetString();
-            if (!NamespacedId.TryParse(id, out _)) { error = $"不正な ID です: {id}"; return null; }
+            if (!NamespacedId.TryParse(id, out _)) { error = JsonPath.Error("id", $"不正な ID です: {id}"); return null; }
 
             if (!root.TryGetProperty("initial", out var initEl) || initEl.ValueKind != JsonValueKind.String)
-            { error = "initial が無いか文字列ではありません"; return null; }
+            { error = JsonPath.Error("initial", "initial が無いか文字列ではありません"); return null; }
             var initial = initEl.GetString()!;
 
             if (!root.TryGetProperty("states", out var statesEl) || statesEl.ValueKind != JsonValueKind.Object)
-            { error = "states が無いかオブジェクトではありません"; return null; }
+            { error = JsonPath.Error("states", "states が無いかオブジェクトではありません"); return null; }
 
             var states = new Dictionary<string, StateDefinition>();
             foreach (var prop in statesEl.EnumerateObject())
             {
-                if (prop.Name.Length == 0) { error = "状態名が空です"; return null; }
+                if (prop.Name.Length == 0) { error = JsonPath.Error("states", "状態名が空です"); return null; }
                 if (System.Text.Encoding.UTF8.GetByteCount(prop.Name) > BehaviorDefinition.MaxStateNameBytes)
-                { error = $"状態名が長すぎます（UTF-8 で {BehaviorDefinition.MaxStateNameBytes} バイトまで）"; return null; }
-                var st = ParseState(prop.Value, prop.Name, out error);
+                { error = JsonPath.Error("states", $"状態名が長すぎます（UTF-8 で {BehaviorDefinition.MaxStateNameBytes} バイトまで）"); return null; }
+                var st = ParseState(prop.Value, prop.Name, JsonPath.Prop("states", prop.Name), out error);
                 if (st is null) return null;
                 states[prop.Name] = st;
             }
-            if (states.Count == 0) { error = "states が空です"; return null; }
-            if (!states.ContainsKey(initial)) { error = $"initial が存在しない状態を指しています: {initial}"; return null; }
+            if (states.Count == 0) { error = JsonPath.Error("states", "states が空です"); return null; }
+            if (!states.ContainsKey(initial)) { error = JsonPath.Error("initial", $"initial が存在しない状態を指しています: {initial}"); return null; }
             foreach (var (name, st) in states)
+            {
+                var ti = 0;
                 foreach (var t in st.Transitions)
+                {
                     if (!states.ContainsKey(t.To))
-                    { error = $"状態 {name} の遷移先が存在しません: {t.To}"; return null; }
+                    {
+                        var toPath = JsonPath.Prop(JsonPath.Index(JsonPath.Prop(JsonPath.Prop("states", name), "transitions"), ti), "to");
+                        error = JsonPath.Error(toPath, $"状態 {name} の遷移先が存在しません: {t.To}");
+                        return null;
+                    }
+                    ti++;
+                }
+            }
 
             return new BehaviorDefinition(id!, initial, states);
         }
@@ -60,18 +70,19 @@ internal static class BehaviorJson
         }
     }
 
-    private static StateDefinition? ParseState(JsonElement el, string name, out string error)
+    private static StateDefinition? ParseState(JsonElement el, string name, string path, out string error)
     {
         error = "";
-        if (el.ValueKind != JsonValueKind.Object) { error = $"状態 {name} がオブジェクトではありません"; return null; }
+        if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, $"状態 {name} がオブジェクトではありません"); return null; }
 
         if (JsonKeys.TryFindUnknown(el, StateAllowed, out var unknownKey))
-        { error = $"状態 {name} に未知のキーがあります: {unknownKey}"; return null; }
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
 
         string? animation = null;
         if (el.TryGetProperty("animation", out var animEl) && animEl.ValueKind != JsonValueKind.Null)
         {
-            if (animEl.ValueKind != JsonValueKind.String) { error = $"状態 {name} の animation が文字列ではありません"; return null; }
+            if (animEl.ValueKind != JsonValueKind.String)
+            { error = JsonPath.Error(JsonPath.Prop(path, "animation"), $"状態 {name} の animation が文字列ではありません"); return null; }
             animation = animEl.GetString();
         }
 
@@ -79,24 +90,27 @@ internal static class BehaviorJson
         if (el.TryGetProperty("signal", out var sigEl) && sigEl.ValueKind != JsonValueKind.Null)
         {
             if (sigEl.ValueKind != JsonValueKind.Number || !sigEl.TryGetInt32(out var s) || s < 0 || s > 15)
-            { error = $"状態 {name} の signal は 0〜15 の整数である必要があります"; return null; }
+            { error = JsonPath.Error(JsonPath.Prop(path, "signal"), "0〜15 の整数である必要があります"); return null; }
             signal = s;
         }
 
         var transitions = new List<Transition>();
         if (el.TryGetProperty("transitions", out var trEl))
         {
-            if (trEl.ValueKind != JsonValueKind.Array) { error = $"状態 {name} の transitions が配列ではありません"; return null; }
+            var trPath = JsonPath.Prop(path, "transitions");
+            if (trEl.ValueKind != JsonValueKind.Array) { error = JsonPath.Error(trPath, $"状態 {name} の transitions が配列ではありません"); return null; }
+            var ti = 0;
             foreach (var t in trEl.EnumerateArray())
             {
-                if (t.ValueKind != JsonValueKind.Object) { error = $"状態 {name} の遷移がオブジェクトではありません"; return null; }
+                var tPath = JsonPath.Index(trPath, ti++);
+                if (t.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(tPath, $"状態 {name} の遷移がオブジェクトではありません"); return null; }
                 if (JsonKeys.TryFindUnknown(t, TransitionAllowed, out var unknownT))
-                { error = $"状態 {name} の遷移に未知のキーがあります: {unknownT}"; return null; }
+                { error = JsonPath.Error(tPath, $"未知のキーです: {unknownT}"); return null; }
                 if (!t.TryGetProperty("to", out var toEl) || toEl.ValueKind != JsonValueKind.String)
-                { error = $"状態 {name} の遷移に to がありません"; return null; }
+                { error = JsonPath.Error(JsonPath.Prop(tPath, "to"), $"状態 {name} の遷移に to がありません"); return null; }
                 if (!t.TryGetProperty("when", out var whenEl))
-                { error = $"状態 {name} の遷移に when がありません"; return null; }
-                var cond = ParseCondition(whenEl, 0, out error);
+                { error = JsonPath.Error(JsonPath.Prop(tPath, "when"), $"状態 {name} の遷移に when がありません"); return null; }
+                var cond = ParseCondition(whenEl, JsonPath.Prop(tPath, "when"), 0, out error);
                 if (cond is null) return null;
                 transitions.Add(new Transition(cond, toEl.GetString()!));
             }
@@ -106,45 +120,47 @@ internal static class BehaviorJson
 
     private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any" };
 
-    private static Condition? ParseCondition(JsonElement el, int depth, out string error)
+    private static Condition? ParseCondition(JsonElement el, string path, int depth, out string error)
     {
         error = "";
-        if (depth > MaxDepth) { error = "条件の入れ子が深すぎます"; return null; }
-        if (el.ValueKind != JsonValueKind.Object) { error = "when がオブジェクトではありません"; return null; }
+        if (depth > MaxDepth) { error = JsonPath.Error(path, "条件の入れ子が深すぎます"); return null; }
+        if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "when がオブジェクトではありません"); return null; }
 
         if (JsonKeys.TryFindUnknown(el, ConditionKeys, out var unknownC))
-        { error = $"条件に未知のキーがあります: {unknownC}"; return null; }
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownC}"); return null; }
 
         string? key = null;
         foreach (var k in ConditionKeys)
         {
             if (!el.TryGetProperty(k, out _)) continue;
-            if (key is not null) { error = $"条件のキーが複数あります: {key}, {k}"; return null; }
+            if (key is not null) { error = JsonPath.Error(path, $"条件のキーが複数あります: {key}, {k}"); return null; }
             key = k;
         }
-        if (key is null) { error = "条件のキーがありません"; return null; }
+        if (key is null) { error = JsonPath.Error(path, "条件のキーがありません"); return null; }
         var v = el.GetProperty(key);
+        var keyPath = JsonPath.Prop(path, key);
 
         switch (key)
         {
             case "timer":
                 if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var ticks) || ticks < 1)
-                { error = "timer は 1 以上の整数である必要があります"; return null; }
+                { error = JsonPath.Error(keyPath, "timer は 1 以上の整数である必要があります"); return null; }
                 return new TimerCondition(ticks);
             case "signal_at_least":
                 if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var lvl) || lvl < 0 || lvl > 15)
-                { error = "signal_at_least は 0〜15 の整数である必要があります"; return null; }
+                { error = JsonPath.Error(keyPath, "signal_at_least は 0〜15 の整数である必要があります"); return null; }
                 return new SignalAtLeastCondition(lvl);
             case "player_interact":
-                if (v.ValueKind != JsonValueKind.True) { error = "player_interact は true である必要があります"; return null; }
+                if (v.ValueKind != JsonValueKind.True) { error = JsonPath.Error(keyPath, "player_interact は true である必要があります"); return null; }
                 return new PlayerInteractCondition();
             default:
                 if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() == 0)
-                { error = $"{key} は空でない配列である必要があります"; return null; }
+                { error = JsonPath.Error(keyPath, $"{key} は空でない配列である必要があります"); return null; }
                 var items = new List<Condition>();
+                var i = 0;
                 foreach (var item in v.EnumerateArray())
                 {
-                    var c = ParseCondition(item, depth + 1, out error);
+                    var c = ParseCondition(item, JsonPath.Index(keyPath, i++), depth + 1, out error);
                     if (c is null) return null;
                     items.Add(c);
                 }

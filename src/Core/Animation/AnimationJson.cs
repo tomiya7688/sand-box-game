@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>アニメーション JSON の読込と検証。未知のキーを含め、違反は定義ごと捨てる。</summary>
+/// <summary>アニメーション JSON の読込と検証。未知のキーを含め、違反は定義ごと捨てる。誤りの警告にはルートからの JSON パスを付ける。</summary>
 internal static class AnimationJson
 {
     /// <summary>先頭が 0・末尾が duration の判定に使う許容誤差。</summary>
@@ -20,40 +20,43 @@ internal static class AnimationJson
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
-            { error = $"未知のキーです: {unknownKey}"; return null; }
+            { error = JsonPath.Error("", $"未知のキーです: {unknownKey}"); return null; }
 
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
-            { error = "id が無いか文字列ではありません"; return null; }
+            { error = JsonPath.Error("id", "id が無いか文字列ではありません"); return null; }
             var id = idEl.GetString();
-            if (!NamespacedId.TryParse(id, out _)) { error = $"不正な ID です: {id}"; return null; }
+            if (!NamespacedId.TryParse(id, out _)) { error = JsonPath.Error("id", $"不正な ID です: {id}"); return null; }
 
             if (!root.TryGetProperty("duration", out var durEl) || !TryFloat(durEl, out var duration) || duration <= 0f)
-            { error = "duration は正の数である必要があります"; return null; }
+            { error = JsonPath.Error("duration", "duration は正の数である必要があります"); return null; }
 
             var loop = false;
             if (root.TryGetProperty("loop", out var loopEl) && loopEl.ValueKind != JsonValueKind.Null)
             {
                 if (loopEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-                { error = "loop が真偽値ではありません"; return null; }
+                { error = JsonPath.Error("loop", "loop が真偽値ではありません"); return null; }
                 loop = loopEl.GetBoolean();
             }
 
             if (!root.TryGetProperty("keyframes", out var kfEl) || kfEl.ValueKind != JsonValueKind.Array || kfEl.GetArrayLength() == 0)
-            { error = "keyframes が無いか空の配列ではありません"; return null; }
+            { error = JsonPath.Error("keyframes", "keyframes が無いか空の配列ではありません"); return null; }
 
             var frames = new List<Keyframe>();
+            var ki = 0;
             foreach (var k in kfEl.EnumerateArray())
             {
-                var frame = ParseKeyframe(k, out error);
+                var frame = ParseKeyframe(k, JsonPath.Index("keyframes", ki++), out error);
                 if (frame is null) return null;
                 frames.Add(frame.Value);
             }
 
             for (var i = 1; i < frames.Count; i++)
                 if (frames[i].Time <= frames[i - 1].Time)
-                { error = "keyframes が time の昇順ではありません"; return null; }
-            if (MathF.Abs(frames[0].Time) > Tolerance) { error = "先頭の keyframe の time が 0 ではありません"; return null; }
-            if (MathF.Abs(frames[^1].Time - duration) > Tolerance) { error = "末尾の keyframe の time が duration と一致しません"; return null; }
+                { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", i), "time"), "keyframes が time の昇順ではありません"); return null; }
+            if (MathF.Abs(frames[0].Time) > Tolerance)
+            { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", 0), "time"), "先頭の keyframe の time が 0 ではありません"); return null; }
+            if (MathF.Abs(frames[^1].Time - duration) > Tolerance)
+            { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", frames.Count - 1), "time"), "末尾の keyframe の time が duration と一致しません"); return null; }
 
             return new AnimationDefinition(id!, duration, loop, frames);
         }
@@ -64,33 +67,34 @@ internal static class AnimationJson
         }
     }
 
-    private static Keyframe? ParseKeyframe(JsonElement el, out string error)
+    private static Keyframe? ParseKeyframe(JsonElement el, string path, out string error)
     {
         error = "";
-        if (el.ValueKind != JsonValueKind.Object) { error = "keyframe がオブジェクトではありません"; return null; }
+        if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "keyframe がオブジェクトではありません"); return null; }
         if (JsonKeys.TryFindUnknown(el, KeyframeAllowed, out var unknownKey))
-        { error = $"keyframe に未知のキーがあります: {unknownKey}"; return null; }
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
         if (!el.TryGetProperty("time", out var tEl) || !TryFloat(tEl, out var time))
-        { error = "keyframe の time が無いか数値ではありません"; return null; }
+        { error = JsonPath.Error(JsonPath.Prop(path, "time"), "keyframe の time が無いか数値ではありません"); return null; }
 
-        if (!TryVec(el, "position", new Vec3(0, 0, 0), out var pos, out error)) return null;
-        if (!TryVec(el, "rotation", new Vec3(0, 0, 0), out var rot, out error)) return null;
-        if (!TryVec(el, "scale", new Vec3(1, 1, 1), out var scale, out error)) return null;
+        if (!TryVec(el, path, "position", new Vec3(0, 0, 0), out var pos, out error)) return null;
+        if (!TryVec(el, path, "rotation", new Vec3(0, 0, 0), out var rot, out error)) return null;
+        if (!TryVec(el, path, "scale", new Vec3(1, 1, 1), out var scale, out error)) return null;
         return new Keyframe(time, pos, rot, scale);
     }
 
-    private static bool TryVec(JsonElement el, string name, Vec3 fallback, out Vec3 result, out string error)
+    private static bool TryVec(JsonElement el, string path, string name, Vec3 fallback, out Vec3 result, out string error)
     {
         error = "";
         result = fallback;
         if (!el.TryGetProperty(name, out var v) || v.ValueKind == JsonValueKind.Null) return true;
+        var vecPath = JsonPath.Prop(path, name);
         if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() != 3)
-        { error = $"{name} は 3 要素の配列である必要があります"; return false; }
+        { error = JsonPath.Error(vecPath, $"{name} は 3 要素の配列である必要があります"); return false; }
         var n = new float[3];
         var i = 0;
         foreach (var c in v.EnumerateArray())
         {
-            if (!TryFloat(c, out n[i++])) { error = $"{name} の要素が数値ではありません"; return false; }
+            if (!TryFloat(c, out n[i++])) { error = JsonPath.Error(vecPath, $"{name} の要素が数値ではありません"); return false; }
         }
         result = new Vec3(n[0], n[1], n[2]);
         return true;
