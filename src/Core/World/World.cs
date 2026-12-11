@@ -132,6 +132,17 @@ public sealed class World
     }
 
     /// <summary>
+    /// 1 セルの見た目が変わったとき、そのセルのチャンクと、境界なら読み込み済みの隣接チャンクを再メッシュ対象にする。
+    /// ブロックの移動（MoveBlocks）と、移動記録の期限切れの両方がこれを使う。保存フラグは触らない。
+    /// </summary>
+    public void MarkCellMeshDirty(WorldPos p)
+    {
+        if (p.Y < 0 || p.Y >= Chunk.Height) return;
+        MarkMeshDirty(p.Chunk);
+        MarkBoundaryNeighborsDirty(p.Chunk, p.LocalX, p.LocalZ);
+    }
+
+    /// <summary>
     /// 境界のブロックなら、読み込み済みの隣接チャンク（辺と、AO のための角）も再メッシュ対象にする。
     /// </summary>
     private void MarkBoundaryNeighborsDirty(ChunkPos cp, int lx, int lz)
@@ -213,8 +224,8 @@ public sealed class World
 
             src.MeshDirty = true; src.SaveDirty = true;
             dst.MeshDirty = true; dst.SaveDirty = true;
-            MarkBoundaryNeighborsDirty(from.Chunk, sx, sz);
-            MarkBoundaryNeighborsDirty(to.Chunk, dx, dz);
+            MarkCellMeshDirty(from);
+            MarkCellMeshDirty(to);
         }
     }
 

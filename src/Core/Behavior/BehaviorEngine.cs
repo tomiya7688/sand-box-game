@@ -81,8 +81,8 @@ public sealed class BehaviorEngine
         TickCount++;
         foreach (var r in Motions.Prune(TickCount))
         {
-            if (_world.GetChunk(r.To.Chunk) is { } toChunk) toChunk.MeshDirty = true;
-            if (_world.GetChunk(r.From.Chunk) is { } fromChunk) fromChunk.MeshDirty = true;
+            _world.MarkCellMeshDirty(r.To);
+            _world.MarkCellMeshDirty(r.From);
         }
 
         // 走査中に集合を変更するため、位置の写しを取り、処理順を固定する（Y、Z、X の昇順）

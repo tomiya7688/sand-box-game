@@ -323,8 +323,8 @@ public partial class Main : Node3D
 
     private void MarkMotionChunksDirty(MotionRecord r)
     {
-        if (_world.GetChunk(r.From.Chunk) is { } a) a.MeshDirty = true;
-        if (_world.GetChunk(r.To.Chunk) is { } b) b.MeshDirty = true;
+        _world.MarkCellMeshDirty(r.From);
+        _world.MarkCellMeshDirty(r.To);
     }
 
     /// <summary>各記録の滑らせ量（Core の SlideOffset）を、描画ノードの Slide に反映する。</summary>

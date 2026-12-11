@@ -217,6 +217,7 @@ public class PistonSamplesTests
         Assert.Equal("base:piston_head", r.Blocks.Get(reloaded.GetBlock(new WorldPos(6, 5, 5))).Name);
         Assert.Equal("base:stone", r.Blocks.Get(reloaded.GetBlock(new WorldPos(7, 5, 5))).Name);
         Assert.Equal(Facing.East, reloaded.GetFacing(PistonPos));
+        Assert.Equal(Facing.East, reloaded.GetFacing(new WorldPos(6, 5, 5)));
     }
 
     [Fact]
