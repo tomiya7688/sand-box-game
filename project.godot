@@ -10,3 +10,7 @@ config/features=PackedStringArray("4.3", "C#")
 [dotnet]
 
 project/assembly_name="SandBoxGame"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
