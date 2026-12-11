@@ -62,6 +62,28 @@ public static class AmbientOcclusion
             ScaleChannel(c.B, brightness));
     }
 
+    /// <summary>
+    /// 四角形の対角線の選び方。(0,1,2)(0,2,3) の分割（現状の分割）なら true。
+    /// 規則は a0 + a2 >= a1 + a3（同値は現状の分割）。引数は 0..3 の範囲で指定する。
+    /// </summary>
+    public static bool UseDefaultSplit(int a0, int a1, int a2, int a3)
+    {
+        ValidateLevel(a0, nameof(a0));
+        ValidateLevel(a1, nameof(a1));
+        ValidateLevel(a2, nameof(a2));
+        ValidateLevel(a3, nameof(a3));
+
+        return a0 + a2 >= a1 + a3;
+    }
+
+    private static void ValidateLevel(int value, string paramName)
+    {
+        if (value < 0 || value > 3)
+        {
+            throw new ArgumentOutOfRangeException(paramName, value, "AO level は 0..3 の範囲で指定する。");
+        }
+    }
+
     private static byte ScaleChannel(byte channel, double brightness)
     {
         return (byte)Math.Round(channel * brightness, MidpointRounding.AwayFromZero);

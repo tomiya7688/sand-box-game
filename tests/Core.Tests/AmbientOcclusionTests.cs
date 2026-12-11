@@ -69,4 +69,22 @@ public class AmbientOcclusionTests
 
         Assert.Equal(new Color32(1, 2, 3), result);
     }
+
+    [Theory]
+    [InlineData(3, 3, 3, 3, true)]
+    [InlineData(3, 2, 3, 2, true)]
+    [InlineData(2, 3, 2, 3, false)]
+    [InlineData(2, 3, 3, 3, false)]
+    [InlineData(3, 2, 3, 3, true)]
+    [InlineData(0, 3, 3, 3, false)]
+    public void UseDefaultSplit_ComparesDiagonalSums(int a0, int a1, int a2, int a3, bool expected)
+    {
+        Assert.Equal(expected, AmbientOcclusion.UseDefaultSplit(a0, a1, a2, a3));
+    }
+
+    [Fact]
+    public void UseDefaultSplit_ThrowsWhenArgumentOutOfRange()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => AmbientOcclusion.UseDefaultSplit(0, 0, 0, 4));
+    }
 }
