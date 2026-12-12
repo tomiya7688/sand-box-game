@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using SandBox.Core;
@@ -20,6 +21,10 @@ public partial class PlayerController : Camera3D
     private ushort _selectedId;
     private BehaviorEngine? _engine;
     private IReadOnlyList<ushort> _placeable = System.Array.Empty<ushort>();
+    private readonly StructureSelection _selection = new();
+    private StructureLibrary? _library;
+    private StructureStore? _store;
+    private Action<string> _showMessage = _ => { };
 
     /// <summary>Main から World と Registry を受け取る。設置するブロックは base:stone を初期値にする。</summary>
     public void Setup(World world, BlockRegistry registry, BehaviorEngine engine, IReadOnlyList<ushort> placeable)
@@ -29,6 +34,15 @@ public partial class PlayerController : Camera3D
         _engine = engine;
         _placeable = placeable;
         if (registry.TryIdOf("base:stone", out var id)) _selectedId = id;
+    }
+
+    /// <summary>構造物テンプレートの操作に必要なものを受け取る。store が null なら保存しない（確認用の起動）。</summary>
+    public void SetupStructures(StructureLibrary library, StructureStore? store, BlockRegistry registry, Action<string> showMessage)
+    {
+        _library = library;
+        _store = store;
+        _registry ??= registry;
+        _showMessage = showMessage;
     }
 
     public override void _Ready() => Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -44,11 +58,34 @@ public partial class PlayerController : Camera3D
         else if (@event is InputEventMouseButton { Pressed: true } button && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
             if (button.ButtonIndex == MouseButton.Left) EditBlock(place: false);
-            else if (button.ButtonIndex == MouseButton.Right) EditBlock(place: true);
+            else if (button.ButtonIndex == MouseButton.Right)
+            {
+                if (_selection.Active) PlaceStructure();
+                else EditBlock(place: true);
+            }
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key1 })
         {
             CycleSelected();
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key2 })
+        {
+            _selection.ToggleMode();
+            _showMessage(_selection.Active ? "構造物モード: オン" : "構造物モード: オフ");
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Tab } && _selection.Active)
+        {
+            _selection.Cycle(_library?.Entries.Count ?? 0);
+            ShowSelection();
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.R } && _selection.Active)
+        {
+            _selection.Rotate();
+            ShowSelection();
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key3 } && _selection.Active)
+        {
+            PushCorner();
         }
         else if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
@@ -108,6 +145,86 @@ public partial class PlayerController : Camera3D
             id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null);
     }
 
+    private void ShowSelection()
+    {
+        if (_library is null) return;
+        _showMessage(_selection.Describe(_library.Entries));
+    }
+
+    /// <summary>設置先のマス。視線が何にも当たらない、または視点がブロック内（Adjacent == Block）なら null。</summary>
+    private WorldPos? PlaceTarget()
+    {
+        if (RaycastLook() is not { } h) return null;
+        if (h.Adjacent == h.Block) return null;
+        return h.Adjacent;
+    }
+
+    /// <summary>選択中のテンプレートを視線の先に置く。置く規則と回転は Core が持つ。</summary>
+    private void PlaceStructure()
+    {
+        if (_world is null || _library is null) return;
+        var entries = _library.Entries;
+        if (_selection.Selected(entries) is not { } entry)
+        {
+            _showMessage("構造物が選ばれていません（Tab で選択）");
+            return;
+        }
+        if (PlaceTarget() is not { } target) return;
+        try
+        {
+            var result = StructurePlacer.Place(_world, entry.Template, _selection.QuarterTurns, target);
+            var text = result.Describe();
+            _showMessage(text);
+            if (result.IsOk) GD.Print(text);
+            else GD.PushWarning(text);
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"構造物を置けなかった: {e.Message}");
+            _showMessage($"置けません: {e.Message}");
+        }
+    }
+
+    /// <summary>視線の先のブロックを範囲の角にする。2 回目で範囲を保存する。</summary>
+    private void PushCorner()
+    {
+        if (_world is null || _library is null) return;
+        if (RaycastLook() is not { } h) return;
+        if (_selection.PushCorner(h.Block) is not { } box)
+        {
+            _showMessage($"角 A: ({h.Block.X}, {h.Block.Y}, {h.Block.Z})");
+            return;
+        }
+        if (_store is null)
+        {
+            _showMessage("保存できません（確認用の起動）");
+            return;
+        }
+        try
+        {
+            var capture = StructureCapture.Capture(_world, box.A, box.B, null);
+            if (capture.Template is null)
+            {
+                _showMessage(capture.Message);
+                GD.PushWarning(capture.Message);
+                return;
+            }
+            var name = StructureNames.AutoName(DateTime.Now);
+            _store.Save(name, capture.Template);
+            var report = new LoadReport();
+            _library.RefreshPlayer(_store, _registry!, report);
+            foreach (var w in report.Warnings) GD.PushWarning(w);
+            var text = $"保存しました: user:{name}";
+            _showMessage(text);
+            GD.Print(text);
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"構造物の保存に失敗した: {e.Message}");
+            _showMessage($"保存に失敗しました: {e.Message}");
+        }
+    }
+
     /// <summary>視線の先のブロックを破壊（Air化）または設置する。編集は World.SetBlock のみで行う。</summary>
     private void EditBlock(bool place)
     {
@@ -123,9 +240,9 @@ public partial class PlayerController : Camera3D
             return;
         }
 
+        // 視点がブロック内（Adjacent == Block）の場合は設置しない（PlaceTarget と同じ規則）
+        if (place && PlaceTarget() is null) return;
         var target = place ? h.Adjacent : h.Block;
-        // 視点がブロック内（Adjacent == Block）の場合は設置しない
-        if (place && h.Adjacent == h.Block) return;
         // 未読込チャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
         if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
 

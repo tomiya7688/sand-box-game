@@ -75,10 +75,18 @@ public partial class Main : Node3D
         // 最初に mod を読む（ブロック・アイテム・行動定義・アニメーション）。地形生成はここで登録された ID を使う
         var report = new LoadReport();
         var behaviors = new BehaviorRegistry();
-        new ModLoader(_registry, _items, report, behaviors, _animations)
+        var structures = new StructureLibrary();
+        new ModLoader(_registry, _items, report, behaviors, _animations, structures)
             .LoadMods(System.Environment.GetEnvironmentVariable("SANDBOX_MODS_DIR") is { Length: > 0 } modsDir
                 ? modsDir // 検査用: エンジン部分（mods/base）だけで動かすときなどに差し替える
                 : ProjectSettings.GlobalizePath("res://mods"));
+        // 確認用の起動（--visual-check）ではプレイヤーのテンプレートを読まず、保存もしない
+        StructureStore? structureStore = null;
+        if (VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is null)
+        {
+            structureStore = new StructureStore(ProjectSettings.GlobalizePath("user://structures"));
+            structures.RefreshPlayer(structureStore, _registry, report);
+        }
         foreach (var w in report.Warnings) GD.PushWarning(w);
         for (int id = 0; id < _registry.Count; id++)
         {
@@ -153,6 +161,8 @@ public partial class Main : Node3D
         for (int i = 0; i < _items.Count; i++)
             if (_items.Get((ushort)i).PlacesBlock is { } placed && !placeable.Contains(placed)) placeable.Add(placed);
         _player.Setup(_world, _registry, _engine, placeable);
+        // _hud は SetupGraphics の後に作られる。確認用の起動では null なので何も出さない
+        _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
 
         SetupVisualCheck();
     }
