@@ -19,6 +19,9 @@ public sealed class ArtCanvas
     // 開いているストロークがあるか。
     private bool _strokeOpen;
 
+    // 編集履歴（取り消し・やり直し）。
+    private readonly ArtHistory _history = new();
+
     public ArtCanvas()
     {
         _layers.Add(new ArtLayer(DefaultLayerName));
@@ -41,22 +44,101 @@ public sealed class ArtCanvas
         return _layers[_activeIndex].Pixels[y * Size + x];
     }
 
-    // 選択中のレイヤーに色を描く。範囲外、または変化がなければ false。
+    // 取り消せる件数。
+    public int UndoCount => _history.UndoCount;
+
+    // 取り消せるか。
+    public bool CanUndo => _history.UndoCount > 0;
+
+    // やり直せるか。
+    public bool CanRedo => _history.RedoCount > 0;
+
+    // 選択中のレイヤーに色を描く。範囲外、または変化がなければ false（履歴に積まない）。
     public bool Paint(int x, int y, ArtColor color)
     {
-        return PaintCore(x, y, color);
+        ArtSnapshot before = Capture();
+        if (!PaintCore(x, y, color))
+        {
+            return false;
+        }
+
+        _history.Record(before);
+        return true;
     }
 
-    // 選択中のレイヤーを透明にする。範囲外、または変化がなければ false。
+    // 選択中のレイヤーを透明にする。範囲外、または変化がなければ false（履歴に積まない）。
     public bool Erase(int x, int y)
     {
-        return PaintCore(x, y, ArtColor.Transparent);
+        return Paint(x, y, ArtColor.Transparent);
     }
 
-    // 選択中のレイヤーを塗りつぶす。変えた画素数を返す。範囲外は 0。
+    // 選択中のレイヤーを塗りつぶす。変えた画素数を返す。範囲外は 0（履歴に積まない）。
     public int Fill(int x, int y, ArtColor color)
     {
-        return FillCore(x, y, color);
+        ArtSnapshot before = Capture();
+        int changed = FillCore(x, y, color);
+        if (changed > 0)
+        {
+            _history.Record(before);
+        }
+        return changed;
+    }
+
+    // 1 つ取り消す。空なら false。ストローク中は InvalidOperationException。
+    public bool Undo()
+    {
+        ThrowIfStrokeOpen();
+        if (!CanUndo)
+        {
+            return false;
+        }
+
+        ArtSnapshot? target = _history.PopUndo(Capture());
+        Restore(target!);
+        return true;
+    }
+
+    // 1 つやり直す。空なら false。ストローク中は InvalidOperationException。
+    public bool Redo()
+    {
+        ThrowIfStrokeOpen();
+        if (!CanRedo)
+        {
+            return false;
+        }
+
+        ArtSnapshot? target = _history.PopRedo(Capture());
+        Restore(target!);
+        return true;
+    }
+
+    // 全レイヤー・並び・表示・選択レイヤーを写す。
+    internal ArtSnapshot Capture()
+    {
+        return new ArtSnapshot(_layers, _activeIndex);
+    }
+
+    // スナップショットの状態に戻す。
+    internal void Restore(ArtSnapshot snapshot)
+    {
+        _layers.Clear();
+        _layers.AddRange(snapshot.CreateLayers());
+        _activeIndex = snapshot.ActiveIndex;
+    }
+
+    // ストロークが 1 回で変えた分を、編集前のスナップショットとして 1 件積む。
+    internal void RecordHistory(ArtSnapshot before)
+    {
+        _history.Record(before);
+    }
+
+    // ストローク中に履歴を動かさない（Decision f）。
+    private void ThrowIfStrokeOpen()
+    {
+        if (_strokeOpen)
+        {
+            throw new InvalidOperationException("ストローク中は取り消し・やり直しできません。");
+        }
     }
 
     // ストロークを始める。Erase では色は使わない。ストローク中の 2 本目は InvalidOperationException。

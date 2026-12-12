@@ -17,6 +17,12 @@ public sealed class ArtStroke
     // 直前に通ったセル（範囲外でも覚える）。まだ無ければ null。
     private (int X, int Y)? _last;
 
+    // ストローク開始時（最初の Move）の状態。履歴に積むときの編集前の写し。
+    private ArtSnapshot? _before;
+
+    // ストロークで 1 画素でも変えたか。
+    private bool _changed;
+
     internal ArtStroke(ArtCanvas canvas, ArtTool tool, ArtColor color, Action onEnd)
     {
         _canvas = canvas;
@@ -36,6 +42,9 @@ public sealed class ArtStroke
         {
             throw new InvalidOperationException("ストロークは終了しています。");
         }
+
+        // 最初の変更の前の状態を 1 回だけ写す（ストローク中は他の編集が入らないので開始時と同じ）。
+        _before ??= _canvas.Capture();
 
         IReadOnlyList<(int X, int Y)> cells;
         if (_last is null)
@@ -57,10 +66,15 @@ public sealed class ArtStroke
                 changed++;
             }
         }
+
+        if (changed > 0)
+        {
+            _changed = true;
+        }
         return changed;
     }
 
-    // ストロークを終える。直前まで有効なら true。
+    // ストロークを終える。直前まで有効なら true。変更が 1 つでもあれば履歴に 1 件積む。
     public bool End()
     {
         if (!IsActive)
@@ -70,6 +84,10 @@ public sealed class ArtStroke
 
         IsActive = false;
         _onEnd();
+        if (_changed && _before is not null)
+        {
+            _canvas.RecordHistory(_before);
+        }
         return true;
     }
 }
