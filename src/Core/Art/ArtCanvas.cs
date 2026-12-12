@@ -50,6 +50,37 @@ public sealed class ArtCanvas
         return PaintCore(x, y, ArtColor.Transparent);
     }
 
+    // 選択中のレイヤーを塗りつぶす。変えた画素数を返す。範囲外は 0。
+    public int Fill(int x, int y, ArtColor color)
+    {
+        return FillCore(x, y, color);
+    }
+
+    // 履歴を取らない塗りつぶし。選択中レイヤーの画素だけを見る（合成結果ではない）。
+    // 起点の画素が塗る色と同じなら 0。アルファ 0 の色は透明にそろえる。
+    internal int FillCore(int x, int y, ArtColor color)
+    {
+        if (!IsInRange(x, y))
+        {
+            return 0;
+        }
+
+        ArtColor normalized = color.IsTransparent ? ArtColor.Transparent : color;
+        ArtLayer layer = _layers[_activeIndex];
+        if (layer.Pixels[y * Size + x] == normalized)
+        {
+            return 0;
+        }
+
+        IReadOnlyList<(int X, int Y)> region = FloodFill.Region(layer, x, y);
+        foreach ((int px, int py) in region)
+        {
+            layer.Pixels[py * Size + px] = normalized;
+        }
+
+        return region.Count;
+    }
+
     // 履歴を取らない書き込み。範囲外は false で何も変えない。
     // アルファ 0 の色は透明（RGB も 0）にそろえてから書く。
     internal bool PaintCore(int x, int y, ArtColor color)
