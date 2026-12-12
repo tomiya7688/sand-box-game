@@ -9,6 +9,7 @@
 
 - ゲームの中でキー 1 つでエディタを開き、16x16 のブロック模様を描いて保存できるようにする。
 - 描いた絵は mod の画像ファイルとして保存され、ブロックの `texture` 項目から参照して、ゲーム内のブロックに貼られる。
+- 移植元の変更（オーナー判断）: 移植元は Rust 版の中核ライブラリ `rust/crates/hyper-dot-core/src/`（README で正本とされる）にする。本文中の `*.py` の参照は、同じ役割の Rust ファイルに読み替える（`alpha_composite.rs`、`layered_canvas*.rs`、`flood_region.rs`、`raster.rs`、`canvas.rs`）。Ruling: 移植元は Rust 版 — README が正本と明記しているため、Python 版より仕様の根拠が確かだから — 間違っていれば、移植元の読み先だけ差し替える（Core の C# の形は変えない）。
 - dot_editor の「論理（描画・レイヤー・履歴・保存）」を C# の Core に移植し、テストで守る。UI は Godot 側に作り直す（Tkinter は使わない）。
 
 ## 2. 移植元で確認したこと（読んだ範囲）
