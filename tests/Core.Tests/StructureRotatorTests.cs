@@ -1,0 +1,168 @@
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+public class StructureRotatorTests
+{
+    private static StructureTemplate Make(StructureSize size, string? name = null,
+        IEnumerable<string>? replaceable = null, params StructureCell[] cells)
+    {
+        var ok = StructureTemplate.TryCreate(name, size, cells, replaceable, out var t, out var error);
+        Assert.True(ok, error);
+        return t!;
+    }
+
+    // 共通の箱: 大きさ (4,2,3)。角のセル (3,1,0) はブロック名で探す。
+    private static StructureTemplate Box() => Make(
+        new StructureSize(4, 2, 3),
+        null,
+        null,
+        new StructureCell(3, 1, 0, "base:corner", null),
+        new StructureCell(0, 0, 0, "base:stone", null),
+        new StructureCell(1, 0, 1, "base:stone", null));
+
+    private static StructureCell FindCorner(StructureTemplate t) =>
+        t.Cells.Single(c => c.Block == "base:corner");
+
+    [Theory]
+    [InlineData(0, 3, 1, 0)]
+    [InlineData(1, 2, 1, 3)]
+    [InlineData(2, 0, 1, 2)]
+    [InlineData(3, 0, 1, 0)]
+    public void Rotate_MapsCornerCell(int turns, int x, int y, int z)
+    {
+        var rotated = StructureRotator.Rotate(Box(), turns);
+        var c = FindCorner(rotated);
+        Assert.Equal((x, y, z), (c.X, c.Y, c.Z));
+    }
+
+    [Theory]
+    [InlineData(0, 4, 2, 3)]
+    [InlineData(1, 3, 2, 4)]
+    [InlineData(2, 4, 2, 3)]
+    [InlineData(3, 3, 2, 4)]
+    public void Rotate_SwapsSizeForOddTurns(int turns, int sx, int sy, int sz)
+    {
+        var rotated = StructureRotator.Rotate(Box(), turns);
+        Assert.Equal(new StructureSize(sx, sy, sz), rotated.Size);
+    }
+
+    [Fact]
+    public void Rotate_NorthNeighbourBecomesEast()
+    {
+        // 検算: 北向きは (0,-1) で、90 度回すと東 (1,0) になる。
+        var t = Make(new StructureSize(3, 1, 3), null, null,
+            new StructureCell(1, 0, 1, "base:center", null),
+            new StructureCell(1, 0, 0, "base:north", null));
+
+        var rotated = StructureRotator.Rotate(t, 1);
+        var north = rotated.Cells.Single(c => c.Block == "base:north");
+        var center = rotated.Cells.Single(c => c.Block == "base:center");
+
+        Assert.Equal((2, 0, 1), (north.X, north.Y, north.Z));
+        Assert.Equal((1, 0, 1), (center.X, center.Y, center.Z));
+    }
+
+    [Fact]
+    public void Rotate_FourTurnsReturnsOriginalCells()
+    {
+        var original = Box();
+
+        var stepped = original;
+        for (var i = 0; i < 4; i++)
+            stepped = StructureRotator.Rotate(stepped, 1);
+
+        var direct = StructureRotator.Rotate(original, 4);
+
+        Assert.Equal(original.Size, stepped.Size);
+        Assert.Equal(original.Cells, stepped.Cells);
+        Assert.Equal(original.Size, direct.Size);
+        Assert.Equal(original.Cells, direct.Cells);
+    }
+
+    [Fact]
+    public void Rotate_NegativeAndLargeTurnsWrap()
+    {
+        var t = Box();
+
+        var minusOne = StructureRotator.Rotate(t, -1);
+        var three = StructureRotator.Rotate(t, 3);
+        Assert.Equal(three.Size, minusOne.Size);
+        Assert.Equal(three.Cells, minusOne.Cells);
+
+        var five = StructureRotator.Rotate(t, 5);
+        var one = StructureRotator.Rotate(t, 1);
+        Assert.Equal(one.Size, five.Size);
+        Assert.Equal(one.Cells, five.Cells);
+    }
+
+    [Theory]
+    [InlineData((int)Facing.North, 1, (int)Facing.East)]
+    [InlineData((int)Facing.East, 1, (int)Facing.South)]
+    [InlineData((int)Facing.West, 1, (int)Facing.North)]
+    [InlineData((int)Facing.South, 3, (int)Facing.East)]
+    public void Rotate_FacingAdvancesByTurns(int from, int turns, int expected)
+    {
+        var t = Make(new StructureSize(2, 1, 2), null, null,
+            new StructureCell(0, 0, 0, "base:stairs", (Facing)from));
+
+        var rotated = StructureRotator.Rotate(t, turns);
+
+        Assert.Equal((Facing)expected, rotated.Cells.Single().Facing);
+    }
+
+    [Fact]
+    public void Rotate_LeavesNullFacingNull()
+    {
+        var t = Make(new StructureSize(2, 1, 2), null, null,
+            new StructureCell(0, 0, 0, "base:stone", null));
+
+        for (var turns = 0; turns < 4; turns++)
+            Assert.Null(StructureRotator.Rotate(t, turns).Cells.Single().Facing);
+    }
+
+    [Fact]
+    public void Rotate_DoesNotMutateOriginal()
+    {
+        var t = Box();
+        var size = t.Size;
+        var cells = t.Cells.ToList();
+
+        StructureRotator.Rotate(t, 1);
+        StructureRotator.Rotate(t, 3);
+
+        Assert.Equal(size, t.Size);
+        Assert.Equal(cells, t.Cells);
+    }
+
+    [Fact]
+    public void Rotate_KeepsAllCellsInsideNewBox()
+    {
+        var t = Box();
+
+        for (var turns = 0; turns < 4; turns++)
+        {
+            var rotated = StructureRotator.Rotate(t, turns);
+            var s = rotated.Size;
+            foreach (var c in rotated.Cells)
+            {
+                Assert.InRange(c.X, 0, s.X - 1);
+                Assert.InRange(c.Y, 0, s.Y - 1);
+                Assert.InRange(c.Z, 0, s.Z - 1);
+            }
+        }
+    }
+
+    [Fact]
+    public void Rotate_KeepsNameAndReplaceable()
+    {
+        var t = Make(new StructureSize(2, 1, 2), "house", new[] { "base:grass" },
+            new StructureCell(0, 0, 0, "base:stone", null));
+
+        var rotated = StructureRotator.Rotate(t, 1);
+
+        Assert.Equal("house", rotated.Name);
+        Assert.Contains("base:grass", rotated.Replaceable);
+    }
+}
