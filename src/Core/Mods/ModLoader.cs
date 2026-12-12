@@ -10,6 +10,9 @@ public class ModLoader
     private readonly LoadReport _report;
     private readonly BehaviorRegistry _behaviors;
     private readonly AnimationRegistry _animations;
+    private readonly StructureLibrary _structures;
+
+    public StructureLibrary Structures => _structures;
 
     public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report)
         : this(blocks, items, report, new BehaviorRegistry())
@@ -22,7 +25,13 @@ public class ModLoader
     }
 
     public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors, AnimationRegistry animations)
+        : this(blocks, items, report, behaviors, animations, new StructureLibrary())
     {
+    }
+
+    public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors, AnimationRegistry animations, StructureLibrary structures)
+    {
+        _structures = structures;
         _animations = animations;
         _blocks = blocks;
         _items = items;
@@ -54,6 +63,42 @@ public class ModLoader
         ResolveBehaviorBlocks();
         WarnUnreachableStates();
         foreach (var mod in mods) LoadItems(Path.Combine(mod, "items"));
+        // 構造物は全 mod のブロックが登録された後に読む（パレットのブロック名を解決するため）
+        foreach (var mod in mods) LoadStructures(mod, Path.Combine(mod, "structures"));
+    }
+
+    private void LoadStructures(string modDir, string dir)
+    {
+        var modName = Path.GetFileName(modDir);
+        foreach (var file in JsonFiles(dir))
+        {
+            var stem = Path.GetFileNameWithoutExtension(file);
+            if (!StructureNames.IsValidName(stem))
+            {
+                _report.Warn($"{file}: 構造物の名前が不正なので読み飛ばします");
+                continue;
+            }
+            var id = modName + ":" + stem;
+            var text = ReadFile(file);
+            if (text is null) continue;
+            StructureParseResult result;
+            try { result = StructureTemplateJson.Parse(text, _blocks); }
+            catch (Exception ex) { _report.Warn($"{file}: 想定外のエラー: {ex.Message}"); continue; }
+
+            if (result.Kind == StructureParseKind.Unresolved && result.Error.Contains("不明なブロック"))
+            {
+                _report.Warn($"{file}: {result.Error}: テンプレート {id} を読み飛ばします");
+                continue;
+            }
+            if (result.Kind != StructureParseKind.Ok || result.Template is null)
+            {
+                _report.Warn($"{file}: {result.Error}");
+                continue;
+            }
+            foreach (var w in result.Warnings) _report.Warn($"{file}: {w}");
+            var entry = new StructureEntry(id, result.Template.Name ?? stem, result.Template, true);
+            if (!_structures.AddMod(entry)) _report.Warn($"{file}: 識別名が重複しています: {id}");
+        }
     }
 
     private void LoadBlocks(string dir)

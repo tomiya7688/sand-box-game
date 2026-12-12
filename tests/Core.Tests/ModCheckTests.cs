@@ -62,4 +62,25 @@ public class ModCheckTests
         Assert.Equal(2, codeTwo);
         Assert.Contains("使い方", outputTwo);
     }
+
+    [Fact]
+    public void Run_BrokenStructure_ReturnsOneAndPrintsBoth()
+    {
+        var (code, output) = Run(Data("mods_bad_structure"));
+
+        Assert.Equal(1, code);
+        var lines = Lines(output);
+        Assert.Contains(lines, l => l.StartsWith("警告: ") && l.Contains("broken.json"));
+        Assert.Contains(lines, l => l.StartsWith("警告: ") && l.Contains("nope.json"));
+        Assert.Equal("警告 2 件", lines[^1]);
+    }
+
+    [Fact]
+    public void Run_CleanStructure_ReturnsZero()
+    {
+        var (code, output) = Run(Data("mods_structures"));
+
+        Assert.Equal(0, code);
+        Assert.Contains("問題はありません", output);
+    }
 }

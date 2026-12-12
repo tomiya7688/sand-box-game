@@ -1,0 +1,131 @@
+using System.IO;
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+public class ModLoaderStructureTests : IDisposable
+{
+    private const string Stone = """{ "id": "base:stone", "opaque": true, "color": [128, 128, 128] }""";
+    private const string Hut = """{"format":1,"size":[1,1,1],"palette":["base:stone"],"cells":[{"p":[0,0,0],"b":0}]}""";
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "modstruct_" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
+
+    private string Put(string mod, string sub, string file, string text)
+    {
+        var dir = Path.Combine(_root, mod, sub);
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, file);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private (ModLoader Loader, LoadReport Report) Load()
+    {
+        var report = new LoadReport();
+        var loader = new ModLoader(new BlockRegistry(), new ItemRegistry(), report, new BehaviorRegistry(), new AnimationRegistry(), new StructureLibrary());
+        loader.LoadMods(_root);
+        return (loader, report);
+    }
+
+    [Fact]
+    public void LoadMods_ModWithoutStructuresFolder_LoadsAsBefore()
+    {
+        Put("sample", "blocks", "stone.json", Stone);
+        var (loader, report) = Load();
+        Assert.Empty(report.Warnings);
+        Assert.Empty(loader.Structures.Entries);
+    }
+
+    [Fact]
+    public void LoadMods_ValidTemplate_AddsEntryWithModPrefixedId()
+    {
+        Put("sample", "blocks", "stone.json", Stone);
+        Put("sample", "structures", "hut.json", Hut);
+        var (loader, report) = Load();
+        Assert.Empty(report.Warnings);
+        Assert.Equal("sample:hut", Assert.Single(loader.Structures.Entries).Id);
+    }
+
+    [Fact]
+    public void LoadMods_UnknownBlock_WarnsAndSkips()
+    {
+        Put("sample", "blocks", "stone.json", Stone);
+        Put("sample", "structures", "nope_house.json", Hut.Replace("base:stone", "x:missing"));
+        var (loader, report) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("不明なブロック", w);
+        Assert.Contains("sample:nope_house", w);
+        Assert.Empty(loader.Structures.Entries);
+    }
+
+    [Fact]
+    public void LoadMods_BrokenJson_WarnsAndDoesNotMoveFile()
+    {
+        Put("sample", "blocks", "stone.json", Stone);
+        var path = Put("sample", "structures", "broken.json", "not json");
+        var (loader, report) = Load();
+        Assert.Single(report.Warnings);
+        Assert.True(File.Exists(path));
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!));
+        Assert.Empty(loader.Structures.Entries);
+    }
+
+    [Fact]
+    public void LoadMods_BaseAirInPalette_Warns()
+    {
+        Put("sample", "blocks", "stone.json", Stone);
+        Put("sample", "structures", "air.json", Hut.Replace("base:stone", "base:air"));
+        var (loader, report) = Load();
+        Assert.Single(report.Warnings);
+        Assert.Empty(loader.Structures.Entries);
+    }
+
+    [Fact]
+    public void LoadMods_TooLarge_Warns()
+    {
+        Put("sample", "blocks", "stone.json", Stone);
+        Put("sample", "structures", "big.json", Hut.Replace("[1,1,1]", "[33,1,1]"));
+        var (loader, report) = Load();
+        Assert.Single(report.Warnings);
+        Assert.Empty(loader.Structures.Entries);
+    }
+
+    [Fact]
+    public void LoadMods_InvalidFileName_Warns()
+    {
+        Put("sample", "blocks", "stone.json", Stone);
+        Put("sample", "structures", "Bad Name.json", Hut);
+        var (loader, report) = Load();
+        Assert.Single(report.Warnings);
+        Assert.Empty(loader.Structures.Entries);
+    }
+
+    [Fact]
+    public void LoadMods_TemplateMayUseBlockFromLaterMod()
+    {
+        Put("a", "structures", "t.json", Hut);
+        Put("b", "blocks", "stone.json", Stone);
+        var (loader, report) = Load();
+        Assert.Empty(report.Warnings);
+        Assert.Equal("a:t", Assert.Single(loader.Structures.Entries).Id);
+    }
+
+    [Fact]
+    public void LoadMods_OldConstructors_ExposeEmptyStructures()
+    {
+        var loader = new ModLoader(new BlockRegistry(), new ItemRegistry(), new LoadReport());
+        Assert.NotNull(loader.Structures);
+        Assert.Empty(loader.Structures.Entries);
+    }
+
+    [Fact]
+    public void LoadMods_ModEntriesAreReadOnly()
+    {
+        Put("sample", "blocks", "stone.json", Stone);
+        Put("sample", "structures", "hut.json", Hut);
+        var (loader, _) = Load();
+        Assert.True(Assert.Single(loader.Structures.Entries).IsReadOnly);
+    }
+}
