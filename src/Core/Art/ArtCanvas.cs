@@ -1,11 +1,21 @@
 namespace SandBox.Core.Art;
 
+// レイヤーの並べ替えの向き。Up は 1 つ上（添字が大きいほう）へ。
+public enum LayerMove
+{
+    Up,
+    Down,
+}
+
 // 16x16 固定のピクセルアート用キャンバス。
 // レイヤーは下から上の順に並び、編集は選択中のレイヤーだけに当たる。
 public sealed class ArtCanvas
 {
     // キャンバスの一辺（固定）。
     public const int Size = 16;
+
+    // レイヤー数の上限（仕様書 §7 の暫定値）。
+    public const int MaxLayers = 64;
 
     // 新規キャンバスの初期レイヤー名。
     public const string DefaultLayerName = "layer1";
@@ -82,6 +92,137 @@ public sealed class ArtCanvas
             _history.Record(before);
         }
         return changed;
+    }
+
+    // レイヤーを最上段に追加して選択する（表示）。名前は前後の空白を除く。
+    // 空・重複は ArgumentException、上限超過は InvalidOperationException（変更なし）。
+    public void AddLayer(string name)
+    {
+        string trimmed = TrimNewName(name);
+        if (HasOtherLayerNamed(trimmed, -1))
+        {
+            throw new ArgumentException($"レイヤー名「{trimmed}」は既にあります。", nameof(name));
+        }
+        if (_layers.Count >= MaxLayers)
+        {
+            throw new InvalidOperationException($"レイヤーは最大 {MaxLayers} 枚までです。");
+        }
+
+        ArtSnapshot before = Capture();
+        _layers.Add(new ArtLayer(trimmed));
+        _activeIndex = _layers.Count - 1;
+        _history.Record(before);
+    }
+
+    // 指定の名前のレイヤーを選択する。履歴には積まない。存在しなければ KeyNotFoundException。
+    public void SelectLayer(string name)
+    {
+        _activeIndex = FindRequiredIndex(name);
+    }
+
+    // レイヤーを削除する。name が null なら選択中。最後の 1 枚は InvalidOperationException。
+    // 選択中を消したら先頭を選ぶ。消したレイヤーが選択より下なら選択は同じレイヤーのまま。
+    public void RemoveLayer(string? name = null)
+    {
+        int index = ResolveIndex(name);
+        if (_layers.Count == 1)
+        {
+            throw new InvalidOperationException("最後の 1 枚のレイヤーは削除できません。");
+        }
+
+        ArtSnapshot before = Capture();
+        _layers.RemoveAt(index);
+        if (index == _activeIndex)
+        {
+            _activeIndex = 0;
+        }
+        else if (index < _activeIndex)
+        {
+            _activeIndex--;
+        }
+        _history.Record(before);
+    }
+
+    // レイヤーの表示を切り替える。同じ値なら false（履歴に積まない）。
+    public bool SetLayerVisible(bool visible, string? name = null)
+    {
+        ArtLayer layer = _layers[ResolveIndex(name)];
+        if (layer.Visible == visible)
+        {
+            return false;
+        }
+
+        ArtSnapshot before = Capture();
+        layer.Visible = visible;
+        _history.Record(before);
+        return true;
+    }
+
+    // レイヤーが表示されているか。
+    public bool IsLayerVisible(string? name = null)
+    {
+        return _layers[ResolveIndex(name)].Visible;
+    }
+
+    // レイヤーの名前を変える。name が null なら選択中。同名なら false（履歴に積まない）。
+    // 空・他のレイヤーとの重複は ArgumentException。
+    public bool RenameLayer(string newName, string? name = null)
+    {
+        string trimmed = TrimNewName(newName);
+        int index = ResolveIndex(name);
+        ArtLayer layer = _layers[index];
+        if (layer.Name == trimmed)
+        {
+            return false;
+        }
+        if (HasOtherLayerNamed(trimmed, index))
+        {
+            throw new ArgumentException($"レイヤー名「{trimmed}」は既にあります。", nameof(newName));
+        }
+
+        ArtSnapshot before = Capture();
+        _layers[index] = CopyLayer(layer, trimmed);
+        _history.Record(before);
+        return true;
+    }
+
+    // レイヤーを 1 つ上下へ入れ替える。端なら false（履歴に積まない）。
+    // 選択中のレイヤーは、入れ替えた後も同じレイヤーのまま選ばれる。
+    public bool MoveLayer(LayerMove direction, string? name = null)
+    {
+        int index = ResolveIndex(name);
+        int target = direction switch
+        {
+            LayerMove.Up => index + 1,
+            LayerMove.Down => index - 1,
+            _ => throw new ArgumentOutOfRangeException(nameof(direction)),
+        };
+        if (target < 0 || target >= _layers.Count)
+        {
+            return false;
+        }
+
+        ArtSnapshot before = Capture();
+        (_layers[index], _layers[target]) = (_layers[target], _layers[index]);
+        if (_activeIndex == index)
+        {
+            _activeIndex = target;
+        }
+        else if (_activeIndex == target)
+        {
+            _activeIndex = index;
+        }
+        _history.Record(before);
+        return true;
+    }
+
+    // 指定のレイヤーの、指定座標の色を返す。レイヤー名は存在するものだけ（KeyNotFoundException）。
+    // 座標が範囲外なら ArgumentOutOfRangeException。
+    public ArtColor SampleLayer(string name, int x, int y)
+    {
+        int index = FindRequiredIndex(name);
+        CheckInRange(x, y);
+        return _layers[index].Pixels[y * Size + x];
     }
 
     // 1 つ取り消す。空なら false。ストローク中は InvalidOperationException。
@@ -197,6 +338,54 @@ public sealed class ArtCanvas
 
         pixels[index] = normalized;
         return true;
+    }
+
+    // 新しいレイヤー名を検査し、前後の空白を除いた名前を返す。空は ArgumentException。
+    private static string TrimNewName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("レイヤー名は空にできません。", nameof(name));
+        }
+        return name.Trim();
+    }
+
+    // 名前から添字を引く。存在しなければ KeyNotFoundException。
+    private int FindRequiredIndex(string name)
+    {
+        int index = _layers.FindIndex(layer => layer.Name == name);
+        if (index < 0)
+        {
+            throw new KeyNotFoundException($"レイヤー「{name}」はありません。");
+        }
+        return index;
+    }
+
+    // null なら選択中の添字、そうでなければ名前から引く。
+    private int ResolveIndex(string? name)
+    {
+        return name is null ? _activeIndex : FindRequiredIndex(name);
+    }
+
+    // exceptIndex 以外のレイヤーに同名があるか。追加なら -1 を渡す。
+    private bool HasOtherLayerNamed(string name, int exceptIndex)
+    {
+        for (int i = 0; i < _layers.Count; i++)
+        {
+            if (i != exceptIndex && _layers[i].Name == name)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 名前だけ変えたレイヤーの写しを作る（表示と画素は引き継ぐ）。
+    private static ArtLayer CopyLayer(ArtLayer source, string name)
+    {
+        var copy = new ArtLayer(name) { Visible = source.Visible };
+        Array.Copy(source.Pixels, copy.Pixels, source.Pixels.Length);
+        return copy;
     }
 
     // 座標が 0〜15 の範囲にあるか。負の値も範囲外。
