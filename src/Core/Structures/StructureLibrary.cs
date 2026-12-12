@@ -28,6 +28,15 @@ public sealed class StructureLibrary
         _player = entries.ToList();
     }
 
+    /// <summary>store を読み直し、プレイヤー側の一覧を置き換える。mod 側は変えない。警告は report へ。</summary>
+    public void RefreshPlayer(StructureStore store, BlockRegistry registry, LoadReport report, DateTime? now = null)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(report);
+        SetPlayer(store.LoadAll(registry, report, now));
+    }
+
     public bool TryGet(string id, out StructureEntry entry)
     {
         var found = _player.Concat(_mods).FirstOrDefault(e => e.Id == id);
