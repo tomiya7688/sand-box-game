@@ -91,6 +91,8 @@ public class StructureRealDataTests
         Assert.True(blocks.TryIdOf("base:stone", out var stone));
         w.SetBlock(blocker, stone, Facing.North);
 
+        var flagsBefore = w.LoadedChunks.ToDictionary(c => c.Pos, c => (c.MeshDirty, c.SaveDirty));
+
         var r = StructurePlacer.Place(w, Cottage(lib), 1, Origin90);
         Assert.Equal(PlaceReason.Blocked, r.Reason);
         Assert.Equal(0, r.PlacedCount);
@@ -101,6 +103,8 @@ public class StructureRealDataTests
                      new WorldPos(8, 9, 9), new WorldPos(8, 9, 12), new WorldPos(10, 10, 12), new WorldPos(9, 10, 9),
                  })
             Assert.Equal("base:air", BlockAt(w, blocks, p));
+        var flagsAfter = w.LoadedChunks.ToDictionary(c => c.Pos, c => (c.MeshDirty, c.SaveDirty));
+        Assert.Equal(flagsBefore, flagsAfter);
     }
 
     [Theory]

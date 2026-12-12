@@ -111,4 +111,34 @@ public class StructureSelectionTests
         Assert.Equal("構造物: base:cottage（90度）", s.Describe(list));
         Assert.Equal("構造物: なし", s.Describe(Array.Empty<StructureEntry>()));
     }
+
+    [Fact]
+    public void KeepSelectionById_FollowsIdWhenListReorders()
+    {
+        var s = new StructureSelection();
+        s.Cycle(2);
+        Assert.Equal("base:cottage", s.Selected(new[] { Entry("base:cottage"), Entry("base:hut") })!.Id);
+        var after = new[] { Entry("user:new"), Entry("base:cottage"), Entry("base:hut") };
+        s.KeepSelectionById("base:cottage", after);
+        Assert.Equal("base:cottage", s.Selected(after)!.Id);
+    }
+
+    [Fact]
+    public void KeepSelectionById_IdGone_KeepsOldIndexClamped()
+    {
+        var s = new StructureSelection();
+        s.Cycle(3); s.Cycle(3); s.Cycle(3);
+        s.KeepSelectionById("user:c", new[] { Entry("user:a"), Entry("user:b") });
+        Assert.Equal(1, s.Index);
+        s.KeepSelectionById("user:x", Array.Empty<StructureEntry>());
+        Assert.Equal(-1, s.Index);
+    }
+
+    [Fact]
+    public void KeepSelectionById_NullId_LeavesIndex()
+    {
+        var s = new StructureSelection();
+        s.KeepSelectionById(null, new[] { Entry("user:a") });
+        Assert.Equal(-1, s.Index);
+    }
 }

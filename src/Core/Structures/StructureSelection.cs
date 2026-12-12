@@ -35,6 +35,25 @@ public sealed class StructureSelection
         return (a, p);
     }
 
+    /// <summary>
+    /// 一覧が並べ替わった後も、選んでいたテンプレートを Id で選び直す。
+    /// Id が一覧に無い（または null）なら、元の Index を一覧の範囲に収める（空なら -1）。
+    /// </summary>
+    public void KeepSelectionById(string? previousId, IReadOnlyList<StructureEntry> entries)
+    {
+        if (previousId is not null)
+        {
+            for (var i = 0; i < entries.Count; i++)
+            {
+                if (entries[i].Id != previousId) continue;
+                Index = i;
+                return;
+            }
+        }
+        if (entries.Count == 0) Index = -1;
+        else if (Index >= entries.Count) Index = entries.Count - 1;
+    }
+
     /// <summary>Index が範囲外なら null。</summary>
     public StructureEntry? Selected(IReadOnlyList<StructureEntry> entries) =>
         Index >= 0 && Index < entries.Count ? entries[Index] : null;

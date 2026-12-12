@@ -212,7 +212,9 @@ public partial class PlayerController : Camera3D
             var name = StructureNames.AutoName(DateTime.Now);
             _store.Save(name, capture.Template);
             var report = new LoadReport();
+            var previousId = _selection.Selected(_library.Entries)?.Id;
             _library.RefreshPlayer(_store, _registry!, report);
+            _selection.KeepSelectionById(previousId, _library.Entries);
             foreach (var w in report.Warnings) GD.PushWarning(w);
             var text = $"保存しました: user:{name}";
             _showMessage(text);
