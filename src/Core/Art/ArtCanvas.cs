@@ -16,6 +16,9 @@ public sealed class ArtCanvas
     // 選択中のレイヤーの添字。
     private int _activeIndex;
 
+    // 開いているストロークがあるか。
+    private bool _strokeOpen;
+
     public ArtCanvas()
     {
         _layers.Add(new ArtLayer(DefaultLayerName));
@@ -54,6 +57,18 @@ public sealed class ArtCanvas
     public int Fill(int x, int y, ArtColor color)
     {
         return FillCore(x, y, color);
+    }
+
+    // ストロークを始める。Erase では色は使わない。ストローク中の 2 本目は InvalidOperationException。
+    public ArtStroke BeginStroke(ArtTool tool, ArtColor color)
+    {
+        if (_strokeOpen)
+        {
+            throw new InvalidOperationException("ストローク中に別のストロークは始められません。");
+        }
+
+        _strokeOpen = true;
+        return new ArtStroke(this, tool, color, () => _strokeOpen = false);
     }
 
     // 履歴を取らない塗りつぶし。選択中レイヤーの画素だけを見る（合成結果ではない）。
