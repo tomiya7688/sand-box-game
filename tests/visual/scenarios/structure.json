@@ -1,0 +1,30 @@
+{
+  "name": "structure-place-cottage",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-start", "expect": [
+        { "look_block": "base:stone" },
+        { "block_at": { "pos": [8, 9, 8], "block": "base:stone" } },
+        { "block_at": { "pos": [8, 9, 9], "block": "base:air" } } ] },
+    { "key": "2" },
+    { "key": "Tab" },
+    { "key": "r" },
+    { "click": "right" },
+    { "snap": "01-placed", "within_seconds": 3, "expect": [
+        { "block_at": { "pos": [10, 9, 9], "block": "base:stone" } },
+        { "block_at": { "pos": [10, 9, 10], "block": "base:stone" } },
+        { "block_at": { "pos": [10, 9, 11], "block": "base:stone" } },
+        { "block_at": { "pos": [10, 9, 12], "block": "base:stone" } },
+        { "block_at": { "pos": [8, 9, 9], "block": "base:stone" } },
+        { "block_at": { "pos": [8, 9, 12], "block": "base:stone" } },
+        { "block_at": { "pos": [10, 10, 12], "block": "base:stairs" } },
+        { "block_at": { "pos": [9, 10, 9], "block": "base:glass_pane" } } ] }
+  ]
+}

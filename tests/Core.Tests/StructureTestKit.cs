@@ -21,6 +21,27 @@ internal static class StructureTestKit
         return (blocks, behaviors, root);
     }
 
+    /// <summary>リポジトリ直下のフォルダ（project.godot のある所）。</summary>
+    public static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "project.godot"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        return dir!.FullName;
+    }
+
+    /// <summary>実 mods/ を読み、構造物のライブラリと読込の報告も返す。</summary>
+    public static (BlockRegistry Blocks, BehaviorRegistry Behaviors, StructureLibrary Structures, LoadReport Report) LoadRealModsWithStructures()
+    {
+        var root = Path.Combine(RepoRoot(), "mods");
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        var behaviors = new BehaviorRegistry();
+        var structures = new StructureLibrary();
+        new ModLoader(blocks, new ItemRegistry(), report, behaviors, new AnimationRegistry(), structures).LoadMods(root);
+        return (blocks, behaviors, structures, report);
+    }
+
     /// <summary>指定のチャンクだけを空気で足した World（動きの束縛つき）。MeshDirty と SaveDirty は全て false にして返す。</summary>
     public static (World World, ActiveBehaviorSet Active) NewWorld(BlockRegistry blocks, BehaviorRegistry behaviors, params (int cx, int cz)[] chunks)
     {
