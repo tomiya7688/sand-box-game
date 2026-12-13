@@ -39,7 +39,7 @@ public class ArtCompositeTests
     // layer1 の (0,0) が Base、layer2（選択中）の (0,0) が Half の 2 枚。
     private static ArtCanvas TwoLayers()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, Base);
         canvas.AddLayer("layer2");
         canvas.Paint(0, 0, Half);
@@ -49,7 +49,7 @@ public class ArtCompositeTests
     [Fact]
     public void Composite_EmptyCanvas_AllZeroBytes()
     {
-        byte[] rgba = new ArtCanvas().CompositeRgba();
+        byte[] rgba = new ArtCanvas(16).CompositeRgba();
 
         Assert.Equal(1024, rgba.Length);
         Assert.All(rgba, b => Assert.Equal(0, b));
@@ -74,7 +74,7 @@ public class ArtCompositeTests
     [Fact]
     public void Composite_ThreeLayers_BottomToTop()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, new ArtColor(255, 0, 0, 128));
         canvas.AddLayer("layer2");
         canvas.Paint(0, 0, new ArtColor(0, 0, 255, 128));
@@ -87,7 +87,7 @@ public class ArtCompositeTests
     [Fact]
     public void Composite_UntouchedUpperLayer_LeavesBelow()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, Base);
         canvas.AddLayer("layer2");
 
@@ -97,7 +97,7 @@ public class ArtCompositeTests
     [Fact]
     public void Composite_UpperPixelAlpha0_LeavesBelow()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, Base);
         canvas.AddLayer("layer2");
         canvas.Paint(0, 0, new ArtColor(255, 0, 0));
@@ -123,7 +123,7 @@ public class ArtCompositeTests
     [Fact]
     public void Composite_HiddenActiveLayer_StillPaintable()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         var red = new ArtColor(255, 0, 0);
         canvas.SetLayerVisible(false);
 
@@ -137,7 +137,7 @@ public class ArtCompositeTests
     [Fact]
     public void CompositeRgba_Layout_IsRowMajorRgba()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(3, 2, new ArtColor(1, 2, 3, 4));
 
         byte[] rgba = canvas.CompositeRgba();
@@ -155,6 +155,6 @@ public class ArtCompositeTests
     [Fact]
     public void CompositePixel_OutOfRange_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ArtCanvas().CompositePixel(16, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ArtCanvas(16).CompositePixel(16, 0));
     }
 }

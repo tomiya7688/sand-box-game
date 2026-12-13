@@ -13,10 +13,13 @@ public partial class ArtCanvasView : Control
     private int _hoverX = -1;
     private int _hoverY = -1;
 
+    // 描く辺。Setup 前は既定の辺（Task 5b で辺ごとの表示へ直す）。
+    private int GridSize => _session?.Canvas.Size ?? ArtCanvas.DefaultSize;
+
     public ArtCanvasView()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        CustomMinimumSize = new Vector2(ArtCanvas.Size * 8, ArtCanvas.Size * 8);
+        CustomMinimumSize = new Vector2(ArtCanvas.MinSize * 8, ArtCanvas.MinSize * 8);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
     }
@@ -29,13 +32,13 @@ public partial class ArtCanvasView : Control
     }
 
     // セルの大きさ（整数）と原点（中央寄せ）。ウィンドウの拡縮のたびに Size から求め直す。
-    private float CellSize => Math.Max(1f, (float)Math.Floor(Math.Min(Size.X, Size.Y) / ArtCanvas.Size));
+    private float CellSize => Math.Max(1f, (float)Math.Floor(Math.Min(Size.X, Size.Y) / GridSize));
 
     private Vector2 Origin
     {
         get
         {
-            float side = CellSize * ArtCanvas.Size;
+            float side = CellSize * GridSize;
             return new Vector2(
                 (float)Math.Floor((Size.X - side) / 2f),
                 (float)Math.Floor((Size.Y - side) / 2f));
@@ -46,14 +49,14 @@ public partial class ArtCanvasView : Control
     {
         float cell = CellSize;
         Vector2 origin = Origin;
-        float side = cell * ArtCanvas.Size;
+        float side = cell * GridSize;
 
         // 市松模様の下地（透明が分かるように）
         Color light = new(0.80f, 0.80f, 0.80f);
         Color dark = new(0.62f, 0.62f, 0.62f);
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        for (int y = 0; y < GridSize; y++)
         {
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < GridSize; x++)
             {
                 DrawRect(new Rect2(origin + new Vector2(x * cell, y * cell), new Vector2(cell, cell)),
                     ((x + y) & 1) == 0 ? light : dark);
@@ -64,11 +67,11 @@ public partial class ArtCanvasView : Control
         if (_session is not null)
         {
             byte[] rgba = _session.Canvas.CompositeRgba();
-            for (int y = 0; y < ArtCanvas.Size; y++)
+            for (int y = 0; y < GridSize; y++)
             {
-                for (int x = 0; x < ArtCanvas.Size; x++)
+                for (int x = 0; x < GridSize; x++)
                 {
-                    int i = (y * ArtCanvas.Size + x) * 4;
+                    int i = (y * GridSize + x) * 4;
                     if (rgba[i + 3] == 0) continue;
                     DrawRect(new Rect2(origin + new Vector2(x * cell, y * cell), new Vector2(cell, cell)),
                         Color.Color8(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]));
@@ -78,7 +81,7 @@ public partial class ArtCanvasView : Control
 
         // 格子線
         Color grid = new(0f, 0f, 0f, 0.25f);
-        for (int i = 0; i <= ArtCanvas.Size; i++)
+        for (int i = 0; i <= GridSize; i++)
         {
             float d = i * cell;
             DrawLine(origin + new Vector2(d, 0), origin + new Vector2(d, side), grid);
@@ -166,7 +169,7 @@ public partial class ArtCanvasView : Control
     private bool TryCell(Vector2 point, out int x, out int y)
     {
         Vector2 origin = Origin;
-        return ArtCanvasGeometry.TryCellAt(point.X, point.Y, origin.X, origin.Y, CellSize, out x, out y);
+        return ArtCanvasGeometry.TryCellAt(point.X, point.Y, origin.X, origin.Y, CellSize, GridSize, out x, out y);
     }
 
     private void Notify()

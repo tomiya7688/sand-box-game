@@ -7,7 +7,7 @@ internal static class FloodFill
     // 幅優先で、起点を含む。範囲外の起点は空。
     internal static IReadOnlyList<(int X, int Y)> Region(ArtLayer layer, int x, int y)
     {
-        const int size = ArtCanvas.Size;
+        int size = layer.Size;
         var points = new List<(int X, int Y)>();
         if ((uint)x >= size || (uint)y >= size)
         {

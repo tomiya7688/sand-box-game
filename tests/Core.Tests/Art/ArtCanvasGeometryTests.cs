@@ -16,7 +16,7 @@ public class ArtCanvasGeometryTests
     public void TryCellAt_Inside_ReturnsCell(
         float px, float py, float ox, float oy, float size, int expectedX, int expectedY)
     {
-        bool ok = ArtCanvasGeometry.TryCellAt(px, py, ox, oy, size, out int x, out int y);
+        bool ok = ArtCanvasGeometry.TryCellAt(px, py, ox, oy, size, 16, out int x, out int y);
 
         Assert.True(ok);
         Assert.Equal(expectedX, x);
@@ -32,7 +32,7 @@ public class ArtCanvasGeometryTests
     [InlineData(float.PositiveInfinity, 50f)]
     public void TryCellAt_Outside_ReturnsFalse(float px, float py)
     {
-        bool ok = ArtCanvasGeometry.TryCellAt(px, py, 100f, 50f, 20f, out _, out _);
+        bool ok = ArtCanvasGeometry.TryCellAt(px, py, 100f, 50f, 20f, 16, out _, out _);
 
         Assert.False(ok);
     }
@@ -43,6 +43,6 @@ public class ArtCanvasGeometryTests
     public void TryCellAt_NonPositiveCellSize_Throws(float size)
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ArtCanvasGeometry.TryCellAt(0, 0, 0, 0, size, out _, out _));
+            () => ArtCanvasGeometry.TryCellAt(0, 0, 0, 0, size, 16, out _, out _));
     }
 }

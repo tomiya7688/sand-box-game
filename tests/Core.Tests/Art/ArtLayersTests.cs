@@ -11,7 +11,7 @@ public class ArtLayersTests
     // layer1、layer2、layer3 を追加した状態（選択は layer3）。
     private static ArtCanvas Three()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.AddLayer("layer2");
         canvas.AddLayer("layer3");
         return canvas;
@@ -20,7 +20,7 @@ public class ArtLayersTests
     [Fact]
     public void AddLayer_AppendsAndSelects()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         canvas.AddLayer("layer2");
 
@@ -33,7 +33,7 @@ public class ArtLayersTests
     [Fact]
     public void AddLayer_TrimsName()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         canvas.AddLayer("  ink ");
 
@@ -46,7 +46,7 @@ public class ArtLayersTests
     [InlineData("layer1")]
     public void AddLayer_InvalidName_Throws(string name)
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.Throws<ArgumentException>(() => canvas.AddLayer(name));
         Assert.Equal(1, canvas.LayerCount);
@@ -56,7 +56,7 @@ public class ArtLayersTests
     [Fact]
     public void AddLayer_OverMaxLayers_Throws()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         for (int i = 2; i <= ArtCanvas.MaxLayers; i++)
         {
             canvas.AddLayer($"layer{i}");
@@ -69,7 +69,7 @@ public class ArtLayersTests
     [Fact]
     public void SelectLayer_Unknown_Throws()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.Throws<KeyNotFoundException>(() => canvas.SelectLayer("nope"));
     }
@@ -89,7 +89,7 @@ public class ArtLayersTests
     [Fact]
     public void RemoveLayer_LastLayer_Throws()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.Throws<InvalidOperationException>(() => canvas.RemoveLayer());
         Assert.Equal(1, canvas.LayerCount);
@@ -148,7 +148,7 @@ public class ArtLayersTests
     [Fact]
     public void Undo_RestoresAllLayersAndSelection()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, Red);
         canvas.AddLayer("layer2");
         canvas.Paint(1, 1, Blue);
@@ -237,7 +237,7 @@ public class ArtLayersTests
     [Fact]
     public void SetLayerVisible_ToggleIsUndoable()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         bool changed = canvas.SetLayerVisible(false);
 
@@ -252,7 +252,7 @@ public class ArtLayersTests
     [Fact]
     public void SetLayerVisible_SameValue_ReturnsFalseWithoutHistory()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         bool changed = canvas.SetLayerVisible(true);
 
@@ -263,7 +263,7 @@ public class ArtLayersTests
     [Fact]
     public void LayerQueries_UnknownName_Throw()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.Throws<KeyNotFoundException>(() => canvas.IsLayerVisible("x"));
         Assert.Throws<KeyNotFoundException>(() => canvas.SampleLayer("x", 0, 0));
@@ -273,7 +273,7 @@ public class ArtLayersTests
     [Fact]
     public void Paint_AffectsOnlyActiveLayer()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, Red);
         canvas.AddLayer("layer2");
         canvas.Paint(1, 0, Blue);
@@ -285,7 +285,7 @@ public class ArtLayersTests
     [Fact]
     public void Fill_UsesActiveLayerOnly_NotComposite()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         Assert.Equal(256, canvas.Fill(0, 0, Red));
         canvas.AddLayer("layer2");
 
@@ -311,7 +311,7 @@ public class ArtLayersTests
     [Fact]
     public void HiddenLayer_StillReceivesEdits()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.SetLayerVisible(false);
 
         bool painted = canvas.Paint(2, 2, Red);

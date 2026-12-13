@@ -14,6 +14,9 @@ public static class ArtProjectJson
     // 形式のバージョン（version の値）。
     public const int Version = 1;
 
+    // 読み込みは当面 16 のみ（Task 3 で 16・32・64 へ広げる）。
+    private const int LegacySize = 16;
+
     // JSON の深さの上限（ルートの {} [] も数える）。
     private const int MaxDepth = 128;
 
@@ -32,8 +35,8 @@ public static class ArtProjectJson
             writer.WriteStartObject();
             writer.WriteString("format", FormatName);
             writer.WriteNumber("version", Version);
-            writer.WriteNumber("width", ArtCanvas.Size);
-            writer.WriteNumber("height", ArtCanvas.Size);
+            writer.WriteNumber("width", canvas.Size);
+            writer.WriteNumber("height", canvas.Size);
             writer.WriteString("active_layer", canvas.ActiveLayerName);
 
             writer.WriteStartArray("layers");
@@ -49,7 +52,7 @@ public static class ArtProjectJson
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
-    // 1 枚のレイヤーを書く。画素は行優先（外側が行、内側が列）で 16 x 16 個。
+    // 1 枚のレイヤーを書く。画素は行優先（外側が行、内側が列）で Size x Size 個。
     private static void WriteLayer(Utf8JsonWriter writer, ArtCanvas canvas, string name)
     {
         writer.WriteStartObject();
@@ -57,10 +60,10 @@ public static class ArtProjectJson
         writer.WriteBoolean("visible", canvas.IsLayerVisible(name));
 
         writer.WriteStartArray("pixels");
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        for (int y = 0; y < canvas.Size; y++)
         {
             writer.WriteStartArray();
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < canvas.Size; x++)
             {
                 string? hex = ArtColorHex.Encode(canvas.SampleLayer(name, x, y));
                 if (hex is null)
@@ -214,8 +217,8 @@ public static class ArtProjectJson
         }
 
         RequireInteger(root, "version", Version);
-        RequireInteger(root, "width", ArtCanvas.Size);
-        RequireInteger(root, "height", ArtCanvas.Size);
+        RequireInteger(root, "width", LegacySize);
+        RequireInteger(root, "height", LegacySize);
 
         if (!root.TryGetProperty("layers", out JsonElement layersElement)
             || layersElement.ValueKind != JsonValueKind.Array)
@@ -255,7 +258,7 @@ public static class ArtProjectJson
             throw new FormatException($"active_layer \"{activeName}\" に当たるレイヤーがありません。");
         }
 
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(LegacySize);
         canvas.Restore(new ArtSnapshot(layers, activeIndex));
         return canvas;
     }
@@ -298,18 +301,18 @@ public static class ArtProjectJson
 
         if (!element.TryGetProperty("pixels", out JsonElement pixels)
             || pixels.ValueKind != JsonValueKind.Array
-            || pixels.GetArrayLength() != ArtCanvas.Size)
+            || pixels.GetArrayLength() != LegacySize)
         {
-            throw new FormatException($"レイヤー \"{name}\" の pixels は {ArtCanvas.Size} 行の配列である必要があります。");
+            throw new FormatException($"レイヤー \"{name}\" の pixels は {LegacySize} 行の配列である必要があります。");
         }
 
-        var layer = new ArtLayer(name) { Visible = visible.ValueKind == JsonValueKind.True };
+        var layer = new ArtLayer(name, LegacySize) { Visible = visible.ValueKind == JsonValueKind.True };
         int y = 0;
         foreach (JsonElement row in pixels.EnumerateArray())
         {
-            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != ArtCanvas.Size)
+            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != LegacySize)
             {
-                throw new FormatException($"レイヤー \"{name}\" の {y} 行目は {ArtCanvas.Size} 個の配列である必要があります。");
+                throw new FormatException($"レイヤー \"{name}\" の {y} 行目は {LegacySize} 個の配列である必要があります。");
             }
 
             int x = 0;
@@ -334,7 +337,7 @@ public static class ArtProjectJson
                     throw new FormatException($"レイヤー \"{name}\" の ({x},{y}) の色 \"{text}\" が不正です。");
                 }
 
-                layer.Pixels[y * ArtCanvas.Size + x] = color;
+                layer.Pixels[y * LegacySize + x] = color;
                 x++;
             }
 

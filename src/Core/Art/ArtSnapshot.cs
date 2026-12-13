@@ -9,11 +9,15 @@ internal sealed class ArtSnapshot
 
     private readonly LayerState[] _layers;
 
+    // 写したレイヤーの辺。
+    private readonly int _size;
+
     internal ArtSnapshot(IReadOnlyList<ArtLayer> layers, int activeIndex)
     {
         _layers = layers
             .Select(layer => new LayerState(layer.Name, layer.Visible, (ArtColor[])layer.Pixels.Clone()))
             .ToArray();
+        _size = layers[0].Size;
         ActiveIndex = activeIndex;
     }
 
@@ -26,7 +30,7 @@ internal sealed class ArtSnapshot
         var result = new List<ArtLayer>(_layers.Length);
         foreach (LayerState state in _layers)
         {
-            var layer = new ArtLayer(state.Name) { Visible = state.Visible };
+            var layer = new ArtLayer(state.Name, _size) { Visible = state.Visible };
             Array.Copy(state.Pixels, layer.Pixels, state.Pixels.Length);
             result.Add(layer);
         }

@@ -30,7 +30,7 @@ public class ArtFileStoreTests : IDisposable
 
     private static ArtCanvas SampleCanvas()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 2, new ArtColor(200, 10, 30));
         canvas.Paint(15, 15, new ArtColor(0, 255, 0, 128));
         return canvas;
@@ -79,9 +79,9 @@ public class ArtFileStoreTests : IDisposable
     public void Save_Overwrite_ReplacesContent()
     {
         var store = new ArtFileStore(_root);
-        var first = new ArtCanvas();
+        var first = new ArtCanvas(16);
         first.Paint(0, 0, new ArtColor(1, 2, 3));
-        var second = new ArtCanvas();
+        var second = new ArtCanvas(16);
         second.Paint(5, 5, new ArtColor(9, 8, 7));
 
         store.Save("stone2", first);

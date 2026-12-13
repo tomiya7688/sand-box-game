@@ -9,9 +9,9 @@ public class ArtCanvasBasicsTests
     private static int CountOpaque(ArtCanvas canvas)
     {
         int count = 0;
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        for (int y = 0; y < canvas.Size; y++)
         {
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < canvas.Size; x++)
             {
                 if (!canvas.Sample(x, y).IsTransparent)
                 {
@@ -25,15 +25,15 @@ public class ArtCanvasBasicsTests
     [Fact]
     public void NewCanvas_Is16x16_SingleTransparentLayer()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
-        Assert.Equal(16, ArtCanvas.Size);
+        Assert.Equal(16, canvas.Size);
         Assert.Equal(1, canvas.LayerCount);
         Assert.Equal("layer1", canvas.ActiveLayerName);
         Assert.Equal(new[] { "layer1" }, canvas.LayerNames);
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        for (int y = 0; y < canvas.Size; y++)
         {
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < canvas.Size; x++)
             {
                 Assert.Equal(ArtColor.Transparent, canvas.Sample(x, y));
             }
@@ -52,7 +52,7 @@ public class ArtCanvasBasicsTests
     [Fact]
     public void Paint_WritesPixel()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         bool changed = canvas.Paint(3, 4, new ArtColor(10, 20, 30));
 
@@ -64,7 +64,7 @@ public class ArtCanvasBasicsTests
     [Fact]
     public void Paint_SameColor_ReturnsFalse()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         var color = new ArtColor(10, 20, 30);
 
         Assert.True(canvas.Paint(1, 1, color));
@@ -74,7 +74,7 @@ public class ArtCanvasBasicsTests
     [Fact]
     public void Erase_WritesTransparent()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(5, 6, new ArtColor(200, 100, 50));
 
         Assert.True(canvas.Erase(5, 6));
@@ -85,7 +85,7 @@ public class ArtCanvasBasicsTests
     [Fact]
     public void Paint_AlphaZero_IsNormalizedToTransparent()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         var red = new ArtColor(255, 0, 0);
         canvas.Paint(2, 2, red);
 
@@ -106,7 +106,7 @@ public class ArtCanvasBasicsTests
     [InlineData(int.MinValue, int.MaxValue)]
     public void Paint_OutOfRange_ReturnsFalseAndChangesNothing(int x, int y)
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.False(canvas.Paint(x, y, new ArtColor(1, 2, 3)));
         Assert.False(canvas.Erase(x, y));
@@ -120,7 +120,7 @@ public class ArtCanvasBasicsTests
     [InlineData(0, 16)]
     public void Sample_OutOfRange_Throws(int x, int y)
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.Sample(x, y));
     }
@@ -128,7 +128,7 @@ public class ArtCanvasBasicsTests
     [Fact]
     public void Paint_DoesNotAffectOtherPixels()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         canvas.Paint(0, 0, new ArtColor(1, 1, 1));
         canvas.Paint(7, 8, new ArtColor(2, 2, 2));

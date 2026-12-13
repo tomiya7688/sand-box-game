@@ -38,7 +38,7 @@ public class ArtAtlasIntegrationTests : IDisposable
     [Fact]
     public void ModToMesherToAtlas_FaceUvSamplesTheDrawnPixel()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, new ArtColor(255, 0, 0, 255));
         canvas.Paint(15, 15, new ArtColor(0, 0, 255, 255));
         PutPng("sample", "mine", PngEncoder.Encode(canvas));

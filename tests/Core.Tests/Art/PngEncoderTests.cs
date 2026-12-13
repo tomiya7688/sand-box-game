@@ -249,7 +249,7 @@ public class PngEncoderTests
     [Fact]
     public void Encode_Canvas_UsesCompositeAndMatchesGolden()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, new ArtColor(255, 0, 0, 255));
         canvas.Paint(15, 15, new ArtColor(0, 0, 255, 128));
 
@@ -264,7 +264,7 @@ public class PngEncoderTests
     [Fact]
     public void Encode_Canvas_TransparentPixelsHaveZeroRgb()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(3, 3, new ArtColor(9, 9, 9, 0));
         canvas.AddLayer("layer2");
         canvas.SetLayerVisible(false);

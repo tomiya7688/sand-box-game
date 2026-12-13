@@ -10,7 +10,7 @@ public class ArtEditorSessionTests
 
     private static ArtEditorSession NewSession()
     {
-        ArtEditorSession session = new();
+        ArtEditorSession session = new(new ArtCanvas(16));
         session.SetColor(Red);
         return session;
     }

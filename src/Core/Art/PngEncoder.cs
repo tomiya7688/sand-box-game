@@ -53,11 +53,11 @@ public static class PngEncoder
         return output.ToArray();
     }
 
-    // 合成結果を 16x16 の PNG にする。
+    // 合成結果を 辺 canvas.Size の PNG にする。
     public static byte[] Encode(ArtCanvas canvas)
     {
         ArgumentNullException.ThrowIfNull(canvas);
-        return Encode(canvas.CompositeRgba(), ArtCanvas.Size, ArtCanvas.Size);
+        return Encode(canvas.CompositeRgba(), canvas.Size, canvas.Size);
     }
 
     // CRC-32（PNG 用、反転多項式 0xEDB88320）。

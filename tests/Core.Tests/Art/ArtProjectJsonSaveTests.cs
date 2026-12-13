@@ -10,7 +10,7 @@ public class ArtProjectJsonSaveTests
     public void Save_SingleLayer_MatchesExactText()
     {
         // 仕様書 §7 の例と同じ値。
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 0, new ArtColor(122, 92, 58, 255));
         canvas.Paint(2, 0, new ArtColor(122, 92, 58, 176));
 
@@ -53,7 +53,7 @@ public class ArtProjectJsonSaveTests
     [Fact]
     public void Save_BlackIsNotNull()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(0, 0, new ArtColor(0, 0, 0, 255));
 
         string actual = ArtProjectJson.Save(canvas);
@@ -68,7 +68,7 @@ public class ArtProjectJsonSaveTests
     [Fact]
     public void Save_TwoLayers_OrderVisibilityAndActive()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.AddLayer("ink");
         canvas.SetLayerVisible(false);
         canvas.SelectLayer("layer1");
@@ -87,7 +87,7 @@ public class ArtProjectJsonSaveTests
     [Fact]
     public void Save_DoesNotChangeCanvasAndIsDeterministic()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(3, 4, new ArtColor(10, 20, 30, 128));
         int undoCountBefore = canvas.UndoCount;
         byte[] rgbaBefore = canvas.CompositeRgba();
@@ -103,7 +103,7 @@ public class ArtProjectJsonSaveTests
     [Fact]
     public void Save_NonAsciiLayerName_IsNotEscaped()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.AddLayer("背景");
 
         string actual = ArtProjectJson.Save(canvas);

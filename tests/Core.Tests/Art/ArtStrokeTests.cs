@@ -10,9 +10,9 @@ public class ArtStrokeTests
     private static int CountOpaque(ArtCanvas canvas)
     {
         int count = 0;
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        for (int y = 0; y < canvas.Size; y++)
         {
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < canvas.Size; x++)
             {
                 if (!canvas.Sample(x, y).IsTransparent)
                 {
@@ -43,7 +43,7 @@ public class ArtStrokeTests
     [Fact]
     public void Move_FirstCall_PaintsOneCell()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
         Assert.Equal(1, stroke.Move(2, 2));
         Assert.Equal(Red, canvas.Sample(2, 2));
@@ -53,7 +53,7 @@ public class ArtStrokeTests
     [Fact]
     public void Move_Second_PaintsLineWithoutRepaintingStart()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
         stroke.Move(2, 2);
         Assert.Equal(3, stroke.Move(5, 2));
@@ -67,7 +67,7 @@ public class ArtStrokeTests
     [Fact]
     public void Move_SameCell_ReturnsZero()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
         stroke.Move(2, 2);
         Assert.Equal(0, stroke.Move(2, 2));
@@ -76,7 +76,7 @@ public class ArtStrokeTests
     [Fact]
     public void Move_LeavingCanvas_ClipsWithoutError()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
         stroke.Move(14, 5);
         stroke.Move(18, 5);
@@ -88,7 +88,7 @@ public class ArtStrokeTests
     [Fact]
     public void EraseStroke_WritesTransparent()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         for (int x = 0; x <= 5; x++)
         {
             canvas.Paint(x, 3, Red);
@@ -107,7 +107,7 @@ public class ArtStrokeTests
     [Fact]
     public void Move_ReverseDirection_PaintsAllCells()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
         stroke.Move(5, 5);
         Assert.Equal(3, stroke.Move(2, 5));
@@ -120,7 +120,7 @@ public class ArtStrokeTests
     [Fact]
     public void End_ReturnsTrueOnceAndBlocksFurtherMoves()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
         stroke.Move(1, 1);
         Assert.True(stroke.End());

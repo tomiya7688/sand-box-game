@@ -11,9 +11,9 @@ public class ArtHistoryTests
     private static int CountOpaque(ArtCanvas canvas)
     {
         int count = 0;
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        for (int y = 0; y < canvas.Size; y++)
         {
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < canvas.Size; x++)
             {
                 if (!canvas.Sample(x, y).IsTransparent)
                 {
@@ -27,7 +27,7 @@ public class ArtHistoryTests
     [Fact]
     public void UndoRedo_EmptyHistory_ReturnFalse()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.False(canvas.Undo());
         Assert.False(canvas.Redo());
@@ -40,7 +40,7 @@ public class ArtHistoryTests
     [Fact]
     public void PaintUndoRedo_RoundTrips()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         Assert.True(canvas.Paint(1, 1, Red));
 
         Assert.True(canvas.Undo());
@@ -55,7 +55,7 @@ public class ArtHistoryTests
     [Fact]
     public void Paint_SameColor_DoesNotRecord()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 1, Red);
         canvas.Paint(1, 1, Red);
 
@@ -65,7 +65,7 @@ public class ArtHistoryTests
     [Fact]
     public void Paint_TransparentOnTransparent_DoesNotRecord()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Erase(0, 0);
         canvas.Paint(0, 0, ArtColor.Transparent);
 
@@ -76,7 +76,7 @@ public class ArtHistoryTests
     [Fact]
     public void NewEdit_ClearsRedo()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 1, Red);
         canvas.Undo();
         canvas.Paint(2, 2, Red);
@@ -87,7 +87,7 @@ public class ArtHistoryTests
     [Fact]
     public void History_KeepsOnlyLatest50()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         for (int i = 0; i < 60; i++)
         {
             Assert.True(canvas.Paint(i % 16, i / 16, Red));
@@ -113,7 +113,7 @@ public class ArtHistoryTests
     [Fact]
     public void Stroke_IsSingleUndoStep()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
         stroke.Move(2, 2);
         stroke.Move(5, 2);
@@ -131,7 +131,7 @@ public class ArtHistoryTests
     [Fact]
     public void Stroke_WithoutChanges_DoesNotRecord()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         for (int x = 2; x <= 5; x++)
         {
             canvas.Paint(x, 2, Red);
@@ -149,7 +149,7 @@ public class ArtHistoryTests
     [Fact]
     public void Fill_IsSingleUndoStep()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         Assert.Equal(256, canvas.Fill(0, 0, Red));
         Assert.Equal(1, canvas.UndoCount);
 
@@ -160,7 +160,7 @@ public class ArtHistoryTests
     [Fact]
     public void Fill_WithoutChanges_DoesNotRecord()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Fill(0, 0, Red);
 
         Assert.Equal(0, canvas.Fill(3, 3, Red));
@@ -170,7 +170,7 @@ public class ArtHistoryTests
     [Fact]
     public void Snapshot_IsDeepCopy()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 1, Red);
         canvas.Undo();
         canvas.Redo();
@@ -183,7 +183,7 @@ public class ArtHistoryTests
     [Fact]
     public void Erase_IsUndoable()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 1, Red);
         canvas.Erase(1, 1);
 
@@ -194,7 +194,7 @@ public class ArtHistoryTests
     [Fact]
     public void Stroke_OpenStroke_BlocksUndoRedoAndSecondStroke()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 1, Red);
         canvas.Undo();
 

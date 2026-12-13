@@ -7,12 +7,25 @@ public enum LayerMove
     Down,
 }
 
-// 16x16 固定のピクセルアート用キャンバス。
+// 正方形（辺 16 / 32 / 64）のピクセルアート用キャンバス。辺は作成時に決まり、変えられない。
 // レイヤーは下から上の順に並び、編集は選択中のレイヤーだけに当たる。
 public sealed class ArtCanvas
 {
-    // キャンバスの一辺（固定）。
-    public const int Size = 16;
+    // 選べる辺の最小・最大・既定。
+    public const int MinSize = 16;
+    public const int MaxSize = 64;
+    public const int DefaultSize = 32;
+
+    private static readonly int[] AllowedSizeValues = [16, 32, 64];
+
+    // 選べる辺（16・32・64 だけ）。
+    public static IReadOnlyList<int> AllowedSizes => AllowedSizeValues;
+
+    // 辺として許されるか（16・32・64 だけ true）。
+    public static bool IsAllowedSize(int size)
+    {
+        return Array.IndexOf(AllowedSizeValues, size) >= 0;
+    }
 
     // レイヤー数の上限（仕様書 §7 の暫定値）。
     public const int MaxLayers = 64;
@@ -32,11 +45,21 @@ public sealed class ArtCanvas
     // 編集履歴（取り消し・やり直し）。
     private readonly ArtHistory _history = new();
 
-    public ArtCanvas()
+    // 許されない辺は ArgumentOutOfRangeException（paramName: "size"）。
+    public ArtCanvas(int size = DefaultSize)
     {
-        _layers.Add(new ArtLayer(DefaultLayerName));
+        if (!IsAllowedSize(size))
+        {
+            throw new ArgumentOutOfRangeException(nameof(size), size, "辺は 16・32・64 のいずれかにしてください。");
+        }
+
+        Size = size;
+        _layers.Add(new ArtLayer(DefaultLayerName, Size));
         _activeIndex = 0;
     }
+
+    // キャンバスの一辺（作成後は変わらない）。
+    public int Size { get; }
 
     // レイヤーの枚数。
     public int LayerCount => _layers.Count;
@@ -54,7 +77,7 @@ public sealed class ArtCanvas
         return _layers[_activeIndex].Pixels[y * Size + x];
     }
 
-    // 表示中のレイヤーを下から上へ Over で重ねた結果。長さ 1024（行優先、画素ごとに R,G,B,A）。
+    // 表示中のレイヤーを下から上へ Over で重ねた結果。長さ Size * Size * 4（行優先、画素ごとに R,G,B,A）。
     public byte[] CompositeRgba()
     {
         var rgba = new byte[Size * Size * 4];
@@ -153,7 +176,7 @@ public sealed class ArtCanvas
         }
 
         ArtSnapshot before = Capture();
-        _layers.Add(new ArtLayer(trimmed));
+        _layers.Add(new ArtLayer(trimmed, Size));
         _activeIndex = _layers.Count - 1;
         _history.Record(before);
     }
@@ -438,18 +461,18 @@ public sealed class ArtCanvas
     // 名前だけ変えたレイヤーの写しを作る（表示と画素は引き継ぐ）。
     private static ArtLayer CopyLayer(ArtLayer source, string name)
     {
-        var copy = new ArtLayer(name) { Visible = source.Visible };
+        var copy = new ArtLayer(name, source.Size) { Visible = source.Visible };
         Array.Copy(source.Pixels, copy.Pixels, source.Pixels.Length);
         return copy;
     }
 
-    // 座標が 0〜15 の範囲にあるか。負の値も範囲外。
-    private static bool IsInRange(int x, int y)
+    // 座標が 0〜Size-1 の範囲にあるか。負の値も範囲外。
+    private bool IsInRange(int x, int y)
     {
         return (uint)x < Size && (uint)y < Size;
     }
 
-    private static void CheckInRange(int x, int y)
+    private void CheckInRange(int x, int y)
     {
         if (!IsInRange(x, y))
         {

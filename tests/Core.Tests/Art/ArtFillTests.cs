@@ -13,9 +13,9 @@ public class ArtFillTests
     private static int CountOpaque(ArtCanvas canvas)
     {
         int count = 0;
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        for (int y = 0; y < canvas.Size; y++)
         {
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < canvas.Size; x++)
             {
                 if (!canvas.Sample(x, y).IsTransparent)
                 {
@@ -44,12 +44,12 @@ public class ArtFillTests
     [Fact]
     public void Fill_EmptyCanvas_FillsAll256()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.Equal(256, canvas.Fill(0, 0, Red));
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        for (int y = 0; y < canvas.Size; y++)
         {
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < canvas.Size; x++)
             {
                 Assert.Equal(Red, canvas.Sample(x, y));
             }
@@ -59,7 +59,7 @@ public class ArtFillTests
     [Fact]
     public void Fill_TransparentOnTransparent_ReturnsZero()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.Equal(0, canvas.Fill(5, 5, ArtColor.Transparent));
         Assert.Equal(0, canvas.Fill(5, 5, new ArtColor(9, 9, 9, 0)));
@@ -68,7 +68,7 @@ public class ArtFillTests
     [Fact]
     public void Fill_SameColor_ReturnsZero()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Fill(0, 0, Red);
 
         Assert.Equal(0, canvas.Fill(7, 7, Red));
@@ -77,7 +77,7 @@ public class ArtFillTests
     [Fact]
     public void Fill_ClosedBox_StaysInside()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         DrawBox(canvas, 4, 4, 8, 8, Blue);
 
         Assert.Equal(9, canvas.Fill(6, 6, Red));
@@ -89,7 +89,7 @@ public class ArtFillTests
     [Fact]
     public void Fill_OutsideClosedBox_Returns231()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         DrawBox(canvas, 4, 4, 8, 8, Blue);
 
         Assert.Equal(231, canvas.Fill(0, 0, Green));
@@ -99,8 +99,8 @@ public class ArtFillTests
     [Fact]
     public void Fill_DiagonalWall_DoesNotLeakThroughCorners()
     {
-        var canvas = new ArtCanvas();
-        for (int i = 0; i < ArtCanvas.Size; i++)
+        var canvas = new ArtCanvas(16);
+        for (int i = 0; i < canvas.Size; i++)
         {
             canvas.Paint(i, i, Blue);
         }
@@ -116,7 +116,7 @@ public class ArtFillTests
     [InlineData(0, -1)]
     public void Fill_OutOfRange_ReturnsZero(int x, int y)
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
 
         Assert.Equal(0, canvas.Fill(x, y, Red));
         Assert.Equal(0, CountOpaque(canvas));
@@ -125,7 +125,7 @@ public class ArtFillTests
     [Fact]
     public void Fill_WithTransparentColor_ErasesRegion()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 1, Red);
         canvas.Paint(2, 1, Red);
         canvas.Paint(1, 2, Red);
@@ -139,7 +139,7 @@ public class ArtFillTests
     [Fact]
     public void Fill_ComparesExactRgba()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         var a = new ArtColor(10, 20, 30, 255);
         var b = new ArtColor(10, 20, 31, 255);
         canvas.Paint(0, 0, a);

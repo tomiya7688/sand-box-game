@@ -12,7 +12,7 @@ public class ArtCanvasStrokeGuardTests
     // 2 枚目のレイヤー "layer2" を足してから、ストロークを開く（選択は layer2）。
     private static (ArtCanvas Canvas, ArtStroke Stroke) OpenStroke()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.AddLayer("layer2");
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
         return (canvas, stroke);
@@ -59,12 +59,12 @@ public class ArtCanvasStrokeGuardTests
     // 指定レイヤーの全画素（行優先）。
     private static ArtColor[] AllPixels(ArtCanvas canvas, string layerName)
     {
-        var pixels = new ArtColor[ArtCanvas.Size * ArtCanvas.Size];
-        for (int y = 0; y < ArtCanvas.Size; y++)
+        var pixels = new ArtColor[canvas.Size * canvas.Size];
+        for (int y = 0; y < canvas.Size; y++)
         {
-            for (int x = 0; x < ArtCanvas.Size; x++)
+            for (int x = 0; x < canvas.Size; x++)
             {
-                pixels[y * ArtCanvas.Size + x] = canvas.SampleLayer(layerName, x, y);
+                pixels[y * canvas.Size + x] = canvas.SampleLayer(layerName, x, y);
             }
         }
         return pixels;
@@ -182,7 +182,7 @@ public class ArtCanvasStrokeGuardTests
     [Fact]
     public void UnendedStroke_BlocksEditsUntilEnd_ThenRecovers()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         ArtStroke stroke = canvas.BeginStroke(ArtTool.Paint, Red);
 
         Assert.Throws<InvalidOperationException>(() => canvas.Paint(1, 1, Blue));

@@ -10,7 +10,7 @@ public class ArtProjectJsonLoadTests
     // 1 レイヤーの正しい JSON（Save で作る）。
     private static string ValidJson()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.Paint(1, 0, new ArtColor(122, 92, 58, 255));
         canvas.Paint(2, 0, new ArtColor(122, 92, 58, 176));
         return ArtProjectJson.Save(canvas);
@@ -18,7 +18,7 @@ public class ArtProjectJsonLoadTests
 
     private static ArtCanvas BuildRichCanvas()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.AddLayer("背景");
         canvas.AddLayer("ink");
         canvas.SetLayerVisible(false, "ink");
@@ -32,7 +32,7 @@ public class ArtProjectJsonLoadTests
 
     private static string TwoLayerJson()
     {
-        var canvas = new ArtCanvas();
+        var canvas = new ArtCanvas(16);
         canvas.AddLayer("ink");
         return ArtProjectJson.Save(canvas);
     }
@@ -261,7 +261,7 @@ public class ArtProjectJsonLoadTests
     {
         static string WithLayers(int count)
         {
-            var canvas = new ArtCanvas();
+            var canvas = new ArtCanvas(16);
             canvas.RenameLayer("l1");
             for (int i = 2; i <= count; i++)
             {

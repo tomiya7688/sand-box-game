@@ -59,7 +59,7 @@ public sealed class ArtEditorSession
                 Canvas.Fill(x, y, secondary ? ArtColor.Transparent : Color);
                 break;
             case ArtEditorTool.Eyedropper:
-                if (x >= 0 && x < ArtCanvas.Size && y >= 0 && y < ArtCanvas.Size)
+                if (x >= 0 && x < Canvas.Size && y >= 0 && y < Canvas.Size)
                 {
                     Color = Canvas.Sample(x, y);
                 }
