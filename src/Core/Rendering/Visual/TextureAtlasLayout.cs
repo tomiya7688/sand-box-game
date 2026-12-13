@@ -137,4 +137,86 @@ public static class TextureAtlasLayout
         }
         return pixels;
     }
+
+    /// <summary>絵 1 枚の RGBA バイト数（16 × 16 × 4）。</summary>
+    private const int ArtRgbaLength = TileSize * TileSize * 4;
+
+    /// <summary>
+    /// atlas の RGBA 画素列（AtlasSize × AtlasSize × 4 バイト、行優先）。
+    /// 模様のセルは <see cref="BuildPixels"/> の値 b を (b, b, b, 255) にし、使わないセルは (232, 232, 232, 255)。
+    /// arts[i] はセル <c>Patterns.Length + i</c> に絵のまま置く。
+    /// arts が <see cref="ArtCapacity"/> を超える、Rgba が 1024 バイトでない、名前が不正、名前が重複なら ArgumentException。
+    /// </summary>
+    public static byte[] BuildRgba(IReadOnlyList<ArtTile> arts)
+    {
+        if (arts.Count > ArtCapacity)
+            throw new ArgumentException($"絵の升は最大 {ArtCapacity} 個です: {arts.Count}", nameof(arts));
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (ArtTile art in arts)
+        {
+            if (art.Rgba is null || art.Rgba.Length != ArtRgbaLength)
+                throw new ArgumentException($"絵の Rgba は {ArtRgbaLength} バイトです: {art.Name}", nameof(arts));
+            if (!ArtNames.IsValid(art.Name))
+                throw new ArgumentException($"絵の名前が不正です: {art.Name}", nameof(arts));
+            if (!seen.Add(art.Name))
+                throw new ArgumentException($"絵の名前が重複しています: {art.Name}", nameof(arts));
+        }
+
+        // 模様と未使用セルは、1 画素 1 バイトの乗数 atlas を灰色の RGBA に広げる。
+        byte[] gray = BuildPixels();
+        var rgba = new byte[AtlasSize * AtlasSize * 4];
+        for (int i = 0; i < gray.Length; i++)
+        {
+            byte b = gray[i];
+            rgba[i * 4] = b;
+            rgba[i * 4 + 1] = b;
+            rgba[i * 4 + 2] = b;
+            rgba[i * 4 + 3] = 255;
+        }
+
+        for (int i = 0; i < arts.Count; i++)
+        {
+            int index = ProceduralTile.Patterns.Length + i;
+            int col = index % Columns;
+            int row = index / Columns;
+            for (int y = 0; y < TileSize; y++)
+            {
+                int dst = ((row * TileSize + y) * AtlasSize + col * TileSize) * 4;
+                Array.Copy(arts[i].Rgba, y * TileSize * 4, rgba, dst, TileSize * 4);
+            }
+        }
+        return rgba;
+    }
+
+    /// <summary>
+    /// 絵のセルの R, G, B を Round(v / Gain) に割り戻した新しい配列を返す（入力は変えない）。
+    /// 材質の AlbedoColor に Gain(1.10) が掛かるので、Godot へ渡す直前に絵が明るくならないよう打ち消す。
+    /// A と絵以外のセルは変えない。rgba の長さが違う、artCount が 0..<see cref="ArtCapacity"/> の外なら ArgumentException。
+    /// </summary>
+    public static byte[] ScaleArtCellsForGain(byte[] rgba, int artCount)
+    {
+        if (rgba.Length != AtlasSize * AtlasSize * 4)
+            throw new ArgumentException($"rgba の長さが不正です: {rgba.Length}", nameof(rgba));
+        if (artCount < 0 || artCount > ArtCapacity)
+            throw new ArgumentException($"artCount は 0 から {ArtCapacity} の範囲です: {artCount}", nameof(artCount));
+
+        byte[] result = (byte[])rgba.Clone();
+        for (int i = 0; i < artCount; i++)
+        {
+            int index = ProceduralTile.Patterns.Length + i;
+            int col = index % Columns;
+            int row = index / Columns;
+            for (int y = 0; y < TileSize; y++)
+            {
+                for (int x = 0; x < TileSize; x++)
+                {
+                    int p = ((row * TileSize + y) * AtlasSize + col * TileSize + x) * 4;
+                    for (int c = 0; c < 3; c++)
+                        result[p + c] = (byte)Math.Round(rgba[p + c] / ProceduralTile.Gain, MidpointRounding.AwayFromZero);
+                }
+            }
+        }
+        return result;
+    }
 }
