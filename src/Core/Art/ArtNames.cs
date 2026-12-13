@@ -35,6 +35,36 @@ public static class ArtNames
         return true;
     }
 
+    // 名前の規則違反を日本語の 1 行で返す。有効なら null。IsValid と同じ規則を使う。
+    public static string? DescribeProblem(string? name)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return "絵の名前を入力してください。";
+        }
+
+        if (name.Length > MaxLength)
+        {
+            return $"絵の名前は {MaxLength} 文字以内にしてください（今は {name.Length} 文字）。";
+        }
+
+        if (!IsLowerAscii(name[0]))
+        {
+            return "絵の名前は英小文字で始めてください。";
+        }
+
+        for (int i = 1; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (!IsLowerAscii(c) && !IsDigit(c) && c != '_')
+            {
+                return "絵の名前に使えるのは英小文字・数字・アンダースコアだけです。";
+            }
+        }
+
+        return null;
+    }
+
     // テクスチャ（PNG）の相対パス。例: mods/base/textures/stone2.png
     public static string PngPath(string name)
     {
