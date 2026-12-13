@@ -1,0 +1,981 @@
+{
+  "name": "visual-water",
+  "setup": {
+    "player": [
+      8.5,
+      13,
+      9.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -40,
+    "blocks": [
+      {
+        "block": "base:water",
+        "pos": [
+          4,
+          8,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          4,
+          8,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          4,
+          8,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          4,
+          8,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          5,
+          8,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          5,
+          8,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          5,
+          8,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          5,
+          8,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          6,
+          8,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          6,
+          8,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          6,
+          8,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          6,
+          8,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          7,
+          8,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          7,
+          8,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          7,
+          8,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          7,
+          8,
+          5
+        ]
+      },
+      {
+        "block": "base:grass",
+        "pos": [
+          4,
+          7,
+          2
+        ]
+      },
+      {
+        "block": "base:grass",
+        "pos": [
+          4,
+          7,
+          3
+        ]
+      },
+      {
+        "block": "base:grass",
+        "pos": [
+          4,
+          7,
+          4
+        ]
+      },
+      {
+        "block": "base:grass",
+        "pos": [
+          4,
+          7,
+          5
+        ]
+      },
+      {
+        "block": "base:grass",
+        "pos": [
+          5,
+          7,
+          2
+        ]
+      },
+      {
+        "block": "base:grass",
+        "pos": [
+          5,
+          7,
+          3
+        ]
+      },
+      {
+        "block": "base:grass",
+        "pos": [
+          5,
+          7,
+          4
+        ]
+      },
+      {
+        "block": "base:grass",
+        "pos": [
+          5,
+          7,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          4,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          5,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          6,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          7,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          8,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          4,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          5,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          6,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          7,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          8,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          4,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          5,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          6,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          7,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          8,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          4,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          5,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          6,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          7,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          10,
+          8,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          4,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          5,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          6,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          7,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          8,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          4,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          5,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          6,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          7,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          8,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          4,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          5,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          6,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          7,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          8,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          4,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          5,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          6,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          7,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          11,
+          8,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          4,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          5,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          6,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          7,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          8,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          4,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          5,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          6,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          7,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          8,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          4,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          5,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          7,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          8,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          4,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          5,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          6,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          7,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          12,
+          8,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          4,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          5,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          6,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          7,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          8,
+          2
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          4,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          5,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          6,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          7,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          8,
+          3
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          4,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          5,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          6,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          7,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          8,
+          4
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          4,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          5,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          6,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          7,
+          5
+        ]
+      },
+      {
+        "block": "base:water",
+        "pos": [
+          13,
+          8,
+          5
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "snap": "01-water-t0",
+      "water_time": 0.0,
+      "within_seconds": 5,
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              4,
+              8,
+              2
+            ],
+            "block": "base:water"
+          }
+        },
+        {
+          "block_at": {
+            "pos": [
+              10,
+              4,
+              2
+            ],
+            "block": "base:water"
+          }
+        },
+        {
+          "point_color_distance": {
+            "a": [
+              4.5,
+              8.875,
+              3.5
+            ],
+            "b": [
+              6.5,
+              8.875,
+              3.5
+            ],
+            "min": 6
+          }
+        },
+        {
+          "point_color_distance": {
+            "a": [
+              4.5,
+              8.875,
+              3.5
+            ],
+            "b": [
+              2.5,
+              9.0,
+              3.5
+            ],
+            "min": 6
+          }
+        },
+        {
+          "point_luminance_ratio": {
+            "a": [
+              11.5,
+              8.875,
+              3.5
+            ],
+            "b": [
+              6.5,
+              8.875,
+              3.5
+            ],
+            "max": 0.9
+          }
+        },
+        {
+          "point_blue_red_delta": {
+            "a": [
+              11.5,
+              8.875,
+              3.5
+            ],
+            "b": [
+              6.5,
+              8.875,
+              3.5
+            ],
+            "min_delta": 4
+          }
+        },
+        {
+          "point_foam_brightness": {
+            "shore": [
+              10.15,
+              8.875,
+              3.5
+            ],
+            "center": [
+              11.5,
+              8.875,
+              3.5
+            ],
+            "min_delta": 3
+          }
+        }
+      ]
+    },
+    {
+      "snap": "02-water-t1",
+      "water_time": 1.7,
+      "within_seconds": 5,
+      "expect": [
+        {
+          "frame_diff_ratio": {
+            "against": "01-water-t0",
+            "region": [0.18, 0.35, 0.9, 0.62],
+            "tolerance": 3,
+            "min": 0.005
+          }
+        },
+        {
+          "frame_diff_ratio": {
+            "against": "01-water-t0",
+            "region": [
+              0,
+              0,
+              1,
+              0.2
+            ],
+            "tolerance": 3,
+            "max": 0.0
+          }
+        }
+      ]
+    }
+  ]
+}

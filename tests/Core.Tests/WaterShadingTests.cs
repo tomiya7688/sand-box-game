@@ -17,7 +17,7 @@ public class WaterShadingTests
         Assert.Equal(0.88, WaterShading.AlphaDeep);
         Assert.Equal(3.0, WaterShading.FresnelPower);
         Assert.Equal(0.6, WaterShading.FresnelMax);
-        Assert.Equal(0.35, WaterShading.FoamStart);
+        Assert.Equal(0.2, WaterShading.FoamStart);
         Assert.Equal(1.0, WaterShading.FoamEnd);
         Assert.Equal(0.85, WaterShading.FoamMix);
     }
@@ -98,7 +98,7 @@ public class WaterShadingTests
     [Fact]
     public void FoamAmount_IsZeroAtFoamStart()
     {
-        Assert.Equal(0.0, WaterShading.FoamAmount(0.35), 9);
+        Assert.Equal(0.0, WaterShading.FoamAmount(0.2), 9);
     }
 
     [Fact]
@@ -107,12 +107,12 @@ public class WaterShadingTests
         Assert.Equal(1.0, WaterShading.FoamAmount(1.0), 9);
     }
 
-    // smoothstep(0.35, 1.0, 0.5): t = 0.15 / 0.65、t² (3 − 2t) ≒ 0.135184
-    // （実装者の brief の記述 0.1418 は式と一致しないため、式の値で確かめる）
+    // smoothstep(0.2, 1.0, 0.5): t = 0.3 / 0.8、t² (3 − 2t) ≒ 0.316406
+    // （実機の撮影で泡が弱かったため FoamStart を 0.35 から 0.2 へ下げた。visual-water.json の C4 で確認）
     [Fact]
     public void FoamAmount_AtMiddleMatchesSmoothstep()
     {
-        Assert.Equal(0.135184, WaterShading.FoamAmount(0.5), 5);
+        Assert.Equal(0.316406, WaterShading.FoamAmount(0.5), 5);
     }
 
     [Fact]

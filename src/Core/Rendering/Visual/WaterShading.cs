@@ -22,7 +22,7 @@ public static class WaterShading
     public const double FresnelMax = 0.6;
 
     /// <summary>泡が出始める岸の値（smoothstep の下端）。</summary>
-    public const double FoamStart = 0.35;
+    public const double FoamStart = 0.2;
 
     /// <summary>泡が最大になる岸の値（smoothstep の上端）。</summary>
     public const double FoamEnd = 1.0;
