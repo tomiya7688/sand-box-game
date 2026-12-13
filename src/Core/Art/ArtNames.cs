@@ -1,0 +1,70 @@
+namespace SandBox.Core.Art;
+
+// 絵の名前の検証と、その名前から作るテクスチャのパス。
+// 名前は小文字の英字で始まり、以降は小文字・数字・アンダースコアだけ（最大 32 文字）。
+// 正規表現の $ は末尾の改行にも一致するので使わず、ASCII の範囲を 1 文字ずつ見る。
+// 移植元にはない規則で、根拠は仕様書 §7。パスは検証済みの名前からだけ組み立てる。
+public static class ArtNames
+{
+    public const int MaxLength = 32;
+
+    public const string TextureDirectory = "mods/base/textures";
+
+    // 名前が規則に合うかを返す。null・空・長さ超過・規則外の文字は false。
+    public static bool IsValid(string? name)
+    {
+        if (name is null || name.Length < 1 || name.Length > MaxLength)
+        {
+            return false;
+        }
+
+        if (!IsLowerAscii(name[0]))
+        {
+            return false;
+        }
+
+        for (int i = 1; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (!IsLowerAscii(c) && !IsDigit(c) && c != '_')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // テクスチャ（PNG）の相対パス。例: mods/base/textures/stone2.png
+    public static string PngPath(string name)
+    {
+        RequireValid(name);
+        return $"{TextureDirectory}/{name}.png";
+    }
+
+    // 絵の保存ファイル（sandbox-art JSON）の相対パス。例: mods/base/textures/stone2.art.json
+    public static string JsonPath(string name)
+    {
+        RequireValid(name);
+        return $"{TextureDirectory}/{name}.art.json";
+    }
+
+    // 規則に合わない名前はパスを作らせない。
+    private static void RequireValid(string name)
+    {
+        if (!IsValid(name))
+        {
+            throw new ArgumentException("絵の名前が規則に合いません。", nameof(name));
+        }
+    }
+
+    private static bool IsLowerAscii(char c)
+    {
+        return c >= 'a' && c <= 'z';
+    }
+
+    private static bool IsDigit(char c)
+    {
+        return c >= '0' && c <= '9';
+    }
+}
