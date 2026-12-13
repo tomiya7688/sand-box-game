@@ -116,4 +116,17 @@ public class ModLoaderRealDataTests
             Assert.Equal(blocks.IdOf("base:" + name), items.Get(iid).PlacesBlock);
         }
     }
+
+    [Fact]
+    public void RealMods_WaterIsLiquidAndNotOpaque()
+    {
+        var (report, blocks, _, _, _) = Load();
+        Assert.Empty(report.Warnings);
+
+        Assert.True(blocks.TryIdOf("base:water", out var id));
+        var water = blocks.Get(id);
+        Assert.True(water.Liquid);
+        Assert.False(water.IsOpaque);
+        Assert.Equal(new Color32(132, 204, 196), water.Color);
+    }
 }

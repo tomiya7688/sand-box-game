@@ -5,7 +5,7 @@ namespace SandBox.Core;
 /// <summary>ブロック定義 JSON の読込と検証。</summary>
 internal static class BlockJson
 {
-    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "movable" };
+    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "movable", "liquid" };
 
     /// <summary>成功なら定義を返す。失敗なら null を返し、理由を error に入れる。</summary>
     public static BlockDefinition? Parse(string json, out string error)
@@ -24,12 +24,22 @@ internal static class BlockJson
             var id = idEl.GetString();
             if (!NamespacedId.TryParse(id, out _)) { error = $"不正な ID です: {id}"; return null; }
 
-            bool opaque = true;
+            // liquid は既定で不透明にしない（opaque を省いた液体が固体として描かれないように）
+            bool liquid = false;
+            if (root.TryGetProperty("liquid", out var lqEl))
+            {
+                if (lqEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                { error = "liquid が真偽値ではありません"; return null; }
+                liquid = lqEl.GetBoolean();
+            }
+
+            bool opaque = !liquid;
             if (root.TryGetProperty("opaque", out var opEl))
             {
                 if (opEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 { error = "opaque が真偽値ではありません"; return null; }
                 opaque = opEl.GetBoolean();
+                if (liquid && opaque) { error = "liquid と opaque: true は同時に指定できません"; return null; }
             }
 
             if (!root.TryGetProperty("color", out var colEl) || colEl.ValueKind != JsonValueKind.Array)
@@ -55,6 +65,7 @@ internal static class BlockJson
             BlockShape? shape = null;
             if (root.TryGetProperty("shape", out var shEl))
             {
+                if (liquid) { error = "liquid と shape は同時に指定できません"; return null; }
                 shape = ShapeJson.Parse(shEl, out error);
                 if (shape is null) return null;
             }
@@ -71,7 +82,7 @@ internal static class BlockJson
                 { error = "movable が真偽値ではありません"; return null; }
                 movable = mvEl.GetBoolean();
             }
-            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable);
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
