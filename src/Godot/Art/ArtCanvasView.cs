@@ -124,6 +124,7 @@ public partial class ArtCanvasView : Control
                     && !Input.IsMouseButtonPressed(MouseButton.Right))
                 {
                     _session.ReleasePointer();
+                    Notify();
                 }
 
                 if (TryCell(motion.Position, out int mx, out int my))
@@ -137,7 +138,8 @@ public partial class ArtCanvasView : Control
                     _hoverX = -1;
                     _hoverY = -1;
                 }
-                Notify();
+                // 移動ではキャンバスの再描画だけ。パネルの作り直しはしない。
+                QueueRedraw();
                 AcceptEvent();
                 break;
         }

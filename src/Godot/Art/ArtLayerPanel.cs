@@ -10,6 +10,7 @@ public partial class ArtLayerPanel : VBoxContainer
     private Action? _changed;
     private Action<string>? _report;
     private VBoxContainer? _list;
+    private string? _lastSignature;
 
     /// <param name="report">操作が拒否されたときの理由を画面へ出す先。</param>
     public void Setup(ArtEditorSession session, Action changed, Action<string> report)
@@ -34,6 +35,11 @@ public partial class ArtLayerPanel : VBoxContainer
     public void Refresh()
     {
         if (_session is null || _list is null) return;
+
+        // レイヤーの名前・順番・表示・選択が前回と同じなら、行を作り直さない。
+        string signature = BuildSignature(_session.Canvas);
+        if (signature == _lastSignature) return;
+        _lastSignature = signature;
 
         foreach (Node child in _list.GetChildren())
         {
@@ -72,6 +78,17 @@ public partial class ArtLayerPanel : VBoxContainer
         }
     }
 
+    private static string BuildSignature(ArtCanvas canvas)
+    {
+        var builder = new System.Text.StringBuilder();
+        builder.Append(canvas.ActiveLayerName).Append('\n');
+        foreach (string name in canvas.LayerNames)
+        {
+            builder.Append(canvas.IsLayerVisible(name) ? '1' : '0').Append(name).Append('\n');
+        }
+        return builder.ToString();
+    }
+
     private Button MakeButton(string text, string tooltip, Action action)
     {
         var button = new Button { Text = text, TooltipText = tooltip, FocusMode = FocusModeEnum.None };
@@ -90,6 +107,8 @@ public partial class ArtLayerPanel : VBoxContainer
         {
             _report?.Invoke(ex.Message);
         }
+        // パネルを押した後は、トグルの見た目を Core の状態に戻すため必ず作り直す。
+        _lastSignature = null;
         _changed?.Invoke();
     }
 
