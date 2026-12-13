@@ -5,6 +5,8 @@ public class BlockRegistry
 {
     private readonly List<BlockDefinition> _definitions = new();
     private readonly Dictionary<string, ushort> _idsByName = new();
+    // 絵の名前（"art:" を除いた名前）を最初に登録された順に並べる。重複なし。atlas のセル順と同じ。
+    private readonly List<string> _artTextureNames = new();
 
     public BlockRegistry()
     {
@@ -15,6 +17,12 @@ public class BlockRegistry
     /// <summary>登録済みブロック数。</summary>
     public int Count => _definitions.Count;
 
+    /// <summary>
+    /// 絵の名前の一覧（"art:" を除いた名前、最初に登録された順、重複なし）。
+    /// ChunkMesher と AtlasTextureBuilder はこの並びをセル順として使う。
+    /// </summary>
+    public IReadOnlyList<string> ArtTextureNames => _artTextureNames;
+
     /// <summary>定義を登録し、登録順に振ったIDを返す。</summary>
     public ushort Register(BlockDefinition def)
     {
@@ -24,11 +32,25 @@ public class BlockRegistry
         if (_definitions.Count > ushort.MaxValue)
             throw new InvalidOperationException("ブロックIDの上限を超えました。");
 
+        // 絵の升が満杯なら、新しい絵の名前は登録しない（例外で止め、何も変えない）。
+        string? artName = ArtNameOf(def);
+        if (artName is not null
+            && !_artTextureNames.Contains(artName)
+            && _artTextureNames.Count >= TextureAtlasLayout.ArtCapacity)
+            throw new InvalidOperationException(
+                $"絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: {def.Name}");
+
         var id = (ushort)_definitions.Count;
         _definitions.Add(def);
         _idsByName[def.Name] = id;
+        if (artName is not null && !_artTextureNames.Contains(artName))
+            _artTextureNames.Add(artName);
         return id;
     }
+
+    // 絵の名前を返す。絵でなければ null（"art:" の後ろが有効な名前のときだけ絵）。
+    private static string? ArtNameOf(BlockDefinition def) =>
+        def.IsArtTexture ? def.Texture!.Substring(TextureAtlasLayout.ArtPrefix.Length) : null;
 
     /// <summary>名前からIDを引く。未登録なら例外。</summary>
     public ushort IdOf(string name) =>
