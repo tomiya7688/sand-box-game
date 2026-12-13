@@ -26,6 +26,8 @@ rm -rf "$OUT"; mkdir -p "$OUT/cmd" "$OUT/done"
 DATA="$(mktemp -d)"
 # 検査はエンジン部分（mods/base）だけで動かす。ゲーム内容（mods/demo など）の有無で結果が変わらないようにする
 MODS_ONLY_BASE="$(mktemp -d)"; cp -r "$ROOT/mods/base" "$MODS_ONLY_BASE/base"
+# 見た目の確認用の mod（tests/visual/fixtures/mods）があれば、一緒に読ませる
+[ -d "$ROOT/tests/visual/fixtures/mods" ] && cp -r "$ROOT/tests/visual/fixtures/mods/." "$MODS_ONLY_BASE/"
 export SANDBOX_MODS_DIR="$MODS_ONLY_BASE"
 trap 'rm -rf "$DATA" "$MODS_ONLY_BASE"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true' EXIT
 wait_file() { # ファイル 秒
