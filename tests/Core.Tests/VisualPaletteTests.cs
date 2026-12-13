@@ -18,6 +18,9 @@ public class VisualPaletteTests
         "Fog" => VisualPalette.Fog,
         "Sun" => VisualPalette.Sun,
         "Ambient" => VisualPalette.Ambient,
+        "WaterShallow" => VisualPalette.WaterShallow,
+        "WaterDeep" => VisualPalette.WaterDeep,
+        "Foam" => VisualPalette.Foam,
         _ => throw new ArgumentException(name),
     };
 
@@ -30,6 +33,9 @@ public class VisualPaletteTests
     [InlineData("Fog", 238, 214, 182)]
     [InlineData("Sun", 255, 236, 204)]
     [InlineData("Ambient", 176, 188, 208)]
+    [InlineData("WaterShallow", 132, 204, 196)]
+    [InlineData("WaterDeep", 30, 92, 124)]
+    [InlineData("Foam", 250, 246, 236)]
     public void Color_MatchesSpecPaletteTable(string name, byte r, byte g, byte b)
     {
         Assert.Equal(new Rgb8(r, g, b), PickColor(name));
@@ -71,5 +77,6 @@ public class VisualPaletteTests
         Assert.Equal(0.25f, VisualPalette.GlowIntensity);    // 4.e Glow Intensity
         Assert.Equal(1.0f, VisualPalette.GlowHdrThreshold);  // 4.e Glow HdrThreshold
         Assert.Equal(0.0f, VisualPalette.GlowBloom);         // 4.e Glow Bloom
+        Assert.Equal(0.12f, VisualPalette.WaterRoughness);   // 4.d 水 ROUGHNESS
     }
 }

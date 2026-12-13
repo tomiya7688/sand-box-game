@@ -81,6 +81,20 @@ public static class VisualPalette
     /// <summary>Glow のにじみ。第 4.e 節「Glow」。</summary>
     public const float GlowBloom = 0.0f;
 
+    // 第 4.d 節「水」（水の色と泡。画像を見て調整する初期案）
+
+    /// <summary>水の浅い色（水面に近い）。第 4.d 節 water_shallow。</summary>
+    public static readonly Rgb8 WaterShallow = new(132, 204, 196);
+
+    /// <summary>水の深い色（深いほど濃い）。第 4.d 節 water_deep。</summary>
+    public static readonly Rgb8 WaterDeep = new(30, 92, 124);
+
+    /// <summary>岸の泡の色。第 4.d 節 foam。</summary>
+    public static readonly Rgb8 Foam = new(250, 246, 236);
+
+    /// <summary>水の粗さ（光沢の強さ）。第 4.d 節「水」ROUGHNESS。</summary>
+    public const float WaterRoughness = 0.12f;
+
     private static Vec3 Normalize(float x, float y, float z)
     {
         float length = MathF.Sqrt(x * x + y * y + z * z);

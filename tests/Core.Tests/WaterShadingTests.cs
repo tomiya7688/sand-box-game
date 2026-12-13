@@ -1,0 +1,129 @@
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+/// <summary>
+/// WaterShading（水の深さ・透明度・泡の式）を仕様書
+/// docs/superpowers/specs/2026-12-13-visual-design.md 第 4.d 節「水」の式どおりに確かめる。
+/// </summary>
+public class WaterShadingTests
+{
+    [Fact]
+    public void Constants_MatchSpec()
+    {
+        Assert.Equal(3.0, WaterShading.DepthFalloff);
+        Assert.Equal(0.45, WaterShading.AlphaShallow);
+        Assert.Equal(0.88, WaterShading.AlphaDeep);
+        Assert.Equal(3.0, WaterShading.FresnelPower);
+        Assert.Equal(0.6, WaterShading.FresnelMax);
+        Assert.Equal(0.35, WaterShading.FoamStart);
+        Assert.Equal(1.0, WaterShading.FoamEnd);
+        Assert.Equal(0.85, WaterShading.FoamMix);
+    }
+
+    [Fact]
+    public void DepthFactor_IsZeroAtSurface()
+    {
+        Assert.Equal(0.0, WaterShading.DepthFactor(0), 9);
+    }
+
+    // 1 − exp(−3 × 1) ≒ 0.950213
+    [Fact]
+    public void DepthFactor_IsAboutNinetyFivePercentAtFullDepth()
+    {
+        Assert.Equal(0.950213, WaterShading.DepthFactor(1.0), 6);
+    }
+
+    [Fact]
+    public void Alpha_IsShallowValueAtSurface()
+    {
+        Assert.Equal(0.45, WaterShading.Alpha(0), 9);
+    }
+
+    // lerp(0.45, 0.88, 0.950213) ≒ 0.858592
+    [Fact]
+    public void Alpha_AtFullDepthMatchesSpec()
+    {
+        Assert.Equal(0.858592, WaterShading.Alpha(1.0), 5);
+    }
+
+    [Fact]
+    public void Alpha_IncreasesMonotonicallyWithDepth()
+    {
+        double previous = WaterShading.Alpha(0);
+        for (double depth = 0.125; depth <= 1.0 + 1e-9; depth += 0.125)
+        {
+            double current = WaterShading.Alpha(depth);
+            Assert.True(current > previous, $"depth={depth} で単調増加しない");
+            previous = current;
+        }
+    }
+
+    // 水の色 = 浅い色 (132,204,196)
+    [Fact]
+    public void Color_AtSurfaceIsShallowColor()
+    {
+        var (r, g, b) = WaterShading.Color(0);
+        Assert.Equal(132, r, 9);
+        Assert.Equal(204, g, 9);
+        Assert.Equal(196, b, 9);
+    }
+
+    // 深さ 1 は depthFactor 0.950213 での lerp。R ≒ 35.08、G ≒ 97.58、B ≒ 127.58
+    // （実装者の brief の記述 36.1 と 129.6 は式と一致しないため、式の値で確かめる）
+    [Fact]
+    public void Color_AtFullDepthIsLerpedTowardDeepColor()
+    {
+        var (r, g, b) = WaterShading.Color(1.0);
+        Assert.Equal(35.08, r, 1);
+        Assert.Equal(97.58, g, 1);
+        Assert.Equal(127.58, b, 1);
+    }
+
+    [Fact]
+    public void Color_DecreasesMonotonicallyInEachChannelWithDepth()
+    {
+        var previous = WaterShading.Color(0);
+        for (double depth = 0.125; depth <= 1.0 + 1e-9; depth += 0.125)
+        {
+            var current = WaterShading.Color(depth);
+            Assert.True(current.R < previous.R, $"R が depth={depth} で減らない");
+            Assert.True(current.G < previous.G, $"G が depth={depth} で減らない");
+            Assert.True(current.B < previous.B, $"B が depth={depth} で減らない");
+            previous = current;
+        }
+    }
+
+    [Fact]
+    public void FoamAmount_IsZeroAtFoamStart()
+    {
+        Assert.Equal(0.0, WaterShading.FoamAmount(0.35), 9);
+    }
+
+    [Fact]
+    public void FoamAmount_IsOneAtFoamEnd()
+    {
+        Assert.Equal(1.0, WaterShading.FoamAmount(1.0), 9);
+    }
+
+    // smoothstep(0.35, 1.0, 0.5): t = 0.15 / 0.65、t² (3 − 2t) ≒ 0.135184
+    // （実装者の brief の記述 0.1418 は式と一致しないため、式の値で確かめる）
+    [Fact]
+    public void FoamAmount_AtMiddleMatchesSmoothstep()
+    {
+        Assert.Equal(0.135184, WaterShading.FoamAmount(0.5), 5);
+    }
+
+    [Fact]
+    public void FoamAmount_IsNonDecreasing()
+    {
+        double previous = WaterShading.FoamAmount(0);
+        for (double shore = 0.05; shore <= 1.0 + 1e-9; shore += 0.05)
+        {
+            double current = WaterShading.FoamAmount(shore);
+            Assert.True(current >= previous - 1e-12, $"shore={shore} で減少している");
+            previous = current;
+        }
+    }
+}
