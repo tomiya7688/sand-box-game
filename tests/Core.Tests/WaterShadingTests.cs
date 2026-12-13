@@ -126,4 +126,12 @@ public class WaterShadingTests
             previous = current;
         }
     }
+
+    [Fact]
+    public void FoamPulse_ConstantsAreSixTenthsAndFourTenthsAndSumToOne()
+    {
+        Assert.Equal(0.6, WaterShading.FoamPulseBase);
+        Assert.Equal(0.4, WaterShading.FoamPulseAmplitude);
+        Assert.Equal(1.0, WaterShading.FoamPulseBase + WaterShading.FoamPulseAmplitude, 12);
+    }
 }

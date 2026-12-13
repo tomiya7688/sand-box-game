@@ -27,6 +27,6 @@ public partial class ChunkNode : MeshInstance3D
         Mesh = surfaces.Mesh;
         _material ??= BlockMaterialFactory.Create(AtlasTextureBuilder.Build());
         if (surfaces.SolidSurface >= 0) SetSurfaceOverrideMaterial(surfaces.SolidSurface, _material);
-        if (surfaces.WaterSurface >= 0 && _waterMaterial is not null) SetSurfaceOverrideMaterial(surfaces.WaterSurface, _waterMaterial);
+        if (surfaces.WaterSurface >= 0) SetSurfaceOverrideMaterial(surfaces.WaterSurface, _waterMaterial);
     }
 }

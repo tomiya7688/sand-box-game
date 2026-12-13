@@ -18,6 +18,8 @@ uniform float fresnel_max;
 uniform float foam_start;
 uniform float foam_end;
 uniform float foam_mix;
+uniform float foam_pulse_base;
+uniform float foam_pulse_amplitude;
 uniform float water_roughness;
 
 uniform vec4 water_shallow : source_color;
@@ -84,7 +86,7 @@ void fragment() {
 	// 岸の泡。波の位相と高周波ノイズで揺らす
 	float foam = smoothstep(foam_start, foam_end, shore01);
 	float wobble = value_noise(world_xz * 4.0);
-	foam *= 0.6 + 0.4 * sin(water_foam_phase(world_xz, t) + wobble * 6.2831853);
+	foam *= foam_pulse_base + foam_pulse_amplitude * sin(water_foam_phase(world_xz, t) + wobble * 6.2831853);
 	foam = clamp(foam, 0.0, 1.0);
 
 	ALBEDO = mix(base, foam_color.rgb, foam * foam_mix);

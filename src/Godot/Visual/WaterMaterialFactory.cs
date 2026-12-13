@@ -41,6 +41,8 @@ public static class WaterMaterialFactory
         material.SetShaderParameter("foam_start", (float)WaterShading.FoamStart);
         material.SetShaderParameter("foam_end", (float)WaterShading.FoamEnd);
         material.SetShaderParameter("foam_mix", (float)WaterShading.FoamMix);
+        material.SetShaderParameter("foam_pulse_base", (float)WaterShading.FoamPulseBase);
+        material.SetShaderParameter("foam_pulse_amplitude", (float)WaterShading.FoamPulseAmplitude);
         material.SetShaderParameter("water_roughness", VisualPalette.WaterRoughness);
 
         material.SetShaderParameter("water_shallow", ToColor(VisualPalette.WaterShallow));

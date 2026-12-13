@@ -30,6 +30,12 @@ public static class WaterShading
     /// <summary>泡の色を最終色へ混ぜる上限。最終色 = mix(水の色, 泡の色, foam × FoamMix)。</summary>
     public const double FoamMix = 0.85;
 
+    /// <summary>泡の脈動。0.6 + 0.4 * sin(...) の 0.6。</summary>
+    public const double FoamPulseBase = 0.6;
+
+    /// <summary>泡の脈動。0.6 + 0.4 * sin(...) の 0.4。</summary>
+    public const double FoamPulseAmplitude = 0.4;
+
     /// <summary>
     /// 深さの割合 = 1 − exp(−DepthFalloff × depth01)。depth01 = 0 で 0、1 で約 0.950213。
     /// </summary>
