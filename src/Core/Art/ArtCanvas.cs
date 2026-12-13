@@ -100,8 +100,10 @@ public sealed class ArtCanvas
     public bool CanRedo => _history.RedoCount > 0;
 
     // 選択中のレイヤーに色を描く。範囲外、または変化がなければ false（履歴に積まない）。
+    // ストローク中は InvalidOperationException（R-11、引数の検査より前）。
     public bool Paint(int x, int y, ArtColor color)
     {
+        ThrowIfStrokeOpen();
         ArtSnapshot before = Capture();
         if (!PaintCore(x, y, color))
         {
@@ -113,14 +115,18 @@ public sealed class ArtCanvas
     }
 
     // 選択中のレイヤーを透明にする。範囲外、または変化がなければ false（履歴に積まない）。
+    // ストローク中は InvalidOperationException。
     public bool Erase(int x, int y)
     {
+        ThrowIfStrokeOpen();
         return Paint(x, y, ArtColor.Transparent);
     }
 
     // 選択中のレイヤーを塗りつぶす。変えた画素数を返す。範囲外は 0（履歴に積まない）。
+    // ストローク中は InvalidOperationException。
     public int Fill(int x, int y, ArtColor color)
     {
+        ThrowIfStrokeOpen();
         ArtSnapshot before = Capture();
         int changed = FillCore(x, y, color);
         if (changed > 0)
@@ -132,8 +138,10 @@ public sealed class ArtCanvas
 
     // レイヤーを最上段に追加して選択する（表示）。名前は前後の空白を除く。
     // 空・重複は ArgumentException、上限超過は InvalidOperationException（変更なし）。
+    // ストローク中も InvalidOperationException。
     public void AddLayer(string name)
     {
+        ThrowIfStrokeOpen();
         string trimmed = TrimNewName(name);
         if (HasOtherLayerNamed(trimmed, -1))
         {
@@ -151,15 +159,19 @@ public sealed class ArtCanvas
     }
 
     // 指定の名前のレイヤーを選択する。履歴には積まない。存在しなければ KeyNotFoundException。
+    // ストローク中は InvalidOperationException。
     public void SelectLayer(string name)
     {
+        ThrowIfStrokeOpen();
         _activeIndex = FindRequiredIndex(name);
     }
 
     // レイヤーを削除する。name が null なら選択中。最後の 1 枚は InvalidOperationException。
     // 選択中を消したら先頭を選ぶ。消したレイヤーが選択より下なら選択は同じレイヤーのまま。
+    // ストローク中は InvalidOperationException。
     public void RemoveLayer(string? name = null)
     {
+        ThrowIfStrokeOpen();
         int index = ResolveIndex(name);
         if (_layers.Count == 1)
         {
@@ -180,8 +192,10 @@ public sealed class ArtCanvas
     }
 
     // レイヤーの表示を切り替える。同じ値なら false（履歴に積まない）。
+    // ストローク中は InvalidOperationException（同じ値でも）。
     public bool SetLayerVisible(bool visible, string? name = null)
     {
+        ThrowIfStrokeOpen();
         ArtLayer layer = _layers[ResolveIndex(name)];
         if (layer.Visible == visible)
         {
@@ -202,8 +216,10 @@ public sealed class ArtCanvas
 
     // レイヤーの名前を変える。name が null なら選択中。同名なら false（履歴に積まない）。
     // 空・他のレイヤーとの重複は ArgumentException。
+    // ストローク中は InvalidOperationException。
     public bool RenameLayer(string newName, string? name = null)
     {
+        ThrowIfStrokeOpen();
         string trimmed = TrimNewName(newName);
         int index = ResolveIndex(name);
         ArtLayer layer = _layers[index];
@@ -224,8 +240,10 @@ public sealed class ArtCanvas
 
     // レイヤーを 1 つ上下へ入れ替える。端なら false（履歴に積まない）。
     // 選択中のレイヤーは、入れ替えた後も同じレイヤーのまま選ばれる。
+    // ストローク中は InvalidOperationException。
     public bool MoveLayer(LayerMove direction, string? name = null)
     {
+        ThrowIfStrokeOpen();
         int index = ResolveIndex(name);
         int target = direction switch
         {
@@ -309,12 +327,13 @@ public sealed class ArtCanvas
         _history.Record(before);
     }
 
-    // ストローク中に履歴を動かさない（Decision f）。
+    // ストローク中は編集・履歴・レイヤー操作を拒否する（R-11、Issue #11、Decision f）。
+    // 読み取りは対象外。ArtStroke.Move は内部で PaintCore を直接呼ぶので、ここを通らない。
     private void ThrowIfStrokeOpen()
     {
         if (_strokeOpen)
         {
-            throw new InvalidOperationException("ストローク中は取り消し・やり直しできません。");
+            throw new InvalidOperationException("ストローク中はできません。");
         }
     }
 
