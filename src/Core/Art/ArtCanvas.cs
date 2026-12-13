@@ -54,6 +54,42 @@ public sealed class ArtCanvas
         return _layers[_activeIndex].Pixels[y * Size + x];
     }
 
+    // 表示中のレイヤーを下から上へ Over で重ねた結果。長さ 1024（行優先、画素ごとに R,G,B,A）。
+    public byte[] CompositeRgba()
+    {
+        var rgba = new byte[Size * Size * 4];
+        for (int i = 0; i < Size * Size; i++)
+        {
+            ArtColor color = CompositeAt(i);
+            rgba[i * 4] = color.R;
+            rgba[i * 4 + 1] = color.G;
+            rgba[i * 4 + 2] = color.B;
+            rgba[i * 4 + 3] = color.A;
+        }
+        return rgba;
+    }
+
+    // 合成結果の 1 画素。範囲外は ArgumentOutOfRangeException。
+    public ArtColor CompositePixel(int x, int y)
+    {
+        CheckInRange(x, y);
+        return CompositeAt(y * Size + x);
+    }
+
+    // 画素の添字ごとの合成。非表示のレイヤーは飛ばす。
+    private ArtColor CompositeAt(int index)
+    {
+        ArtColor result = ArtColor.Transparent;
+        foreach (ArtLayer layer in _layers)
+        {
+            if (layer.Visible)
+            {
+                result = ArtColor.Over(layer.Pixels[index], result);
+            }
+        }
+        return result;
+    }
+
     // 取り消せる件数。
     public int UndoCount => _history.UndoCount;
 
