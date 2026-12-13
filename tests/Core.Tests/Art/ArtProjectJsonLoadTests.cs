@@ -216,6 +216,33 @@ public class ArtProjectJsonLoadTests
         Assert.NotEqual("", error);
     }
 
+    // 対になっていないサロゲートのエスケープ（\ud800）。例外ではなく false で失敗すること。
+    public static TheoryData<string, string> LoneSurrogateDocuments()
+    {
+        string valid = ValidJson();
+        const string lone = "\\ud800";
+
+        return new TheoryData<string, string>
+        {
+            { "root-key", "{\"x" + lone + "\":1," + valid[1..] },
+            { "layer-name", valid.Replace("\"layer1\"", "\"layer1" + lone + "\"") },
+            { "colour", valid.Replace("\"#7A5C3A\"", "\"#7A5C3A" + lone + "\"") },
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(LoneSurrogateDocuments))]
+    public void Load_LoneSurrogate_ReturnsFalseWithoutThrowing(string label, string json)
+    {
+        Assert.Contains("\\ud800", json);
+
+        bool ok = ArtProjectJson.TryLoad(json, out ArtCanvas? canvas, out string error);
+
+        Assert.False(ok, label);
+        Assert.Null(canvas);
+        Assert.NotEqual("", error);
+    }
+
     [Fact]
     public void Load_NestingBoundary_128Ok129Rejected()
     {

@@ -136,6 +136,11 @@ public static class ArtProjectJson
             {
                 return exception.Message;
             }
+            catch (InvalidOperationException exception)
+            {
+                // 対になっていないサロゲート（\ud800 など）は GetString で InvalidOperationException になる。
+                return "JSON の文字列を読めません: " + exception.Message;
+            }
         }
     }
 
@@ -183,6 +188,11 @@ public static class ArtProjectJson
         catch (JsonException exception)
         {
             return "JSON が不正です（深さ・数値・末尾の内容などを確かめてください）: " + exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            // キーに対になっていないサロゲートがあると GetString が InvalidOperationException を投げる。
+            return "JSON の文字列を読めません: " + exception.Message;
         }
 
         return sawToken ? null : "JSON が空です。";
