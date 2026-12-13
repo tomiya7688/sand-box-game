@@ -62,6 +62,8 @@ public partial class Main : Node3D
     private long _seed;
     private double _saveTimer;
     private bool _exitSaved;
+    /// <summary>--water-parity の起動。ワールドを作らず、_Process も進めない。</summary>
+    private bool _waterParityOnly;
     private GraphicsPresetId _graphics = GraphicsPresets.Default;
     private string _graphicsPath = "";
     /// <summary>graphics.json へ書いてよいか。確認用の起動、または読めない設定を退避できなかった場合は false。</summary>
@@ -74,6 +76,14 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        // 波の式の比較（--water-parity）だけは、ワールドを作らずに検査して終了する
+        if (WaterParityCheck.IsRequested(OS.GetCmdlineUserArgs()))
+        {
+            _waterParityOnly = true;
+            AddChild(new WaterParityCheck());
+            return;
+        }
+
         _registry = new BlockRegistry();
 
         // 最初に mod を読む（ブロック・アイテム・行動定義・アニメーション）。地形生成はここで登録された ID を使う
@@ -318,6 +328,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        if (_waterParityOnly) return;
         _ticks.Advance(delta);
         _saveTimer += delta;
         if (_saveTimer >= SaveIntervalSeconds)

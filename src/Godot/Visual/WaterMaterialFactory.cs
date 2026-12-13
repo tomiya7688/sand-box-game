@@ -21,16 +21,7 @@ public static class WaterMaterialFactory
     {
         var shader = ResourceLoader.Load<Shader>(ShaderPath);
         var material = new ShaderMaterial { Shader = shader };
-        var wave = WaterParams.Default;
-
-        // 波の定数（water_wave.gdshaderinc の uniform と同じ名前）
-        material.SetShaderParameter("wave_amp", ToVector3(wave.Amplitudes));
-        material.SetShaderParameter("wave_wavelength", ToVector3(wave.Wavelengths));
-        material.SetShaderParameter("wave_speed", ToVector3(wave.Speeds));
-        material.SetShaderParameter("wave_phase", ToVector3(wave.Phases));
-        material.SetShaderParameter("wave_dir0", ToVector2(wave.Directions[0]));
-        material.SetShaderParameter("wave_dir1", ToVector2(wave.Directions[1]));
-        material.SetShaderParameter("wave_dir2", ToVector2(wave.Directions[2]));
+        ApplyWaveUniforms(material);
 
         // 色・透明度・泡・反射の定数
         material.SetShaderParameter("depth_falloff", (float)WaterShading.DepthFalloff);
@@ -53,6 +44,19 @@ public static class WaterMaterialFactory
         material.SetShaderParameter("time_override", _timeOverride);
         _material = material;
         return material;
+    }
+
+    /// <summary>波の定数を water_wave.gdshaderinc の uniform へ渡す。水の材質と比較用シェーダの両方が使う。</summary>
+    public static void ApplyWaveUniforms(ShaderMaterial material)
+    {
+        var wave = WaterParams.Default;
+        material.SetShaderParameter("wave_amp", ToVector3(wave.Amplitudes));
+        material.SetShaderParameter("wave_wavelength", ToVector3(wave.Wavelengths));
+        material.SetShaderParameter("wave_speed", ToVector3(wave.Speeds));
+        material.SetShaderParameter("wave_phase", ToVector3(wave.Phases));
+        material.SetShaderParameter("wave_dir0", ToVector2(wave.Directions[0]));
+        material.SetShaderParameter("wave_dir1", ToVector2(wave.Directions[1]));
+        material.SetShaderParameter("wave_dir2", ToVector2(wave.Directions[2]));
     }
 
     /// <summary>水の時刻を固定する（検査用）。負の値で TIME に戻す。</summary>
