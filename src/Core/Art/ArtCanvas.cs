@@ -336,9 +336,14 @@ public sealed class ArtCanvas
         return new ArtSnapshot(_layers, _activeIndex);
     }
 
-    // スナップショットの状態に戻す。
+    // スナップショットの状態に戻す。辺が違えば ArgumentException（状態は変えない）。
     internal void Restore(ArtSnapshot snapshot)
     {
+        if (snapshot.Size != Size)
+        {
+            throw new ArgumentException($"辺 {snapshot.Size} のスナップショットは辺 {Size} のキャンバスに戻せません。", nameof(snapshot));
+        }
+
         _layers.Clear();
         _layers.AddRange(snapshot.CreateLayers());
         _activeIndex = snapshot.ActiveIndex;

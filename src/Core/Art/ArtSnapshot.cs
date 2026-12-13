@@ -12,14 +12,28 @@ internal sealed class ArtSnapshot
     // 写したレイヤーの辺。
     private readonly int _size;
 
+    // レイヤーが空、または辺が揃っていなければ ArgumentException。
     internal ArtSnapshot(IReadOnlyList<ArtLayer> layers, int activeIndex)
     {
+        if (layers.Count == 0)
+        {
+            throw new ArgumentException("スナップショットには 1 枚以上のレイヤーが必要です。", nameof(layers));
+        }
+
+        _size = layers[0].Size;
+        if (layers.Any(layer => layer.Size != _size))
+        {
+            throw new ArgumentException("スナップショットの全レイヤーは同じ辺でなければなりません。", nameof(layers));
+        }
+
         _layers = layers
             .Select(layer => new LayerState(layer.Name, layer.Visible, (ArtColor[])layer.Pixels.Clone()))
             .ToArray();
-        _size = layers[0].Size;
         ActiveIndex = activeIndex;
     }
+
+    // 写したレイヤーの辺（全レイヤー共通）。
+    internal int Size => _size;
 
     // 復元時の選択中レイヤーの添字。
     internal int ActiveIndex { get; }
