@@ -15,6 +15,7 @@ public partial class ArtEditorScreen : CanvasLayer
     private ArtLayerPanel? _layers;
     private ArtSavePanel? _save;
     private Label? _hint;
+    private OptionButton? _sizeOption;
     private readonly Dictionary<ArtEditorTool, Button> _toolButtons = new();
 
     public bool IsOpen => _root is { Visible: true };
@@ -55,6 +56,7 @@ public partial class ArtEditorScreen : CanvasLayer
         AddToolButton(toolbar, ArtEditorTool.Eraser, "Eraser");
         AddToolButton(toolbar, ArtEditorTool.Fill, "Fill");
         AddToolButton(toolbar, ArtEditorTool.Eyedropper, "Eyedropper");
+        AddSizeControls(toolbar);
         outer.AddChild(toolbar);
 
         // 中: 左にキャンバス、右にパネル
@@ -149,6 +151,12 @@ public partial class ArtEditorScreen : CanvasLayer
         {
             button.SetPressedNoSignal(tool == _session.Tool);
         }
+        // 読込などで別の辺の絵が来たときに、辺の選択を今の絵に合わせる
+        if (_sizeOption is not null)
+        {
+            int index = IndexOfSize(_session.Canvas.Size);
+            if (index >= 0) _sizeOption.Select(index);
+        }
         _palette?.Refresh();
         _layers?.Refresh();
         _canvasView?.QueueRedraw();
@@ -164,6 +172,42 @@ public partial class ArtEditorScreen : CanvasLayer
         };
         _toolButtons[tool] = button;
         parent.AddChild(button);
+    }
+
+    // 作成時の辺の選択（OptionButton）と「新規作成」ボタン。ツールボタンの行の末尾に並べる。
+    private void AddSizeControls(HBoxContainer parent)
+    {
+        parent.AddChild(new Label { Text = "Size" });
+
+        _sizeOption = new OptionButton { FocusMode = Control.FocusModeEnum.None };
+        foreach (int size in ArtCanvas.AllowedSizes)
+        {
+            _sizeOption.AddItem(size.ToString(), size);
+        }
+        _sizeOption.Select(IndexOfSize(ArtCanvas.DefaultSize));
+        parent.AddChild(_sizeOption);
+
+        var newButton = new Button { Text = "New", FocusMode = Control.FocusModeEnum.None };
+        newButton.Pressed += () =>
+        {
+            int size = ArtCanvas.AllowedSizes[_sizeOption!.Selected];
+            // 読込と同じく、今の絵は確認なしで置き換える
+            _session!.NewCanvas(size);
+            Refresh();
+            ShowHint($"新規作成: {size}x{size}");
+        };
+        parent.AddChild(newButton);
+    }
+
+    // 辺が選べる辺の何番目か（無ければ -1）。
+    private static int IndexOfSize(int size)
+    {
+        IReadOnlyList<int> sizes = ArtCanvas.AllowedSizes;
+        for (int i = 0; i < sizes.Count; i++)
+        {
+            if (sizes[i] == size) return i;
+        }
+        return -1;
     }
 
     private void ShowHint(string text)

@@ -4,22 +4,26 @@ using SandBox.Core.Art;
 namespace SandBox.GodotLayer;
 
 /// <summary>
-/// 16x16 キャンバスの描画とマウス入力の翻訳だけを行う。編集規則は ArtEditorSession（Core）にある。
+/// 正方形キャンバス（辺 16・32・64）の描画とマウス入力の翻訳だけを行う。編集規則は ArtEditorSession（Core）にある。
 /// </summary>
 public partial class ArtCanvasView : Control
 {
+    // 格子線を描くセルの最小の大きさ（画素）。これより細いと線が地の色を潰す。
+    private const float MinGridCellPixels = 4f;
+
     private ArtEditorSession? _session;
     private Action? _changed;
     private int _hoverX = -1;
     private int _hoverY = -1;
 
-    // 描く辺。Setup 前は既定の辺（Task 5b で辺ごとの表示へ直す）。
+    // 描く辺。キャンバスは差し替わるので保持せず、呼ぶたびに今のキャンバスから読む。Setup 前は既定の辺。
     private int GridSize => _session?.Canvas.Size ?? ArtCanvas.DefaultSize;
 
     public ArtCanvasView()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        CustomMinimumSize = new Vector2(ArtCanvas.MinSize * 8, ArtCanvas.MinSize * 8);
+        // 表示の最小の大きさは辺によらず固定（辺 16 でも 64 でも同じ広さに収まる）。
+        CustomMinimumSize = new Vector2(256, 256);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
     }
@@ -79,17 +83,20 @@ public partial class ArtCanvasView : Control
             }
         }
 
-        // 格子線
-        Color grid = new(0f, 0f, 0f, 0.25f);
-        for (int i = 0; i <= GridSize; i++)
+        // 格子線（1 セルが細すぎるときは描かない）
+        if (cell >= MinGridCellPixels)
         {
-            float d = i * cell;
-            DrawLine(origin + new Vector2(d, 0), origin + new Vector2(d, side), grid);
-            DrawLine(origin + new Vector2(0, d), origin + new Vector2(side, d), grid);
+            Color grid = new(0f, 0f, 0f, 0.25f);
+            for (int i = 0; i <= GridSize; i++)
+            {
+                float d = i * cell;
+                DrawLine(origin + new Vector2(d, 0), origin + new Vector2(d, side), grid);
+                DrawLine(origin + new Vector2(0, d), origin + new Vector2(side, d), grid);
+            }
         }
 
-        // ホバーセルの枠
-        if (_hoverX >= 0)
+        // ホバーセルの枠（キャンバスを差し替えた後の残りは辺の外なので描かない）
+        if (_hoverX >= 0 && _hoverX < GridSize && _hoverY >= 0 && _hoverY < GridSize)
         {
             DrawRect(new Rect2(origin + new Vector2(_hoverX * cell, _hoverY * cell), new Vector2(cell, cell)),
                 new Color(1f, 0.9f, 0.2f), filled: false, width: 2f);
