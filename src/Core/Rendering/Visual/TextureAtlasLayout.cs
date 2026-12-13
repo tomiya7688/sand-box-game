@@ -1,3 +1,5 @@
+using SandBox.Core.Art;
+
 namespace SandBox.Core;
 
 /// <summary>
@@ -22,6 +24,12 @@ public static class TextureAtlasLayout
     /// <summary>既定の模様名。</summary>
     public const string DefaultPattern = "speckle";
 
+    /// <summary>絵の模様名の接頭辞（ブロックの texture: "art:&lt;name&gt;"）。</summary>
+    public const string ArtPrefix = "art:";
+
+    /// <summary>絵に使える升の数（全升 − 模様の数 = 11）。12 個目以降の絵は置けない。</summary>
+    public static readonly int ArtCapacity = Columns * Rows - ProceduralTile.Patterns.Length;
+
     /// <summary>atlas の全タイルを作る seed（固定）。</summary>
     public const int AtlasSeed = 1;
 
@@ -45,6 +53,53 @@ public static class TextureAtlasLayout
     public static Vec2 CellUv(string pattern, float u, float v)
     {
         int index = CellIndex(pattern);
+        return UvInCell(index, u, v);
+    }
+
+    /// <summary>
+    /// 絵・模様の texture 名のセル番号。模様名は <see cref="CellIndex"/> と同じ。
+    /// "art:&lt;name&gt;" は <see cref="ProceduralTile.Patterns"/> の後ろに、<paramref name="artNames"/> の順で並ぶ。
+    /// artNames が <see cref="ArtCapacity"/> を超える、名前が無い、texture が不正なら ArgumentException。
+    /// </summary>
+    public static int CellIndexFor(string texture, IReadOnlyList<string> artNames)
+    {
+        if (artNames.Count > ArtCapacity)
+            throw new ArgumentException($"絵の升は最大 {ArtCapacity} 個です: {artNames.Count}", nameof(artNames));
+
+        if (!IsArt(texture))
+            return CellIndex(texture);
+
+        string name = texture.Substring(ArtPrefix.Length);
+        for (int i = 0; i < artNames.Count; i++)
+        {
+            if (artNames[i] == name)
+                return ProceduralTile.Patterns.Length + i;
+        }
+        throw new ArgumentException($"絵の名前が一覧にありません: {name}", nameof(texture));
+    }
+
+    /// <summary>
+    /// 絵・模様のセル内位置 (u, v)（0..1）を atlas 上の UV に写す。求め方は <see cref="CellUv"/> と同じ。
+    /// u か v が 0..1 の外なら ArgumentOutOfRangeException。
+    /// </summary>
+    public static Vec2 CellUvFor(string texture, IReadOnlyList<string> artNames, float u, float v)
+    {
+        int index = CellIndexFor(texture, artNames);
+        return UvInCell(index, u, v);
+    }
+
+    /// <summary>
+    /// texture が絵（"art:" の後ろが <see cref="ArtNames.IsValid"/> を通る）なら真。
+    /// 模様名や未知の名前、null は偽。
+    /// </summary>
+    public static bool IsArt(string? texture) =>
+        texture is not null
+        && texture.StartsWith(ArtPrefix, StringComparison.Ordinal)
+        && ArtNames.IsValid(texture.Substring(ArtPrefix.Length));
+
+    // セル番号と (u, v) から atlas 上の UV を求める。範囲外の u, v は ArgumentOutOfRangeException。
+    private static Vec2 UvInCell(int index, float u, float v)
+    {
         if (!(u >= 0f && u <= 1f))
             throw new ArgumentOutOfRangeException(nameof(u), u, "u は 0 から 1 の範囲で指定してください。");
         if (!(v >= 0f && v <= 1f))
