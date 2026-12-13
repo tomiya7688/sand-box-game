@@ -58,9 +58,39 @@ public class ArtAtlasIntegrationTests : IDisposable
         var mesh = new ChunkMesher().Build(world, new ChunkPos(0, 0), blocks);
         Assert.Equal(24, mesh.Vertices.Count);
 
-        byte[] rgba = TextureAtlasLayout.BuildRgba(new[] { new ArtTile("mine", canvas.CompositeRgba()) });
+        byte[] rgba = TextureAtlasLayout.BuildRgba(new[] { new ArtTile("mine", canvas.CompositeRgba(), canvas.Size) });
 
         // 面の頂点 0 は絵の (0,0)、頂点 2 は絵の (15,15) を指す
+        var uv0 = mesh.Uvs[0];
+        var uv2 = mesh.Uvs[2];
+        Assert.Equal(new ArtColor(255, 0, 0, 255), Pixel(rgba, (int)MathF.Floor(uv0.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv0.Y * TextureAtlasLayout.AtlasSize)));
+        Assert.Equal(new ArtColor(0, 0, 255, 255), Pixel(rgba, (int)MathF.Floor(uv2.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv2.Y * TextureAtlasLayout.AtlasSize)));
+    }
+
+    [Fact]
+    public void ModToMesherToAtlas_32PngSamplesDrawnPixel()
+    {
+        var canvas = new ArtCanvas(32);
+        canvas.Paint(0, 0, new ArtColor(255, 0, 0, 255));
+        canvas.Paint(31, 31, new ArtColor(0, 0, 255, 255));
+        PutPng("sample32", "mine", PngEncoder.Encode(canvas));
+        Put("sample32", "blocks", "a.json", Block("sample32:a", "art:mine"));
+
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        var loader = new ModLoader(blocks, new ItemRegistry(), report, new BehaviorRegistry(), new AnimationRegistry(), new StructureLibrary());
+        loader.LoadMods(_root);
+        Assert.Empty(report.Warnings);
+
+        var world = new World(blocks);
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        world.AddChunk(chunk);
+        chunk.Set(5, 5, 5, blocks.IdOf("sample32:a"));
+        var mesh = new ChunkMesher().Build(world, new ChunkPos(0, 0), blocks);
+
+        byte[] rgba = TextureAtlasLayout.BuildRgba(new[] { new ArtTile("mine", canvas.CompositeRgba(), canvas.Size) });
+
+        // 面の頂点 0 は絵の (0,0)（赤）、頂点 2 は絵の (31,31)（青）を指す
         var uv0 = mesh.Uvs[0];
         var uv2 = mesh.Uvs[2];
         Assert.Equal(new ArtColor(255, 0, 0, 255), Pixel(rgba, (int)MathF.Floor(uv0.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv0.Y * TextureAtlasLayout.AtlasSize)));

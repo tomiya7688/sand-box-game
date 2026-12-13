@@ -10,11 +10,11 @@ namespace Core.Tests;
 public class TextureAtlasLayoutTests
 {
     [Theory]
-    [InlineData("speckle", 0f, 0f, 0.0078125f, 0.0078125f)]
-    [InlineData("speckle", 1f, 1f, 0.2421875f, 0.2421875f)]
-    [InlineData("grain", 0f, 0f, 0.2578125f, 0.0078125f)]
-    [InlineData("flat", 0f, 0f, 0.0078125f, 0.2578125f)]
-    [InlineData("flat", 1f, 1f, 0.2421875f, 0.4921875f)]
+    [InlineData("speckle", 0f, 0f, 0.001953125f, 0.001953125f)]
+    [InlineData("speckle", 1f, 1f, 0.248046875f, 0.248046875f)]
+    [InlineData("grain", 0f, 0f, 0.251953125f, 0.001953125f)]
+    [InlineData("flat", 0f, 0f, 0.001953125f, 0.251953125f)]
+    [InlineData("flat", 1f, 1f, 0.248046875f, 0.498046875f)]
     public void CellUv_MatchesFormula(string pattern, float u, float v, float expectedU, float expectedV)
     {
         var uv = TextureAtlasLayout.CellUv(pattern, u, v);
@@ -80,16 +80,17 @@ public class TextureAtlasLayoutTests
         var max = TextureAtlasLayout.CellUv(pattern, 1f, 1f);
 
         float size = TextureAtlasLayout.AtlasSize;
-        Assert.InRange(min.X * size, col * 16f, col * 16f + 16f);
-        Assert.InRange(max.X * size, col * 16f, col * 16f + 16f);
-        Assert.InRange(min.Y * size, row * 16f, row * 16f + 16f);
-        Assert.InRange(max.Y * size, row * 16f, row * 16f + 16f);
+        float tile = TextureAtlasLayout.TileSize;
+        Assert.InRange(min.X * size, col * tile, col * tile + tile);
+        Assert.InRange(max.X * size, col * tile, col * tile + tile);
+        Assert.InRange(min.Y * size, row * tile, row * tile + tile);
+        Assert.InRange(max.Y * size, row * tile, row * tile + tile);
     }
 
     [Fact]
     public void BuildPixels_HasAtlasSizeSquared()
     {
-        Assert.Equal(4096, TextureAtlasLayout.BuildPixels().Length);
+        Assert.Equal(65536, TextureAtlasLayout.BuildPixels().Length);
     }
 
     [Theory]
@@ -107,10 +108,12 @@ public class TextureAtlasLayoutTests
         int size = TextureAtlasLayout.AtlasSize;
         int tile = TextureAtlasLayout.TileSize;
 
+        // 模様は 16 画素で作り、4 倍の最近傍で 64 画素の升に置く
+        int scale = TextureAtlasLayout.ProceduralScale;
         var expected = ProceduralTile.Generate(pattern, TextureAtlasLayout.AtlasSeed);
         for (int y = 0; y < tile; y++)
             for (int x = 0; x < tile; x++)
-                Assert.Equal(expected[y * tile + x], pixels[(row * tile + y) * size + col * tile + x]);
+                Assert.Equal(expected[(y / scale) * ProceduralTile.Size + x / scale], pixels[(row * tile + y) * size + col * tile + x]);
     }
 
     [Fact]

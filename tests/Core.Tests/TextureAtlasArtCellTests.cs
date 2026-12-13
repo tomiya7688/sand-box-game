@@ -79,16 +79,16 @@ public class TextureAtlasArtCellTests
     [Fact]
     public void CellUvFor_ArtCell5Corners()
     {
-        Assert.Equal(new Vec2(0.2578125f, 0.2578125f), TextureAtlasLayout.CellUvFor("art:a", new[] { "a" }, 0, 0));
-        Assert.Equal(new Vec2(0.4921875f, 0.4921875f), TextureAtlasLayout.CellUvFor("art:a", new[] { "a" }, 1, 1));
+        Assert.Equal(new Vec2(0.251953125f, 0.251953125f), TextureAtlasLayout.CellUvFor("art:a", new[] { "a" }, 0, 0));
+        Assert.Equal(new Vec2(0.498046875f, 0.498046875f), TextureAtlasLayout.CellUvFor("art:a", new[] { "a" }, 1, 1));
     }
 
     [Fact]
     public void CellUvFor_Cell15Corners()
     {
         var names = Enumerable.Range(1, 11).Select(i => $"n{i}").ToArray();
-        Assert.Equal(new Vec2(0.7578125f, 0.7578125f), TextureAtlasLayout.CellUvFor("art:n11", names, 0, 0));
-        Assert.Equal(new Vec2(0.9921875f, 0.9921875f), TextureAtlasLayout.CellUvFor("art:n11", names, 1, 1));
+        Assert.Equal(new Vec2(0.751953125f, 0.751953125f), TextureAtlasLayout.CellUvFor("art:n11", names, 0, 0));
+        Assert.Equal(new Vec2(0.998046875f, 0.998046875f), TextureAtlasLayout.CellUvFor("art:n11", names, 1, 1));
     }
 
     [Fact]

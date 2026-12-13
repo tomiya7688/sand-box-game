@@ -3,8 +3,9 @@ using SandBox.Core.Art;
 namespace SandBox.Core;
 
 /// <summary>
-/// ブロック模様の atlas（4 × 4 の升目、1 升 16 画素、全体 64 × 64）の配置。
+/// ブロック模様の atlas（4 × 4 の升目、1 升 64 画素、全体 256 × 256）の配置。
 /// セル番号は <see cref="ProceduralTile.Patterns"/> の添字に対応する。
+/// 絵は辺が 16・32・64 のどれでも、最近傍で 64 画素の升に拡大して入れる（辺ごとの UV 拡縮はしない）。
 /// 出典は docs/superpowers/plans の visual phase 3 計画（Task 2）。
 /// </summary>
 public static class TextureAtlasLayout
@@ -15,11 +16,14 @@ public static class TextureAtlasLayout
     /// <summary>atlas の行数。</summary>
     public const int Rows = 4;
 
-    /// <summary>1 升の一辺の画素数。</summary>
-    public const int TileSize = 16;
+    /// <summary>1 升の一辺の画素数（最大の絵の辺 64 に合わせる）。</summary>
+    public const int TileSize = 64;
 
     /// <summary>atlas の一辺の画素数。</summary>
-    public const int AtlasSize = 64;
+    public const int AtlasSize = 256;
+
+    /// <summary>手続きの模様（<see cref="ProceduralTile.Size"/> 画素）を升に拡大する倍率（64 / 16 = 4）。</summary>
+    public const int ProceduralScale = TileSize / ProceduralTile.Size;
 
     /// <summary>既定の模様名。</summary>
     public const string DefaultPattern = "speckle";
@@ -114,7 +118,8 @@ public static class TextureAtlasLayout
 
     /// <summary>
     /// atlas の画素列（AtlasSize × AtlasSize バイト、1 画素 1 バイト、行優先）。
-    /// パターン i のタイルを Generate(Patterns[i], AtlasSeed) で作ってセル i に置く。使わないセルは 232（乗数 1.0）。
+    /// パターン i のタイルを Generate(Patterns[i], AtlasSeed)（16 画素）で作り、最近傍で <see cref="ProceduralScale"/> 倍して
+    /// セル i に置く。使わないセルは 232（乗数 1.0）。
     /// </summary>
     public static byte[] BuildPixels()
     {
@@ -131,21 +136,51 @@ public static class TextureAtlasLayout
                 for (int x = 0; x < TileSize; x++)
                 {
                     int dst = (row * TileSize + y) * AtlasSize + col * TileSize + x;
-                    pixels[dst] = tile[y * ProceduralTile.Size + x];
+                    pixels[dst] = tile[(y / ProceduralScale) * ProceduralTile.Size + x / ProceduralScale];
                 }
             }
         }
         return pixels;
     }
 
-    /// <summary>絵 1 枚の RGBA バイト数（16 × 16 × 4）。</summary>
-    private const int ArtRgbaLength = TileSize * TileSize * 4;
+    /// <summary>
+    /// 正方形の RGBA を最近傍で <paramref name="targetSize"/> 辺に拡大した新しい配列を返す。
+    /// 出力 (x, y) は入力 (x / f, y / f)、f = targetSize / sourceSize（1 画素が f × f 画素になる）。
+    /// f == 1 でも入力と同じ参照は返さない。
+    /// targetSize が sourceSize の整数倍でない、rgba の長さが sourceSize × sourceSize × 4 と違う、
+    /// 辺が 1 未満なら ArgumentException。
+    /// </summary>
+    public static byte[] ScaleRgbaNearest(byte[] rgba, int sourceSize, int targetSize)
+    {
+        if (sourceSize < 1)
+            throw new ArgumentException($"元の辺は 1 以上にしてください: {sourceSize}", nameof(sourceSize));
+        if (targetSize < 1)
+            throw new ArgumentException($"拡大後の辺は 1 以上にしてください: {targetSize}", nameof(targetSize));
+        if (targetSize % sourceSize != 0)
+            throw new ArgumentException($"拡大後の辺 {targetSize} は元の辺 {sourceSize} の整数倍にしてください。", nameof(targetSize));
+        if (rgba.Length != sourceSize * sourceSize * 4)
+            throw new ArgumentException($"rgba の長さは {sourceSize * sourceSize * 4} バイトです: {rgba.Length}", nameof(rgba));
+
+        int factor = targetSize / sourceSize;
+        var result = new byte[targetSize * targetSize * 4];
+        for (int y = 0; y < targetSize; y++)
+        {
+            for (int x = 0; x < targetSize; x++)
+            {
+                int src = ((y / factor) * sourceSize + x / factor) * 4;
+                int dst = (y * targetSize + x) * 4;
+                Array.Copy(rgba, src, result, dst, 4);
+            }
+        }
+        return result;
+    }
 
     /// <summary>
     /// atlas の RGBA 画素列（AtlasSize × AtlasSize × 4 バイト、行優先）。
     /// 模様のセルは <see cref="BuildPixels"/> の値 b を (b, b, b, 255) にし、使わないセルは (232, 232, 232, 255)。
-    /// arts[i] はセル <c>Patterns.Length + i</c> に絵のまま置く。
-    /// arts が <see cref="ArtCapacity"/> を超える、Rgba が 1024 バイトでない、名前が不正、名前が重複なら ArgumentException。
+    /// arts[i] はセル <c>Patterns.Length + i</c> に、辺を <see cref="TileSize"/> へ <see cref="ScaleRgbaNearest"/> で拡大して置く。
+    /// arts が <see cref="ArtCapacity"/> を超える、辺が 16・32・64 でない、Rgba の長さが 辺 × 辺 × 4 と違う、
+    /// 名前が不正、名前が重複なら ArgumentException。
     /// </summary>
     public static byte[] BuildRgba(IReadOnlyList<ArtTile> arts)
     {
@@ -155,8 +190,10 @@ public static class TextureAtlasLayout
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (ArtTile art in arts)
         {
-            if (art.Rgba is null || art.Rgba.Length != ArtRgbaLength)
-                throw new ArgumentException($"絵の Rgba は {ArtRgbaLength} バイトです: {art.Name}", nameof(arts));
+            if (!ArtCanvas.IsAllowedSize(art.Size))
+                throw new ArgumentException($"絵の辺は 16・32・64 のいずれかです: {art.Name} ({art.Size})", nameof(arts));
+            if (art.Rgba is null || art.Rgba.Length != art.Size * art.Size * 4)
+                throw new ArgumentException($"絵の Rgba は {art.Size * art.Size * 4} バイトです: {art.Name}", nameof(arts));
             if (!ArtNames.IsValid(art.Name))
                 throw new ArgumentException($"絵の名前が不正です: {art.Name}", nameof(arts));
             if (!seen.Add(art.Name))
@@ -180,10 +217,11 @@ public static class TextureAtlasLayout
             int index = ProceduralTile.Patterns.Length + i;
             int col = index % Columns;
             int row = index / Columns;
+            byte[] scaled = ScaleRgbaNearest(arts[i].Rgba, arts[i].Size, TileSize);
             for (int y = 0; y < TileSize; y++)
             {
                 int dst = ((row * TileSize + y) * AtlasSize + col * TileSize) * 4;
-                Array.Copy(arts[i].Rgba, y * TileSize * 4, rgba, dst, TileSize * 4);
+                Array.Copy(scaled, y * TileSize * 4, rgba, dst, TileSize * 4);
             }
         }
         return rgba;
