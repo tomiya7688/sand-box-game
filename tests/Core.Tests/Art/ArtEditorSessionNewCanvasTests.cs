@@ -63,4 +63,16 @@ public class ArtEditorSessionNewCanvasTests
 
         Assert.Same(before, session.Canvas);
     }
+
+    [Fact]
+    public void NewCanvas_RejectsBadSize_StillClosesOpenStroke()
+    {
+        ArtEditorSession session = new(new ArtCanvas(16));
+        session.PointerDown(1, 1);
+        Assert.True(session.IsDrawing);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.NewCanvas(17));
+
+        Assert.False(session.IsDrawing);
+    }
 }

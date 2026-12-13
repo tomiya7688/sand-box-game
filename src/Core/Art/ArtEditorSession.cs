@@ -141,11 +141,11 @@ public sealed class ArtEditorSession
     }
 
     // 辺 size（16/32/64）の空のキャンバスに差し替える。Tool と Color は保つ。
-    // 許されない辺は ArgumentOutOfRangeException で、今のキャンバスは変えない（ストロークも開いたまま）。
+    // 許されない辺は ArgumentOutOfRangeException で、今のキャンバスは変えない（開いているストロークは先に閉じる）。
     public void NewCanvas(int size)
     {
-        ArtCanvas canvas = new(size);
-        ReplaceCanvas(canvas);
+        ReleasePointer();
+        ReplaceCanvas(new ArtCanvas(size));
     }
 
     // エディタを閉じる前に呼ぶ。
