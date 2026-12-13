@@ -66,6 +66,7 @@ B の条件に違反した人に対する B の許可は、違反の時に終了
 [ENGINE] SandBoxGame.csproj
 [ENGINE] project.godot
 [ENGINE] CLAUDE.md
+[ENGINE] .claude/
 [ENGINE] LICENSE
 [ENGINE] .gitignore
 [GAME] mods/demo/
