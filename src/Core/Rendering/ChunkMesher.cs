@@ -17,6 +17,8 @@ public sealed class ChunkMesher
     // 面の 4 頂点に対応するセル内 UV（Faces の頂点順と同じ並び）
     private static readonly (float U, float V)[] CornerUvs = { (0, 0), (0, 1), (1, 1), (1, 0) };
 
+    private static readonly Color32 ArtWhite = new(255, 255, 255);
+
     private static readonly IReadOnlySet<ushort> EmptyIds = new HashSet<ushort>();
     private static readonly IReadOnlySet<WorldPos> EmptyCells = new HashSet<WorldPos>();
 
@@ -38,6 +40,8 @@ public sealed class ChunkMesher
         IReadOnlySet<WorldPos> hiddenCells)
     {
         var mesh = new MeshData();
+        // 絵の升の並びは登録簿が持つ名前表（atlas と同じ並び）
+        var artNames = registry.ArtTextureNames;
         var chunk = world.GetChunk(pos);
         if (chunk is null) return mesh;
 
@@ -53,14 +57,14 @@ public sealed class ChunkMesher
             int wx = baseX + lx, wz = baseZ + lz;
             if (hiddenCells.Contains(new WorldPos(wx, y, wz))) continue;
             var def = registry.Get(id);
-            var pattern = def.Texture ?? TextureAtlasLayout.DefaultPattern;
+            var texture = def.Texture ?? TextureAtlasLayout.DefaultPattern;
 
             // 形のあるブロックは不透明かどうかに関わらず、箱ごとに面を出す
             if (def.Shape is not null)
             {
                 if (animatedBlockIds.Contains(id)) continue;
                 foreach (var box in ShapeResolver.Resolve(world, new WorldPos(wx, y, wz), registry))
-                    EmitBox(mesh, world, registry, animatedBlockIds, hiddenCells, box, wx, y, wz, def.Color, pattern);
+                    EmitBox(mesh, world, registry, animatedBlockIds, hiddenCells, box, wx, y, wz, def.Color, texture, artNames);
                 continue;
             }
 
@@ -82,8 +86,9 @@ public sealed class ChunkMesher
                     levels[i] = VertexLevel(world, registry, animatedBlockIds, hiddenCells, wx, y, wz, dx, dy, dz, c);
                     mesh.Normals.Add(normal);
                     mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
-                    mesh.Colors.Add(AmbientOcclusion.Apply(def.Color, levels[i]));
-                    mesh.Uvs.Add(TextureAtlasLayout.CellUv(pattern, CornerUvs[i].U, CornerUvs[i].V));
+                    // 絵の面は白 × AO（色は絵そのもの）。それ以外は従来どおりブロック色 × AO
+                    mesh.Colors.Add(AmbientOcclusion.Apply(def.IsArtTexture ? ArtWhite : def.Color, levels[i]));
+                    mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, CornerUvs[i].V));
                 }
                 if (AmbientOcclusion.UseDefaultSplit(levels[0], levels[1], levels[2], levels[3]))
                     mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
@@ -141,7 +146,8 @@ public sealed class ChunkMesher
     }
 
     private static void EmitBox(MeshData mesh, World world, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,
-        IReadOnlySet<WorldPos> hiddenCells, Box box, int wx, int y, int wz, Color32 color, string pattern)
+        IReadOnlySet<WorldPos> hiddenCells, Box box, int wx, int y, int wz, Color32 color, string texture,
+        IReadOnlyList<string> artNames)
     {
         foreach (var (dx, dy, dz, corners) in Faces)
         {
@@ -159,12 +165,13 @@ public sealed class ChunkMesher
             {
                 var c = corners[i];
                 mesh.Normals.Add(normal);
-                mesh.Uvs.Add(TextureAtlasLayout.CellUv(pattern, CornerUvs[i].U, CornerUvs[i].V));
+                mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, CornerUvs[i].V));
                 mesh.Vertices.Add(new Vec3(
                     wx + box.Min.X + c.X * (box.Max.X - box.Min.X),
                     y + box.Min.Y + c.Y * (box.Max.Y - box.Min.Y),
                     wz + box.Min.Z + c.Z * (box.Max.Z - box.Min.Z)));
-                mesh.Colors.Add(color);
+                // 形ブロックの箱は AO なし。絵なら白、それ以外はブロック色
+                mesh.Colors.Add(TextureAtlasLayout.IsArt(texture) ? ArtWhite : color);
             }
             mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
         }
