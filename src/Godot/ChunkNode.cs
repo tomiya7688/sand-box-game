@@ -11,6 +11,9 @@ public partial class ChunkNode : MeshInstance3D
 
     public ChunkPos Pos { get; private set; }
 
+    /// <summary>全チャンクで共有する材質をセットする（mod の絵を載せた atlas を使うため、起動時に 1 回呼ぶ）。</summary>
+    public static void Configure(StandardMaterial3D material) => _material = material;
+
     public void Rebuild(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds, IReadOnlySet<WorldPos> hiddenCells)
     {
         Pos = pos;

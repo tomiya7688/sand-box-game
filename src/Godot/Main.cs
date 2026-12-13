@@ -76,10 +76,13 @@ public partial class Main : Node3D
         var report = new LoadReport();
         var behaviors = new BehaviorRegistry();
         var structures = new StructureLibrary();
-        new ModLoader(_registry, _items, report, behaviors, _animations, structures)
-            .LoadMods(System.Environment.GetEnvironmentVariable("SANDBOX_MODS_DIR") is { Length: > 0 } modsDir
+        var loader = new ModLoader(_registry, _items, report, behaviors, _animations, structures);
+        loader.LoadMods(System.Environment.GetEnvironmentVariable("SANDBOX_MODS_DIR") is { Length: > 0 } modsDir
                 ? modsDir // 検査用: エンジン部分（mods/base）だけで動かすときなどに差し替える
                 : ProjectSettings.GlobalizePath("res://mods"));
+        // mod の絵（art:）を載せた atlas で材質を作る
+        ChunkNode.Configure(BlockMaterialFactory.Create(AtlasTextureBuilder.Build(
+            ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths))));
         // 確認用の起動（--visual-check）ではプレイヤーのテンプレートを読まず、保存もしない
         StructureStore? structureStore = null;
         if (VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is null)
