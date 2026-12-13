@@ -59,6 +59,14 @@ public sealed class ChunkMesher
             var def = registry.Get(id);
             var texture = def.Texture ?? TextureAtlasLayout.DefaultPattern;
 
+            // 液体は固体のメッシュに入れず、水のサーフェスへ出す（形・不透明の分岐より前）
+            if (def.Liquid)
+            {
+                if (!animatedBlockIds.Contains(id))
+                    EmitWater(mesh.Water, world, registry, animatedBlockIds, hiddenCells, id, wx, y, wz);
+                continue;
+            }
+
             // 形のあるブロックは不透明かどうかに関わらず、箱ごとに面を出す
             if (def.Shape is not null)
             {
@@ -143,6 +151,77 @@ public sealed class ChunkMesher
     {
         var d = registry.Get(id);
         return d.IsOpaque && d.Shape is null && !animatedBlockIds.Contains(id);
+    }
+
+    /// <summary>水の上面の高さ（ブロック内の y）。連なる水の側面の上端だけ 1.0 まで伸びる。</summary>
+    private const float WaterSurface = 0.875f;
+
+    /// <summary>深さを数える上限（ブロック数）。</summary>
+    private const int MaxWaterDepth = 8;
+
+    /// <summary>
+    /// 液体ブロック 1 つの面を水メッシュへ出す。
+    /// 上面は上が空気か、液体でも覆うブロックでもない透過ブロックのとき。
+    /// 側面は隣が覆うブロックでなく、同じ液体でもないとき。下面は出さない。
+    /// </summary>
+    private static void EmitWater(WaterMeshData water, World world, BlockRegistry registry,
+        IReadOnlySet<ushort> animatedBlockIds, IReadOnlySet<WorldPos> hiddenCells, ushort id, int wx, int y, int wz)
+    {
+        int depth = WaterDepth(world, hiddenCells, id, wx, y, wz);
+        bool aboveSame = ReadCell(world, hiddenCells, new WorldPos(wx, y + 1, wz)) == id;
+
+        foreach (var (dx, dy, dz, corners) in Faces)
+        {
+            if (dy == -1) continue;
+            var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
+            if (dy == 1)
+            {
+                if (neighbor != 0 && (registry.Get(neighbor).IsOpaque || registry.Get(neighbor).Liquid)) continue;
+            }
+            else if (neighbor == id || Covers(registry, animatedBlockIds, neighbor))
+            {
+                continue;
+            }
+
+            int start = water.Vertices.Count;
+            var normal = new Vec3(dx, dy, dz);
+            for (int i = 0; i < 4; i++)
+            {
+                var c = corners[i];
+                // 下端（Y=0）は y のまま。上端は、上に同じ液体が連なるなら y+1.0、そうでなければ y+0.875
+                float top = c.Y == 0f ? 0f : (aboveSame ? 1f : WaterSurface);
+                // 岸は頂点を囲む 4 ブロックを、水ブロックと同じ層（y）で数える
+                float shore = ShoreOf(world, registry, animatedBlockIds, hiddenCells, wx + (int)c.X, y, wz + (int)c.Z);
+                water.Vertices.Add(new Vec3(wx + c.X, y + top, wz + c.Z));
+                water.Normals.Add(normal);
+                water.Data.Add(new WaterVertex(depth / (float)MaxWaterDepth, shore, 1f - 0.6f * shore));
+            }
+            water.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+        }
+    }
+
+    /// <summary>id のブロックから下へ連なる同じ液体の数（自分を含む、最大 MaxWaterDepth）。</summary>
+    private static int WaterDepth(World world, IReadOnlySet<WorldPos> hiddenCells, ushort id, int wx, int y, int wz)
+    {
+        int d = 1;
+        while (d < MaxWaterDepth && ReadCell(world, hiddenCells, new WorldPos(wx, y - d, wz)) == id) d++;
+        return d;
+    }
+
+    /// <summary>
+    /// 格子点 (px, pz) の岸の度合い。その点を囲む水平 4 ブロック（層 y）のうち、液体でない固体の数 / 4。
+    /// </summary>
+    private static float ShoreOf(World world, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,
+        IReadOnlySet<WorldPos> hiddenCells, int px, int y, int pz)
+    {
+        int n = 0;
+        for (int dx = -1; dx <= 0; dx++)
+        for (int dz = -1; dz <= 0; dz++)
+        {
+            var cell = ReadCell(world, hiddenCells, new WorldPos(px + dx, y, pz + dz));
+            if (Covers(registry, animatedBlockIds, cell) && !registry.Get(cell).Liquid) n++;
+        }
+        return n / 4f;
     }
 
     private static void EmitBox(MeshData mesh, World world, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,

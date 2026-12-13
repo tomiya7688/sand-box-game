@@ -13,4 +13,6 @@ public sealed class MeshData
     /// <summary>頂点ごとの atlas UV。Vertices と同じ数だけ入る。</summary>
     public List<Vec2> Uvs { get; } = new();
     public List<int> Indices { get; } = new();
+    /// <summary>水のメッシュ（液体ブロックの面）。固体の Vertices とは別のサーフェスになる。</summary>
+    public WaterMeshData Water { get; } = new();
 }
