@@ -1,7 +1,9 @@
 namespace SandBox.Core;
 
 /// <summary>確認用の台本。初期状態を作り、操作と検査を順に並べたもの。</summary>
-public sealed record Scenario(string Name, ScenarioSetup Setup, IReadOnlyList<ScenarioStep> Steps);
+/// <param name="ExpectFiles">終了後に存在を確かめるファイル（SANDBOX_ART_DIR からの相対パス）。検査しないなら null。</param>
+public sealed record Scenario(string Name, ScenarioSetup Setup, IReadOnlyList<ScenarioStep> Steps,
+    IReadOnlyList<string>? ExpectFiles = null);
 
 /// <summary>台本の初期状態。プレイヤーの位置と向き、置くブロックの一覧。</summary>
 public sealed record ScenarioSetup(double PlayerX, double PlayerY, double PlayerZ, double YawDegrees, double PitchDegrees,
@@ -18,6 +20,15 @@ public sealed record KeyStep(string Key, double HoldSeconds) : ScenarioStep;
 
 /// <summary>マウスボタンを押す。Button は "left" または "right"。</summary>
 public sealed record ClickStep(string Button) : ScenarioStep;
+
+/// <summary>マウスカーソルを画面上の座標（ピクセル）へ動かす。</summary>
+public sealed record MoveStep(int X, int Y) : ScenarioStep;
+
+/// <summary>左ボタンを押して From から To へ動かし、離す。Via があれば順に経由する。</summary>
+public sealed record DragStep((int X, int Y) From, IReadOnlyList<(int X, int Y)> Via, (int X, int Y) To) : ScenarioStep;
+
+/// <summary>文字列をキー入力として打つ。</summary>
+public sealed record TypeStep(string Text) : ScenarioStep;
 
 /// <summary>指定秒だけ待つ。</summary>
 public sealed record WaitStep(double Seconds) : ScenarioStep;

@@ -1,0 +1,419 @@
+{
+ "name": "visual-art-editor",
+ "setup": {
+  "player": [
+   8.5,
+   10.0,
+   8.5
+  ],
+  "yaw_degrees": 0,
+  "pitch_degrees": -30,
+  "blocks": [
+   {
+    "block": "base:stone",
+    "pos": [
+     8,
+     9,
+     5
+    ]
+   },
+   {
+    "block": "base:stone",
+    "pos": [
+     9,
+     9,
+     5
+    ]
+   },
+   {
+    "block": "base:stone",
+    "pos": [
+     8,
+     9,
+     6
+    ]
+   },
+   {
+    "block": "base:stone",
+    "pos": [
+     10,
+     10,
+     6
+    ]
+   }
+  ]
+ },
+ "expect_files": [
+  "mods/base/textures/arttest.png",
+  "mods/base/textures/arttest.art.json"
+ ],
+ "steps": [
+  {
+   "wait": 1.0
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "01-editor-open",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "move": [
+    303,
+    149
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "drag": {
+    "from": [
+     303,
+     149
+    ],
+    "to": [
+     693,
+     149
+    ]
+   }
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "drag": {
+    "from": [
+     264,
+     227
+    ],
+    "via": [
+     [
+      500,
+      227
+     ],
+     [
+      900,
+      227
+     ]
+    ],
+    "to": [
+     500,
+     267
+    ]
+   }
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "snap": "02-strokes-drawn",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "move": [
+    1208,
+    114
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "key": "g"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "move": [
+    615,
+    461
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "snap": "03-filled-red",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "move": [
+    1148,
+    270
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "type": "arttest"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "key": "ctrl+s"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "04-saved",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "05-closed-by-f4-in-lineedit",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F2"
+  },
+  {
+   "wait": 0.8
+  },
+  {
+   "snap": "06-closed-after-f2",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "07-reopened",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "b"
+  },
+  {
+   "move": [
+    1236,
+    114
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "move": [
+    615,
+    600
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "snap": "08-modified-yellow-dot",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "move": [
+    1148,
+    270
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "key": "ctrl+a"
+  },
+  {
+   "type": "arttest"
+  },
+  {
+   "move": [
+    1098,
+    305
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "snap": "09-loaded",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "10-closed-final",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  }
+ ]
+}

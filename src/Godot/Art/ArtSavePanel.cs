@@ -33,6 +33,16 @@ public partial class ArtSavePanel : VBoxContainer
 
         var nameField = new LineEdit { PlaceholderText = "name", FocusMode = Control.FocusModeEnum.Click };
         nameField.TextChanged += _ => ShowMessage(ApplyNameCheck() ?? "");
+        // 名前欄にフォーカスがあっても Ctrl+S で保存できるようにする。
+        // LineEdit が先に受けると文字として入る環境があり、_UnhandledKeyInput まで届かないため、ここで受ける。
+        nameField.GuiInput += @event =>
+        {
+            if (@event is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, Keycode: Key.S })
+            {
+                TrySave();
+                nameField.AcceptEvent();
+            }
+        };
         _name = nameField;
         AddChild(_name);
 

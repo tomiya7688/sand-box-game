@@ -6,7 +6,7 @@ namespace SandBox.Core;
 /// <summary>確認用の台本 JSON の読込と検証。未知のキー・範囲外・形の誤りは、場所つきの理由で失敗させる。</summary>
 public static class ScenarioJson
 {
-    private static readonly string[] RootAllowed = { "name", "setup", "steps" };
+    private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files" };
     private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks" };
     private static readonly string[] BlockAllowed = { "block", "pos", "facing" };
     private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
@@ -14,7 +14,7 @@ public static class ScenarioJson
     private static readonly string[] BlockAtAllowed = { "pos", "block" };
     private static readonly string[] StateAtAllowed = { "pos", "state" };
 
-    private static readonly Regex KeyPattern = new(@"^[A-Za-z0-9_]+\z", RegexOptions.Compiled);
+    private static readonly Regex KeyPattern = new(@"^[A-Za-z0-9_]+(\+[A-Za-z0-9_]+)*\z", RegexOptions.Compiled);
     private static readonly Regex SnapPattern = new(@"^[a-z0-9_-]+\z", RegexOptions.Compiled);
 
     private static readonly Dictionary<string, Facing> Facings = new()
@@ -72,7 +72,36 @@ public static class ScenarioJson
             i++;
         }
         if (!steps.Any(st => st is SnapStep)) throw Fail("steps", "撮影するステップ（snap）が 1 つもありません");
-        return new Scenario(name, setup, steps);
+        return new Scenario(name, setup, steps, ParseExpectFiles(root));
+    }
+
+    // 保存先（SANDBOX_ART_DIR）からの相対パスだけを許す。絶対パスと .. は誤りにする。
+    private static IReadOnlyList<string>? ParseExpectFiles(JsonElement root)
+    {
+        if (!root.TryGetProperty("expect_files", out var el)) return null;
+        if (el.ValueKind != JsonValueKind.Array) throw Fail("expect_files", "expect_files が配列ではありません");
+        var files = new List<string>();
+        var i = 0;
+        foreach (var f in el.EnumerateArray())
+        {
+            var p = JsonPath.Index("expect_files", i);
+            if (f.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(f.GetString()))
+                throw Fail(p, "ファイル名は空でない文字列です");
+            var path = f.GetString()!;
+            if (path.StartsWith('/') || path.Contains('\\') || path.Split('/').Any(seg => seg is ".." or ""))
+                throw Fail(p, "相対パス（/ 区切り、.. なし）で指定してください");
+            files.Add(path);
+            i++;
+        }
+        return files;
+    }
+
+    private static (int X, int Y) ParsePoint(JsonElement el, string path)
+    {
+        if (el.ValueKind != JsonValueKind.Array || el.GetArrayLength() != 2
+            || el.EnumerateArray().Any(v => v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var n) || n < 0 || n > 10000))
+            throw Fail(path, "座標は 0〜10000 の整数 2 つの配列 [x, y] です");
+        return (el[0].GetInt32(), el[1].GetInt32());
     }
 
     private static ScenarioSetup ParseSetup(JsonElement el)
@@ -127,9 +156,9 @@ public static class ScenarioJson
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "ステップがオブジェクトではありません");
 
-        var kinds = new[] { "key", "click", "wait", "snap" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
+        var kinds = new[] { "key", "click", "wait", "snap", "move", "drag", "type" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
         if (kinds.Length != 1)
-            throw Fail(path, "ステップの種類（key / click / wait / snap）は 1 つだけ指定してください");
+            throw Fail(path, "ステップの種類（key / click / wait / snap / move / drag / type）は 1 つだけ指定してください");
 
         switch (kinds[0])
         {
@@ -154,6 +183,38 @@ public static class ScenarioJson
                 CheckKeys(el, new[] { "wait" }, path);
                 var seconds = Number(el, "wait", path, 0, 60, 0);
                 return new WaitStep(seconds);
+            }
+            case "move":
+            {
+                CheckKeys(el, new[] { "move" }, path);
+                var (x, y) = ParsePoint(el.GetProperty("move"), JsonPath.Prop(path, "move"));
+                return new MoveStep(x, y);
+            }
+            case "drag":
+            {
+                CheckKeys(el, new[] { "drag" }, path);
+                var dp = JsonPath.Prop(path, "drag");
+                var d = el.GetProperty("drag");
+                if (d.ValueKind != JsonValueKind.Object) throw Fail(dp, "drag がオブジェクトではありません");
+                CheckKeys(d, new[] { "from", "via", "to" }, dp);
+                var from = ParsePoint(RequireElement(d, "from", dp), JsonPath.Prop(dp, "from"));
+                var to = ParsePoint(RequireElement(d, "to", dp), JsonPath.Prop(dp, "to"));
+                var via = new List<(int X, int Y)>();
+                if (d.TryGetProperty("via", out var viaEl))
+                {
+                    var vp = JsonPath.Prop(dp, "via");
+                    if (viaEl.ValueKind != JsonValueKind.Array) throw Fail(vp, "via が配列ではありません");
+                    var i = 0;
+                    foreach (var v in viaEl.EnumerateArray()) { via.Add(ParsePoint(v, JsonPath.Index(vp, i))); i++; }
+                }
+                return new DragStep(from, via, to);
+            }
+            case "type":
+            {
+                CheckKeys(el, new[] { "type" }, path);
+                if (el.GetProperty("type").ValueKind != JsonValueKind.String || el.GetProperty("type").GetString()!.Length == 0)
+                    throw Fail(JsonPath.Prop(path, "type"), "type は空でない文字列です");
+                return new TypeStep(el.GetProperty("type").GetString()!);
             }
             default:
             {

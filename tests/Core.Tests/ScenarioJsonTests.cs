@@ -83,6 +83,51 @@ public class ScenarioJsonTests
         Assert.Equal(new SetupBlock("base:door", new WorldPos(8, 9, 4), Facing.South), block);
     }
 
+    [Fact]
+    public void Parse_EditorSteps_AndExpectFiles()
+    {
+        const string json = @"{ ""name"": ""ed"", ""expect_files"": [""mods/base/textures/a.png""],
+          ""steps"": [
+            { ""move"": [10, 20] },
+            { ""drag"": { ""from"": [1, 2], ""via"": [[3, 4], [5, 6]], ""to"": [7, 8] } },
+            { ""drag"": { ""from"": [1, 2], ""to"": [7, 8] } },
+            { ""type"": ""arttest"" },
+            { ""key"": ""ctrl+s"" },
+            { ""snap"": ""s"", ""expect"": [ { ""look_block"": null } ] } ] }";
+
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.Equal("", error);
+        Assert.NotNull(s);
+        Assert.Equal(new MoveStep(10, 20), s!.Steps[0]);
+        var drag = Assert.IsType<DragStep>(s.Steps[1]);
+        Assert.Equal((1, 2), drag.From);
+        Assert.Equal(new[] { (3, 4), (5, 6) }, drag.Via);
+        Assert.Equal((7, 8), drag.To);
+        Assert.Empty(Assert.IsType<DragStep>(s.Steps[2]).Via);
+        Assert.Equal(new TypeStep("arttest"), s.Steps[3]);
+        Assert.Equal(new KeyStep("ctrl+s", 0), s.Steps[4]);
+        Assert.Equal(new[] { "mods/base/textures/a.png" }, s.ExpectFiles);
+    }
+
+    [Theory]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"move\":[1]}]}", "steps[0].move")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"move\":[-1,2]}]}", "steps[0].move")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"drag\":{\"from\":[1,2]}}]}", "steps[0].drag.to")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"drag\":{\"from\":[1,2],\"to\":[3,4],\"x\":1}}]}", "steps[0].drag")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"type\":\"\"}]}", "steps[0].type")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"key\":\"ctrl+\"}]}", "steps[0].key")]
+    [InlineData("{\"name\":\"n\",\"expect_files\":[\"../x\"],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_files[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_files\":[\"/etc/x\"],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_files[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_files\":\"x\",\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_files")]
+    public void Parse_EditorStepErrors(string json, string expectedInError)
+    {
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.Null(s);
+        Assert.Contains(expectedInError, error);
+    }
+
     [Theory]
     [InlineData("{\"steps\":[{\"wait\":1}]}", "name")]
     [InlineData("{\"name\":\"n\"}", "steps")]
