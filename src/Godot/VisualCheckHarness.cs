@@ -48,8 +48,8 @@ public sealed partial class VisualCheckHarness : Node
     private SnapStep? _snap;
     private double _snapElapsed;
     private bool _snapSaving;
-    // 保存済みの撮影の画素（frame_diff_ratio の比較用）。名前は snap の名前
-    private readonly Dictionary<string, PixelBuffer> _shots = new();
+    // 保存済みの撮影の画素（frame_diff_ratio の比較用）。キーは snap の名前
+    private readonly Dictionary<string, PixelBuffer> _pastShots = new();
 
     public void Setup(VisualCheckArgs args, Scenario scenario, World world, BlockRegistry registry,
         BehaviorEngine engine, PlayerController player)
@@ -165,6 +165,8 @@ public sealed partial class VisualCheckHarness : Node
                 _snap = snap;
                 _snapElapsed = 0;
                 _snapSaving = false;
+                // 水の時刻を台本の値に固定する。water_time が無い撮影は前の値のまま（既定は負で TIME を使う）
+                if (snap.WaterTime is { } waterTime) WaterMaterialFactory.SetTimeOverride((float)waterTime);
                 StepSnap(0);
             }
             else
@@ -217,8 +219,11 @@ public sealed partial class VisualCheckHarness : Node
         var index = _snapIndex;
         try
         {
-            // 検査が通った時点の描画が終わるのを 1 フレーム待ってから画面を保存する
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            // 検査が通った時点の描画が終わるのを 1 フレーム待ってから画面を保存する。
+            // 時刻を変えた撮影は、変更後の値で描画された後の 2 フレーム目まで待つ（材質の値が描画に反映されるのを実際のフレームで待つ）
+            var frameWaits = snap.WaterTime is null ? 1 : 2;
+            for (var i = 0; i < frameWaits; i++)
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             string? image = null;
             Image? img = null;
             var fileName = snap.Name + ".png";
@@ -238,7 +243,7 @@ public sealed partial class VisualCheckHarness : Node
             }
 
             // 画素の期待値は、撮った画像に対して 1 回だけ評価する。画像が無ければ Screen() が null で失敗になる
-            var imageProbe = new ScreenProbe(img, GetViewport().GetCamera3D(), _shots);
+            var imageProbe = new ScreenProbe(img, GetViewport().GetCamera3D(), _pastShots);
             foreach (var e in snap.Expect.Where(ExpectationEvaluator.IsImageExpectation))
             {
                 var o = ExpectationEvaluator.EvaluateImage(imageProbe, e);
@@ -246,7 +251,7 @@ public sealed partial class VisualCheckHarness : Node
                 if (!o.Passed) passed = false;
             }
             // 後の撮影が比べられるように、この撮影の画素を残す
-            if (imageProbe.Screen() is { } shot) _shots[snap.Name] = shot;
+            if (imageProbe.Screen() is { } shot) _pastShots[snap.Name] = shot;
 
             // 画面が保存できなかったスナップは合格にしない
             _snaps.Add(new SnapResult(index, snap.Name, image, passed && image is not null, outcomes));
@@ -354,16 +359,17 @@ public sealed partial class VisualCheckHarness : Node
     {
         private readonly Image? _image;
         private readonly Camera3D? _camera;
-        private readonly Dictionary<string, PixelBuffer> _shots;
+        private readonly Dictionary<string, PixelBuffer> _pastShots;
 
-        public ScreenProbe(Image? image, Camera3D? camera, Dictionary<string, PixelBuffer> shots)
+        public ScreenProbe(Image? image, Camera3D? camera, Dictionary<string, PixelBuffer> pastShots)
         {
             _image = image;
             _camera = camera;
-            _shots = shots;
+            _pastShots = pastShots;
         }
 
-        public PixelBuffer? Previous(string snapName) => _shots.TryGetValue(snapName, out var b) ? b : null;
+        /// <summary>同じ実行で先に保存した撮影の画素。無ければ null。</summary>
+        public PixelBuffer? Previous(string snapName) => _pastShots.TryGetValue(snapName, out var b) ? b : null;
 
         public PixelBuffer? Screen()
         {
