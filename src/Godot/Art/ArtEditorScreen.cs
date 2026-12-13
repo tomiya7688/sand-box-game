@@ -84,6 +84,42 @@ public partial class ArtEditorScreen : CanvasLayer
     private const string DefaultHint =
         "L-click: draw / R-click: erase   B E G I: tools   Ctrl+Z: undo   Ctrl+Y: redo   F4: close";
 
+    /// <summary>
+    /// ツールとアンドゥのキー。LineEdit にフォーカスがある間はここへ届かないので、文字入力は化けない。
+    /// 閉じている間は何もしない。
+    /// </summary>
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (!IsOpen || _session is null) return;
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
+
+        bool handled = true;
+        if (key.CtrlPressed)
+        {
+            switch (key.Keycode)
+            {
+                case Key.Z when key.ShiftPressed: _session.Redo(); break;
+                case Key.Z: _session.Undo(); break;
+                case Key.Y: _session.Redo(); break;
+                default: handled = false; break;
+            }
+        }
+        else
+        {
+            switch (key.Keycode)
+            {
+                case Key.B: _session.SetTool(ArtEditorTool.Brush); break;
+                case Key.E: _session.SetTool(ArtEditorTool.Eraser); break;
+                case Key.G: _session.SetTool(ArtEditorTool.Fill); break;
+                case Key.I: _session.SetTool(ArtEditorTool.Eyedropper); break;
+                default: handled = false; break;
+            }
+        }
+        if (!handled) return;
+        Refresh();
+        GetViewport().SetInputAsHandled();
+    }
+
     public void Open()
     {
         if (_root is null) return;

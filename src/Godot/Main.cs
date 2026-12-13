@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using SandBox.Core;
+using SandBox.Core.Art;
 
 namespace SandBox.GodotLayer;
 
@@ -67,6 +68,9 @@ public partial class Main : Node3D
     private bool _graphicsWritable = true;
     private GraphicsHud? _hud;
     private Godot.Environment _environment = null!;
+    /// <summary>アートエディタのキャンバス。F4 で閉じても保持し、開き直すと続きから描ける。</summary>
+    private ArtEditorSession _artSession = null!;
+    private ArtEditorScreen _artScreen = null!;
 
     public override void _Ready()
     {
@@ -167,7 +171,33 @@ public partial class Main : Node3D
         // _hud は SetupGraphics の後に作られる。確認用の起動では null なので何も出さない
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
 
+        _artSession = new ArtEditorSession();
+        _artScreen = new ArtEditorScreen();
+        AddChild(_artScreen);
+        _artScreen.Setup(_artSession);
+
         SetupVisualCheck();
+    }
+
+    /// <summary>F4 でアートエディタを開閉する。開いている間はプレイヤーの入力と移動を止める。</summary>
+    private void ToggleArtEditor()
+    {
+        if (_artScreen.IsOpen)
+        {
+            _artScreen.Close();
+            _player.SetEditing(false);
+        }
+        else
+        {
+            _artScreen.Open();
+            _player.SetEditing(true);
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        // 開いたままのストロークがあれば閉じる
+        _artSession?.Close();
     }
 
     /// <summary>グラフィック設定を読み、起動時のプリセットを当てる。確認用の起動では読まず・書かず Medium を当てる。</summary>
@@ -224,6 +254,14 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F4 })
+        {
+            ToggleArtEditor();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        // エディタが開いている間はグラフィック切替を無視する
+        if (_artScreen.IsOpen) return;
         if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.F2 }) return;
         ApplyGraphics(GraphicsPresets.Next(_graphics), announce: true);
         if (!_graphicsWritable) return;
@@ -460,6 +498,7 @@ public partial class Main : Node3D
         if (what == NotificationWMCloseRequest && !_exitSaved)
         {
             _exitSaved = true;
+            _artSession.Close();
             SaveAll(int.MaxValue);
         }
     }

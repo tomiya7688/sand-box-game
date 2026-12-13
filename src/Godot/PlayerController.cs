@@ -47,6 +47,34 @@ public partial class PlayerController : Camera3D
 
     public override void _Ready() => Input.MouseMode = Input.MouseModeEnum.Captured;
 
+    private bool _editing;
+    private Input.MouseModeEnum _mouseModeBeforeEditing = Input.MouseModeEnum.Captured;
+
+    /// <summary>
+    /// アートエディタが開いている間、入力と移動を止める。
+    /// このクラスは _UnhandledInput と _Process だけを使うので、その 2 つを止める。
+    /// 閉じるときは、開く前にマウスが Captured だったときだけ Captured に戻す。
+    /// </summary>
+    public void SetEditing(bool editing)
+    {
+        if (editing == _editing) return;
+        _editing = editing;
+        if (editing)
+        {
+            _mouseModeBeforeEditing = Input.MouseMode;
+            SetProcessUnhandledInput(false);
+            SetProcess(false);
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+        else
+        {
+            SetProcessUnhandledInput(true);
+            SetProcess(true);
+            if (_mouseModeBeforeEditing == Input.MouseModeEnum.Captured)
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
         if (@event is InputEventMouseMotion motion && Input.MouseMode == Input.MouseModeEnum.Captured)
