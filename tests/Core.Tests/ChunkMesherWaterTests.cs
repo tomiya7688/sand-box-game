@@ -203,6 +203,22 @@ public class ChunkMesherWaterTests
     }
 
     [Fact]
+    public void ShapedOpaqueBlockAboveWater_WaterTopIsStillEmitted()
+    {
+        var (reg, world, chunk, _, water, _) = Setup();
+        // 不透明だが Shape を持つブロック（階段など）は面を覆わない
+        var stairsShape = new BlockShape("stairs", false,
+            new Box(new Vec3(0, 0, 0), new Vec3(1, 0.5f, 1)), Array.Empty<ShapeArm>());
+        var stairs = reg.Register(new BlockDefinition("t:stairs", true, new Color32(1, 2, 3), null, stairsShape));
+        chunk.Set(5, 5, 5, water);
+        chunk.Set(5, 6, 5, stairs);
+        var mesh = Build(world, reg);
+        var tops = WaterVerticesWithNormal(mesh.Water, new Vec3(0, 1, 0));
+        Assert.Equal(4, tops.Count);
+        foreach (var v in tops) Near(5 + 0.875f, v.Y);
+    }
+
+    [Fact]
     public void WaterAtChunkEdge_UnloadedNeighbourCountsAsAir_SideIsEmitted()
     {
         var (reg, world, chunk, _, water, _) = Setup();
