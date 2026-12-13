@@ -2,7 +2,7 @@ namespace SandBox.Core;
 
 /// <summary>
 /// 水の波の定数（3 つの正弦波）。出典は仕様書 docs/superpowers/specs/2026-12-13-visual-design.md 第 4.d 節「水」。
-/// Core がこの値の唯一の出所で、Godot のシェーダは uniform としてここから受け取る。
+/// Core がこの値の唯一の出所で、シェーダは uniform としてここから受け取る。
 /// </summary>
 public sealed class WaterParams
 {
@@ -29,11 +29,12 @@ public sealed class WaterParams
             throw new ArgumentException("水の波は 3 本そろえる必要がある（各配列の長さは 3）。");
         }
 
-        Amplitudes = amplitudes;
-        Directions = directions;
-        Wavelengths = wavelengths;
-        Speeds = speeds;
-        Phases = phases;
+        // 呼び出し側が後から配列を書き換えても定数が変わらないよう、コピーして持つ。
+        Amplitudes = amplitudes.ToArray();
+        Directions = directions.ToArray();
+        Wavelengths = wavelengths.ToArray();
+        Speeds = speeds.ToArray();
+        Phases = phases.ToArray();
     }
 
     /// <summary>各波の振幅。</summary>

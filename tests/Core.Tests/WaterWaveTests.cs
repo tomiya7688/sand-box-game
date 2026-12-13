@@ -17,11 +17,44 @@ public class WaterWaveTests
         return new WaterParams(amplitudes, p.Directions.ToArray(), p.Wavelengths.ToArray(), p.Speeds.ToArray(), p.Phases.ToArray());
     }
 
+    private static void AssertClose(double expected, double actual, double tolerance)
+    {
+        Assert.True(Math.Abs(actual - expected) <= tolerance, $"expected {expected} ± {tolerance}, actual {actual}");
+    }
+
     [Fact]
     public void Height_AtOrigin_TimeZero_MatchesHandComputedValue()
     {
-        // 0.025 * sin(1.7) + 0.012 * sin(4.1) ≒ 0.014972
-        Assert.Equal(0.014972, WaterWave.Height(0, 0, 0, WaterParams.Default), 4);
+        // 0.025 * sin(1.7) + 0.012 * sin(4.1) ≒ 0.0149723（python3 で再計算: 0.014972294928538792）
+        AssertClose(0.0149723, WaterWave.Height(0, 0, 0, WaterParams.Default), 1e-6);
+    }
+
+    [Fact]
+    public void Height_AtNonOriginPoint_MatchesGoldenValue()
+    {
+        // 原点では sin(0)=0 で方向の取り違えを見抜けないので、原点以外の点も固定する。
+        // python3 で再計算した値: -0.03597149880072812
+        AssertClose(-0.0359715, WaterWave.Height(3.2, -1.4, 2.0, WaterParams.Default), 1e-6);
+    }
+
+    [Fact]
+    public void Constructor_CopiesInputArrays()
+    {
+        var amplitudes = new double[] { 0.040, 0.025, 0.012 };
+        var directions = new (double X, double Z)[] { (1.0, 0.3), (-0.6, 1.0), (0.2, -1.0) };
+        var wavelengths = new double[] { 6.0, 3.1, 1.7 };
+        var speeds = new double[] { 0.8, 1.1, 1.5 };
+        var phases = new double[] { 0.0, 1.7, 4.1 };
+        var p = new WaterParams(amplitudes, directions, wavelengths, speeds, phases);
+        double before = WaterWave.Height(3.2, -1.4, 2.0, p);
+
+        amplitudes[0] = 9;
+        directions[1] = (5, 5);
+        wavelengths[2] = 0.1;
+        speeds[0] = 7;
+        phases[1] = 3;
+
+        Assert.Equal(before, WaterWave.Height(3.2, -1.4, 2.0, p));
     }
 
     [Fact]
@@ -44,7 +77,7 @@ public class WaterWaveTests
     [Fact]
     public void Default_MaxHeight_IsSumOfAmplitudes()
     {
-        Assert.Equal(0.077, WaterParams.Default.MaxHeight, 12);
+        AssertClose(0.077, WaterParams.Default.MaxHeight, 1e-12);
     }
 
     [Fact]
@@ -52,7 +85,7 @@ public class WaterWaveTests
     {
         // 周期 = 波長 6.0 / 速さ 0.8 = 7.5
         var p = SingleWave(0, 0.04);
-        Assert.Equal(WaterWave.Height(3.2, -1.4, 2.0, p), WaterWave.Height(3.2, -1.4, 2.0 + 7.5, p), 9);
+        AssertClose(WaterWave.Height(3.2, -1.4, 2.0, p), WaterWave.Height(3.2, -1.4, 2.0 + 7.5, p), 1e-9);
     }
 
     [Fact]
@@ -61,7 +94,7 @@ public class WaterWaveTests
         // 周期 = 3.1 / 1.1
         var p = SingleWave(1, 0.025);
         double period = 3.1 / 1.1;
-        Assert.Equal(WaterWave.Height(-4.0, 6.5, 1.0, p), WaterWave.Height(-4.0, 6.5, 1.0 + period, p), 9);
+        AssertClose(WaterWave.Height(-4.0, 6.5, 1.0, p), WaterWave.Height(-4.0, 6.5, 1.0 + period, p), 1e-9);
     }
 
     [Fact]
@@ -70,7 +103,7 @@ public class WaterWaveTests
         // 周期 = 1.7 / 1.5
         var p = SingleWave(2, 0.012);
         double period = 1.7 / 1.5;
-        Assert.Equal(WaterWave.Height(8.0, 0.5, 3.3, p), WaterWave.Height(8.0, 0.5, 3.3 + period, p), 9);
+        AssertClose(WaterWave.Height(8.0, 0.5, 3.3, p), WaterWave.Height(8.0, 0.5, 3.3 + period, p), 1e-9);
     }
 
     [Fact]
@@ -91,8 +124,8 @@ public class WaterWaveTests
             double hxNumeric = (WaterWave.Height(x + step, z, t, p) - WaterWave.Height(x - step, z, t, p)) / (2 * step);
             double hzNumeric = (WaterWave.Height(x, z + step, t, p) - WaterWave.Height(x, z - step, t, p)) / (2 * step);
 
-            Assert.Equal(hxNumeric, slope.Hx, 6);
-            Assert.Equal(hzNumeric, slope.Hz, 6);
+            AssertClose(hxNumeric, slope.Hx, 1e-6);
+            AssertClose(hzNumeric, slope.Hz, 1e-6);
         }
     }
 

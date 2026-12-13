@@ -7,7 +7,7 @@ public readonly record struct WaveSlope(double Hx, double Hz);
 
 /// <summary>
 /// 水面の波の式。h(x, z, t) = Σ A_i sin(k_i·(x, z) + ω_i t + φ_i)。
-/// 出典は仕様書第 4.d 節「水」。Godot 側は同じ式を water_wave.gdshaderinc に 1 回だけ書く。
+/// 出典は仕様書第 4.d 節「水」。描画側（シェーダ）は同じ式を water_wave.gdshaderinc に 1 回だけ書く。
 /// </summary>
 public static class WaterWave
 {
