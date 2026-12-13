@@ -87,6 +87,8 @@ public partial class Main : Node3D
         // mod の絵（art:）を載せた atlas で材質を作る
         ChunkNode.Configure(BlockMaterialFactory.Create(AtlasTextureBuilder.Build(
             ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths))));
+        // 水の材質（波と色の定数は Core から uniform で渡す）
+        ChunkNode.ConfigureWater(WaterMaterialFactory.Create());
         // 確認用の起動（--visual-check）ではプレイヤーのテンプレートを読まず、保存もしない
         StructureStore? structureStore = null;
         if (VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is null)

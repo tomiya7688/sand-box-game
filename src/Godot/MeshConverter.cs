@@ -3,14 +3,44 @@ using SandBox.Core;
 
 namespace SandBox.GodotLayer;
 
+/// <summary>チャンクのメッシュ。固体と水を別のサーフェスにし、どちらが何番目かを持つ（無ければ -1）。</summary>
+public readonly record struct ChunkMeshSurfaces(ArrayMesh Mesh, int SolidSurface, int WaterSurface);
+
 /// <summary>Core の MeshData を Godot の ArrayMesh に変換する。</summary>
 public static class MeshConverter
 {
+    /// <summary>固体だけの ArrayMesh を作る（水は含めない）。</summary>
     public static ArrayMesh ToArrayMesh(MeshData data)
     {
         var mesh = new ArrayMesh();
         if (data.Indices.Count == 0) return mesh;
+        AddSolidSurface(mesh, data);
+        return mesh;
+    }
 
+    /// <summary>
+    /// 固体と水を別のサーフェスとして持つ ArrayMesh を作る。固体の頂点があれば先に、水の頂点があれば次に足す。
+    /// </summary>
+    public static ChunkMeshSurfaces ToChunkMesh(MeshData data)
+    {
+        var mesh = new ArrayMesh();
+        int solid = -1;
+        int water = -1;
+        if (data.Indices.Count > 0)
+        {
+            AddSolidSurface(mesh, data);
+            solid = mesh.GetSurfaceCount() - 1;
+        }
+        if (data.Water.Indices.Count > 0)
+        {
+            AddWaterSurface(mesh, data.Water);
+            water = mesh.GetSurfaceCount() - 1;
+        }
+        return new ChunkMeshSurfaces(mesh, solid, water);
+    }
+
+    private static void AddSolidSurface(ArrayMesh mesh, MeshData data)
+    {
         var vertices = new Vector3[data.Vertices.Count];
         for (int i = 0; i < vertices.Length; i++)
         {
@@ -35,13 +65,7 @@ public static class MeshConverter
 
         // Core は外側から見て反時計回りの三角形を出すが、Godot は時計回りを表面とみなす。
         // そのため各三角形の頂点順を (0,1,2) から (0,2,1) に入れ替える（ここで1回だけ行う）。
-        var indices = new int[data.Indices.Count];
-        for (int i = 0; i + 2 < indices.Length; i += 3)
-        {
-            indices[i] = data.Indices[i];
-            indices[i + 1] = data.Indices[i + 2];
-            indices[i + 2] = data.Indices[i + 1];
-        }
+        var indices = SwapWinding(data.Indices);
 
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -61,6 +85,54 @@ public static class MeshConverter
         }
         arrays[(int)Mesh.ArrayType.Index] = indices;
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
+    }
+
+    /// <summary>
+    /// 水のサーフェス。頂点色は (Depth01, Shore01, Amp01, 1) で、水の材質（water.gdshader）が読む。UV は持たない。
+    /// 巻き順は固体と同じく (0,2,1) に入れ替える。
+    /// </summary>
+    private static void AddWaterSurface(ArrayMesh mesh, WaterMeshData water)
+    {
+        var vertices = new Vector3[water.Vertices.Count];
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var v = water.Vertices[i];
+            vertices[i] = new Vector3(v.X, v.Y, v.Z);
+        }
+
+        var normals = new Vector3[water.Normals.Count];
+        for (int i = 0; i < normals.Length; i++)
+        {
+            var n = water.Normals[i];
+            normals[i] = new Vector3(n.X, n.Y, n.Z);
+        }
+
+        var colors = new Color[water.Data.Count];
+        for (int i = 0; i < colors.Length; i++)
+        {
+            var w = water.Data[i];
+            colors[i] = new Color(w.Depth01, w.Shore01, w.Amp01, 1f);
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Color] = colors;
+        arrays[(int)Mesh.ArrayType.Index] = SwapWinding(water.Indices);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+    }
+
+    /// <summary>三角形ごとに頂点順を (0,1,2) から (0,2,1) へ入れ替えたインデックスを作る。</summary>
+    private static int[] SwapWinding(System.Collections.Generic.IReadOnlyList<int> source)
+    {
+        var indices = new int[source.Count];
+        for (int i = 0; i + 2 < indices.Length; i += 3)
+        {
+            indices[i] = source[i];
+            indices[i + 1] = source[i + 2];
+            indices[i + 2] = source[i + 1];
+        }
+        return indices;
     }
 }
