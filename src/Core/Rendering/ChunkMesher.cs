@@ -178,7 +178,7 @@ public sealed class ChunkMesher
             {
                 if (neighbor != 0 && (registry.Get(neighbor).Liquid || Covers(registry, animatedBlockIds, neighbor))) continue;
             }
-            else if (registry.Get(neighbor).Liquid || Covers(registry, animatedBlockIds, neighbor))
+            else if (neighbor == id || Covers(registry, animatedBlockIds, neighbor))
             {
                 continue;
             }

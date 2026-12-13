@@ -106,6 +106,22 @@ public class ChunkMesherWaterTests
     }
 
     [Fact]
+    public void WaterBesideDifferentLiquid_SharedSideIsStillEmitted()
+    {
+        var (reg, world, chunk, _, water, _) = Setup();
+        var lava = reg.Register(new BlockDefinition("t:lava", false, new Color32(255, 90, 20), Liquid: true));
+        chunk.Set(5, 5, 5, water);
+        chunk.Set(6, 5, 5, lava);
+        var mesh = Build(world, reg);
+        var w = mesh.Water;
+
+        AssertWaterLists(w);
+        // 水の +x 側面（隣は別の液体の溶岩）は、同じ液体ではないので出る
+        var toLava = WaterVerticesWithNormal(w, new Vec3(1, 0, 0)).Where(v => v.X == 6).ToList();
+        Assert.Equal(4, toLava.Count);
+    }
+
+    [Fact]
     public void WaterColumnOnStone_DepthCountsDownIncludingSelfCappedAtEight()
     {
         var (reg, world, chunk, stone, water, _) = Setup();
