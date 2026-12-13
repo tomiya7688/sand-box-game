@@ -11,8 +11,13 @@ public class ModLoader
     private readonly BehaviorRegistry _behaviors;
     private readonly AnimationRegistry _animations;
     private readonly StructureLibrary _structures;
+    // 絵の名前（"art:" を除く）→ 採用した PNG のフルパス。読み込みで採用されたものだけ入る。
+    private readonly Dictionary<string, string> _artTexturePaths = new();
 
     public StructureLibrary Structures => _structures;
+
+    /// <summary>絵の名前 → PNG のフルパス。Godot 側が atlas に読み込むために使う。</summary>
+    public IReadOnlyDictionary<string, string> ArtTexturePaths => _artTexturePaths;
 
     public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report)
         : this(blocks, items, report, new BehaviorRegistry())
@@ -59,7 +64,7 @@ public class ModLoader
         foreach (var mod in mods) LoadAnimations(Path.Combine(mod, "animations"));
         foreach (var mod in mods) LoadBehaviors(Path.Combine(mod, "behaviors"));
         ResolveBehaviorAnimations();
-        foreach (var mod in mods) LoadBlocks(Path.Combine(mod, "blocks"));
+        foreach (var mod in mods) LoadBlocks(mods, Path.Combine(mod, "blocks"));
         ResolveBehaviorBlocks();
         WarnUnreachableStates();
         foreach (var mod in mods) LoadItems(Path.Combine(mod, "items"));
@@ -101,7 +106,7 @@ public class ModLoader
         }
     }
 
-    private void LoadBlocks(string dir)
+    private void LoadBlocks(string[] mods, string dir)
     {
         foreach (var file in JsonFiles(dir))
         {
@@ -119,14 +124,49 @@ public class ModLoader
                 _report.Warn($"{file}: behavior が存在しない行動定義を指しています: {bh}");
                 def = def with { Behavior = null };
             }
-            if (def.Texture is { } tx && !TextureAtlasLayout.IsKnown(tx))
+            string? artName = null;
+            string? artPath = null;
+            if (def.Texture is { } tx && TextureAtlasLayout.IsArt(tx))
             {
-                _report.Warn($"{file}: texture が未知のパターンです: {tx}");
+                artName = tx.Substring(TextureAtlasLayout.ArtPrefix.Length);
+                artPath = FindArtTexture(mods, artName);
+                if (artPath is null)
+                {
+                    _report.Warn($"{file}: texture の絵が見つかりません（textures/{artName}.png）: {tx}");
+                    def = def with { Texture = null };
+                    artName = null;
+                }
+                else if (!_blocks.ArtTextureNames.Contains(artName)
+                    && _blocks.ArtTextureNames.Count >= TextureAtlasLayout.ArtCapacity)
+                {
+                    _report.Warn($"{file}: 絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: {tx}");
+                    def = def with { Texture = null };
+                    artName = null;
+                }
+            }
+            else if (def.Texture is { } pattern && !TextureAtlasLayout.IsKnown(pattern))
+            {
+                _report.Warn($"{file}: texture が未知のパターンです: {pattern}");
                 def = def with { Texture = null };
             }
-            try { _blocks.Register(def); }
+            try
+            {
+                _blocks.Register(def);
+                if (artName is not null && artPath is not null) _artTexturePaths[artName] = artPath;
+            }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
+    }
+
+    // 絵の PNG を全 mod から名前順に探し、最初に見つかったフルパスを返す。無ければ null。
+    private static string? FindArtTexture(string[] mods, string name)
+    {
+        foreach (var mod in mods)
+        {
+            var path = Path.Combine(mod, "textures", name + ".png");
+            if (File.Exists(path)) return path;
+        }
+        return null;
     }
 
     private void LoadAnimations(string dir)
