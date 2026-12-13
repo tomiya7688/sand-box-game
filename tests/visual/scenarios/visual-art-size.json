@@ -1,0 +1,238 @@
+{
+  "name": "visual-art-size",
+  "setup": {
+    "player": [
+      8.5,
+      10.0,
+      8.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -30,
+    "blocks": [
+      {
+        "block": "base:stone",
+        "pos": [
+          8,
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "expect_files": [
+    "mods/base/textures/sizetest64.png",
+    "mods/base/textures/sizetest64.art.json"
+  ],
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "key": "F4"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "snap": "00-open",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "move": [
+        38,
+        27
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": "left"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "move": [
+        325,
+        27
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": "left"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "move": [
+        338,
+        115
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "click": "left"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "move": [
+        379,
+        27
+      ]
+    },
+    {
+      "wait": 0.2
+    },
+    {
+      "click": "left"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "snap": "02-new64",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "move": [
+        240,
+        80
+      ]
+    },
+    {
+      "wait": 0.2
+    },
+    {
+      "drag": {
+        "from": [
+          240,
+          80
+        ],
+        "to": [
+          800,
+          650
+        ]
+      }
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "snap": "03-drawn",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "move": [
+        1147,
+        270
+      ]
+    },
+    {
+      "wait": 0.2
+    },
+    {
+      "click": "left"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "type": "sizetest64"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "move": [
+        1049,
+        305
+      ]
+    },
+    {
+      "wait": 0.2
+    },
+    {
+      "click": "left"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "snap": "04-saved",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "key": "F4"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "snap": "05-closed",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    }
+  ]
+}
