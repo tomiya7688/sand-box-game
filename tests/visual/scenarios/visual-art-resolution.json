@@ -1,0 +1,23 @@
+{
+  "name": "visual-art-resolution",
+  "setup": {
+    "player": [10.5, 11.5, 6.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -60,
+    "blocks": [
+      { "block": "arttest:res16", "pos": [8, 9, 4] },
+      { "block": "arttest:res32", "pos": [10, 9, 4] },
+      { "block": "arttest:res64", "pos": [12, 9, 4] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-resolution", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [8, 9, 4], "block": "arttest:res16" } },
+        { "block_at": { "pos": [10, 9, 4], "block": "arttest:res32" } },
+        { "block_at": { "pos": [12, 9, 4], "block": "arttest:res64" } },
+        { "region_variation": { "at": [8.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } },
+        { "region_variation": { "at": [10.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } },
+        { "region_variation": { "at": [12.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } } ] }
+  ]
+}
