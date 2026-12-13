@@ -22,7 +22,8 @@ public static class ExpectationEvaluator
     /// <summary>画素の期待値か。呼び出し側はこれで Evaluate と EvaluateImage を振り分ける。</summary>
     public static bool IsImageExpectation(Expectation e) =>
         e is BandLuminanceDeltaExpect or BandBlueRedDeltaExpect or ImageMeanColorExpect
-            or PointLuminanceRatioExpect or PointFogDistanceExpect or RegionVariationExpect;
+            or PointLuminanceRatioExpect or PointFogDistanceExpect or RegionVariationExpect
+            or FrameDiffRatioExpect or PointFoamBrightnessExpect or PointColorDistanceExpect or PointBlueRedDeltaExpect;
 
     /// <summary>画素の期待値を評価する。例外は外へ出さず、Passed=false と Actual の理由で返す。</summary>
     public static CheckOutcome EvaluateImage(IImageProbe probe, Expectation e)
@@ -41,6 +42,10 @@ public static class ExpectationEvaluator
                 PointLuminanceRatioExpect r => LuminanceRatio(kind, expected, probe, img, r),
                 PointFogDistanceExpect f => FogDistance(kind, expected, probe, img, f),
                 RegionVariationExpect v => Variation(kind, expected, probe, img, v),
+                FrameDiffRatioExpect f => FrameDiff(kind, expected, probe, img, f),
+                PointFoamBrightnessExpect f => FoamBrightness(kind, expected, probe, img, f),
+                PointColorDistanceExpect c => ColorDistance(kind, expected, probe, img, c),
+                PointBlueRedDeltaExpect d => PointBlueRed(kind, expected, probe, img, d),
                 _ => throw new InvalidOperationException($"未対応の検査です: {e.GetType().Name}"),
             };
         }
@@ -58,6 +63,10 @@ public static class ExpectationEvaluator
         PointLuminanceRatioExpect => "point_luminance_ratio",
         PointFogDistanceExpect => "point_fog_distance",
         RegionVariationExpect => "region_variation",
+        FrameDiffRatioExpect => "frame_diff_ratio",
+        PointFoamBrightnessExpect => "point_foam_brightness",
+        PointColorDistanceExpect => "point_color_distance",
+        PointBlueRedDeltaExpect => "point_blue_red_delta",
         _ => throw new InvalidOperationException($"未対応の検査です: {e.GetType().Name}"),
     };
 
@@ -69,11 +78,18 @@ public static class ExpectationEvaluator
         PointLuminanceRatioExpect r => $"輝度比 {(r.Min is null ? "" : ">= " + F(r.Min.Value))}{(r.Min is not null && r.Max is not null ? " かつ " : "")}{(r.Max is null ? "" : "<= " + F(r.Max.Value))}",
         PointFogDistanceExpect f => $"霧距離の差 >= {F(f.MinGain)}",
         RegionVariationExpect v => $"輝度の標準偏差 >= {F(v.MinStdDev)}",
+        FrameDiffRatioExpect f => $"前の撮影({f.Against})との差の割合 {RangeText(f.Min, f.Max)}",
+        PointFoamBrightnessExpect f => $"泡の輝度差 >= {F(f.MinDelta)}",
+        PointColorDistanceExpect c => $"平均色の距離 {RangeText(c.Min, c.Max)}",
+        PointBlueRedDeltaExpect d => $"青赤差の差 >= {F(d.MinDelta)}",
         _ => "",
     };
 
     private static string F(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
     private static string R(Range r) => $"[{F(r.Min)},{F(r.Max)}]";
+
+    private static string RangeText(double? min, double? max) =>
+        $"{(min is null ? "" : ">= " + F(min.Value))}{(min is not null && max is not null ? " かつ " : "")}{(max is null ? "" : "<= " + F(max.Value))}";
 
     private static CheckOutcome BandDelta(string kind, string expected, PixelBuffer img, Band a, Band b, double min, bool blueRed)
     {
@@ -122,6 +138,60 @@ public static class ExpectationEvaluator
         var window = ImageMetrics.WindowAround(img, s.Value.X, s.Value.Y, e.Half);
         var sd = ImageMetrics.LuminanceStdDev(img, window);
         return new CheckOutcome(kind, sd >= e.MinStdDev, expected, F(sd));
+    }
+
+    private static CheckOutcome FrameDiff(string kind, string expected, IImageProbe probe, PixelBuffer img, FrameDiffRatioExpect e)
+    {
+        var before = probe.Previous(e.Against);
+        if (before is null) return new CheckOutcome(kind, false, expected, $"前の撮影がありません: {e.Against}");
+        if (before.Width != img.Width || before.Height != img.Height)
+            return new CheckOutcome(kind, false, expected, $"画像の大きさが違います: {before.Width}x{before.Height} と {img.Width}x{img.Height}");
+        var rect = RegionRect(img, e.Region);
+        var ratio = ImageMetrics.DiffRatio(before, img, rect, e.Tolerance);
+        var passed = (e.Min is null || ratio >= e.Min) && (e.Max is null || ratio <= e.Max);
+        return new CheckOutcome(kind, passed, expected, F(ratio));
+    }
+
+    /// <summary>画面の 0..1 の割合（x0,y0,x1,y1）を画素の矩形へ変換する。右下は含まない。</summary>
+    private static PixelRect RegionRect(PixelBuffer img, double[] region)
+    {
+        var x0 = (int)Math.Floor(region[0] * img.Width);
+        var y0 = (int)Math.Floor(region[1] * img.Height);
+        var x1 = Math.Min(img.Width, (int)Math.Ceiling(region[2] * img.Width));
+        var y1 = Math.Min(img.Height, (int)Math.Ceiling(region[3] * img.Height));
+        return new PixelRect(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    private static CheckOutcome FoamBrightness(string kind, string expected, IImageProbe probe, PixelBuffer img, PointFoamBrightnessExpect e)
+    {
+        var shore = PointWindow(probe, img, e.Shore);
+        var center = PointWindow(probe, img, e.Center);
+        if (shore is null || center is null) return new CheckOutcome(kind, false, expected, "投影できません（カメラの後ろか画面外）");
+        var delta = ImageMetrics.MeanLuminance(img, shore.Value) - ImageMetrics.MeanLuminance(img, center.Value);
+        return new CheckOutcome(kind, delta >= e.MinDelta, expected, F(delta));
+    }
+
+    private static CheckOutcome ColorDistance(string kind, string expected, IImageProbe probe, PixelBuffer img, PointColorDistanceExpect e)
+    {
+        var a = PointWindow(probe, img, e.A);
+        var b = PointWindow(probe, img, e.B);
+        if (a is null || b is null) return new CheckOutcome(kind, false, expected, "投影できません（カメラの後ろか画面外）");
+        var ma = ImageMetrics.MeanColor(img, a.Value);
+        var mb = ImageMetrics.MeanColor(img, b.Value);
+        var dist = Math.Sqrt(Math.Pow(ma.R - mb.R, 2) + Math.Pow(ma.G - mb.G, 2) + Math.Pow(ma.B - mb.B, 2));
+        var passed = (e.Min is null || dist >= e.Min) && (e.Max is null || dist <= e.Max);
+        return new CheckOutcome(kind, passed, expected, F(dist));
+    }
+
+    private static CheckOutcome PointBlueRed(string kind, string expected, IImageProbe probe, PixelBuffer img, PointBlueRedDeltaExpect e)
+    {
+        var a = PointWindow(probe, img, e.A);
+        var b = PointWindow(probe, img, e.B);
+        if (a is null || b is null) return new CheckOutcome(kind, false, expected, "投影できません（カメラの後ろか画面外）");
+        var ma = ImageMetrics.MeanColor(img, a.Value);
+        var mb = ImageMetrics.MeanColor(img, b.Value);
+        var delta = (ma.B - ma.R) - (mb.B - mb.R);
+        return new CheckOutcome(kind, delta >= e.MinDelta, expected, F(delta));
     }
 
     private static CheckOutcome FogDistance(string kind, string expected, IImageProbe probe, PixelBuffer img, PointFogDistanceExpect e)

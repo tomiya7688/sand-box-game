@@ -151,6 +151,8 @@ public class ExpectationEvaluatorTests
         public PixelBuffer? Image { get; set; }
         public Dictionary<WorldPoint, (int X, int Y)> Projections { get; } = new();
         public PixelBuffer? Screen() => Image;
+        public Dictionary<string, PixelBuffer> Shots { get; } = new();
+        public PixelBuffer? Previous(string snapName) => Shots.TryGetValue(snapName, out var b) ? b : null;
         public (int X, int Y)? ProjectToScreen(WorldPoint p) => Projections.TryGetValue(p, out var v) ? v : null;
     }
 
@@ -217,6 +219,7 @@ public class ExpectationEvaluatorTests
     private sealed class ThrowingImageProbe : IImageProbe
     {
         public PixelBuffer? Screen() => throw new InvalidOperationException("boom");
+        public PixelBuffer? Previous(string snapName) => null;
         public (int X, int Y)? ProjectToScreen(WorldPoint p) => null;
     }
 
@@ -363,5 +366,173 @@ public class ExpectationEvaluatorTests
     public void IsImageExpectation_TrueForRegionVariation()
     {
         Assert.True(ExpectationEvaluator.IsImageExpectation(new RegionVariationExpect(PA, 4, 1.0)));
+    }
+
+    /// <summary>列ごとの色を指定して作る 10x10 の画像。</summary>
+    private static PixelBuffer Columns(Func<int, (byte R, byte G, byte B)> colorOfColumn)
+    {
+        const int size = 10;
+        var rgba = new byte[size * size * 4];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var (r, g, b) = colorOfColumn(x);
+                var i = (y * size + x) * 4;
+                rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
+            }
+        }
+        return new PixelBuffer(size, size, rgba);
+    }
+
+    // ---- 前の撮影との比較・新しい画素の期待値 ----
+
+    private static readonly double[] WholeScreen = { 0, 0, 1, 1 };
+
+    [Fact]
+    public void FrameDiffRatio_HalfChanged_IsHalf()
+    {
+        var before = Columns(x => ((byte)100, (byte)100, (byte)100));
+        var after = Columns(x => x >= 5 ? ((byte)140, (byte)100, (byte)100) : ((byte)100, (byte)100, (byte)100));
+        var probe = new FakeImageProbe { Image = after };
+        probe.Shots["a"] = before;
+        var r = ExpectationEvaluator.EvaluateImage(probe, new FrameDiffRatioExpect("a", WholeScreen, 3, 0.5, 0.5));
+        Assert.Equal("frame_diff_ratio", r.Kind);
+        Assert.True(r.Passed);
+        Assert.Equal("0.5", r.Actual);
+    }
+
+    [Fact]
+    public void FrameDiffRatio_LeftHalfRegion_IsZero()
+    {
+        var before = Columns(x => ((byte)100, (byte)100, (byte)100));
+        var after = Columns(x => x >= 5 ? ((byte)140, (byte)100, (byte)100) : ((byte)100, (byte)100, (byte)100));
+        var probe = new FakeImageProbe { Image = after };
+        probe.Shots["a"] = before;
+        var r = ExpectationEvaluator.EvaluateImage(probe, new FrameDiffRatioExpect("a", new double[] { 0, 0, 0.5, 1 }, 3, null, 0.0));
+        Assert.True(r.Passed);
+        Assert.Equal("0", r.Actual);
+    }
+
+    [Fact]
+    public void FrameDiffRatio_DiffWithinTolerance_CountsAsSame()
+    {
+        // 差は 2。Tolerance 3 では変化なし、Tolerance 1 では全面が変化
+        var before = Columns(x => ((byte)100, (byte)100, (byte)100));
+        var after = Columns(x => ((byte)102, (byte)100, (byte)100));
+        var probe = new FakeImageProbe { Image = after };
+        probe.Shots["a"] = before;
+        Assert.Equal("0", ExpectationEvaluator.EvaluateImage(probe, new FrameDiffRatioExpect("a", WholeScreen, 3, null, 0.0)).Actual);
+        Assert.Equal("1", ExpectationEvaluator.EvaluateImage(probe, new FrameDiffRatioExpect("a", WholeScreen, 1, 1.0, null)).Actual);
+    }
+
+    [Fact]
+    public void FrameDiffRatio_NoPreviousShot_Fails()
+    {
+        var probe = new FakeImageProbe { Image = Columns(x => ((byte)1, (byte)1, (byte)1)) };
+        var r = ExpectationEvaluator.EvaluateImage(probe, new FrameDiffRatioExpect("a", WholeScreen, 3, 0.1, null));
+        Assert.False(r.Passed);
+        Assert.Contains("前の撮影がありません", r.Actual);
+    }
+
+    [Fact]
+    public void FrameDiffRatio_SizeMismatch_Fails()
+    {
+        var probe = new FakeImageProbe { Image = Columns(x => ((byte)1, (byte)1, (byte)1)) };
+        probe.Shots["a"] = new PixelBuffer(4, 4, new byte[4 * 4 * 4]);
+        var r = ExpectationEvaluator.EvaluateImage(probe, new FrameDiffRatioExpect("a", WholeScreen, 3, 0.1, null));
+        Assert.False(r.Passed);
+        Assert.Contains("大きさ", r.Actual);
+    }
+
+    [Fact]
+    public void PointFoamBrightness_BrightShoreOverDarkCenter_Passes()
+    {
+        // 上 5 行は 200、下 5 行は 50
+        var probe = new FakeImageProbe { Image = BrightTop() };
+        probe.Projections[new WorldPoint(1, 0, 0)] = (2, 2);
+        probe.Projections[new WorldPoint(2, 0, 0)] = (2, 7);
+        var r = ExpectationEvaluator.EvaluateImage(probe, new PointFoamBrightnessExpect(new WorldPoint(1, 0, 0), new WorldPoint(2, 0, 0), 149));
+        Assert.Equal("point_foam_brightness", r.Kind);
+        Assert.True(r.Passed);
+        Assert.Equal("150", r.Actual);
+    }
+
+    [Fact]
+    public void PointFoamBrightness_BelowMin_Fails()
+    {
+        var probe = new FakeImageProbe { Image = BrightTop() };
+        probe.Projections[new WorldPoint(1, 0, 0)] = (2, 2);
+        probe.Projections[new WorldPoint(2, 0, 0)] = (2, 7);
+        var r = ExpectationEvaluator.EvaluateImage(probe, new PointFoamBrightnessExpect(new WorldPoint(1, 0, 0), new WorldPoint(2, 0, 0), 151));
+        Assert.False(r.Passed);
+        Assert.Equal("150", r.Actual);
+    }
+
+    [Fact]
+    public void PointColorDistance_SameColor_IsZero()
+    {
+        var probe = new FakeImageProbe { Image = Rows(y => ((byte)30, (byte)40, (byte)0)) };
+        probe.Projections[new WorldPoint(1, 0, 0)] = (2, 2);
+        probe.Projections[new WorldPoint(2, 0, 0)] = (5, 5);
+        var r = ExpectationEvaluator.EvaluateImage(probe, new PointColorDistanceExpect(new WorldPoint(1, 0, 0), new WorldPoint(2, 0, 0), null, 0));
+        Assert.Equal("point_color_distance", r.Kind);
+        Assert.True(r.Passed);
+        Assert.Equal("0", r.Actual);
+    }
+
+    [Fact]
+    public void PointColorDistance_BlackAndThirtyFortyZero_IsFifty()
+    {
+        var probe = new FakeImageProbe { Image = Rows(y => y < 5 ? ((byte)0, (byte)0, (byte)0) : ((byte)30, (byte)40, (byte)0)) };
+        probe.Projections[new WorldPoint(1, 0, 0)] = (2, 2);
+        probe.Projections[new WorldPoint(2, 0, 0)] = (2, 7);
+        var inside = ExpectationEvaluator.EvaluateImage(probe, new PointColorDistanceExpect(new WorldPoint(1, 0, 0), new WorldPoint(2, 0, 0), 50, 50));
+        Assert.True(inside.Passed);
+        Assert.Equal("50", inside.Actual);
+        var outside = ExpectationEvaluator.EvaluateImage(probe, new PointColorDistanceExpect(new WorldPoint(1, 0, 0), new WorldPoint(2, 0, 0), null, 49));
+        Assert.False(outside.Passed);
+    }
+
+    [Fact]
+    public void PointBlueRedDelta_DifferenceOfThirty_Passes()
+    {
+        // 上は B-R = 90、下は B-R = 60
+        var probe = new FakeImageProbe { Image = Rows(y => y < 5 ? ((byte)10, (byte)0, (byte)100) : ((byte)40, (byte)0, (byte)100)) };
+        probe.Projections[new WorldPoint(1, 0, 0)] = (2, 2);
+        probe.Projections[new WorldPoint(2, 0, 0)] = (2, 7);
+        var pass = ExpectationEvaluator.EvaluateImage(probe, new PointBlueRedDeltaExpect(new WorldPoint(1, 0, 0), new WorldPoint(2, 0, 0), 30));
+        Assert.Equal("point_blue_red_delta", pass.Kind);
+        Assert.True(pass.Passed);
+        Assert.Equal("30", pass.Actual);
+        var fail = ExpectationEvaluator.EvaluateImage(probe, new PointBlueRedDeltaExpect(new WorldPoint(1, 0, 0), new WorldPoint(2, 0, 0), 31));
+        Assert.False(fail.Passed);
+    }
+
+    [Fact]
+    public void NewPointExpectations_NotProjectable_FailWithReason()
+    {
+        var probe = new FakeImageProbe { Image = BrightTop() };
+        var p = new WorldPoint(9, 9, 9);
+        var results = new[]
+        {
+            ExpectationEvaluator.EvaluateImage(probe, new PointFoamBrightnessExpect(p, p, 0)),
+            ExpectationEvaluator.EvaluateImage(probe, new PointColorDistanceExpect(p, p, 0, null)),
+            ExpectationEvaluator.EvaluateImage(probe, new PointBlueRedDeltaExpect(p, p, 0)),
+        };
+        foreach (var r in results)
+        {
+            Assert.False(r.Passed);
+            Assert.Equal("投影できません（カメラの後ろか画面外）", r.Actual);
+        }
+    }
+
+    [Fact]
+    public void NewExpectations_AreImageExpectations()
+    {
+        Assert.True(ExpectationEvaluator.IsImageExpectation(new FrameDiffRatioExpect("a", WholeScreen, 3, 0, null)));
+        Assert.True(ExpectationEvaluator.IsImageExpectation(new PointFoamBrightnessExpect(default, default, 0)));
+        Assert.True(ExpectationEvaluator.IsImageExpectation(new PointColorDistanceExpect(default, default, 0, null)));
+        Assert.True(ExpectationEvaluator.IsImageExpectation(new PointBlueRedDeltaExpect(default, default, 0)));
     }
 }

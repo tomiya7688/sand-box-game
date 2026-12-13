@@ -10,7 +10,8 @@ public static class ScenarioJson
     private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks" };
     private static readonly string[] BlockAllowed = { "block", "pos", "facing" };
     private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
-        "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance", "region_variation" };
+        "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance", "region_variation",
+        "frame_diff_ratio", "point_foam_brightness", "point_color_distance", "point_blue_red_delta" };
     private static readonly string[] BlockAtAllowed = { "pos", "block" };
     private static readonly string[] StateAtAllowed = { "pos", "state" };
 
@@ -218,10 +219,11 @@ public static class ScenarioJson
             }
             default:
             {
-                CheckKeys(el, new[] { "snap", "expect", "within_seconds" }, path);
+                CheckKeys(el, new[] { "snap", "expect", "within_seconds", "water_time" }, path);
                 var name = RequireMatch(el, "snap", path, SnapPattern, "スナップ名は小文字・数字・_・- のみです");
-                if (!names.Add(name)) throw Fail(JsonPath.Prop(path, "snap"), $"snap の名前が重複しています: {name}");
+                if (names.Contains(name)) throw Fail(JsonPath.Prop(path, "snap"), $"snap の名前が重複しています: {name}");
 
+                // 期待値は、この snap より前に撮った名前（names は追加前の既出の集合）だけを参照できる
                 var expect = new List<Expectation>();
                 if (el.TryGetProperty("expect", out var expEl))
                 {
@@ -230,18 +232,20 @@ public static class ScenarioJson
                     var i = 0;
                     foreach (var x in expEl.EnumerateArray())
                     {
-                        expect.Add(ParseExpectation(x, JsonPath.Index(ep, i)));
+                        expect.Add(ParseExpectation(x, JsonPath.Index(ep, i), names));
                         i++;
                     }
                 }
                 if (expect.Count == 0) throw Fail(JsonPath.Prop(path, "expect"), "検査（expect）が 1 つもありません");
                 var within = Number(el, "within_seconds", path, 0, 30, 0);
-                return new SnapStep(name, expect, within);
+                double? waterTime = el.TryGetProperty("water_time", out _) ? Number(el, "water_time", path, 0, 1000, 0) : null;
+                names.Add(name);
+                return new SnapStep(name, expect, within, waterTime);
             }
         }
     }
 
-    private static Expectation ParseExpectation(JsonElement el, string path)
+    private static Expectation ParseExpectation(JsonElement el, string path, HashSet<string> names)
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "expect の要素がオブジェクトではありません");
         var kinds = ExpectKinds.Where(k => el.TryGetProperty(k, out _)).ToArray();
@@ -340,6 +344,64 @@ public static class ScenarioJson
                 }
                 return new RegionVariationExpect(at, half, RequireNumber(inner, "min_stddev", kp));
             }
+            case "frame_diff_ratio":
+            {
+                CheckKeys(el, new[] { "frame_diff_ratio" }, path);
+                var kp = JsonPath.Prop(path, "frame_diff_ratio");
+                var inner = el.GetProperty("frame_diff_ratio");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "frame_diff_ratio がオブジェクトではありません");
+                CheckKeys(inner, new[] { "against", "region", "tolerance", "min", "max" }, kp);
+                var against = RequireMatch(inner, "against", kp, SnapPattern, "against はスナップ名（小文字・数字・_・-）です");
+                if (!names.Contains(against))
+                    throw Fail(JsonPath.Prop(kp, "against"), $"against は前に撮ったスナップの名前である必要があります: {against}");
+                var region = ParseRegion(RequireElement(inner, "region", kp), JsonPath.Prop(kp, "region"));
+                var tolerance = 3;
+                if (inner.TryGetProperty("tolerance", out var tolEl))
+                {
+                    if (tolEl.ValueKind != JsonValueKind.Number || !tolEl.TryGetInt32(out tolerance) || tolerance < 0 || tolerance > 255)
+                        throw Fail(JsonPath.Prop(kp, "tolerance"), "tolerance は 0〜255 の整数である必要があります");
+                }
+                double? min = inner.TryGetProperty("min", out _) ? RequireNumber(inner, "min", kp) : null;
+                double? max = inner.TryGetProperty("max", out _) ? RequireNumber(inner, "max", kp) : null;
+                if (min is null && max is null) throw Fail(kp, "min と max の少なくとも一方が必要です");
+                return new FrameDiffRatioExpect(against, region, tolerance, min, max);
+            }
+            case "point_foam_brightness":
+            {
+                CheckKeys(el, new[] { "point_foam_brightness" }, path);
+                var kp = JsonPath.Prop(path, "point_foam_brightness");
+                var inner = el.GetProperty("point_foam_brightness");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "point_foam_brightness がオブジェクトではありません");
+                CheckKeys(inner, new[] { "shore", "center", "min_delta" }, kp);
+                var shore = ParseWorldPoint(RequireElement(inner, "shore", kp), JsonPath.Prop(kp, "shore"));
+                var center = ParseWorldPoint(RequireElement(inner, "center", kp), JsonPath.Prop(kp, "center"));
+                return new PointFoamBrightnessExpect(shore, center, RequireNumber(inner, "min_delta", kp));
+            }
+            case "point_color_distance":
+            {
+                CheckKeys(el, new[] { "point_color_distance" }, path);
+                var kp = JsonPath.Prop(path, "point_color_distance");
+                var inner = el.GetProperty("point_color_distance");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "point_color_distance がオブジェクトではありません");
+                CheckKeys(inner, new[] { "a", "b", "min", "max" }, kp);
+                var a = ParseWorldPoint(RequireElement(inner, "a", kp), JsonPath.Prop(kp, "a"));
+                var b = ParseWorldPoint(RequireElement(inner, "b", kp), JsonPath.Prop(kp, "b"));
+                double? min = inner.TryGetProperty("min", out _) ? RequireNumber(inner, "min", kp) : null;
+                double? max = inner.TryGetProperty("max", out _) ? RequireNumber(inner, "max", kp) : null;
+                if (min is null && max is null) throw Fail(kp, "min と max の少なくとも一方が必要です");
+                return new PointColorDistanceExpect(a, b, min, max);
+            }
+            case "point_blue_red_delta":
+            {
+                CheckKeys(el, new[] { "point_blue_red_delta" }, path);
+                var kp = JsonPath.Prop(path, "point_blue_red_delta");
+                var inner = el.GetProperty("point_blue_red_delta");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "point_blue_red_delta がオブジェクトではありません");
+                CheckKeys(inner, new[] { "a", "b", "min_delta" }, kp);
+                var a = ParseWorldPoint(RequireElement(inner, "a", kp), JsonPath.Prop(kp, "a"));
+                var b = ParseWorldPoint(RequireElement(inner, "b", kp), JsonPath.Prop(kp, "b"));
+                return new PointBlueRedDeltaExpect(a, b, RequireNumber(inner, "min_delta", kp));
+            }
             default:
             {
                 CheckKeys(el, new[] { "state_at" }, path);
@@ -437,6 +499,24 @@ public static class ScenarioJson
         if (min < lo || max > hi || min > max)
             throw Fail(p, $"{key} は {lo}〜{hi} の範囲で min <= max である必要があります");
         return new Range(min, max);
+    }
+
+    /// <summary>[x0,y0,x1,y1] の 4 つの数（画面の 0..1 の割合、x0 &lt; x1、y0 &lt; y1）。</summary>
+    private static double[] ParseRegion(JsonElement el, string path)
+    {
+        if (el.ValueKind != JsonValueKind.Array || el.GetArrayLength() != 4)
+            throw Fail(path, "region は [x0,y0,x1,y1] の 4 つの数です");
+        var values = new double[4];
+        var i = 0;
+        foreach (var v in el.EnumerateArray())
+        {
+            if (v.ValueKind != JsonValueKind.Number || !v.TryGetDouble(out values[i]))
+                throw Fail(path, "region は [x0,y0,x1,y1] の 4 つの数です");
+            i++;
+        }
+        if (values.Any(v => v < 0 || v > 1) || !(values[0] < values[2]) || !(values[1] < values[3]))
+            throw Fail(path, "region は 0〜1 の範囲で、x0 < x1、y0 < y1 である必要があります");
+        return values;
     }
 
     private static WorldPoint ParseWorldPoint(JsonElement el, string path)

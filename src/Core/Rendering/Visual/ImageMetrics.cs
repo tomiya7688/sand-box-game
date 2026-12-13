@@ -142,6 +142,44 @@ public static class ImageMetrics
         return Luminance(img.Rgba[i], img.Rgba[i + 1], img.Rgba[i + 2]);
     }
 
+    /// <summary>
+    /// 2 枚の画像の矩形内で、いずれかのチャンネル（R, G, B）の差が tolerance を超える画素の割合（0〜1）。
+    /// 大きさが違う、または矩形が画像の外・空なら ArgumentOutOfRangeException。
+    /// </summary>
+    public static double DiffRatio(PixelBuffer a, PixelBuffer b, PixelRect r, int tolerance)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        if (a.Width != b.Width || a.Height != b.Height)
+        {
+            throw new ArgumentOutOfRangeException(nameof(b), "2 枚の画像の大きさが違います。");
+        }
+
+        if (r.Width <= 0 || r.Height <= 0
+            || r.X < 0 || r.Y < 0
+            || r.X + r.Width > a.Width || r.Y + r.Height > a.Height)
+        {
+            throw new ArgumentOutOfRangeException(nameof(r), "矩形が画像の外、または空です。");
+        }
+
+        long changed = 0;
+        for (var py = r.Y; py < r.Y + r.Height; py++)
+        {
+            for (var px = r.X; px < r.X + r.Width; px++)
+            {
+                var i = (py * a.Width + px) * 4;
+                if (Math.Abs(a.Rgba[i] - b.Rgba[i]) > tolerance
+                    || Math.Abs(a.Rgba[i + 1] - b.Rgba[i + 1]) > tolerance
+                    || Math.Abs(a.Rgba[i + 2] - b.Rgba[i + 2]) > tolerance)
+                {
+                    changed++;
+                }
+            }
+        }
+
+        return (double)changed / ((long)r.Width * r.Height);
+    }
+
     /// <summary>彩度 (max − min) / max。max が 0 なら 0。</summary>
     public static double Saturation(RgbMean m)
     {

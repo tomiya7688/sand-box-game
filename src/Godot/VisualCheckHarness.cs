@@ -48,6 +48,8 @@ public sealed partial class VisualCheckHarness : Node
     private SnapStep? _snap;
     private double _snapElapsed;
     private bool _snapSaving;
+    // 保存済みの撮影の画素（frame_diff_ratio の比較用）。名前は snap の名前
+    private readonly Dictionary<string, PixelBuffer> _shots = new();
 
     public void Setup(VisualCheckArgs args, Scenario scenario, World world, BlockRegistry registry,
         BehaviorEngine engine, PlayerController player)
@@ -236,17 +238,15 @@ public sealed partial class VisualCheckHarness : Node
             }
 
             // 画素の期待値は、撮った画像に対して 1 回だけ評価する。画像が無ければ Screen() が null で失敗になる
-            var imageExpects = snap.Expect.Where(ExpectationEvaluator.IsImageExpectation).ToList();
-            if (imageExpects.Count > 0)
+            var imageProbe = new ScreenProbe(img, GetViewport().GetCamera3D(), _shots);
+            foreach (var e in snap.Expect.Where(ExpectationEvaluator.IsImageExpectation))
             {
-                var imageProbe = new ScreenProbe(img, GetViewport().GetCamera3D());
-                foreach (var e in imageExpects)
-                {
-                    var o = ExpectationEvaluator.EvaluateImage(imageProbe, e);
-                    outcomes.Add(o);
-                    if (!o.Passed) passed = false;
-                }
+                var o = ExpectationEvaluator.EvaluateImage(imageProbe, e);
+                outcomes.Add(o);
+                if (!o.Passed) passed = false;
             }
+            // 後の撮影が比べられるように、この撮影の画素を残す
+            if (imageProbe.Screen() is { } shot) _shots[snap.Name] = shot;
 
             // 画面が保存できなかったスナップは合格にしない
             _snaps.Add(new SnapResult(index, snap.Name, image, passed && image is not null, outcomes));
@@ -354,12 +354,16 @@ public sealed partial class VisualCheckHarness : Node
     {
         private readonly Image? _image;
         private readonly Camera3D? _camera;
+        private readonly Dictionary<string, PixelBuffer> _shots;
 
-        public ScreenProbe(Image? image, Camera3D? camera)
+        public ScreenProbe(Image? image, Camera3D? camera, Dictionary<string, PixelBuffer> shots)
         {
             _image = image;
             _camera = camera;
+            _shots = shots;
         }
+
+        public PixelBuffer? Previous(string snapName) => _shots.TryGetValue(snapName, out var b) ? b : null;
 
         public PixelBuffer? Screen()
         {

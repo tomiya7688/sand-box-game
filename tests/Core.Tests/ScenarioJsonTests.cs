@@ -483,4 +483,182 @@ public class ScenarioJsonTests
         Assert.Equal(-60, t.Setup.PitchDegrees);
         Assert.Equal(2, t.Setup.Blocks.Count);
     }
+
+    // ---- 前の撮影との比較・新しい画素の期待値・water_time ----
+
+    private static string TwoSnaps(string secondExpectJson, string firstName = "a", string secondName = "b") =>
+        "{\"name\":\"n\",\"steps\":[{\"snap\":\"" + firstName + "\",\"expect\":[{\"look_block\":null}]},"
+        + "{\"snap\":\"" + secondName + "\",\"expect\":[" + secondExpectJson + "]}]}";
+
+    [Fact]
+    public void Parse_FrameDiffRatio()
+    {
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"against\":\"a\",\"region\":[0,0,1,0.5],\"tolerance\":5,\"min\":0.1,\"max\":0.9}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[1]);
+        var f = Assert.IsType<FrameDiffRatioExpect>(snap.Expect[0]);
+        Assert.Equal("a", f.Against);
+        Assert.Equal(new double[] { 0, 0, 1, 0.5 }, f.Region);
+        Assert.Equal(5, f.Tolerance);
+        Assert.Equal(0.1, f.Min);
+        Assert.Equal(0.9, f.Max);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_DefaultTolerance_IsThree()
+    {
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"against\":\"a\",\"region\":[0,0,1,1],\"min\":0.5}}"), out var error);
+        Assert.Equal("", error);
+        var f = Assert.IsType<FrameDiffRatioExpect>(Assert.IsType<SnapStep>(s!.Steps[1]).Expect[0]);
+        Assert.Equal(3, f.Tolerance);
+        Assert.Null(f.Max);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_MinAndMaxMissing_Fails()
+    {
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"against\":\"a\",\"region\":[0,0,1,1]}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("frame_diff_ratio", error);
+        Assert.Contains("min と max の少なくとも一方が必要です", error);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_AgainstMissing_Fails()
+    {
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"region\":[0,0,1,1],\"min\":0.5}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("against がありません", error);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_AgainstSameSnap_Fails()
+    {
+        // 自分自身は「この撮影より前」ではないので誤り
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"against\":\"b\",\"region\":[0,0,1,1],\"min\":0.5}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("steps[1]", error);
+        Assert.Contains("前に撮ったスナップ", error);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_AgainstLaterSnap_Fails()
+    {
+        // 先の snap で後ろの撮影 c を参照しているので誤り
+        const string json = "{\"name\":\"n\",\"steps\":["
+            + "{\"snap\":\"a\",\"expect\":[{\"frame_diff_ratio\":{\"against\":\"c\",\"region\":[0,0,1,1],\"min\":0.5}}]},"
+            + "{\"snap\":\"c\",\"expect\":[{\"look_block\":null}]}]}";
+        var s = ScenarioJson.Parse(json, out var error);
+        Assert.Null(s);
+        Assert.Contains("steps[0]", error);
+        Assert.Contains("前に撮ったスナップ", error);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_AgainstUnknownName_Fails()
+    {
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"against\":\"zz\",\"region\":[0,0,1,1],\"min\":0.5}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("前に撮ったスナップ", error);
+        Assert.Contains("zz", error);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_ToleranceOutOfRange_Fails()
+    {
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"against\":\"a\",\"region\":[0,0,1,1],\"tolerance\":256,\"min\":0.5}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("tolerance", error);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_RegionOutOfRange_Fails()
+    {
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"against\":\"a\",\"region\":[0,0,1.5,1],\"min\":0.5}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("region", error);
+        Assert.Contains("0〜1", error);
+    }
+
+    [Fact]
+    public void Parse_FrameDiffRatio_RegionReversed_Fails()
+    {
+        var s = ScenarioJson.Parse(TwoSnaps("{\"frame_diff_ratio\":{\"against\":\"a\",\"region\":[0.6,0,0.2,1],\"min\":0.5}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("region", error);
+    }
+
+    [Fact]
+    public void Parse_PointFoamBrightness()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_foam_brightness\":{\"shore\":[1,2,3],\"center\":[4,5,6],\"min_delta\":12}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new PointFoamBrightnessExpect(new WorldPoint(1, 2, 3), new WorldPoint(4, 5, 6), 12), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_PointFoamBrightness_CenterMissing_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_foam_brightness\":{\"shore\":[1,2,3],\"min_delta\":12}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("point_foam_brightness", error);
+        Assert.Contains("center がありません", error);
+    }
+
+    [Fact]
+    public void Parse_PointColorDistance()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_color_distance\":{\"a\":[1,2,3],\"b\":[4,5,6],\"min\":10}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new PointColorDistanceExpect(new WorldPoint(1, 2, 3), new WorldPoint(4, 5, 6), 10, null), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_PointColorDistance_MinAndMaxMissing_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_color_distance\":{\"a\":[1,2,3],\"b\":[4,5,6]}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("point_color_distance", error);
+        Assert.Contains("min と max の少なくとも一方が必要です", error);
+    }
+
+    [Fact]
+    public void Parse_PointBlueRedDelta()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_blue_red_delta\":{\"a\":[1,2,3],\"b\":[4,5,6],\"min_delta\":30}}"), out var error);
+        Assert.Equal("", error);
+        var snap = Assert.IsType<SnapStep>(s!.Steps[0]);
+        Assert.Equal(new PointBlueRedDeltaExpect(new WorldPoint(1, 2, 3), new WorldPoint(4, 5, 6), 30), snap.Expect[0]);
+    }
+
+    [Fact]
+    public void Parse_PointBlueRedDelta_MinDeltaMissing_Fails()
+    {
+        var s = ScenarioJson.Parse(SnapWith("{\"point_blue_red_delta\":{\"a\":[1,2,3],\"b\":[4,5,6]}}"), out var error);
+        Assert.Null(s);
+        Assert.Contains("min_delta がありません", error);
+    }
+
+    [Fact]
+    public void Parse_WaterTime_ReadAndDefaultsToNull()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"steps\":[{\"snap\":\"a\",\"water_time\":12.5,\"expect\":[{\"look_block\":null}]},"
+            + "{\"snap\":\"b\",\"expect\":[{\"look_block\":null}]}]}", out var error);
+        Assert.Equal("", error);
+        Assert.Equal(12.5, Assert.IsType<SnapStep>(s!.Steps[0]).WaterTime);
+        Assert.Null(Assert.IsType<SnapStep>(s.Steps[1]).WaterTime);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("1000.5")]
+    public void Parse_WaterTime_OutOfRange_Fails(string value)
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"steps\":[{\"snap\":\"a\",\"water_time\":" + value + ",\"expect\":[{\"look_block\":null}]}]}", out var error);
+        Assert.Null(s);
+        Assert.Contains("water_time", error);
+        Assert.Contains("0〜1000", error);
+    }
 }

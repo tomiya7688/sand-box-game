@@ -33,8 +33,8 @@ public sealed record TypeStep(string Text) : ScenarioStep;
 /// <summary>指定秒だけ待つ。</summary>
 public sealed record WaitStep(double Seconds) : ScenarioStep;
 
-/// <summary>画面を保存し、Expect の検査を行う。WithinSeconds の間は検査の成立を待つ。</summary>
-public sealed record SnapStep(string Name, IReadOnlyList<Expectation> Expect, double WithinSeconds) : ScenarioStep;
+/// <summary>画面を保存し、Expect の検査を行う。WithinSeconds の間は検査の成立を待つ。WaterTime があれば水の波の時刻をその値に固定する。</summary>
+public sealed record SnapStep(string Name, IReadOnlyList<Expectation> Expect, double WithinSeconds, double? WaterTime = null) : ScenarioStep;
 
 /// <summary>SnapStep で検査する期待値。</summary>
 public abstract record Expectation;
@@ -77,3 +77,18 @@ public sealed record PointFogDistanceExpect(WorldPoint Near, WorldPoint Far, dou
 
 /// <summary>At の画素を中心とした (2 × Half + 1) 四方の窓の輝度の標準偏差が MinStdDev 以上（模様の有無）。</summary>
 public sealed record RegionVariationExpect(WorldPoint At, int Half, double MinStdDev) : Expectation;
+
+/// <summary>
+/// 今の撮影と、前の撮影 Against の画素の差。Region（x0,y0,x1,y1 を画面の 0..1 の割合）の中で
+/// いずれかのチャンネルの差が Tolerance を超える画素の割合が Min 以上・Max 以下。Min / Max は少なくとも一方。
+/// </summary>
+public sealed record FrameDiffRatioExpect(string Against, double[] Region, int Tolerance, double? Min, double? Max) : Expectation;
+
+/// <summary>Shore の 5x5 窓の輝度 − Center の 5x5 窓の輝度 が MinDelta 以上（岸の泡の明るさ）。</summary>
+public sealed record PointFoamBrightnessExpect(WorldPoint Shore, WorldPoint Center, double MinDelta) : Expectation;
+
+/// <summary>A と B の 5x5 窓の平均 RGB のユークリッド距離が Min 以上・Max 以下。Min / Max は少なくとも一方。</summary>
+public sealed record PointColorDistanceExpect(WorldPoint A, WorldPoint B, double? Min, double? Max) : Expectation;
+
+/// <summary>(青 − 赤) の A の 5x5 窓 − B の 5x5 窓 が MinDelta 以上（水の深さの色の差）。</summary>
+public sealed record PointBlueRedDeltaExpect(WorldPoint A, WorldPoint B, double MinDelta) : Expectation;
