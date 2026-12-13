@@ -14,9 +14,6 @@ public static class ArtProjectJson
     // 形式のバージョン（version の値）。
     public const int Version = 1;
 
-    // 読み込みは当面 16 のみ（Task 3 で 16・32・64 へ広げる）。
-    private const int LegacySize = 16;
-
     // JSON の深さの上限（ルートの {} [] も数える）。
     private const int MaxDepth = 128;
 
@@ -217,8 +214,8 @@ public static class ArtProjectJson
         }
 
         RequireInteger(root, "version", Version);
-        RequireInteger(root, "width", LegacySize);
-        RequireInteger(root, "height", LegacySize);
+        int size = RequireWidth(root);
+        RequireHeight(root, size);
 
         if (!root.TryGetProperty("layers", out JsonElement layersElement)
             || layersElement.ValueKind != JsonValueKind.Array)
@@ -236,7 +233,7 @@ public static class ArtProjectJson
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (JsonElement layerElement in layersElement.EnumerateArray())
         {
-            ArtLayer layer = BuildLayer(layerElement, layers.Count);
+            ArtLayer layer = BuildLayer(layerElement, layers.Count, size);
             if (!names.Add(layer.Name))
             {
                 throw new FormatException($"レイヤー名 \"{layer.Name}\" が重複しています。");
@@ -258,7 +255,7 @@ public static class ArtProjectJson
             throw new FormatException($"active_layer \"{activeName}\" に当たるレイヤーがありません。");
         }
 
-        var canvas = new ArtCanvas(LegacySize);
+        var canvas = new ArtCanvas(size);
         canvas.Restore(new ArtSnapshot(layers, activeIndex));
         return canvas;
     }
@@ -274,7 +271,37 @@ public static class ArtProjectJson
         }
     }
 
-    private static ArtLayer BuildLayer(JsonElement element, int index)
+    // width を読む。整数の表記で、16・32・64 のいずれかだけ通す（1.0 や "32" は拒否）。
+    private static int RequireWidth(JsonElement root)
+    {
+        if (root.TryGetProperty("width", out JsonElement value) && value.ValueKind == JsonValueKind.Number)
+        {
+            string text = value.GetRawText();
+            foreach (int allowed in ArtCanvas.AllowedSizes)
+            {
+                if (text == allowed.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                {
+                    return allowed;
+                }
+            }
+        }
+
+        throw new FormatException("width は 16・32・64 のいずれかの整数である必要があります。");
+    }
+
+    // height は width と同じ値である必要がある（正方形のみ）。
+    private static void RequireHeight(JsonElement root, int width)
+    {
+        if (!root.TryGetProperty("height", out JsonElement value)
+            || value.ValueKind != JsonValueKind.Number
+            || value.GetRawText() != width.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        {
+            throw new FormatException("height は width と同じ値である必要があります。");
+        }
+    }
+
+    // 1 枚のレイヤーを読む。画素は size 行、各行 size 個である必要がある。
+    private static ArtLayer BuildLayer(JsonElement element, int index, int size)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
@@ -301,18 +328,18 @@ public static class ArtProjectJson
 
         if (!element.TryGetProperty("pixels", out JsonElement pixels)
             || pixels.ValueKind != JsonValueKind.Array
-            || pixels.GetArrayLength() != LegacySize)
+            || pixels.GetArrayLength() != size)
         {
-            throw new FormatException($"レイヤー \"{name}\" の pixels は {LegacySize} 行の配列である必要があります。");
+            throw new FormatException($"レイヤー \"{name}\" の pixels は {size} 行の配列である必要があります。");
         }
 
-        var layer = new ArtLayer(name, LegacySize) { Visible = visible.ValueKind == JsonValueKind.True };
+        var layer = new ArtLayer(name, size) { Visible = visible.ValueKind == JsonValueKind.True };
         int y = 0;
         foreach (JsonElement row in pixels.EnumerateArray())
         {
-            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != LegacySize)
+            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != size)
             {
-                throw new FormatException($"レイヤー \"{name}\" の {y} 行目は {LegacySize} 個の配列である必要があります。");
+                throw new FormatException($"レイヤー \"{name}\" の {y} 行目は {size} 個の配列である必要があります。");
             }
 
             int x = 0;
@@ -337,7 +364,7 @@ public static class ArtProjectJson
                     throw new FormatException($"レイヤー \"{name}\" の ({x},{y}) の色 \"{text}\" が不正です。");
                 }
 
-                layer.Pixels[y * LegacySize + x] = color;
+                layer.Pixels[y * size + x] = color;
                 x++;
             }
 

@@ -66,6 +66,26 @@ public class ArtFileStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_64_WritesPng64AndLoadsBack()
+    {
+        var store = new ArtFileStore(_root);
+        var canvas = new ArtCanvas(64);
+        canvas.Paint(63, 63, new ArtColor(1, 2, 3));
+
+        ArtSaveResult result = store.Save("big", canvas);
+
+        Assert.True(result.Ok, result.Error);
+        byte[] png = File.ReadAllBytes(PngFile("big"));
+        // IHDR の幅（16〜19 バイト目）と高さ（20〜23 バイト目）が 64。
+        Assert.Equal(new byte[] { 0, 0, 0, 64 }, png[16..20]);
+        Assert.Equal(new byte[] { 0, 0, 0, 64 }, png[20..24]);
+
+        bool ok = store.TryLoad("big", out ArtCanvas? loaded, out string error);
+        Assert.True(ok, error);
+        Assert.Equal(64, loaded!.Size);
+    }
+
+    [Fact]
     public void Save_LeavesNoTempFiles()
     {
         var store = new ArtFileStore(_root);
