@@ -13,6 +13,7 @@ public partial class ArtEditorScreen : CanvasLayer
     private ArtCanvasView? _canvasView;
     private ArtPalettePanel? _palette;
     private ArtLayerPanel? _layers;
+    private ArtSavePanel? _save;
     private Label? _hint;
     private readonly Dictionary<ArtEditorTool, Button> _toolButtons = new();
 
@@ -72,6 +73,9 @@ public partial class ArtEditorScreen : CanvasLayer
         _layers = new ArtLayerPanel();
         side.AddChild(_layers);
         _layers.Setup(session, Refresh, ShowHint);
+        _save = new ArtSavePanel();
+        side.AddChild(_save);
+        _save.Setup(session, Refresh);
 
         // 下: 1 行ヒント
         _hint = new Label();
@@ -101,6 +105,8 @@ public partial class ArtEditorScreen : CanvasLayer
                 case Key.Z when key.ShiftPressed: _session.Redo(); break;
                 case Key.Z: _session.Undo(); break;
                 case Key.Y: _session.Redo(); break;
+                // 名前が有効なときだけ保存する。無効なら何もせず、キーはそのまま通す。
+                case Key.S: handled = _save?.TrySave() ?? false; break;
                 default: handled = false; break;
             }
         }
@@ -124,6 +130,8 @@ public partial class ArtEditorScreen : CanvasLayer
     {
         if (_root is null) return;
         _root.Visible = true;
+        // 別の経路で保存・削除された絵も一覧に出るよう、開くたびに読み直す。
+        _save?.ReloadNames();
         Refresh();
     }
 

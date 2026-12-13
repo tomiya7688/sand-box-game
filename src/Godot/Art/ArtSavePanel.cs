@@ -1,0 +1,178 @@
+using Godot;
+using SandBox.Core.Art;
+
+namespace SandBox.GodotLayer;
+
+/// <summary>
+/// 名前の欄、保存・読込ボタン、保存済みの一覧、1 行のメッセージ。
+/// 名前の判定（ArtNames）と保存・読込（ArtFileStore）は Core が行い、ここは呼んで結果を表示するだけ。
+/// </summary>
+public partial class ArtSavePanel : VBoxContainer
+{
+    // 保存先を差し替える環境変数（visual-check 用。repo の mods/ を汚さない）。
+    private const string RootEnvironmentVariable = "SANDBOX_ART_DIR";
+
+    // res:// が書けないとき（エクスポート版）の退避先。ゲームの art: からは読まれない。
+    private const string FallbackDirectory = "user://art";
+
+    private ArtEditorSession? _session;
+    private Action? _changed;
+    private LineEdit? _name;
+    private Button? _save;
+    private Button? _load;
+    private ItemList? _names;
+    private Label? _message;
+
+    /// <param name="changed">保存・読込の後に、画面を作り直すための通知。</param>
+    public void Setup(ArtEditorSession session, Action changed)
+    {
+        _session = session;
+        _changed = changed;
+
+        AddChild(new Label { Text = "Save / Load" });
+
+        var nameField = new LineEdit { PlaceholderText = "name", FocusMode = Control.FocusModeEnum.Click };
+        nameField.TextChanged += _ => ShowMessage(ApplyNameCheck() ?? "");
+        _name = nameField;
+        AddChild(_name);
+
+        var row = new HBoxContainer();
+        _save = MakeButton("Save", () => TrySave());
+        _load = MakeButton("Load", TryLoadNamed);
+        row.AddChild(_save);
+        row.AddChild(_load);
+        AddChild(row);
+
+        var names = new ItemList { CustomMinimumSize = new Vector2(0, 120), FocusMode = Control.FocusModeEnum.None };
+        // 一覧を選ぶと、その名前を名前欄に入れる（読込の手間を減らすだけ）。
+        names.ItemSelected += index => nameField.Text = names.GetItemText((int)index);
+        _names = names;
+        AddChild(_names);
+
+        _message = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        AddChild(_message);
+
+        ShowMessage(ApplyNameCheck() ?? "");
+        ReloadNames();
+    }
+
+    /// <summary>保存済みの名前の一覧を読み直す。エディタを開くときと保存の後に呼ぶ。</summary>
+    public void ReloadNames()
+    {
+        if (_names is null) return;
+        _names.Clear();
+        foreach (string name in new ArtFileStore(ResolveRoot()).ListNames())
+        {
+            _names.AddItem(name);
+        }
+    }
+
+    /// <summary>
+    /// 保存する。名前が無効なら何もせず false を返す（Ctrl+S からも呼ぶ）。
+    /// JSON → PNG の順に Core が書く。res:// に書けなければ user://art/ へ 1 回だけ退避する。
+    /// </summary>
+    public bool TrySave()
+    {
+        if (_session is null || _name is null) return false;
+        string name = _name.Text;
+        string? problem = ArtNames.DescribeProblem(name);
+        if (problem is not null)
+        {
+            ShowMessage(problem);
+            return false;
+        }
+
+        // 開いているストロークを先に閉じてから、キャンバスを読む（R-10）。
+        _session.ReleasePointer();
+        ArtCanvas canvas = _session.Canvas;
+
+        ArtSaveResult result = new ArtFileStore(ResolveRoot()).Save(name, canvas);
+        bool fellBack = false;
+        string? fallbackError = null;
+        // JSON がまだ書かれていないときだけ退避する。JSON を書いた後の失敗で二か所に分けない。
+        if (!result.Ok && !result.JsonSaved)
+        {
+            ArtSaveResult retry = new ArtFileStore(ProjectSettings.GlobalizePath(FallbackDirectory)).Save(name, canvas);
+            if (retry.Ok)
+            {
+                result = retry;
+                fellBack = true;
+            }
+            else
+            {
+                fallbackError = retry.Error;
+            }
+        }
+
+        if (!result.Ok)
+        {
+            ShowMessage(fallbackError is null
+                ? result.Error
+                : $"{result.Error}（user:// にも保存できない: {fallbackError}）");
+            return false;
+        }
+
+        string kind = result.Overwrote ? "上書き" : "新規";
+        string tail = fellBack
+            ? "。user:// に保存した。ゲームの art: からは読まれない"
+            : "。反映は再起動後";
+        ShowMessage($"保存した（{kind}）: {name}{tail}");
+
+        ReloadNames();
+        _changed?.Invoke();
+        return true;
+    }
+
+    // 読込む。失敗したら編集中の絵は置き換えず、理由を表示する。
+    private void TryLoadNamed()
+    {
+        if (_session is null || _name is null) return;
+        string name = _name.Text;
+        string? problem = ArtNames.DescribeProblem(name);
+        if (problem is not null)
+        {
+            ShowMessage(problem);
+            return;
+        }
+
+        if (!new ArtFileStore(ResolveRoot()).TryLoad(name, out ArtCanvas? canvas, out string error) || canvas is null)
+        {
+            ShowMessage(error);
+            return;
+        }
+
+        // ReplaceCanvas が開いているストロークを先に閉じる（R-10）。
+        _session.ReplaceCanvas(canvas);
+        ShowMessage($"読込んだ: {name}");
+        _changed?.Invoke();
+    }
+
+    // 名前の判定を表示用に返し、保存・読込ボタンの有効・無効を合わせる。有効なら null。
+    private string? ApplyNameCheck()
+    {
+        string? problem = ArtNames.DescribeProblem(_name?.Text);
+        if (_save is not null) _save.Disabled = problem is not null;
+        if (_load is not null) _load.Disabled = problem is not null;
+        return problem;
+    }
+
+    private Button MakeButton(string text, Action action)
+    {
+        var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
+        button.Pressed += action;
+        return button;
+    }
+
+    private void ShowMessage(string text)
+    {
+        if (_message is not null) _message.Text = text;
+    }
+
+    /// <summary>保存先のルート。SANDBOX_ART_DIR があればそれ、無ければ res:// の実パス。</summary>
+    private static string ResolveRoot()
+    {
+        string? overridden = System.Environment.GetEnvironmentVariable(RootEnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(overridden)) return overridden;
+        return ProjectSettings.GlobalizePath("res://");
+    }
+}
