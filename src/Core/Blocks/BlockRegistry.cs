@@ -32,25 +32,18 @@ public class BlockRegistry
         if (_definitions.Count > ushort.MaxValue)
             throw new InvalidOperationException("ブロックIDの上限を超えました。");
 
-        // 絵の升が満杯なら、新しい絵の名前は登録しない（例外で止め、何も変えない）。
-        string? artName = ArtNameOf(def);
-        if (artName is not null
-            && !_artTextureNames.Contains(artName)
-            && _artTextureNames.Count >= TextureAtlasLayout.ArtCapacity)
+        // 絵の升が満杯なら、新しい絵の名前は 1 つも登録しない（例外で止め、何も変えない）。全か無か。
+        var newArtNames = def.ArtNamesUsed().Where(name => !_artTextureNames.Contains(name)).ToList();
+        if (_artTextureNames.Count + newArtNames.Count > TextureAtlasLayout.ArtCapacity)
             throw new InvalidOperationException(
                 $"絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: {def.Name}");
 
         var id = (ushort)_definitions.Count;
         _definitions.Add(def);
         _idsByName[def.Name] = id;
-        if (artName is not null && !_artTextureNames.Contains(artName))
-            _artTextureNames.Add(artName);
+        _artTextureNames.AddRange(newArtNames);
         return id;
     }
-
-    // 絵の名前を返す。絵でなければ null（"art:" の後ろが有効な名前のときだけ絵）。
-    private static string? ArtNameOf(BlockDefinition def) =>
-        def.IsArtTexture ? def.Texture!.Substring(TextureAtlasLayout.ArtPrefix.Length) : null;
 
     /// <summary>名前からIDを引く。未登録なら例外。</summary>
     public ushort IdOf(string name) =>
