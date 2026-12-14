@@ -51,6 +51,19 @@ public class BlockDefinitionFacesTests
     }
 
     [Fact]
+    public void ArtNamesUsed_ExcludesInvalidAndPatternNames()
+    {
+        var def = Def(texture: "grain", faces: new BlockFaceTextures("art:a", "art:Bad", "grain"));
+        var names = def.ArtNamesUsed().ToArray();
+        Assert.Equal(new[] { "a" }, names);
+        Assert.DoesNotContain("Bad", names);
+        Assert.DoesNotContain("grain", names);
+
+        var badTexture = Def(texture: "art:Bad", faces: new BlockFaceTextures("art:a", null, null));
+        Assert.Equal(new[] { "a" }, badTexture.ArtNamesUsed().ToArray());
+    }
+
+    [Fact]
     public void IsArtTexture_StillMeansSingleTexture()
     {
         var def = Def(texture: null, faces: new BlockFaceTextures("art:a", "art:b", "art:c"));
