@@ -1,0 +1,103 @@
+namespace SandBox.Core.Art;
+
+// base ブロック（草・土）の 32 画素の絵を決定的に生成する。
+// 乱数は使わず ProceduralTile.Hash だけを使うので、同じ名前は何度作っても同じ絵になる。
+// 出典の設計: docs/superpowers/specs/2026-12-15-block-look-references.md §3 A。
+public static class BaseBlockArt
+{
+    // 作れる絵の名前（mods/base/textures/<name>.png / .art.json と同じ）。
+    public static readonly string[] Names = { "grass_top", "grass_side", "dirt" };
+
+    // 名前ごとのハッシュの種。
+    private const int TopSeed = 101;
+    private const int SideSeed = 202;
+    private const int SideDepthSeed = 303;
+    private const int DirtSeed = 404;
+
+    // 草の葉先から根元までの深さの範囲（4〜6 行）。
+    private const int MinGrassDepth = 4;
+    private const int GrassDepthVariants = 3;
+
+    // 草のパレット（明、中、中暗、暗）と根元の帯。
+    private static readonly ArtColor GrassLight = new(0x8F, 0xD1, 0x4F);
+    private static readonly ArtColor GrassMid = new(0x6B, 0xBF, 0x45);
+    private static readonly ArtColor GrassMidDark = new(0x4F, 0xA2, 0x3A);
+    private static readonly ArtColor GrassDark = new(0x3B, 0x83, 0x30);
+    private static readonly ArtColor GrassRoot = new(0x2F, 0x6B, 0x28);
+
+    // 土のパレット（4 色）。
+    private static readonly ArtColor[] DirtPalette =
+    {
+        new(0x8B, 0x5A, 0x2B),
+        new(0x7A, 0x4C, 0x22),
+        new(0x6B, 0x42, 0x20),
+        new(0x9A, 0x6A, 0x38),
+    };
+
+    // 名前から絵を作る。未知の名前は ArgumentException。
+    public static ArtCanvas Create(string name)
+    {
+        ArtCanvas canvas = new(ArtCanvas.DefaultSize);
+        switch (name)
+        {
+            case "grass_top":
+                for (int y = 0; y < canvas.Size; y++)
+                {
+                    for (int x = 0; x < canvas.Size; x++)
+                    {
+                        canvas.Paint(x, y, GrassTuft(TopSeed, x, y));
+                    }
+                }
+
+                break;
+            case "grass_side":
+                for (int x = 0; x < canvas.Size; x++)
+                {
+                    int depth = MinGrassDepth + (int)(ProceduralTile.Hash(SideDepthSeed, x, 0) % GrassDepthVariants);
+                    for (int y = 0; y < canvas.Size; y++)
+                    {
+                        ArtColor color = y < depth - 1 ? GrassTuft(SideSeed, x, y)
+                            : y == depth - 1 ? GrassRoot
+                            : DirtGrain(SideSeed, x, y);
+                        canvas.Paint(x, y, color);
+                    }
+                }
+
+                break;
+            case "dirt":
+                for (int y = 0; y < canvas.Size; y++)
+                {
+                    for (int x = 0; x < canvas.Size; x++)
+                    {
+                        canvas.Paint(x, y, DirtGrain(DirtSeed, x, y));
+                    }
+                }
+
+                break;
+            default:
+                throw new ArgumentException($"未知の絵の名前です: {name}", nameof(name));
+        }
+
+        return canvas;
+    }
+
+    // 2 x 2 の房ごとに草の 4 色から選ぶ（中が半分、中暗が 2/8、明と暗が 1/8 ずつ）。
+    private static ArtColor GrassTuft(int seed, int x, int y)
+    {
+        uint pick = (ProceduralTile.Hash(seed, x / 2, y / 2) >> 8) % 8;
+        return pick switch
+        {
+            < 4 => GrassMid,
+            < 6 => GrassMidDark,
+            6 => GrassLight,
+            _ => GrassDark,
+        };
+    }
+
+    // 1 x 1 の粒ごとに土の 4 色から選ぶ。
+    private static ArtColor DirtGrain(int seed, int x, int y)
+    {
+        uint pick = (ProceduralTile.Hash(seed, x, y) >> 8) % (uint)DirtPalette.Length;
+        return DirtPalette[pick];
+    }
+}
