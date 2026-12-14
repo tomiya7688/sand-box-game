@@ -147,6 +147,47 @@ public class BaseBlockArtTests
         }
     }
 
+    // 草の房は 2x2 の単位で一色。画素ごとの乱数でも他のテストは通ってしまうので、ここで縛る。
+    // grass_side は根元の帯（行 d-1）より上だけが房なので、ブロックの 2 行とも、
+    // 2 列とも「y < d(x)-1」を満たす 2x2 だけを調べる（d は FirstDirtRow）。
+    [Fact]
+    public void GrassTufts_AlignedTwoByTwoBlocksAreSingleColour()
+    {
+        ArtCanvas top = BaseBlockArt.Create("grass_top");
+        for (int y = 0; y < 32; y += 2)
+        {
+            for (int x = 0; x < 32; x += 2)
+            {
+                ArtColor c = Pixel(top, x, y);
+                Assert.Equal(c, Pixel(top, x + 1, y));
+                Assert.Equal(c, Pixel(top, x, y + 1));
+                Assert.Equal(c, Pixel(top, x + 1, y + 1));
+            }
+        }
+
+        ArtCanvas side = BaseBlockArt.Create("grass_side");
+        int checkedBlocks = 0;
+        for (int y = 0; y < 32; y += 2)
+        {
+            for (int x = 0; x < 32; x += 2)
+            {
+                int limit = Math.Min(FirstDirtRow(side, x), FirstDirtRow(side, x + 1)) - 1;
+                if (y + 1 >= limit)
+                {
+                    continue;
+                }
+
+                checkedBlocks++;
+                ArtColor c = Pixel(side, x, y);
+                Assert.Equal(c, Pixel(side, x + 1, y));
+                Assert.Equal(c, Pixel(side, x, y + 1));
+                Assert.Equal(c, Pixel(side, x + 1, y + 1));
+            }
+        }
+
+        Assert.True(checkedBlocks > 0);
+    }
+
     [Fact]
     public void Dirt_NoGreenDominantPixel_AndFourColors()
     {
