@@ -1,1 +1,1 @@
-{ "id": "base:grass", "opaque": true, "color": [60, 170, 60], "textures": { "top": "art:grass_top", "side": "art:grass_side", "bottom": "art:dirt" } }
+{ "id": "base:grass", "opaque": true, "color": [48, 136, 48], "textures": { "top": "art:grass_top", "side": "art:grass_side", "bottom": "art:dirt" } }

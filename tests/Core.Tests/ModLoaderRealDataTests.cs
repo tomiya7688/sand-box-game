@@ -155,7 +155,7 @@ public class ModLoaderRealDataTests
         Assert.Equal("art:grass_side", grass.Faces.Side);
         Assert.Equal("art:dirt", grass.Faces.Bottom);
         Assert.Null(grass.Texture);
-        Assert.Equal(new Color32(60, 170, 60), grass.Color);
+        Assert.Equal(new Color32(48, 136, 48), grass.Color);
     }
 
     [Fact]
