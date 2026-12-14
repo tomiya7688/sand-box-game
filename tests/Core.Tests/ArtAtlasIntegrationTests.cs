@@ -39,8 +39,9 @@ public class ArtAtlasIntegrationTests : IDisposable
     public void ModToMesherToAtlas_FaceUvSamplesTheDrawnPixel()
     {
         var canvas = new ArtCanvas(16);
-        canvas.Paint(0, 0, new ArtColor(255, 0, 0, 255));
-        canvas.Paint(15, 15, new ArtColor(0, 0, 255, 255));
+        // Issue #20: +X 側面は頂点 0 が下の角、頂点 2 が上の角（V 反転）。その升の絵の角に色を置く
+        canvas.Paint(0, 15, new ArtColor(255, 0, 0, 255));
+        canvas.Paint(15, 0, new ArtColor(0, 0, 255, 255));
         PutPng("sample", "mine", PngEncoder.Encode(canvas));
         Put("sample", "blocks", "a.json", Block("sample:a", "art:mine"));
 
@@ -60,7 +61,7 @@ public class ArtAtlasIntegrationTests : IDisposable
 
         byte[] rgba = TextureAtlasLayout.BuildRgba(new[] { new ArtTile("mine", canvas.CompositeRgba(), canvas.Size) });
 
-        // 面の頂点 0 は絵の (0,0)、頂点 2 は絵の (15,15) を指す
+        // 面の頂点 0 は絵の左下 (0,15)、頂点 2 は絵の右上 (15,0) を指す
         var uv0 = mesh.Uvs[0];
         var uv2 = mesh.Uvs[2];
         Assert.Equal(new ArtColor(255, 0, 0, 255), Pixel(rgba, (int)MathF.Floor(uv0.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv0.Y * TextureAtlasLayout.AtlasSize)));
@@ -71,8 +72,9 @@ public class ArtAtlasIntegrationTests : IDisposable
     public void ModToMesherToAtlas_32PngSamplesDrawnPixel()
     {
         var canvas = new ArtCanvas(32);
-        canvas.Paint(0, 0, new ArtColor(255, 0, 0, 255));
-        canvas.Paint(31, 31, new ArtColor(0, 0, 255, 255));
+        // Issue #20: +X 側面は頂点 0 が下の角、頂点 2 が上の角（V 反転）。その升の絵の角に色を置く
+        canvas.Paint(0, 31, new ArtColor(255, 0, 0, 255));
+        canvas.Paint(31, 0, new ArtColor(0, 0, 255, 255));
         PutPng("sample32", "mine", PngEncoder.Encode(canvas));
         Put("sample32", "blocks", "a.json", Block("sample32:a", "art:mine"));
 
@@ -90,7 +92,7 @@ public class ArtAtlasIntegrationTests : IDisposable
 
         byte[] rgba = TextureAtlasLayout.BuildRgba(new[] { new ArtTile("mine", canvas.CompositeRgba(), canvas.Size) });
 
-        // 面の頂点 0 は絵の (0,0)（赤）、頂点 2 は絵の (31,31)（青）を指す
+        // 面の頂点 0 は絵の左下 (0,31)（赤）、頂点 2 は絵の右上 (31,0)（青）を指す
         var uv0 = mesh.Uvs[0];
         var uv2 = mesh.Uvs[2];
         Assert.Equal(new ArtColor(255, 0, 0, 255), Pixel(rgba, (int)MathF.Floor(uv0.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv0.Y * TextureAtlasLayout.AtlasSize)));

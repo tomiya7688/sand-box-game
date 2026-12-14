@@ -103,7 +103,7 @@ public sealed class ChunkMesher
                     mesh.Normals.Add(normal);
                     mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
                     mesh.Colors.Add(AmbientOcclusion.Apply(art ? ArtWhite : def.Color, levels[i]));
-                    mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, SideArtV(art && def.Faces is not null, dy, CornerUvs[i].V)));
+                    mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, SideArtV(art, dy, CornerUvs[i].V)));
                 }
                 if (AmbientOcclusion.UseDefaultSplit(levels[0], levels[1], levels[2], levels[3]))
                     mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
@@ -258,7 +258,7 @@ public sealed class ChunkMesher
             {
                 var c = corners[i];
                 mesh.Normals.Add(normal);
-                mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, SideArtV(art && def.Faces is not null, dy, CornerUvs[i].V)));
+                mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, SideArtV(art, dy, CornerUvs[i].V)));
                 mesh.Vertices.Add(new Vec3(
                     wx + box.Min.X + c.X * (box.Max.X - box.Min.X),
                     y + box.Min.Y + c.Y * (box.Max.Y - box.Min.Y),

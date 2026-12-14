@@ -25,6 +25,13 @@ public class ChunkMesherArtTests
         TextureAtlasLayout.CellUvFor(texture, names, 1, 1), TextureAtlasLayout.CellUvFor(texture, names, 1, 0),
     };
 
+    // 側面（法線が水平）は V を反転した並び（上の角が絵の上に来る）
+    private static Vec2[] SideQuad(string texture, IReadOnlyList<string> names) => new[]
+    {
+        TextureAtlasLayout.CellUvFor(texture, names, 0, 1), TextureAtlasLayout.CellUvFor(texture, names, 0, 0),
+        TextureAtlasLayout.CellUvFor(texture, names, 1, 0), TextureAtlasLayout.CellUvFor(texture, names, 1, 1),
+    };
+
     // uv が texture の升の範囲（セルの角 (0,0)-(1,1)）に入っていること
     private static void AssertInCell(Vec2 uv, string texture, IReadOnlyList<string> names)
     {
@@ -95,14 +102,47 @@ public class ChunkMesherArtTests
         var mesh = Build(world, reg);
         Assert.Equal(24, mesh.Vertices.Count);
         var expected = Quad("art:a", new[] { "a" });
+        var side = SideQuad("art:a", new[] { "a" });
         for (int f = 0; f < 6; f++)
             for (int i = 0; i < 4; i++)
             {
                 var uv = mesh.Uvs[f * 4 + i];
-                Assert.Equal(expected[i], uv);
+                Assert.Equal((mesh.Normals[f * 4].Y == 0f ? side : expected)[i], uv);
                 Assert.InRange(uv.X, 0.25f, 0.5f);
                 Assert.InRange(uv.Y, 0.25f, 0.5f);
             }
+    }
+
+    // Issue #20: texture だけ（Faces なし）の art 指定でも、側面（法線が水平）の V は反転して描く。
+    // 上面・下面は反転しない。Faces 付きのブロックと同じ UV 規則になることを確かめる。
+    [Fact]
+    public void ArtBlockWithTextureOnly_SideFacesHaveFlippedV()
+    {
+        var (reg, world, chunk) = Setup();
+        var art = reg.Register(new BlockDefinition("t:art", true, Base, null, null, "art:a"));
+        chunk.Set(5, 5, 5, art);
+        var mesh = Build(world, reg);
+        Assert.Equal(24, mesh.Vertices.Count);
+        var names = new[] { "a" };
+        var plain = new[]
+        {
+            TextureAtlasLayout.CellUvFor("art:a", names, 0, 0), TextureAtlasLayout.CellUvFor("art:a", names, 0, 1),
+            TextureAtlasLayout.CellUvFor("art:a", names, 1, 1), TextureAtlasLayout.CellUvFor("art:a", names, 1, 0),
+        };
+        var flipped = new[]
+        {
+            TextureAtlasLayout.CellUvFor("art:a", names, 0, 1), TextureAtlasLayout.CellUvFor("art:a", names, 0, 0),
+            TextureAtlasLayout.CellUvFor("art:a", names, 1, 0), TextureAtlasLayout.CellUvFor("art:a", names, 1, 1),
+        };
+        int sides = 0;
+        for (int f = 0; f < 6; f++)
+        {
+            bool horizontal = mesh.Normals[f * 4].Y == 0f;
+            if (horizontal) sides++;
+            var expected = horizontal ? flipped : plain;
+            for (int i = 0; i < 4; i++) Assert.Equal(expected[i], mesh.Uvs[f * 4 + i]);
+        }
+        Assert.Equal(4, sides);
     }
 
     [Fact]
@@ -117,11 +157,14 @@ public class ChunkMesherArtTests
         var names = new[] { "a", "b" };
         var qa = Quad("art:a", names);
         var qb = Quad("art:b", names);
+        var sa = SideQuad("art:a", names);
+        var sb = SideQuad("art:b", names);
         Assert.Equal(48, mesh.Vertices.Count);
         for (int f = 0; f < 12; f++)
         {
             bool isA = mesh.Vertices[f * 4].X <= 6f;
-            var expected = isA ? qa : qb;
+            bool side = mesh.Normals[f * 4].Y == 0f;
+            var expected = isA ? (side ? sa : qa) : (side ? sb : qb);
             for (int i = 0; i < 4; i++) Assert.Equal(expected[i], mesh.Uvs[f * 4 + i]);
         }
         // 升 5 と 6 は別の範囲
@@ -161,8 +204,9 @@ public class ChunkMesherArtTests
         Assert.Equal(24, mesh.Vertices.Count);
         Assert.All(mesh.Colors, c => Assert.Equal(White, c));
         var expected = Quad("art:a", new[] { "a" });
+        var side = SideQuad("art:a", new[] { "a" });
         for (int f = 0; f < 6; f++)
             for (int i = 0; i < 4; i++)
-                Assert.Equal(expected[i], mesh.Uvs[f * 4 + i]);
+                Assert.Equal((mesh.Normals[f * 4].Y == 0f ? side : expected)[i], mesh.Uvs[f * 4 + i]);
     }
 }

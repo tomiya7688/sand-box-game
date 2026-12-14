@@ -168,10 +168,12 @@ public class ChunkMesherFacesTests
         chunk.Set(5, 5, 5, artBlock);
         var artMesh = Build(world, reg);
         Assert.Equal(24, artMesh.Vertices.Count);
+        // Issue #20: 側面（法線が水平）は Faces なしでも V を反転する。上面・下面は従来どおり
         var qa = Quad("art:a", new[] { "a" });
+        var sa = SideQuad("art:a", new[] { "a" });
         for (int f = 0; f < 6; f++)
             for (int i = 0; i < 4; i++)
-                Assert.Equal(qa[i], artMesh.Uvs[f * 4 + i]);
+                Assert.Equal((artMesh.Normals[f * 4].Y == 0f ? sa : qa)[i], artMesh.Uvs[f * 4 + i]);
 
         var (reg2, world2, chunk2) = Setup();
         var grainBlock = reg2.Register(new BlockDefinition("t:g", true, Base, Texture: "grain"));
