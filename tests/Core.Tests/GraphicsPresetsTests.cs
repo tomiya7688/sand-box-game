@@ -28,18 +28,19 @@ public class GraphicsPresetsTests
             new GraphicsPreset(GraphicsPresetId.Medium, 8, false, 2048, 64, 2, false, 1.0f, 4, 4, false),
             GraphicsPresets.Get(GraphicsPresetId.Medium));
         Assert.Equal(
-            new GraphicsPreset(GraphicsPresetId.High, 12, true, 2048, 64, 4, true, 1.0f, 6, 6, true),
+            new GraphicsPreset(GraphicsPresetId.High, 12, true, 2048, 64, 4, true, 1.0f, 6, 6, false),
             GraphicsPresets.Get(GraphicsPresetId.High));
     }
 
+    // Glow は全プリセットで切っている。Glow ありの画像では草と地平線が白く飛んだため（台帳 stage 5 の Ruling を参照）。
     [Fact]
-    public void Glow_OnlyOnHigh()
+    public void Glow_OffForAllPresets()
     {
         var glow = GraphicsPresets.All.ToDictionary(p => p.Id, p => p.GlowEnabled);
 
         Assert.False(glow[GraphicsPresetId.Low]);
         Assert.False(glow[GraphicsPresetId.Medium]);
-        Assert.True(glow[GraphicsPresetId.High]);
+        Assert.False(glow[GraphicsPresetId.High]);
     }
 
     [Fact]
