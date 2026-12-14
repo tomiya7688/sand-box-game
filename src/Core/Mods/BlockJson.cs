@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text.Json;
 
 namespace SandBox.Core;
@@ -5,7 +6,7 @@ namespace SandBox.Core;
 /// <summary>ブロック定義 JSON の読込と検証。</summary>
 internal static class BlockJson
 {
-    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "movable", "liquid" };
+    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid" };
 
     /// <summary>成功なら定義を返す。失敗なら null を返し、理由を error に入れる。</summary>
     public static BlockDefinition? Parse(string json, out string error)
@@ -75,6 +76,25 @@ internal static class BlockJson
                 if (txEl.ValueKind != JsonValueKind.String) { error = "texture が文字列ではありません"; return null; }
                 texture = txEl.GetString();
             }
+            BlockFaceTextures? faces = null;
+            if (root.TryGetProperty("textures", out var tsEl))
+            {
+                if (tsEl.ValueKind != JsonValueKind.Object) { error = "textures がオブジェクトではありません"; return null; }
+                if (liquid) { error = "liquid と textures は同時に指定できません"; return null; }
+                if (JsonKeys.TryFindUnknown(tsEl, new[] { "top", "side", "bottom" }, out var unknownFace))
+                { error = $"未知のキーです: {unknownFace}"; return null; }
+                string?[] values = { null, null, null };
+                string[] faceNames = { "top", "side", "bottom" };
+                for (int f = 0; f < faceNames.Length; f++)
+                {
+                    if (!tsEl.TryGetProperty(faceNames[f], out var fEl) || fEl.ValueKind == JsonValueKind.Null) continue;
+                    if (fEl.ValueKind != JsonValueKind.String) { error = $"textures の {faceNames[f]} が文字列ではありません"; return null; }
+                    values[f] = fEl.GetString();
+                }
+                if (values.All(v => v is null))
+                { error = "textures には少なくとも 1 つの面を文字列で指定してください"; return null; }
+                faces = new BlockFaceTextures(values[0], values[1], values[2]);
+            }
             bool movable = true;
             if (root.TryGetProperty("movable", out var mvEl))
             {
@@ -82,7 +102,7 @@ internal static class BlockJson
                 { error = "movable が真偽値ではありません"; return null; }
                 movable = mvEl.GetBoolean();
             }
-            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid);
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
