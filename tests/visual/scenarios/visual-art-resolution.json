@@ -16,8 +16,8 @@
         { "block_at": { "pos": [8, 9, 4], "block": "arttest:res16" } },
         { "block_at": { "pos": [10, 9, 4], "block": "arttest:res32" } },
         { "block_at": { "pos": [12, 9, 4], "block": "arttest:res64" } },
-        { "region_variation": { "at": [8.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } },
-        { "region_variation": { "at": [10.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } },
-        { "region_variation": { "at": [12.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } } ] }
+        { "region_variation": { "at": [8.5, 10.0, 4.5], "half": 4, "min_stddev": 23.94 } },
+        { "region_variation": { "at": [10.5, 10.0, 4.5], "half": 4, "min_stddev": 23.27 } },
+        { "region_variation": { "at": [12.5, 10.0, 4.5], "half": 4, "min_stddev": 7.08 } } ] }
   ]
 }

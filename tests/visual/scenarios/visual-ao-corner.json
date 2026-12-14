@@ -21,6 +21,6 @@
     { "wait": 1.0 },
     { "snap": "01-ao-corner", "within_seconds": 5, "expect": [
         { "block_at": { "pos": [13, 9, 4], "block": "base:stone" } },
-        { "point_luminance_ratio": { "a": [12.85, 9.0, 5.15], "b": [9.5, 9.0, 7.0], "max": 0.85 } } ] }
+        { "point_luminance_ratio": { "a": [12.85, 9.0, 5.15], "b": [9.5, 9.0, 7.0], "max": 0.82 } } ] }
   ]
 }

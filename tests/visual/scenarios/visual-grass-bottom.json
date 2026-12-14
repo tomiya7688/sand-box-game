@@ -13,6 +13,6 @@
     { "wait": 1.0 },
     { "snap": "01-grass-bottom", "within_seconds": 5, "expect": [
         { "block_at": { "pos": [10, 14, 4], "block": "base:grass" } },
-        { "region_variation": { "at": [10.5, 14.0, 4.5], "half": 4, "min_stddev": 1.0 } } ] }
+        { "region_variation": { "at": [10.5, 14.0, 4.5], "half": 4, "min_stddev": 4.24 } } ] }
   ]
 }

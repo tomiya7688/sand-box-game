@@ -13,7 +13,7 @@
     { "wait": 1.0 },
     { "snap": "01-texture", "within_seconds": 5, "expect": [
         { "block_at": { "pos": [10, 9, 4], "block": "base:stone" } },
-        { "region_variation": { "at": [10.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } },
+        { "region_variation": { "at": [10.5, 10.0, 4.5], "half": 4, "min_stddev": 1.62 } },
         { "point_luminance_ratio": { "a": [11.0, 10.0, 4.5], "b": [10.5, 10.0, 4.5], "max": 0.97 } } ] }
   ]
 }

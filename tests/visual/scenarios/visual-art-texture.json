@@ -15,6 +15,6 @@
     { "wait": 1.0 },
     { "snap": "01-art-texture", "within_seconds": 5, "expect": [
         { "block_at": { "pos": [10, 9, 4], "block": "arttest:tile" } },
-        { "region_variation": { "at": [10.5, 10.0, 4.5], "half": 4, "min_stddev": 1.0 } } ] }
+        { "region_variation": { "at": [10.5, 10.0, 4.5], "half": 4, "min_stddev": 5.28 } } ] }
   ]
 }
