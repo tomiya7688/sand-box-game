@@ -79,4 +79,13 @@ public class VisualPaletteTests
         Assert.Equal(0.0f, VisualPalette.GlowBloom);         // 4.e Glow Bloom
         Assert.Equal(0.12f, VisualPalette.WaterRoughness);   // 4.d 水 ROUGHNESS
     }
+
+    // 第 4.a 節 影の定数（初期案。較正したら値と理由を台帳に残す）
+    [Fact]
+    public void ShadowConstants_MatchCalibratedValues()
+    {
+        Assert.Equal(0.05f, VisualPalette.ShadowBias);
+        Assert.Equal(1.0f, VisualPalette.ShadowNormalBias);
+        Assert.Equal(1.5f, VisualPalette.ShadowBlur);
+    }
 }

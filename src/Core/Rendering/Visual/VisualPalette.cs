@@ -81,6 +81,16 @@ public static class VisualPalette
     /// <summary>Glow のにじみ。第 4.e 節「Glow」。</summary>
     public const float GlowBloom = 0.0f;
 
+    // 第 4.a 節「影」（Orthogonal・分割なし。有効かどうかは GraphicsPresets が決める）
+    /// <summary>影のバイアス（初期案。画像でアクネと浮きを見て較正する）。第 4.a 節「影」。</summary>
+    public const float ShadowBias = 0.05f;
+
+    /// <summary>影の法線バイアス（初期案。画像で較正する）。第 4.a 節「影」。</summary>
+    public const float ShadowNormalBias = 1.0f;
+
+    /// <summary>影のぼかし（初期案）。第 4.a 節「影」。</summary>
+    public const float ShadowBlur = 1.5f;
+
     // 第 4.d 節「水」（水の色と泡。画像を見て調整する初期案）
 
     /// <summary>水の浅い色（水面に近い）。第 4.d 節 water_shallow。</summary>

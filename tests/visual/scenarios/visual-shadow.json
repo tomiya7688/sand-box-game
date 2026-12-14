@@ -1,0 +1,19 @@
+{
+  "name": "visual-shadow",
+  "setup": {
+    "player": [8.5, 13, 9.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -25,
+    "blocks": [
+      { "block": "base:stone", "pos": [11, 9, 4] },
+      { "block": "base:stone", "pos": [11, 10, 4] },
+      { "block": "base:stone", "pos": [11, 11, 4] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-shadow", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [11, 11, 4], "block": "base:stone" } },
+        { "point_luminance_ratio": { "a": [9.7, 9.0, 2.5], "b": [6.5, 9.0, 2.5], "max": 0.74 } } ] }
+  ]
+}
