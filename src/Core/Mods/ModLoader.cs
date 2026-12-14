@@ -149,13 +149,64 @@ public class ModLoader
                 _report.Warn($"{file}: texture が未知のパターンです: {pattern}");
                 def = def with { Texture = null };
             }
+            // 面ごとの絵は texture とは別に判定する。採用した絵のパスは Register が成功してから入れる。
+            var facePaths = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (def.Faces is not null) def = def with { Faces = ResolveFaces(file, def, mods, facePaths) };
             try
             {
                 _blocks.Register(def);
                 if (artName is not null && artPath is not null) _artTexturePaths[artName] = artPath;
+                foreach (var (name, path) in facePaths) _artTexturePaths[name] = path;
             }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
+    }
+
+    // 面ごとの texture（top / side / bottom）を解決する。texture と同じ判定を面ごとに行い、不正な面はその面だけ null に戻して警告する。
+    // 新しい絵の升が空きを超えるなら、その定義の面を全部捨てる（一部の面だけ絵にしない）。全面が null なら null を返す。
+    // 採用した絵の名前 → パスは paths に入れる（呼び出し側が登録の成功後に _artTexturePaths へ入れる）。
+    private BlockFaceTextures? ResolveFaces(string file, BlockDefinition def, string[] mods, Dictionary<string, string> paths)
+    {
+        string[] faceKeys = { "top", "side", "bottom" };
+        string?[] values = { def.Faces!.Top, def.Faces.Side, def.Faces.Bottom };
+        for (int f = 0; f < values.Length; f++)
+        {
+            var value = values[f];
+            if (value is null) continue;
+            if (TextureAtlasLayout.IsArt(value))
+            {
+                var artName = value.Substring(TextureAtlasLayout.ArtPrefix.Length);
+                var artPath = FindArtTexture(mods, artName);
+                if (artPath is null)
+                {
+                    _report.Warn($"{file}: textures.{faceKeys[f]} の絵が見つかりません（textures/{artName}.png）: {value}");
+                    values[f] = null;
+                }
+                else paths[artName] = artPath;
+            }
+            else if (!TextureAtlasLayout.IsKnown(value))
+            {
+                _report.Warn($"{file}: textures.{faceKeys[f]} が未知のパターンです: {value}");
+                values[f] = null;
+            }
+        }
+
+        // 絵の升は定義の texture（判定済み）と残った面の新しい名前を合わせて数える。超えるなら面を全部捨てる。
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        if (def.Texture is { } tex && TextureAtlasLayout.IsArt(tex))
+            names.Add(tex.Substring(TextureAtlasLayout.ArtPrefix.Length));
+        foreach (var v in values)
+            if (TextureAtlasLayout.IsArt(v)) names.Add(v!.Substring(TextureAtlasLayout.ArtPrefix.Length));
+        var newCount = names.Count(n => !_blocks.ArtTextureNames.Contains(n));
+        if (_blocks.ArtTextureNames.Count + newCount > TextureAtlasLayout.ArtCapacity)
+        {
+            _report.Warn($"{file}: 絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: textures");
+            paths.Clear();
+            return null;
+        }
+
+        if (values.All(v => v is null)) return null;
+        return new BlockFaceTextures(values[0], values[1], values[2]);
     }
 
     // 絵の PNG を全 mod から名前順に探し、最初に見つかったフルパスを返す。無ければ null。
