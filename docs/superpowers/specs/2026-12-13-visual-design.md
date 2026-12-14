@@ -410,6 +410,10 @@ alpha        = lerp(0.45, 0.88, depthFactor)
 - Ruling: 影は段階 5 の任意項目とし、ゴール A〜C の条件にしない — Compatibility の影の品質・速度が NOT RUN — 外れた場合: 影を後から足す設計になるが、他の部分に影響しない。
 - Ruling: 水は新しいブロック種 `base:water`（`liquid: true`）として足す — 既存の mod の仕組みに乗る — 外れた場合: `BlockDefinition` のコンストラクタに項目を足すので、`BlockJson` と呼び出し側のテストを直す手間が出る。
 - Ruling: パレットはエンジン側（空・霧・光・水）だけを決め、ブロックの色は触らない — ブロックの色はゲーム内容（mod）で、`LICENSE` の分類を越えない — 外れた場合: 暖色の統一感が足りなければ、`base` mod の色を調整する別の作業にする。
+- Ruling: 影（段階 5）: High は影を有効にする（Orthogonal、分割なし、最大距離 64） — 根拠: High の撮影（final/high/visual-shadow/01-shadow.png）で、影が柱の根元に付き、アクネが見えず、方向が太陽と合う。時間は Medium の約 1.87 倍（llvmpipe の測定、実機 GPU は NOT RUN） — 外れた場合: High の ShadowsEnabled を false にする。
+- Ruling: Glow（段階 5）: High の Glow を切る — 根拠: Glow を入れると草が明るく飽和し、地平線の霧の帯が白く飛ぶ。GlowHdrThreshold と GlowIntensity の変更は効果がなかった — 外れた場合: GraphicsPresets の 1 行とテスト。Issue #21 に関係する地平線の見え方は別途扱う。
+- Ruling: 後処理（段階 5）: AdjustmentContrast と AdjustmentSaturation は 1.00（初期案の 1.06 と 1.08 から変更） — 根拠: 彩度を上げると草が強い黄緑に寄り、暖かい方向（コテージコア）に合わない — 外れた場合: 2 定数と VisualPaletteTests の戻し。
+- Ruling: 撮影の閾値（段階 5）: 下限は Medium の 3 回の実測の最小値に余白を取った値、上限は最大値に余白を足した値（台帳 task7/thresholds.md に表）。否定の対照は全部失敗する（確認済み） — 外れた場合: 緩めた値は 1 件（visual-sky-fog の青赤差 25.30）。
 
 ### 7.2 リスク
 
@@ -431,6 +435,7 @@ alpha        = lerp(0.45, 0.88, depthFactor)
 2. **Cube Life: Island Survival の水のどこを真似たいか。** 本設計は「半透明・深さ色・波」というオーナーの記述に従った。実際の見た目との照合は未実施。
 3. 水域の地形（海・池）を、この見た目の作業に含めるか。本設計は台本で池を作る前提で、地形生成は範囲外。
 4. 出荷時の MSAA・Glow・影の既定値（実機の性能が分からないので、設定項目にするか固定にするか）。
+   - 既定（段階 5 の結論）: High は影・Glow なし・MSAA 4 ではなく、影あり・Glow なし・MSAA 4（GraphicsPresets）。Medium は影なし・Glow なし・MSAA 2。`SANDBOX_GRAPHICS` で撮影の設定を選べる。CI の合否は Medium で測る。
 5. 4.3 で SSAO が Compatibility で動くなら使うか（本設計は使わない）。
 
 ---
