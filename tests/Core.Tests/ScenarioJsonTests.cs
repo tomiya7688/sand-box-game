@@ -332,11 +332,11 @@ public class ScenarioJsonTests
         var lum = Assert.IsType<BandLuminanceDeltaExpect>(skySnap.Expect[1]);
         Assert.Equal(new Band(0.38, 0.46), lum.A);
         Assert.Equal(new Band(0.0, 0.08), lum.B);
-        Assert.Equal(10, lum.MinDelta);
+        Assert.Equal(10.17, lum.MinDelta);
         var br = Assert.IsType<BandBlueRedDeltaExpect>(skySnap.Expect[2]);
         Assert.Equal(new Band(0.0, 0.08), br.A);
         Assert.Equal(new Band(0.38, 0.46), br.B);
-        Assert.Equal(26, br.MinDelta);
+        Assert.Equal(25.30, br.MinDelta);
         var mean = Assert.IsType<ImageMeanColorExpect>(skySnap.Expect[3]);
         Assert.Equal(new SandBox.Core.Range(100, 185), mean.R);
         Assert.Equal(new SandBox.Core.Range(130, 240), mean.G);
@@ -345,7 +345,7 @@ public class ScenarioJsonTests
         var fog = Assert.IsType<PointFogDistanceExpect>(skySnap.Expect[4]);
         Assert.Equal(new WorldPoint(8.5, 9, 2.5), fog.Near);
         Assert.Equal(new WorldPoint(8.5, 9, -100), fog.Far);
-        Assert.Equal(68, fog.MinGain);
+        Assert.Equal(74.16, fog.MinGain);
 
         var light = ScenarioJson.Parse(File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", "visual-light.json")), out var e2)!;
         Assert.Equal("", e2);
@@ -357,7 +357,7 @@ public class ScenarioJsonTests
         var ratio = Assert.IsType<PointLuminanceRatioExpect>(lightSnap.Expect[1]);
         Assert.Equal(new WorldPoint(10.5, 10.0, 4.5), ratio.A);
         Assert.Equal(new WorldPoint(10.0, 9.5, 4.5), ratio.B);
-        Assert.Equal(1.32, ratio.Min);
+        Assert.Equal(1.43, ratio.Min);
         Assert.Null(ratio.Max);
 
         var ao = ScenarioJson.Parse(File.ReadAllText(Path.Combine(dir!, "tests", "visual", "scenarios", "visual-ao-corner.json")), out var e3)!;
@@ -372,7 +372,7 @@ public class ScenarioJsonTests
         var aoRatio = Assert.IsType<PointLuminanceRatioExpect>(aoSnap.Expect[1]);
         Assert.Equal(new WorldPoint(12.85, 9.0, 5.15), aoRatio.A);
         Assert.Equal(new WorldPoint(9.5, 9.0, 7.0), aoRatio.B);
-        Assert.Equal(0.85, aoRatio.Max);
+        Assert.Equal(0.82, aoRatio.Max);
         Assert.Null(aoRatio.Min);
     }
 
@@ -471,7 +471,7 @@ public class ScenarioJsonTests
         var rv = Assert.IsType<RegionVariationExpect>(snap.Expect[1]);
         Assert.Equal(new WorldPoint(10.5, 10.0, 4.5), rv.At);
         Assert.Equal(4, rv.Half);
-        Assert.Equal(1.0, rv.MinStdDev);
+        Assert.Equal(1.62, rv.MinStdDev);
         var ratio = Assert.IsType<PointLuminanceRatioExpect>(snap.Expect[2]);
         Assert.Equal(new WorldPoint(11.0, 10.0, 4.5), ratio.A);
         Assert.Equal(new WorldPoint(10.5, 10.0, 4.5), ratio.B);
