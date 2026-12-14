@@ -5,11 +5,11 @@ namespace Core.Tests;
 // base ブロックの草・土の絵の生成器を守る。色の規則は計画の「設計の規則」どおり。
 public class BaseBlockArtTests
 {
-    private static readonly ArtColor GrassLight = new(0x8F, 0xD1, 0x4F);
-    private static readonly ArtColor GrassMid = new(0x6B, 0xBF, 0x45);
-    private static readonly ArtColor GrassMidDark = new(0x4F, 0xA2, 0x3A);
-    private static readonly ArtColor GrassDark = new(0x3B, 0x83, 0x30);
-    private static readonly ArtColor Root = new(0x2F, 0x6B, 0x28);
+    private static readonly ArtColor GrassLight = new(0x70, 0xA3, 0x3E);
+    private static readonly ArtColor GrassMid = new(0x53, 0x95, 0x36);
+    private static readonly ArtColor GrassMidDark = new(0x3E, 0x7E, 0x2D);
+    private static readonly ArtColor GrassDark = new(0x2E, 0x66, 0x25);
+    private static readonly ArtColor Root = new(0x25, 0x53, 0x1F);
 
     private static readonly ArtColor[] GrassPalette = { GrassLight, GrassMid, GrassMidDark, GrassDark };
 
