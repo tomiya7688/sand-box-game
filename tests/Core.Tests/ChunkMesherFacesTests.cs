@@ -25,6 +25,13 @@ public class ChunkMesherFacesTests
         TextureAtlasLayout.CellUvFor(texture, names, 1, 1), TextureAtlasLayout.CellUvFor(texture, names, 1, 0),
     };
 
+    // 面ごとの絵（Faces）の側面は、絵の上がブロックの上端になるよう V を反転して描かれる
+    private static Vec2[] SideQuad(string texture, IReadOnlyList<string> names) => new[]
+    {
+        TextureAtlasLayout.CellUvFor(texture, names, 0, 1), TextureAtlasLayout.CellUvFor(texture, names, 0, 0),
+        TextureAtlasLayout.CellUvFor(texture, names, 1, 0), TextureAtlasLayout.CellUvFor(texture, names, 1, 1),
+    };
+
     // uv が texture の升の範囲（セルの角 (0,0)-(1,1)）に入っていること
     private static void AssertInCell(Vec2 uv, string texture, IReadOnlyList<string> names)
     {
@@ -51,7 +58,7 @@ public class ChunkMesherFacesTests
 
         var names = new[] { "t", "s", "d" };
         var qt = Quad("art:t", names);
-        var qs = Quad("art:s", names);
+        var qs = SideQuad("art:s", names);
         var qd = Quad("art:d", names);
         Assert.NotEqual(TextureAtlasLayout.CellIndexFor("art:t", names), TextureAtlasLayout.CellIndexFor("art:s", names));
         Assert.NotEqual(TextureAtlasLayout.CellIndexFor("art:s", names), TextureAtlasLayout.CellIndexFor("art:d", names));
@@ -137,7 +144,7 @@ public class ChunkMesherFacesTests
 
         var names = new[] { "t", "s", "d" };
         var qt = Quad("art:t", names);
-        var qs = Quad("art:s", names);
+        var qs = SideQuad("art:s", names);
         var qd = Quad("art:d", names);
         // 上は上のブロックの上面 1 枚、下は下のブロックの下面 1 枚、側面は 2 段で 8 枚
         Assert.Equal(4, mesh.Normals.Count(n => KindOf(n) == 0));
@@ -184,7 +191,13 @@ public class ChunkMesherFacesTests
 
         Assert.True(artMesh.Vertices.SequenceEqual(sameMesh.Vertices));
         Assert.True(artMesh.Normals.SequenceEqual(sameMesh.Normals));
-        Assert.True(artMesh.Uvs.SequenceEqual(sameMesh.Uvs));
+        // UV は、Faces を持つ側のブロックの側面だけが V 反転（上下の面は一致する）
+        for (int f = 0; f < 6; f++)
+        {
+            var q = KindOf(artMesh.Normals[f * 4]) == 1 ? SideQuad("art:a", new[] { "a" }) : qa;
+            for (int i = 0; i < 4; i++)
+                Assert.Equal(q[i], sameMesh.Uvs[f * 4 + i]);
+        }
         Assert.True(artMesh.Colors.SequenceEqual(sameMesh.Colors));
         Assert.True(artMesh.Indices.SequenceEqual(sameMesh.Indices));
     }
@@ -203,7 +216,7 @@ public class ChunkMesherFacesTests
 
         var names = new[] { "t", "s", "d" };
         var qt = Quad("art:t", names);
-        var qs = Quad("art:s", names);
+        var qs = SideQuad("art:s", names);
         var qd = Quad("art:d", names);
         for (int f = 0; f < 6; f++)
         {

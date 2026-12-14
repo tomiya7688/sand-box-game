@@ -17,6 +17,10 @@ public sealed class ChunkMesher
     // 面の 4 頂点に対応するセル内 UV（Faces の頂点順と同じ並び）
     private static readonly (float U, float V)[] CornerUvs = { (0, 0), (0, 1), (1, 1), (1, 0) };
 
+    // 絵は上から描かれている（V 小 = 画像の上）。面ごとの絵（Faces）を持つブロックの側面だけ、ブロックの上端が画像の上になるよう V を反転する
+    // （Texture 1 つだけのブロックは従来どおりの UV のまま）
+    private static float SideArtV(bool art, int dy, float v) => art && dy == 0 ? 1f - v : v;
+
     private static readonly Color32 ArtWhite = new(255, 255, 255);
 
     private static readonly IReadOnlySet<ushort> EmptyIds = new HashSet<ushort>();
@@ -99,7 +103,7 @@ public sealed class ChunkMesher
                     mesh.Normals.Add(normal);
                     mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
                     mesh.Colors.Add(AmbientOcclusion.Apply(art ? ArtWhite : def.Color, levels[i]));
-                    mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, CornerUvs[i].V));
+                    mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, SideArtV(art && def.Faces is not null, dy, CornerUvs[i].V)));
                 }
                 if (AmbientOcclusion.UseDefaultSplit(levels[0], levels[1], levels[2], levels[3]))
                     mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
@@ -254,7 +258,7 @@ public sealed class ChunkMesher
             {
                 var c = corners[i];
                 mesh.Normals.Add(normal);
-                mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, CornerUvs[i].V));
+                mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, CornerUvs[i].U, SideArtV(art && def.Faces is not null, dy, CornerUvs[i].V)));
                 mesh.Vertices.Add(new Vec3(
                     wx + box.Min.X + c.X * (box.Max.X - box.Min.X),
                     y + box.Min.Y + c.Y * (box.Max.Y - box.Min.Y),
