@@ -2,6 +2,8 @@
 # 仮想ディスプレイ上で Godot を起動し、xdotool で実際のキーとマウスを送り、画面と状態を検査する。
 # 使い方: tools/visual-check/run.sh [台本.json] [出力先]
 # 終了コード: 0 合格 / 1 検査の失敗 / 2 道具・引数の不足 / 3 タイムアウトまたは Godot の異常終了
+# 環境変数 SANDBOX_GRAPHICS=low|medium|high で撮影のグラフィック設定を選ぶ（既定は medium。CI の合否はこの既定で測る）。
+# 読めない値は medium で撮り、Godot の警告に理由を出す。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCENARIO="$(realpath "${1:-$ROOT/tests/visual/scenarios/door.json}")"

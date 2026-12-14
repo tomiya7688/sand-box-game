@@ -223,7 +223,9 @@ public partial class Main : Node3D
         if (VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is not null)
         {
             _graphicsWritable = false;
-            ApplyGraphics(GraphicsPresets.Default, announce: false);
+            var visualPreset = VisualCheckGraphics.Resolve(System.Environment.GetEnvironmentVariable(VisualCheckGraphics.EnvName), out var presetWarning);
+            if (presetWarning is not null) GD.PushWarning(presetWarning);
+            ApplyGraphics(visualPreset, announce: false);
             return;
         }
 
