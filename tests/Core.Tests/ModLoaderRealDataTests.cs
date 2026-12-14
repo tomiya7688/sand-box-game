@@ -129,4 +129,58 @@ public class ModLoaderRealDataTests
         Assert.False(water.IsOpaque);
         Assert.Equal(new Color32(132, 204, 196), water.Color);
     }
+
+    /// <summary>Load() と同じ読み込みを行い、ArtTexturePaths を見るために loader も返す。</summary>
+    private static (LoadReport report, BlockRegistry blocks, ModLoader loader) LoadWithLoader()
+    {
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        var items = new ItemRegistry();
+        var behaviors = new BehaviorRegistry();
+        var animations = new AnimationRegistry();
+        var loader = new ModLoader(blocks, items, report, behaviors, animations);
+        loader.LoadMods(RealModsRoot());
+        return (report, blocks, loader);
+    }
+
+    [Fact]
+    public void RealMods_GrassHasPerFaceArt()
+    {
+        var (report, blocks, _) = LoadWithLoader();
+        Assert.Empty(report.Warnings);
+
+        var grass = blocks.Get(blocks.IdOf("base:grass"));
+        Assert.NotNull(grass.Faces);
+        Assert.Equal("art:grass_top", grass.Faces!.Top);
+        Assert.Equal("art:grass_side", grass.Faces.Side);
+        Assert.Equal("art:dirt", grass.Faces.Bottom);
+        Assert.Null(grass.Texture);
+        Assert.Equal(new Color32(60, 170, 60), grass.Color);
+    }
+
+    [Fact]
+    public void RealMods_GrassArtNamesAreRegisteredInOrder()
+    {
+        var (_, blocks, _) = LoadWithLoader();
+        // base のうち絵を使うブロックは草だけなので、登録は草の 3 面の順（上・側・下）になる。
+        Assert.Equal(new[] { "grass_top", "grass_side", "dirt" }, blocks.ArtTextureNames);
+    }
+
+    [Fact]
+    public void RealMods_GrassArtPathsPointToCommittedPngs()
+    {
+        var (_, _, loader) = LoadWithLoader();
+        foreach (var name in new[] { "grass_top", "grass_side", "dirt" })
+        {
+            Assert.True(loader.ArtTexturePaths.TryGetValue(name, out var path), $"絵の名前が登録されていません: {name}");
+            Assert.True(File.Exists(path), $"PNG がありません: {path}");
+        }
+    }
+
+    [Fact]
+    public void RealMods_ArtUsesLeaveRoomForEditor()
+    {
+        var (_, blocks, _) = LoadWithLoader();
+        Assert.True(blocks.ArtTextureNames.Count <= TextureAtlasLayout.ArtCapacity - 8);
+    }
 }
