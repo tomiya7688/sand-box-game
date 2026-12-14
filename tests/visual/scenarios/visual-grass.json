@@ -1,0 +1,30 @@
+{
+  "name": "visual-grass",
+  "setup": {
+    "player": [11.5, 13.0, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -30,
+    "blocks": [
+      { "block": "base:grass", "pos": [10, 11, 4] },
+      { "block": "base:grass", "pos": [11, 11, 4] },
+      { "block": "base:grass", "pos": [12, 11, 4] },
+      { "block": "base:grass", "pos": [10, 10, 5] },
+      { "block": "base:grass", "pos": [11, 10, 5] },
+      { "block": "base:grass", "pos": [12, 10, 5] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-grass-overview", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [10, 11, 4], "block": "base:grass" } },
+        { "region_variation": { "at": [11.5, 12.0, 4.5], "half": 4, "min_stddev": 1.0 } },
+        { "region_variation": { "at": [11.5, 11.5, 5.0], "half": 4, "min_stddev": 1.0 } },
+        { "point_color_distance": { "a": [11.5, 12.0, 4.5], "b": [11.5, 11.2, 5.0], "min": 50.0 } } ] },
+    { "key": "w", "hold_seconds": 0.1 },
+    { "wait": 1.0 },
+    { "snap": "02-grass-close", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [11, 11, 4], "block": "base:grass" } },
+        { "region_variation": { "at": [11.5, 12.0, 4.5], "half": 4, "min_stddev": 1.0 } },
+        { "region_variation": { "at": [11.5, 11.5, 5.0], "half": 4, "min_stddev": 1.0 } } ] }
+  ]
+}
