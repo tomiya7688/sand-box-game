@@ -67,10 +67,10 @@ public static class VisualPalette
     public const float AdjustBrightness = 1.0f;
 
     /// <summary>調整のコントラスト。第 4.e 節「調整」。</summary>
-    public const float AdjustContrast = 1.06f;
+    public const float AdjustContrast = 1.00f;
 
     /// <summary>調整の彩度。第 4.e 節「調整」。</summary>
-    public const float AdjustSaturation = 1.08f;
+    public const float AdjustSaturation = 1.00f;
 
     /// <summary>Glow の強さ。第 4.e 節「Glow」。水の光沢と太陽だけが光る想定。</summary>
     public const float GlowIntensity = 0.25f;
