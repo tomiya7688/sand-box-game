@@ -25,11 +25,11 @@ public class ChunkMesherFacesTests
         TextureAtlasLayout.CellUvFor(texture, names, 1, 1), TextureAtlasLayout.CellUvFor(texture, names, 1, 0),
     };
 
-    // 面ごとの絵（Faces）の側面は、絵の上がブロックの上端になるよう V を反転して描かれる
+    // 絵の側面は、外から見て絵が正しい向きに来るよう U と V を反転して描かれる
     private static Vec2[] SideQuad(string texture, IReadOnlyList<string> names) => new[]
     {
-        TextureAtlasLayout.CellUvFor(texture, names, 0, 1), TextureAtlasLayout.CellUvFor(texture, names, 0, 0),
-        TextureAtlasLayout.CellUvFor(texture, names, 1, 0), TextureAtlasLayout.CellUvFor(texture, names, 1, 1),
+        TextureAtlasLayout.CellUvFor(texture, names, 1, 1), TextureAtlasLayout.CellUvFor(texture, names, 1, 0),
+        TextureAtlasLayout.CellUvFor(texture, names, 0, 0), TextureAtlasLayout.CellUvFor(texture, names, 0, 1),
     };
 
     // uv が texture の升の範囲（セルの角 (0,0)-(1,1)）に入っていること

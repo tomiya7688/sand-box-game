@@ -25,11 +25,11 @@ public class ChunkMesherArtTests
         TextureAtlasLayout.CellUvFor(texture, names, 1, 1), TextureAtlasLayout.CellUvFor(texture, names, 1, 0),
     };
 
-    // 側面（法線が水平）は V を反転した並び（上の角が絵の上に来る）
+    // 側面（法線が水平）は U と V を反転した並び（外から見て絵が正しい向きに来る）
     private static Vec2[] SideQuad(string texture, IReadOnlyList<string> names) => new[]
     {
-        TextureAtlasLayout.CellUvFor(texture, names, 0, 1), TextureAtlasLayout.CellUvFor(texture, names, 0, 0),
-        TextureAtlasLayout.CellUvFor(texture, names, 1, 0), TextureAtlasLayout.CellUvFor(texture, names, 1, 1),
+        TextureAtlasLayout.CellUvFor(texture, names, 1, 1), TextureAtlasLayout.CellUvFor(texture, names, 1, 0),
+        TextureAtlasLayout.CellUvFor(texture, names, 0, 0), TextureAtlasLayout.CellUvFor(texture, names, 0, 1),
     };
 
     // uv が texture の升の範囲（セルの角 (0,0)-(1,1)）に入っていること
@@ -131,8 +131,8 @@ public class ChunkMesherArtTests
         };
         var flipped = new[]
         {
-            TextureAtlasLayout.CellUvFor("art:a", names, 0, 1), TextureAtlasLayout.CellUvFor("art:a", names, 0, 0),
-            TextureAtlasLayout.CellUvFor("art:a", names, 1, 0), TextureAtlasLayout.CellUvFor("art:a", names, 1, 1),
+            TextureAtlasLayout.CellUvFor("art:a", names, 1, 1), TextureAtlasLayout.CellUvFor("art:a", names, 1, 0),
+            TextureAtlasLayout.CellUvFor("art:a", names, 0, 0), TextureAtlasLayout.CellUvFor("art:a", names, 0, 1),
         };
         int sides = 0;
         for (int f = 0; f < 6; f++)

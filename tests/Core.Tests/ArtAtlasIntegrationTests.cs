@@ -39,7 +39,7 @@ public class ArtAtlasIntegrationTests : IDisposable
     public void ModToMesherToAtlas_FaceUvSamplesTheDrawnPixel()
     {
         var canvas = new ArtCanvas(16);
-        // Issue #20: +X 側面は頂点 0 が下の角、頂点 2 が上の角（V 反転）。その升の絵の角に色を置く
+        // Issue #20 の続き: +X 側面は外から見て頂点 3 が左下、頂点 1 が右上（U と V を反転）。その升の絵の角に色を置く
         canvas.Paint(0, 15, new ArtColor(255, 0, 0, 255));
         canvas.Paint(15, 0, new ArtColor(0, 0, 255, 255));
         PutPng("sample", "mine", PngEncoder.Encode(canvas));
@@ -61,18 +61,52 @@ public class ArtAtlasIntegrationTests : IDisposable
 
         byte[] rgba = TextureAtlasLayout.BuildRgba(new[] { new ArtTile("mine", canvas.CompositeRgba(), canvas.Size) });
 
-        // 面の頂点 0 は絵の左下 (0,15)、頂点 2 は絵の右上 (15,0) を指す
-        var uv0 = mesh.Uvs[0];
-        var uv2 = mesh.Uvs[2];
-        Assert.Equal(new ArtColor(255, 0, 0, 255), Pixel(rgba, (int)MathF.Floor(uv0.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv0.Y * TextureAtlasLayout.AtlasSize)));
-        Assert.Equal(new ArtColor(0, 0, 255, 255), Pixel(rgba, (int)MathF.Floor(uv2.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv2.Y * TextureAtlasLayout.AtlasSize)));
+        // 面の頂点 3 は絵の左下 (0,15)（赤）、頂点 1 は絵の右上 (15,0)（青）を指す
+        var uv3 = mesh.Uvs[3];
+        var uv1 = mesh.Uvs[1];
+        Assert.Equal(new ArtColor(255, 0, 0, 255), Pixel(rgba, (int)MathF.Floor(uv3.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv3.Y * TextureAtlasLayout.AtlasSize)));
+        Assert.Equal(new ArtColor(0, 0, 255, 255), Pixel(rgba, (int)MathF.Floor(uv1.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv1.Y * TextureAtlasLayout.AtlasSize)));
     }
+
+    [Fact]
+    public void ModToMesherToAtlas_SideFacesAreUprightFromOutside()
+    {
+        var canvas = new ArtCanvas(16);
+        canvas.Paint(0, 15, new ArtColor(255, 0, 0, 255));   // 絵の左下: 赤
+        canvas.Paint(15, 0, new ArtColor(0, 0, 255, 255));   // 絵の右上: 青
+        PutPng("upright", "mine", PngEncoder.Encode(canvas));
+        Put("upright", "blocks", "a.json", Block("upright:a", "art:mine"));
+
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        var loader = new ModLoader(blocks, new ItemRegistry(), report, new BehaviorRegistry(), new AnimationRegistry(), new StructureLibrary());
+        loader.LoadMods(_root);
+        Assert.Empty(report.Warnings);
+
+        var world = new World(blocks);
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        world.AddChunk(chunk);
+        chunk.Set(5, 5, 5, blocks.IdOf("upright:a"));
+        var mesh = new ChunkMesher().Build(world, new ChunkPos(0, 0), blocks);
+
+        byte[] rgba = TextureAtlasLayout.BuildRgba(new[] { new ArtTile("mine", canvas.CompositeRgba(), canvas.Size) });
+
+        // Faces の順: 0 = +X, 1 = -X, 4 = +Z, 5 = -Z。各面は頂点 4*face + k（k = 0..3）
+        // 外から見て、左下の頂点は k=3、右上の頂点は k=1
+        foreach (var face in new[] { 0, 1, 4, 5 })
+        {
+            Assert.Equal(new ArtColor(255, 0, 0, 255), SampleAt(rgba, mesh.Uvs[4 * face + 3]));
+            Assert.Equal(new ArtColor(0, 0, 255, 255), SampleAt(rgba, mesh.Uvs[4 * face + 1]));
+        }
+    }
+
+    static ArtColor SampleAt(byte[] rgba, Vec2 uv) => Pixel(rgba, (int)MathF.Floor(uv.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv.Y * TextureAtlasLayout.AtlasSize));
 
     [Fact]
     public void ModToMesherToAtlas_32PngSamplesDrawnPixel()
     {
         var canvas = new ArtCanvas(32);
-        // Issue #20: +X 側面は頂点 0 が下の角、頂点 2 が上の角（V 反転）。その升の絵の角に色を置く
+        // Issue #20 の続き: +X 側面は外から見て頂点 3 が左下、頂点 1 が右上（U と V を反転）。その升の絵の角に色を置く
         canvas.Paint(0, 31, new ArtColor(255, 0, 0, 255));
         canvas.Paint(31, 0, new ArtColor(0, 0, 255, 255));
         PutPng("sample32", "mine", PngEncoder.Encode(canvas));
@@ -92,11 +126,11 @@ public class ArtAtlasIntegrationTests : IDisposable
 
         byte[] rgba = TextureAtlasLayout.BuildRgba(new[] { new ArtTile("mine", canvas.CompositeRgba(), canvas.Size) });
 
-        // 面の頂点 0 は絵の左下 (0,31)（赤）、頂点 2 は絵の右上 (31,0)（青）を指す
-        var uv0 = mesh.Uvs[0];
-        var uv2 = mesh.Uvs[2];
-        Assert.Equal(new ArtColor(255, 0, 0, 255), Pixel(rgba, (int)MathF.Floor(uv0.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv0.Y * TextureAtlasLayout.AtlasSize)));
-        Assert.Equal(new ArtColor(0, 0, 255, 255), Pixel(rgba, (int)MathF.Floor(uv2.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv2.Y * TextureAtlasLayout.AtlasSize)));
+        // 面の頂点 3 は絵の左下 (0,31)（赤）、頂点 1 は絵の右上 (31,0)（青）を指す
+        var uv3 = mesh.Uvs[3];
+        var uv1 = mesh.Uvs[1];
+        Assert.Equal(new ArtColor(255, 0, 0, 255), Pixel(rgba, (int)MathF.Floor(uv3.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv3.Y * TextureAtlasLayout.AtlasSize)));
+        Assert.Equal(new ArtColor(0, 0, 255, 255), Pixel(rgba, (int)MathF.Floor(uv1.X * TextureAtlasLayout.AtlasSize), (int)MathF.Floor(uv1.Y * TextureAtlasLayout.AtlasSize)));
     }
 
     [Fact]
