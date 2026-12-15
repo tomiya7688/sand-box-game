@@ -1,0 +1,18 @@
+{
+  "name": "visual-art-side-upright",
+  "setup": {
+    "player": [12.5, 9.5, 5.5],
+    "yaw_degrees": 90,
+    "pitch_degrees": -10,
+    "blocks": [
+      { "block": "arttest:side", "pos": [10, 9, 4] },
+      { "block": "arttest:side", "pos": [10, 9, 5] },
+      { "block": "arttest:side", "pos": [10, 9, 6] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-art-side-upright", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [10, 9, 5], "block": "arttest:side" } } ] }
+  ]
+}
