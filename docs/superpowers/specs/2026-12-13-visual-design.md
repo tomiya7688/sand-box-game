@@ -435,7 +435,7 @@ alpha        = lerp(0.45, 0.88, depthFactor)
 2. **Cube Life: Island Survival の水のどこを真似たいか。** 本設計は「半透明・深さ色・波」というオーナーの記述に従った。実際の見た目との照合は未実施。
 3. 水域の地形（海・池）を、この見た目の作業に含めるか。本設計は台本で池を作る前提で、地形生成は範囲外。
 4. 出荷時の MSAA・Glow・影の既定値（実機の性能が分からないので、設定項目にするか固定にするか）。
-   - 既定（段階 5 の結論）: High は影なし（一時的に無効・#21 の地平線の帯のため。後で入れ直す）・Glow なし・MSAA 0（FXAA で補う）（GraphicsPresets）。Medium は影なし・Glow なし・MSAA 2。`SANDBOX_GRAPHICS` で撮影の設定を選べる。CI の合否は Medium で測る。
+   - 既定（段階 5 の結論）: High は影なし（一時的に無効・#21 の地平線の帯のため。後で入れ直す）・Glow なし・MSAA 4（GraphicsPresets）。Medium は影なし・Glow なし・MSAA 2。`SANDBOX_GRAPHICS` で撮影の設定を選べる。CI の合否は Medium で測る。
 5. 4.3 で SSAO が Compatibility で動くなら使うか（本設計は使わない）。
 
 ---

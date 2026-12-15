@@ -28,7 +28,7 @@ public class GraphicsPresetsTests
             new GraphicsPreset(GraphicsPresetId.Medium, 8, false, 2048, 64, 2, false, 1.0f, 4, 4, false),
             GraphicsPresets.Get(GraphicsPresetId.Medium));
         Assert.Equal(
-            new GraphicsPreset(GraphicsPresetId.High, 12, false, 2048, 64, 0, true, 1.0f, 6, 6, false),
+            new GraphicsPreset(GraphicsPresetId.High, 12, false, 2048, 64, 4, true, 1.0f, 6, 6, false),
             GraphicsPresets.Get(GraphicsPresetId.High));
     }
 
