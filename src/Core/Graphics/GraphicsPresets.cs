@@ -16,7 +16,8 @@ public static class GraphicsPresets
     {
         new(GraphicsPresetId.Low, 4, false, 2048, 64, 0, false, 0.75f, 2, 2, false),
         new(GraphicsPresetId.Medium, 8, false, 2048, 64, 2, false, 1.0f, 4, 4, false),
-        new(GraphicsPresetId.High, 12, true, 2048, 64, 4, true, 1.0f, 6, 6, false),
+        // 影は一時的に無効（#21 の地平線の帯のため。後で入れ直す）
+        new(GraphicsPresetId.High, 12, false, 2048, 64, 4, true, 1.0f, 6, 6, false),
     };
 
     /// <summary>全プリセット。Low, Medium, High の順。</summary>
