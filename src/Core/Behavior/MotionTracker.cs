@@ -30,7 +30,7 @@ public sealed class MotionTracker
     public const int MinTicks = 1;
 
     /// <summary>1記録の Ticks として許される最大値。</summary>
-    public const int MaxTicks = 20;
+    public const int MaxTicks = EffectLimits.MaxTicks; // 唯一の定義は EffectLimits（#9）
 
     private readonly List<MotionRecord> _records = new();
 
