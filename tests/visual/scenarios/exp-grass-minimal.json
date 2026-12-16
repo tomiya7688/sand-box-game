@@ -1,19 +1,18 @@
 {
-  "name": "exp-grass-minimal",
+  "name": "exp-grass-front",
   "setup": {
-    "player": [8.5, 10.5, 8.5],
-    "yaw_degrees": 180,
+    "player": [8.5, 10.5, 12.5],
+    "yaw_degrees": 0,
     "pitch_degrees": 8,
     "floor": "none",
     "blocks": [
-      { "block": "base:grass", "pos": [11, 9, 12] },
-      { "block": "base:grass", "pos": [12, 9, 12] },
-      { "block": "base:grass", "pos": [13, 9, 12] }
+      { "block": "base:grass", "pos": [7, 9, 6] },
+      { "block": "base:grass", "pos": [8, 9, 6] },
+      { "block": "base:grass", "pos": [9, 9, 6] }
     ]
   },
   "steps": [
     { "wait": 1.0 },
-    { "snap": "01-grass-minimal", "within_seconds": 5, "expect": [
-        { "image_mean_color": { "r": [0, 255], "g": [0, 255], "b": [0, 255], "saturation": [0, 1] } } ] }
+    { "snap": "01-grass-front", "within_seconds": 5, "expect": [ { "image_mean_color": { "r": [0, 255], "g": [0, 255], "b": [0, 255], "saturation": [0.0, 1.0] } } ] }
   ]
 }
