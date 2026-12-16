@@ -94,7 +94,8 @@ public sealed partial class VisualCheckHarness : Node
                 if (IsReady()) ApplySetup();
                 break;
             case Phase.Settle:
-                if (_frames >= _settleUntil)
+                // 設定の後も、メッシュの作り直しが残っている間は撮らない（#3）
+                if (_frames >= _settleUntil && MeshesSettled())
                 {
                     TryWrite(Path.Combine(_outDirFull, "ready"), "");
                     _phase = Phase.Running;
@@ -118,6 +119,12 @@ public sealed partial class VisualCheckHarness : Node
         if (_world.GetChunk(eye.Chunk) is null) return false;
         foreach (var b in _scenario.Setup.Blocks)
             if (_world.GetChunk(b.Pos.Chunk) is null) return false;
+        return MeshesSettled();
+    }
+
+    /// <summary>読込済みのどのチャンクも、メッシュの作り直しが残っていない。</summary>
+    private bool MeshesSettled()
+    {
         foreach (var chunk in _world.LoadedChunks)
             if (chunk.MeshDirty) return false;
         return true;
