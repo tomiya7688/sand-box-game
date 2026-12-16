@@ -27,7 +27,7 @@ trap 'rm -rf "$DATA"' EXIT
 
 # user:// を一時フォルダに向け、普段のワールドを読み書きしない。比較はモッドを読まないので SANDBOX_MODS_DIR は要らない
 rc=0
-XDG_DATA_HOME="$DATA" timeout 240 "$GODOT" --path "$ROOT" --rendering-method gl_compatibility \
+XDG_DATA_HOME="$DATA" timeout 240 "$GODOT" --path "$ROOT" res://tools/DevKit/Godot/DevEntry.tscn --rendering-method gl_compatibility \
   --resolution 1280x720 --position 0,0 \
   -- --water-parity --out "$OUT" > "$OUT/godot.log" 2>&1 || rc=$?
 

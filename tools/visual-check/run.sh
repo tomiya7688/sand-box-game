@@ -45,7 +45,7 @@ wait_file() { # ファイル 秒
 }
 
 # user:// を一時フォルダに向け、普段のワールドを読み書きしない
-XDG_DATA_HOME="$DATA" "$GODOT" --path "$ROOT" --rendering-method gl_compatibility \
+XDG_DATA_HOME="$DATA" "$GODOT" --path "$ROOT" res://tools/DevKit/Godot/DevEntry.tscn --rendering-method gl_compatibility \
   --resolution 1280x720 --position 0,0 \
   -- --visual-check "$SCENARIO" --out "$OUT" > "$OUT/godot.log" 2>&1 &
 GPID=$!

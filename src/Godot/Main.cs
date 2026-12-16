@@ -62,8 +62,6 @@ public partial class Main : Node3D
     private long _seed;
     private double _saveTimer;
     private bool _exitSaved;
-    /// <summary>--water-parity の起動。ワールドを作らず、_Process も進めない。</summary>
-    private bool _waterParityOnly;
     private GraphicsPresetId _graphics = GraphicsPresets.Default;
     private string _graphicsPath = "";
     /// <summary>graphics.json へ書いてよいか。確認用の起動、または読めない設定を退避できなかった場合は false。</summary>
@@ -77,16 +75,14 @@ public partial class Main : Node3D
     /// <summary>起動設定。AddChild の前に設定する。既定は通常起動と同じ。</summary>
     public GameConfig Config { get; set; } = new();
 
+    // 開発用の後付け（GameConfig.OnReady）が使う、実行中の内部への読み取り口
+    public World World => _world;
+    public BlockRegistry Registry => _registry;
+    public BehaviorEngine Engine => _engine;
+    public PlayerController Player => _player;
+
     public override void _Ready()
     {
-        // 波の式の比較（--water-parity）だけは、ワールドを作らずに検査して終了する
-        if (WaterParityCheck.IsRequested(OS.GetCmdlineUserArgs()))
-        {
-            _waterParityOnly = true;
-            AddChild(new WaterParityCheck());
-            return;
-        }
-
         _registry = new BlockRegistry();
 
         // 最初に mod を読む（ブロック・アイテム・行動定義・アニメーション）。地形生成はここで登録された ID を使う
@@ -191,7 +187,7 @@ public partial class Main : Node3D
         AddChild(_artScreen);
         _artScreen.Setup(_artSession);
 
-        SetupVisualCheck();
+        Config.OnReady?.Invoke(this);
     }
 
     /// <summary>F4 でアートエディタを開閉する。開いている間はプレイヤーの入力と移動を止める。</summary>
@@ -285,57 +281,11 @@ public partial class Main : Node3D
         catch (System.UnauthorizedAccessException e) { GD.PushWarning($"グラフィック設定の保存に失敗した: {e.Message}"); }
     }
 
-    /// <summary>確認用の起動か。Config.Isolated か、（Task 4 まで残す旧経路の）--visual-check 引数のどちらか。</summary>
-    private bool IsIsolated() => Config.Isolated || VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is not null;
-
-    /// <summary>--visual-check が付いているときだけ、確認用ハーネスを足す。無ければ何もしない。</summary>
-    private void SetupVisualCheck()
-    {
-        Config.OnReady?.Invoke(this);
-        var args = VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out var argError);
-        if (args is null)
-        {
-            if (argError != "") GD.PushWarning($"確認用の引数が不正なため通常起動する: {argError}");
-            return;
-        }
-
-        string? error = null;
-        Scenario? scenario = null;
-        try
-        {
-            scenario = ScenarioJson.Parse(System.IO.File.ReadAllText(args.ScenarioPath), out var parseError);
-            if (scenario is null) error = $"台本を読めない: {parseError}";
-        }
-        catch (System.Exception e) when (e is System.IO.IOException or System.UnauthorizedAccessException)
-        {
-            error = $"台本を読めない: {e.Message}";
-        }
-
-        if (scenario is null)
-        {
-            GD.PushError(error!);
-            try
-            {
-                System.IO.Directory.CreateDirectory(args.OutDir);
-                System.IO.File.WriteAllText(System.IO.Path.Combine(args.OutDir, "result.json"),
-                    new VisualCheckResult("", System.Array.Empty<SnapResult>(), error).ToJson());
-            }
-            catch (System.Exception e) when (e is System.IO.IOException or System.UnauthorizedAccessException)
-            {
-                GD.PushError($"result.json を書けない: {e.Message}");
-            }
-            GetTree().Quit(1);
-            return;
-        }
-
-        var harness = new VisualCheckHarness();
-        AddChild(harness);
-        harness.Setup(args, scenario, _world, _registry, _engine, _player);
-    }
+    /// <summary>確認用の起動か。Config.Isolated のとき。</summary>
+    private bool IsIsolated() => Config.Isolated;
 
     public override void _Process(double delta)
     {
-        if (_waterParityOnly) return;
         _ticks.Advance(delta);
         _saveTimer += delta;
         if (_saveTimer >= SaveIntervalSeconds)
