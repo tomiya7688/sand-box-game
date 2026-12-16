@@ -32,10 +32,17 @@ MODS_ONLY_BASE="$(mktemp -d)"; cp -r "$ROOT/mods/base" "$MODS_ONLY_BASE/base"
 # 見た目の確認用の mod（tests/visual/fixtures/mods）があれば、一緒に読ませる
 [ -d "$ROOT/tests/visual/fixtures/mods" ] && cp -r "$ROOT/tests/visual/fixtures/mods/." "$MODS_ONLY_BASE/"
 export SANDBOX_MODS_DIR="$MODS_ONLY_BASE"
-# アートエディタの保存先を一時フォルダにする（repo の mods/ を汚さない）
-ART_DIR="$(mktemp -d)"
+# アートエディタの保存先。既定は一時フォルダ（repo の mods/ を汚さない）。
+# SANDBOX_ART_KEEP=<フォルダ> を指定すると、そこに保存して実行の後も残す（保存された PNG を確かめるため）。
+if [ -n "${SANDBOX_ART_KEEP:-}" ]; then
+  ART_DIR="$(realpath -m "$SANDBOX_ART_KEEP")"; rm -rf "$ART_DIR"; mkdir -p "$ART_DIR"
+  KEEP_ART=1
+else
+  ART_DIR="$(mktemp -d)"
+  KEEP_ART=
+fi
 export SANDBOX_ART_DIR="$ART_DIR"
-trap 'rm -rf "$DATA" "$MODS_ONLY_BASE" "$ART_DIR"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true' EXIT
+trap 'rm -rf "$DATA" "$MODS_ONLY_BASE"; [ -z "${KEEP_ART:-}" ] && rm -rf "$ART_DIR"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true' EXIT
 wait_file() { # ファイル 秒
   local f="$1" n=$(( $2 * 10 ))
   while [ ! -e "$f" ] && [ "$n" -gt 0 ]; do
@@ -100,5 +107,24 @@ while read -r f; do
   [ -z "$f" ] && continue
   if [ -s "$ART_DIR/$f" ]; then echo "ファイルあり: $f"; else echo "ファイルが無い: $f" >&2; files_ok=0; fi
 done < <(jq -r '(.expect_files // [])[]' "$SCENARIO")
-[ "$files_ok" -eq 1 ] || exit 1
+# 台本の "expect_png_size"（file, width, height）: PNG のヘッダーから幅と高さを読んで比べる
+png_size() { # ファイル → "幅 高さ"（PNG でなければ失敗）
+  local f="$1" sig w h
+  sig="$(od -An -tx1 -N8 "$f" | tr -d ' \n')"
+  [ "$sig" = 89504e470d0a1a0a ] || return 1
+  w="$(od -An -tu1 -j16 -N4 "$f" | awk '{print $1*16777216+$2*65536+$3*256+$4}')"
+  h="$(od -An -tu1 -j20 -N4 "$f" | awk '{print $1*16777216+$2*65536+$3*256+$4}')"
+  echo "$w $h"
+}
+size_ok=1
+while IFS=$'\t' read -r sf sw sh; do
+  [ -z "$sf" ] && continue
+  got="$(png_size "$ART_DIR/$sf" 2>/dev/null || true)"
+  if [ "$got" = "$sw $sh" ]; then echo "PNG の大きさ OK: $sf ${sw}x${sh}"
+  else
+    actual="${got// /x}"; actual="${actual:-不明}"
+    echo "PNG の大きさが違う: $sf（期待 ${sw}x${sh}、実際 $actual）" >&2; size_ok=0
+  fi
+done < <(jq -r '(.expect_png_size // [])[] | "\(.file)\t\(.width)\t\(.height)"' "$SCENARIO")
+[ "$files_ok" -eq 1 ] && [ "$size_ok" -eq 1 ] || exit 1
 [ "$rc" -eq 0 ] && exit 0 || exit 1

@@ -23,6 +23,9 @@
     "mods/base/textures/sizetest64.png",
     "mods/base/textures/sizetest64.art.json"
   ],
+  "expect_png_size": [
+    { "file": "mods/base/textures/sizetest64.png", "width": 64, "height": 64 }
+  ],
   "steps": [
     {
       "wait": 1.0

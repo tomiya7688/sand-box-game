@@ -2,8 +2,12 @@ namespace SandBox.Core;
 
 /// <summary>確認用の台本。初期状態を作り、操作と検査を順に並べたもの。</summary>
 /// <param name="ExpectFiles">終了後に存在を確かめるファイル（SANDBOX_ART_DIR からの相対パス）。検査しないなら null。</param>
+/// <param name="ExpectPngSizes">終了後に大きさ（幅と高さ）を確かめる PNG。検査しないなら null。</param>
 public sealed record Scenario(string Name, ScenarioSetup Setup, IReadOnlyList<ScenarioStep> Steps,
-    IReadOnlyList<string>? ExpectFiles = null);
+    IReadOnlyList<string>? ExpectFiles = null, IReadOnlyList<PngSizeExpect>? ExpectPngSizes = null);
+
+/// <summary>終了後に、SANDBOX_ART_DIR からの相対パス File の PNG が Width x Height であることを確かめる。</summary>
+public sealed record PngSizeExpect(string File, int Width, int Height);
 
 /// <summary>台本の初期状態。プレイヤーの位置と向き、置くブロックの一覧。NoFloor が true なら既定の平らな地面を作らない（開発用）。</summary>
 public sealed record ScenarioSetup(double PlayerX, double PlayerY, double PlayerZ, double YawDegrees, double PitchDegrees,

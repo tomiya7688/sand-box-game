@@ -6,7 +6,7 @@ namespace SandBox.Core;
 /// <summary>確認用の台本 JSON の読込と検証。未知のキー・範囲外・形の誤りは、場所つきの理由で失敗させる。</summary>
 public static class ScenarioJson
 {
-    private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files" };
+    private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files", "expect_png_size" };
     private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor" };
     private static readonly string[] BlockAllowed = { "block", "pos", "fill", "facing" };
     /// <summary>setup.blocks の fill で置くマスの合計の上限。</summary>
@@ -75,7 +75,35 @@ public static class ScenarioJson
             i++;
         }
         if (!steps.Any(st => st is SnapStep)) throw Fail("steps", "撮影するステップ（snap）が 1 つもありません");
-        return new Scenario(name, setup, steps, ParseExpectFiles(root));
+        return new Scenario(name, setup, steps, ParseExpectFiles(root), ParseExpectPngSizes(root));
+    }
+
+    // 大きさを確かめる PNG。file は expect_files と同じ相対パス、width と height は 1 以上の整数。
+    private static IReadOnlyList<PngSizeExpect>? ParseExpectPngSizes(JsonElement root)
+    {
+        if (!root.TryGetProperty("expect_png_size", out var el)) return null;
+        if (el.ValueKind != JsonValueKind.Array) throw Fail("expect_png_size", "expect_png_size が配列ではありません");
+        var list = new List<PngSizeExpect>();
+        var i = 0;
+        foreach (var item in el.EnumerateArray())
+        {
+            var p = JsonPath.Index("expect_png_size", i);
+            if (item.ValueKind != JsonValueKind.Object) throw Fail(p, "file、width、height を持つオブジェクトです");
+            foreach (var prop in item.EnumerateObject())
+                if (prop.Name is not ("file" or "width" or "height")) throw Fail(p, $"未知のキーです: {prop.Name}");
+            if (!item.TryGetProperty("file", out var f) || f.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(f.GetString()))
+                throw Fail(p, "file は空でない文字列です");
+            var file = f.GetString()!;
+            if (file.StartsWith('/') || file.Contains('\\') || file.Split('/').Any(seg => seg is ".." or ""))
+                throw Fail(p, "相対パス（/ 区切り、.. なし）で指定してください");
+            if (!item.TryGetProperty("width", out var w) || !w.TryGetInt32(out var width) || width <= 0)
+                throw Fail(p, "width は 1 以上の整数です");
+            if (!item.TryGetProperty("height", out var h) || !h.TryGetInt32(out var height) || height <= 0)
+                throw Fail(p, "height は 1 以上の整数です");
+            list.Add(new PngSizeExpect(file, width, height));
+            i++;
+        }
+        return list;
     }
 
     // 保存先（SANDBOX_ART_DIR）からの相対パスだけを許す。絶対パスと .. は誤りにする。

@@ -182,6 +182,34 @@ public class ScenarioJsonTests
         Assert.Equal(new[] { "mods/base/textures/a.png" }, s.ExpectFiles);
     }
 
+    [Fact]
+    public void Parse_ExpectPngSize()
+    {
+        const string json = @"{ ""name"": ""p"", ""expect_files"": [""mods/base/textures/a.png""],
+          ""expect_png_size"": [ { ""file"": ""mods/base/textures/a.png"", ""width"": 64, ""height"": 64 } ],
+          ""steps"": [ { ""snap"": ""s"", ""within_seconds"": 1, ""expect"": [ { ""look_block"": null } ] } ] }";
+
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.True(string.IsNullOrEmpty(error), error);
+        Assert.NotNull(s);
+        Assert.Equal(new PngSizeExpect("mods/base/textures/a.png", 64, 64), Assert.Single(s!.ExpectPngSizes!));
+    }
+
+    [Theory]
+    [InlineData("{\"name\":\"n\",\"expect_png_size\":[{\"file\":\"a.png\",\"width\":0,\"height\":8}],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_png_size[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_png_size\":[{\"file\":\"a.png\",\"width\":8}],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_png_size[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_png_size\":[{\"file\":\"/etc/a.png\",\"width\":8,\"height\":8}],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_png_size[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_png_size\":[{\"file\":\"a.png\",\"width\":8,\"height\":8,\"x\":1}],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_png_size[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_png_size\":{},\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_png_size")]
+    public void Parse_ExpectPngSizeErrors(string json, string expectedInError)
+    {
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.Null(s);
+        Assert.Contains(expectedInError, error);
+    }
+
     [Theory]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"move\":[1]}]}", "steps[0].move")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"move\":[-1,2]}]}", "steps[0].move")]
