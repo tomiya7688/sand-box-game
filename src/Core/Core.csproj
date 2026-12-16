@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Core.Tests" />
+    <InternalsVisibleTo Include="SandBox.DevKit" />
   </ItemGroup>
 
 </Project>

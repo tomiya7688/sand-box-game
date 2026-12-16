@@ -31,6 +31,7 @@
   <ItemGroup>
     <!-- Godot 層は Core を参照してよい（逆は不可） -->
     <ProjectReference Include="src/Core/Core.csproj" />
+    <ProjectReference Include="tools/DevKit/DevKit.csproj" />
   </ItemGroup>
 
 </Project>

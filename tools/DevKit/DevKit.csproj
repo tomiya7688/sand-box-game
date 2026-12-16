@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    開発者用の仕組み（台本の解析と検査など）。Godot に依存しない純 C#。
+    名前空間は SandBox.Core のまま（Ruling A1）。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SandBox.DevKit</RootNamespace>
+    <AssemblyName>SandBox.DevKit</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Core/Core.csproj" />
+  </ItemGroup>
+
+</Project>
