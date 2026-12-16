@@ -21,6 +21,15 @@
 - **B. Godot の起動口**: 推奨は「DevKit に専用の起動シーンを持つ」。ゲーム本体の `Main` は、設定を受け取るだけにする。
 - **C. 環境変数**: 推奨は「DevKit の起動口だけが読む」。ゲーム本体は読まない。
 
+### 承認と実装の記録
+- A（承認済み）: 台本と検査は `tools/DevKit/Verification/`（名前空間は `SandBox.Core` のまま。Ruling A1）。Verification を使うテストは `tests/Core.Tests` に残し、DevKit を参照する（Ruling A2）。
+- B（承認済み）: 専用の起動シーンは `tools/DevKit/Godot/`（DevEntry）。`Main` は `GameConfig` を受け取るだけ。
+- C（承認済み）: 環境変数は DevKit の起動口（`tools/DevKit/Godot/DevEntry.cs`）だけが読む。`tools/devkit-boundary-check.sh` が `src/` の `GetEnvironmentVariable` を検出する。
+
+### 使い方（分離後）
+- DevKit の場所: `tools/DevKit/`（Verification、Godot の起動口）。
+- visual-check: `SANDBOX_GRAPHICS=high tools/visual-check/run.sh tests/visual/scenarios/<台本>.json <出力先>`（スクリプトの場所は従来どおり `tools/visual-check/run.sh`）。
+
 ## 範囲の外
 - 地形生成の開発用切り替え（草の横線の実験）は、この分離の後に行う。
 - 見た目の変更そのものは含まない（挙動を変えない分離）。

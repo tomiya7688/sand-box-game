@@ -3,6 +3,7 @@
 # 使い方: tools/visual-check/run.sh [台本.json] [出力先]
 # 終了コード: 0 合格 / 1 検査の失敗 / 2 道具・引数の不足 / 3 タイムアウトまたは Godot の異常終了
 # 環境変数 SANDBOX_GRAPHICS=low|medium|high で撮影のグラフィック設定を選ぶ（既定は medium。CI の合否はこの既定で測る）。
+# 環境変数は DevKit の起動口（tools/DevKit/Godot/DevEntry.cs）だけが読む。ゲーム本体（src/）は読まない。
 # 読めない値は medium で撮り、Godot の警告に理由を出す。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
