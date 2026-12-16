@@ -1,0 +1,16 @@
+{
+  "name": "exp-grass-far-pitch25",
+  "setup": {
+    "player": [8.5, 10.5, 40.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": 25,
+    "floor": "none",
+    "blocks": [
+      { "block": "base:grass", "fill": [0, 9, 0, 15, 9, 15] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-grass-far-pitch25", "within_seconds": 5, "expect": [ { "image_mean_color": { "r": [0, 255], "g": [0, 255], "b": [0, 255], "saturation": [0.0, 1.0] } } ] }
+  ]
+}
