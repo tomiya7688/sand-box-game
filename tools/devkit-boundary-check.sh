@@ -8,8 +8,10 @@ git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || { echo "git リポジト�
 
 bad=0
 
+# --untracked: 追跡されていない新規ファイルも検査する（git grep は既定では見ない）。
+
 # 検査 1: src/ に環境変数の読取りを残さない（開発用の設定は DevKit だけが読む）
-hits="$(git -C "$ROOT" grep -n "GetEnvironmentVariable" -- src/ || true)"
+hits="$(git -C "$ROOT" grep --untracked -n "GetEnvironmentVariable" -- src/ || true)"
 if [ -n "$hits" ]; then
   echo "違反 1: src/ に GetEnvironmentVariable がある:" >&2
   echo "$hits" >&2
@@ -17,9 +19,25 @@ if [ -n "$hits" ]; then
 fi
 
 # 検査 2: src/ に開発用の名前（VisualCheck、WaterParity、SANDBOX_）を出さない
-hits="$(git -C "$ROOT" grep -n -E "VisualCheck|WaterParity|SANDBOX_" -- src/ || true)"
+hits="$(git -C "$ROOT" grep --untracked -n -E "VisualCheck|WaterParity|SANDBOX_" -- src/ || true)"
 if [ -n "$hits" ]; then
   echo "違反 2: src/ に開発用の名前がある:" >&2
+  echo "$hits" >&2
+  bad=1
+fi
+
+# 検査 2b: src/ に DevKit の固有の型名を出さない（using 検査は namespace が SandBox.Core のため効かない。Ruling A1）
+hits="$(git -C "$ROOT" grep --untracked -n -w -E "DevEntry|EmptyWorldGenerator|VisualCheckHarness|VisualCheckArgs|VisualCheckGraphics|VisualCheckResult|WaterParityCheck|ScenarioJson|ScenarioSetup|ScenarioStep|ScenarioFormatException|ScreenProbe|ImageMeanColorExpect|ExpectationEvaluator" -- src/ || true)"
+if [ -n "$hits" ]; then
+  echo "違反 2b: src/ に DevKit の型名がある:" >&2
+  echo "$hits" >&2
+  bad=1
+fi
+
+# 検査 2c: src/ でコマンドライン引数を読まない（開発用の起動口は DevKit の DevEntry だけ）
+hits="$(git -C "$ROOT" grep --untracked -n -E "GetCommandLineArgs|GetCmdlineArgs|GetCmdlineUserArgs" -- src/ || true)"
+if [ -n "$hits" ]; then
+  echo "違反 2c: src/ がコマンドライン引数を読んでいる:" >&2
   echo "$hits" >&2
   bad=1
 fi

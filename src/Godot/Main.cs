@@ -98,7 +98,7 @@ public partial class Main : Node3D
             ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths))));
         // 水の材質（波と色の定数は Core から uniform で渡す）
         ChunkNode.ConfigureWater(WaterMaterialFactory.Create());
-        // 確認用の起動（--visual-check）ではプレイヤーのテンプレートを読まず、保存もしない
+        // 開発用の起動（DevKit の起動口）ではプレイヤーのテンプレートを読まず、保存もしない
         StructureStore? structureStore = null;
         if (!IsIsolated())
         {
