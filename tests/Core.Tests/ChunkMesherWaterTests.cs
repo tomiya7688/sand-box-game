@@ -155,6 +155,40 @@ public class ChunkMesherWaterTests
     }
 
     [Fact]
+    public void StackedWater_SharedSeamVertices_HaveSameAmplitude()
+    {
+        // #17: 上下に重なる水の境目（同じ位置の頂点）は、同じ波の振幅でないとシェーダーで割れる。
+        var (reg, world, chunk, stone, water, _) = Setup();
+        chunk.Set(5, 4, 5, water);
+        chunk.Set(5, 5, 5, water);
+        chunk.Set(4, 5, 4, stone);   // 上の層だけ西側に石（下の層は岸なし）
+        chunk.Set(4, 5, 5, stone);
+        chunk.Set(4, 5, 6, stone);
+        var mesh = Build(world, reg);
+        var seam = mesh.Water.Vertices
+            .Select((v, i) => (v, d: mesh.Water.Data[i]))
+            .Where(t => t.v.Y == 5f && (t.v.X == 5f) && (t.v.Z == 5f || t.v.Z == 6f)).ToList();
+        Assert.NotEmpty(seam);
+        float first = seam[0].d.Amp01;
+        foreach (var t in seam) Near(first, t.d.Amp01);
+    }
+
+    [Fact]
+    public void WaterOnStone_SideBottomVertices_DoNotMove()
+    {
+        // #17: 水の底（石の上面と接する下端）は波で持ち上げない。隙間が出るため。
+        var (reg, world, chunk, stone, water, _) = Setup();
+        chunk.Set(5, 5, 5, water);
+        chunk.Set(5, 4, 5, stone);  // 水の下は石（水は積まれていない）
+        chunk.Set(4, 5, 5, stone);  // 西側に石の壁（側面を出す）
+        var mesh = Build(world, reg);
+        var bottoms = mesh.Water.Vertices.Select((v, i) => (v, d: mesh.Water.Data[i], n: mesh.Water.Normals[i]))
+            .Where(t => t.n != new Vec3(0, 1, 0) && t.v.Y == 5f).ToList();
+        Assert.NotEmpty(bottoms);
+        foreach (var t in bottoms) Near(0f, t.d.Amp01);
+    }
+
+    [Fact]
     public void ShapedOpaqueWall_CountsAsShore_LikePlainOpaque()
     {
         // 仕様 4.d: 岸は「液体でない不透明ブロック」。形のある不透明ブロック（階段など）も岸に数える。

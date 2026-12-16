@@ -200,10 +200,15 @@ public sealed class ChunkMesher
                 // 下端（Y=0）は y のまま。上端は、上に同じ液体が連なるなら y+1.0、そうでなければ y+0.875
                 float top = c.Y == 0f ? 0f : (aboveSame ? 1f : WaterSurface);
                 // 岸は頂点を囲む 4 ブロックを、水ブロックと同じ層（y）で数える
-                float shore = ShoreOf(world, registry, animatedBlockIds, hiddenCells, wx + (int)c.X, y, wz + (int)c.Z);
+                // 頂点の属する層で岸を数える（#17）。重なる水の境目は、上下の水が同じ層を読むので振幅が一致する。
+                int layer = c.Y == 0f ? y : (aboveSame ? y + 1 : y);
+                float shore = ShoreOf(world, registry, animatedBlockIds, hiddenCells, wx + (int)c.X, layer, wz + (int)c.Z);
+                // 石の上に接する水の下端は波で持ち上げない（持ち上げると底に隙間が出る）（#17）
+                bool fixedBottom = c.Y == 0f && ReadCell(world, hiddenCells, new WorldPos(wx, y - 1, wz)) != id;
+                float amp = fixedBottom ? 0f : 1f - 0.6f * shore;
                 water.Vertices.Add(new Vec3(wx + c.X, y + top, wz + c.Z));
                 water.Normals.Add(normal);
-                water.Data.Add(new WaterVertex(depth / (float)MaxWaterDepth, shore, 1f - 0.6f * shore));
+                water.Data.Add(new WaterVertex(depth / (float)MaxWaterDepth, shore, amp));
             }
             water.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
         }
