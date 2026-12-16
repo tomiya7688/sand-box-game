@@ -9,15 +9,6 @@ public readonly record struct ChunkMeshSurfaces(ArrayMesh Mesh, int SolidSurface
 /// <summary>Core の MeshData を Godot の ArrayMesh に変換する。</summary>
 public static class MeshConverter
 {
-    /// <summary>固体だけの ArrayMesh を作る（水は含めない）。</summary>
-    public static ArrayMesh ToArrayMesh(MeshData data)
-    {
-        var mesh = new ArrayMesh();
-        if (data.Indices.Count == 0) return mesh;
-        AddSolidSurface(mesh, data);
-        return mesh;
-    }
-
     /// <summary>
     /// 固体と水を別のサーフェスとして持つ ArrayMesh を作る。固体の頂点があれば先に、水の頂点があれば次に足す。
     /// </summary>

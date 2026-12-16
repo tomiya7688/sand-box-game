@@ -69,7 +69,7 @@ public partial class Main : Node3D
     private GraphicsHud? _hud;
     private Godot.Environment _environment = null!;
     /// <summary>アートエディタのキャンバス。F4 で閉じても保持し、開き直すと続きから描ける。</summary>
-    private ArtEditorSession _artSession = null!;
+    private ArtEditorSession? _artSession;
     private ArtEditorScreen _artScreen = null!;
 
     /// <summary>起動設定。AddChild の前に設定する。既定は通常起動と同じ。</summary>
@@ -468,7 +468,7 @@ public partial class Main : Node3D
         if (what == NotificationWMCloseRequest && !_exitSaved)
         {
             _exitSaved = true;
-            _artSession.Close();
+            _artSession?.Close();
             SaveAll(int.MaxValue);
         }
     }
