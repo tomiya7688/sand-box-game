@@ -74,6 +74,9 @@ public partial class Main : Node3D
     private ArtEditorSession _artSession = null!;
     private ArtEditorScreen _artScreen = null!;
 
+    /// <summary>起動設定。AddChild の前に設定する。既定は通常起動と同じ。</summary>
+    public GameConfig Config { get; set; } = new();
+
     public override void _Ready()
     {
         // 波の式の比較（--water-parity）だけは、ワールドを作らずに検査して終了する
@@ -91,7 +94,7 @@ public partial class Main : Node3D
         var behaviors = new BehaviorRegistry();
         var structures = new StructureLibrary();
         var loader = new ModLoader(_registry, _items, report, behaviors, _animations, structures);
-        loader.LoadMods(System.Environment.GetEnvironmentVariable("SANDBOX_MODS_DIR") is { Length: > 0 } modsDir
+        loader.LoadMods(Config.ModsDir is { Length: > 0 } modsDir
                 ? modsDir // 検査用: エンジン部分（mods/base）だけで動かすときなどに差し替える
                 : ProjectSettings.GlobalizePath("res://mods"));
         // mod の絵（art:）を載せた atlas で材質を作る
@@ -101,7 +104,7 @@ public partial class Main : Node3D
         ChunkNode.ConfigureWater(WaterMaterialFactory.Create());
         // 確認用の起動（--visual-check）ではプレイヤーのテンプレートを読まず、保存もしない
         StructureStore? structureStore = null;
-        if (VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is null)
+        if (!IsIsolated())
         {
             structureStore = new StructureStore(ProjectSettings.GlobalizePath("user://structures"));
             structures.RefreshPlayer(structureStore, _registry, report);
@@ -220,12 +223,10 @@ public partial class Main : Node3D
         if (GetNodeOrNull<DirectionalLight3D>("Sun") is { } sun) SunBuilder.Apply(sun);
 
         _graphicsPath = ProjectSettings.GlobalizePath("user://graphics.json");
-        if (VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is not null)
+        if (IsIsolated())
         {
             _graphicsWritable = false;
-            var visualPreset = VisualCheckGraphics.Resolve(System.Environment.GetEnvironmentVariable(VisualCheckGraphics.EnvName), out var presetWarning);
-            if (presetWarning is not null) GD.PushWarning(presetWarning);
-            ApplyGraphics(visualPreset, announce: false);
+            ApplyGraphics(Config.IsolatedPreset, announce: false);
             return;
         }
 
@@ -284,9 +285,13 @@ public partial class Main : Node3D
         catch (System.UnauthorizedAccessException e) { GD.PushWarning($"グラフィック設定の保存に失敗した: {e.Message}"); }
     }
 
+    /// <summary>確認用の起動か。Config.Isolated か、（Task 4 まで残す旧経路の）--visual-check 引数のどちらか。</summary>
+    private bool IsIsolated() => Config.Isolated || VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out _) is not null;
+
     /// <summary>--visual-check が付いているときだけ、確認用ハーネスを足す。無ければ何もしない。</summary>
     private void SetupVisualCheck()
     {
+        Config.OnReady?.Invoke(this);
         var args = VisualCheckArgs.Parse(OS.GetCmdlineUserArgs(), out var argError);
         if (args is null)
         {
