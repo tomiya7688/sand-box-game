@@ -13,6 +13,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Godot 側のファイルは、ルートの SandBoxGame.csproj が取り込む（Godot 参照が要るため、ここからは外す） -->
+    <Compile Remove="Godot/**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.csproj" />
   </ItemGroup>
 

@@ -29,6 +29,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- DevKit の Godot 側（台本の実行・色の比較）。Remove の後に書く（Remove は先に書いたものにだけ効く） -->
+    <Compile Include="tools/DevKit/Godot/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Godot 層は Core を参照してよい（逆は不可） -->
     <ProjectReference Include="src/Core/Core.csproj" />
     <ProjectReference Include="tools/DevKit/DevKit.csproj" />
