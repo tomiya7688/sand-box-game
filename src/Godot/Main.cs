@@ -149,7 +149,7 @@ public partial class Main : Node3D
                 break;
         }
 
-        _generator = new PersistentWorldGenerator(_save, _registry, new FlatTerrainGenerator(_registry, SurfaceY));
+        _generator = new PersistentWorldGenerator(_save, _registry, Config.WorldGeneratorFactory?.Invoke(_registry) ?? new FlatTerrainGenerator(_registry, SurfaceY));
         _world = new World(_registry);
         // チャンクを 1 つも追加する前に動きを結び付ける。以後に追加されるチャンクは AddChunk 経由で登録される
         _world.BindBehaviors(_behaviorByBlock, _active);

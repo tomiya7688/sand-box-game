@@ -14,6 +14,8 @@ public sealed record GameConfig
     public bool Isolated { get; init; }
     /// <summary>Isolated のときに当てるプリセット。</summary>
     public GraphicsPresetId IsolatedPreset { get; init; } = GraphicsPresetId.Medium;
+    /// <summary>ワールド生成器の差し替え口（開発用）。null なら通常の平らな地面。</summary>
+    public Func<BlockRegistry, IWorldGenerator>? WorldGeneratorFactory { get; init; }
     /// <summary>台本ハーネスなど開発用の後付けのための口。</summary>
     public Action<Main>? OnReady { get; init; }
 }

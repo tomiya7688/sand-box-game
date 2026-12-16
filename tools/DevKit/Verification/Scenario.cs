@@ -5,9 +5,9 @@ namespace SandBox.Core;
 public sealed record Scenario(string Name, ScenarioSetup Setup, IReadOnlyList<ScenarioStep> Steps,
     IReadOnlyList<string>? ExpectFiles = null);
 
-/// <summary>台本の初期状態。プレイヤーの位置と向き、置くブロックの一覧。</summary>
+/// <summary>台本の初期状態。プレイヤーの位置と向き、置くブロックの一覧。NoFloor が true なら既定の平らな地面を作らない（開発用）。</summary>
 public sealed record ScenarioSetup(double PlayerX, double PlayerY, double PlayerZ, double YawDegrees, double PitchDegrees,
-    IReadOnlyList<SetupBlock> Blocks);
+    IReadOnlyList<SetupBlock> Blocks, bool NoFloor = false);
 
 /// <summary>初期状態で置くブロック。</summary>
 public sealed record SetupBlock(string Block, WorldPos Pos, Facing Facing);

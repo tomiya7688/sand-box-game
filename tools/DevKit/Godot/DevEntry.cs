@@ -33,11 +33,26 @@ public partial class DevEntry : Node
             var preset = VisualCheckGraphics.Resolve(System.Environment.GetEnvironmentVariable(VisualCheckGraphics.EnvName), out var presetWarning);
             if (presetWarning is not null) GD.PushWarning(presetWarning);
             config = config with { Isolated = true, IsolatedPreset = preset, OnReady = main => SetupVisualCheck(main, args) };
+            if (WantsNoFloor(args)) config = config with { WorldGeneratorFactory = _ => new EmptyWorldGenerator() };
         }
 
         var mainScene = GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<Main>();
         mainScene.Config = config;
         AddChild(mainScene);
+    }
+
+    /// <summary>台本が地面なし（setup.floor = none）を求めているか。読めない台本は false（後段でエラーにする）。</summary>
+    private static bool WantsNoFloor(VisualCheckArgs args)
+    {
+        try
+        {
+            var s = ScenarioJson.Parse(System.IO.File.ReadAllText(args.ScenarioPath), out _);
+            return s is not null && s.Setup.NoFloor;
+        }
+        catch (System.Exception e) when (e is System.IO.IOException or System.UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>確認用ハーネスを Main に足す。台本が読めなければ result.json にエラーを書いて終了する。</summary>

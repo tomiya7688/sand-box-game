@@ -1,0 +1,19 @@
+{
+  "name": "exp-grass-minimal",
+  "setup": {
+    "player": [8.5, 10.5, 8.5],
+    "yaw_degrees": 180,
+    "pitch_degrees": 8,
+    "floor": "none",
+    "blocks": [
+      { "block": "base:grass", "pos": [11, 9, 12] },
+      { "block": "base:grass", "pos": [12, 9, 12] },
+      { "block": "base:grass", "pos": [13, 9, 12] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-grass-minimal", "within_seconds": 5, "expect": [
+        { "image_mean_color": { "r": [0, 255], "g": [0, 255], "b": [0, 255], "saturation": [0, 1] } } ] }
+  ]
+}

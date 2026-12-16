@@ -7,7 +7,7 @@ namespace SandBox.Core;
 public static class ScenarioJson
 {
     private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files" };
-    private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks" };
+    private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor" };
     private static readonly string[] BlockAllowed = { "block", "pos", "facing" };
     private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
         "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance", "region_variation",
@@ -131,7 +131,14 @@ public static class ScenarioJson
                 i++;
             }
         }
-        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks);
+        var noFloor = false;
+        if (el.TryGetProperty("floor", out var floorEl))
+        {
+            if (floorEl.ValueKind != JsonValueKind.String || floorEl.GetString() != "none")
+                throw Fail("setup.floor", "floor は \"none\" だけを指定できます");
+            noFloor = true;
+        }
+        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor);
     }
 
     private static SetupBlock ParseSetupBlock(JsonElement el, string path)
