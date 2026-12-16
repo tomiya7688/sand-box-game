@@ -128,7 +128,6 @@ src/Core/Rendering/Visual/      （Godot 参照なし。単体テストあり）
   WaterWave.cs            波の高さ・傾き（正の式）と WaterParams
   WaterShading.cs         水の深さ→色/不透明度、岸の係数
   FogMath.cs              霧の係数（Godot の式に合わせた予測用）
-  ColorGrading.cs         コントラスト・彩度・暖色化の曲線（予測と LUT 生成用）
   VisualPalette.cs        空・霧・光・水の色の定数（RGB 整数）
   ImageMetrics.cs         画素バッファ上の測定（平均輝度、帯の比較、変化率）
 src/Godot/Visual/               （Godot 専用）
@@ -322,7 +321,6 @@ alpha        = lerp(0.45, 0.88, depthFactor)
 | SSAO | 使わない | 4.3 で動くか未確認。頂点 AO で代替 |
 | 暖色化 | 色の調整ではなく、光の色（sun, ambient）で出す | Environment の調整に色味の項目が無いため |
 
-- Core の `ColorGrading.Apply(rgb, contrast, saturation)` は Godot の調整と同じ（と見込む）式の予測用実装で、(1) 台本の期待値を計算する、(2) 将来 3D LUT を作る、ために置く。Compatibility で色補正テクスチャが使えるかは未確認なので、LUT は本計画では使わない。
 - すべての Environment 設定は `EnvironmentBuilder`（Godot）で組み、`Main._Ready` が `WorldEnvironment` ノードを足す。シーンファイル `scenes/Main.tscn` は、`Sun` の向きの変更を除き触らない（実装計画で決める）。
 
 ---
@@ -343,7 +341,6 @@ alpha        = lerp(0.45, 0.88, depthFactor)
 | `WaterShading` | depth01 に対して色が単調に深い色へ、アルファが単調増加 |
 | `ChunkMesher` + 水 | 水と水の間の面が出ない。水面が y+0.875。depth01 が水柱の数に一致。岸係数が接する不透明ブロックで増える |
 | `FogMath` | 距離に対して単調増加、0 で 0、飽和 |
-| `ColorGrading` | 恒等のパラメータで入力と一致。彩度 0 で灰色 |
 | `ImageMetrics` | 合成した画素バッファ（グラデーション、AO を模した暗い帯）に対し、期待どおりの数値 |
 
 これらは **すべて新規に書くテストで、現時点では存在しない**。実行結果は無い（NOT RUN）。既存の `ChunkMesherTests` のうち色を厳密に比べるものは、AO の導入で影響を受けうる（平らな面は level 3 で同じ色のはず。第 1 段階で確認する）。
@@ -412,6 +409,7 @@ alpha        = lerp(0.45, 0.88, depthFactor)
 - Ruling: パレットはエンジン側（空・霧・光・水）だけを決め、ブロックの色は触らない — ブロックの色はゲーム内容（mod）で、`LICENSE` の分類を越えない — 外れた場合: 暖色の統一感が足りなければ、`base` mod の色を調整する別の作業にする。
 - Ruling: 影（段階 5）: High は影を有効にする（Orthogonal、分割なし、最大距離 64） — 根拠: High の撮影（final/high/visual-shadow/01-shadow.png）で、影が柱の根元に付き、アクネが見えず、方向が太陽と合う。時間は Medium の約 1.87 倍（llvmpipe の測定、実機 GPU は NOT RUN） — 外れた場合: High の ShadowsEnabled を false にする。
 - Ruling: Glow（段階 5）: High の Glow を切る — 根拠: Glow を入れると草が明るく飽和し、地平線の霧の帯が白く飛ぶ。GlowHdrThreshold と GlowIntensity の変更は効果がなかった — 外れた場合: GraphicsPresets の 1 行とテスト。Issue #21 に関係する地平線の見え方は別途扱う。
+- Ruling: ColorGrading（Core の予測用の型）は作らない — 現在の使い道（台本の期待値、将来の LUT）がなく、LUT は本計画の対象外 — 実際の調整は VisualPalette の値を EnvironmentBuilder が Godot の Environment に渡す — 将来、色の期待値を予測したくなったら型を足す。
 - Ruling: 後処理（段階 5）: AdjustmentContrast と AdjustmentSaturation は 1.00（初期案の 1.06 と 1.08 から変更） — 根拠: 彩度を上げると草が強い黄緑に寄り、暖かい方向（コテージコア）に合わない — 外れた場合: 2 定数と VisualPaletteTests の戻し。
 - Ruling: 撮影の閾値（段階 5）: 下限は Medium の 3 回の実測の最小値に余白を取った値、上限は最大値に余白を足した値（台帳 task7/thresholds.md に表）。否定の対照は全部失敗する（確認済み） — 外れた場合: 緩めた値は 1 件（visual-sky-fog の青赤差 25.30）。
 
