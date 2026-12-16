@@ -155,6 +155,25 @@ public class ChunkMesherWaterTests
     }
 
     [Fact]
+    public void ShapedOpaqueWall_CountsAsShore_LikePlainOpaque()
+    {
+        // 仕様 4.d: 岸は「液体でない不透明ブロック」。形のある不透明ブロック（階段など）も岸に数える。
+        var (reg, world, chunk, _, water, _) = Setup();
+        var step = new BlockShape("step", false,
+            new Box(new Vec3(0, 0, 0), new Vec3(1, 0.5f, 1)), Array.Empty<ShapeArm>());
+        var stepId = reg.Register(new BlockDefinition("t:step", true, new Color32(120, 80, 40), null, step));
+        chunk.Set(5, 5, 5, water);
+        chunk.Set(4, 5, 4, stepId);
+        chunk.Set(4, 5, 5, stepId);
+        chunk.Set(4, 5, 6, stepId);
+        var mesh = Build(world, reg);
+        var tops = mesh.Water.Vertices.Select((v, i) => (v, d: mesh.Water.Data[i], n: mesh.Water.Normals[i]))
+            .Where(t => t.n == new Vec3(0, 1, 0) && t.v.X == 5).ToList();
+        Assert.Equal(2, tops.Count);
+        foreach (var t in tops) Near(0.5f, t.d.Shore01);
+    }
+
+    [Fact]
     public void StraightShore_VerticesBesideWall_HaveShoreHalf_AndOpenSideHasZero()
     {
         var (reg, world, chunk, stone, water, _) = Setup();

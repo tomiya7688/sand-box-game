@@ -228,7 +228,9 @@ public sealed class ChunkMesher
         for (int dz = -1; dz <= 0; dz++)
         {
             var cell = ReadCell(world, hiddenCells, new WorldPos(px + dx, y, pz + dz));
-            if (Covers(registry, animatedBlockIds, cell) && !registry.Get(cell).Liquid) n++;
+            // 仕様 4.d: 液体でない不透明ブロックは形の有無を問わず岸（#18）
+            var d = registry.Get(cell);
+            if (d.IsOpaque && !d.Liquid) n++;
         }
         return n / 4f;
     }
