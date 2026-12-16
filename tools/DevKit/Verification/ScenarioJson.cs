@@ -8,7 +8,9 @@ public static class ScenarioJson
 {
     private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files" };
     private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor" };
-    private static readonly string[] BlockAllowed = { "block", "pos", "facing" };
+    private static readonly string[] BlockAllowed = { "block", "pos", "fill", "facing" };
+    /// <summary>setup.blocks の fill で置くマスの合計の上限。</summary>
+    private const int MaxFillCells = 4096;
     private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
         "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance", "region_variation",
         "frame_diff_ratio", "point_foam_brightness", "point_color_distance", "point_blue_red_delta" };
@@ -125,9 +127,10 @@ public static class ScenarioJson
         {
             if (blocksEl.ValueKind != JsonValueKind.Array) throw Fail("setup.blocks", "blocks が配列ではありません");
             var i = 0;
+            var fillCells = 0;
             foreach (var b in blocksEl.EnumerateArray())
             {
-                blocks.Add(ParseSetupBlock(b, JsonPath.Index("setup.blocks", i)));
+                ParseSetupBlock(b, JsonPath.Index("setup.blocks", i), blocks, ref fillCells);
                 i++;
             }
         }
@@ -141,14 +144,16 @@ public static class ScenarioJson
         return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor);
     }
 
-    private static SetupBlock ParseSetupBlock(JsonElement el, string path)
+    /// <summary>setup.blocks の 1 件を読み、置くマスを blocks に足す。pos は 1 マス、fill は範囲内の全マス。</summary>
+    private static void ParseSetupBlock(JsonElement el, string path, List<SetupBlock> blocks, ref int fillCells)
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "ブロックの指定がオブジェクトではありません");
         CheckKeys(el, BlockAllowed, path);
 
         var block = RequireId(el, "block", path);
-        if (!el.TryGetProperty("pos", out var posEl)) throw Fail(JsonPath.Prop(path, "pos"), "pos がありません");
-        var pos = ParseVec3Int(posEl, JsonPath.Prop(path, "pos"));
+        var hasPos = el.TryGetProperty("pos", out var posEl);
+        var hasFill = el.TryGetProperty("fill", out var fillEl);
+        if (hasPos == hasFill) throw Fail(path, "pos と fill のどちらか一方が必要です");
 
         var facing = Facing.North;
         if (el.TryGetProperty("facing", out var facingEl))
@@ -157,7 +162,41 @@ public static class ScenarioJson
             if (facingEl.ValueKind != JsonValueKind.String || !Facings.TryGetValue(facingEl.GetString()!, out facing))
                 throw Fail(fp, "facing は north / east / south / west のいずれかです");
         }
-        return new SetupBlock(block, pos, facing);
+
+        if (hasPos)
+        {
+            var pos = ParseVec3Int(posEl, JsonPath.Prop(path, "pos"));
+            blocks.Add(new SetupBlock(block, pos, facing));
+            return;
+        }
+
+        var (min, max) = ParseFill(fillEl, JsonPath.Prop(path, "fill"));
+        var cells = ((long)max.X - min.X + 1) * ((long)max.Y - min.Y + 1) * ((long)max.Z - min.Z + 1);
+        if (fillCells + cells > MaxFillCells)
+            throw Fail(JsonPath.Prop(path, "fill"), $"fill で置くマスの合計が {MaxFillCells} を超えています");
+        fillCells += (int)cells;
+        for (var x = min.X; x <= max.X; x++)
+            for (var y = min.Y; y <= max.Y; y++)
+                for (var z = min.Z; z <= max.Z; z++)
+                    blocks.Add(new SetupBlock(block, new WorldPos(x, y, z), facing));
+    }
+
+    /// <summary>[x1,y1,z1,x2,y2,z2] を読む。両端を含む範囲で、各軸で min &lt;= max である必要がある。</summary>
+    private static (WorldPos Min, WorldPos Max) ParseFill(JsonElement el, string path)
+    {
+        if (el.ValueKind != JsonValueKind.Array || el.GetArrayLength() != 6)
+            throw Fail(path, "[x1,y1,z1,x2,y2,z2] の整数 6 つである必要があります");
+        var values = new int[6];
+        var i = 0;
+        foreach (var v in el.EnumerateArray())
+        {
+            if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out values[i]))
+                throw Fail(path, "[x1,y1,z1,x2,y2,z2] の整数 6 つである必要があります");
+            i++;
+        }
+        if (values[0] > values[3] || values[1] > values[4] || values[2] > values[5])
+            throw Fail(path, "min は max 以下である必要があります（x1 <= x2, y1 <= y2, z1 <= z2）");
+        return (new WorldPos(values[0], values[1], values[2]), new WorldPos(values[3], values[4], values[5]));
     }
 
     private static ScenarioStep ParseStep(JsonElement el, string path, HashSet<string> names)

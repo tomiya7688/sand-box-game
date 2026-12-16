@@ -84,6 +84,78 @@ public class ScenarioJsonTests
     }
 
     [Fact]
+    public void Parse_SetupBlockFill_ExpandsToEveryCell()
+    {
+        const string json = @"{
+          ""name"": ""fill"",
+          ""setup"": { ""blocks"": [ { ""block"": ""base:grass"", ""fill"": [0, 9, 0, 1, 9, 1] } ] },
+          ""steps"": [{ ""snap"": ""a"", ""expect"": [{ ""look_block"": null }] }]
+        }";
+
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.Equal("", error);
+        Assert.NotNull(s);
+        Assert.Equal(4, s!.Setup.Blocks.Count);
+        Assert.All(s.Setup.Blocks, b => Assert.Equal(new SetupBlock("base:grass", b.Pos, Facing.North), b));
+        Assert.Equal(new[] { new WorldPos(0, 9, 0), new WorldPos(0, 9, 1), new WorldPos(1, 9, 0), new WorldPos(1, 9, 1) },
+            s.Setup.Blocks.Select(b => b.Pos).ToArray());
+    }
+
+    [Fact]
+    public void Parse_SetupBlockFill_AndPosFormsCoexist()
+    {
+        const string json = @"{
+          ""name"": ""mix"",
+          ""setup"": { ""blocks"": [
+            { ""block"": ""base:door"", ""pos"": [8, 9, 4], ""facing"": ""south"" },
+            { ""block"": ""base:grass"", ""fill"": [0, 9, 0, 0, 9, 0] } ] },
+          ""steps"": [{ ""snap"": ""a"", ""expect"": [{ ""look_block"": null }] }]
+        }";
+
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.Equal("", error);
+        Assert.NotNull(s);
+        Assert.Equal(new SetupBlock("base:door", new WorldPos(8, 9, 4), Facing.South), s!.Setup.Blocks[0]);
+        Assert.Equal(new SetupBlock("base:grass", new WorldPos(0, 9, 0), Facing.North), s.Setup.Blocks[1]);
+    }
+
+    [Fact]
+    public void Parse_SetupBlockFill_AtTheCellLimit_IsAccepted()
+    {
+        const string json = @"{
+          ""name"": ""limit"",
+          ""setup"": { ""blocks"": [ { ""block"": ""base:grass"", ""fill"": [0, 0, 0, 15, 15, 15] } ] },
+          ""steps"": [{ ""snap"": ""a"", ""expect"": [{ ""look_block"": null }] }]
+        }";
+
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.Equal("", error);
+        Assert.NotNull(s);
+        Assert.Equal(4096, s!.Setup.Blocks.Count);
+    }
+
+    [Theory]
+    [InlineData("{\"block\":\"base:grass\",\"fill\":[0,0,0,1,1]}", "setup.blocks[0].fill")]
+    [InlineData("{\"block\":\"base:grass\",\"fill\":[0,0,0,1,1,\"1\"]}", "setup.blocks[0].fill")]
+    [InlineData("{\"block\":\"base:grass\",\"fill\":[2,0,0,1,0,0]}", "setup.blocks[0].fill")]
+    [InlineData("{\"block\":\"base:grass\",\"fill\":[0,3,0,0,1,0]}", "setup.blocks[0].fill")]
+    [InlineData("{\"block\":\"base:grass\",\"fill\":[0,0,0,64,64,64]}", "setup.blocks[0].fill")]
+    [InlineData("{\"block\":\"base:grass\",\"pos\":[0,0,0],\"fill\":[0,0,0,1,0,0]}", "setup.blocks[0]")]
+    [InlineData("{\"block\":\"base:grass\"}", "setup.blocks[0]")]
+    public void Parse_SetupBlockFillErrors(string blockJson, string expectedInError)
+    {
+        var json = "{\"name\":\"n\",\"setup\":{\"blocks\":[" + blockJson + "]},\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}";
+
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.Null(s);
+        Assert.Contains(expectedInError, error);
+    }
+
+    [Fact]
     public void Parse_EditorSteps_AndExpectFiles()
     {
         const string json = @"{ ""name"": ""ed"", ""expect_files"": [""mods/base/textures/a.png""],
