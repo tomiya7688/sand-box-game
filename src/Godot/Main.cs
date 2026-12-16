@@ -185,7 +185,7 @@ public partial class Main : Node3D
         _artSession = new ArtEditorSession();
         _artScreen = new ArtEditorScreen();
         AddChild(_artScreen);
-        _artScreen.Setup(_artSession);
+        _artScreen.Setup(_artSession, Config.ArtRootDir);
 
         Config.OnReady?.Invoke(this);
     }

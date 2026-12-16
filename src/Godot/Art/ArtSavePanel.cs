@@ -9,14 +9,12 @@ namespace SandBox.GodotLayer;
 /// </summary>
 public partial class ArtSavePanel : VBoxContainer
 {
-    // 保存先を差し替える環境変数（visual-check 用。repo の mods/ を汚さない）。
-    private const string RootEnvironmentVariable = "SANDBOX_ART_DIR";
-
     // res:// が書けないとき（エクスポート版）の退避先。ゲームの art: からは読まれない。
     private const string FallbackDirectory = "user://art";
 
     private ArtEditorSession? _session;
     private Action? _changed;
+    private string? _rootOverride;
     private LineEdit? _name;
     private Button? _save;
     private Button? _load;
@@ -24,10 +22,12 @@ public partial class ArtSavePanel : VBoxContainer
     private Label? _message;
 
     /// <param name="changed">保存・読込の後に、画面を作り直すための通知。</param>
-    public void Setup(ArtEditorSession session, Action changed)
+    /// <param name="rootOverride">保存先のルート。null か空なら res:// の実パス。</param>
+    public void Setup(ArtEditorSession session, Action changed, string? rootOverride = null)
     {
         _session = session;
         _changed = changed;
+        _rootOverride = rootOverride;
 
         AddChild(new Label { Text = "Save / Load" });
 
@@ -178,11 +178,10 @@ public partial class ArtSavePanel : VBoxContainer
         if (_message is not null) _message.Text = text;
     }
 
-    /// <summary>保存先のルート。SANDBOX_ART_DIR があればそれ、無ければ res:// の実パス。</summary>
-    private static string ResolveRoot()
+    /// <summary>保存先のルート。引数で渡されていればそれ、無ければ res:// の実パス。</summary>
+    private string ResolveRoot()
     {
-        string? overridden = System.Environment.GetEnvironmentVariable(RootEnvironmentVariable);
-        if (!string.IsNullOrWhiteSpace(overridden)) return overridden;
+        if (!string.IsNullOrWhiteSpace(_rootOverride)) return _rootOverride;
         return ProjectSettings.GlobalizePath("res://");
     }
 }
