@@ -26,7 +26,7 @@
 - 基本は `haiku`。判断が要るものだけ 1 段上げる。`opus` は特に複雑な作業だけに使う。
 - `haiku` の実装者には、コードを全部書いてある brief だけを渡す。判断を要するものは `sonnet` 以上にする。
 - モデルの変更は、ユーザーが指示したときに限る（この表が正）。
-- **使用割合の強制**: `.claude/settings.json` の PreToolUse フック（matcher: `Agent`）が `tools/agent-budget/gate.py` を通す。目安は haiku 70 / sonnet 25 / opus 5（呼び出し回数）。haiku は常に許可。sonnet / opus は、目安に余裕（sonnet 5 点、opus 2 点）を足した上限を超えると拒否される。拒否されたら haiku で起動し直す。どうしても必要なら説明の先頭に `[plan]` `[design]` `[fix]` `[review-large]`（sonnet）または `[opus-complex]`（opus）を付ける。台帳は `.superpowers/agent-budget.log`（git 管理外）。
+- **使用割合の強制**: `.claude/settings.json` の PreToolUse フック（matcher: `Agent`）が `tools/agent-budget/gate.py` を通す。目安は haiku 70 / sonnet 25 / opus 5（呼び出し回数）。haiku は常に許可。sonnet / opus は、目安の割合（sonnet 25%、opus 5%。余裕なし）を超えると拒否される。haiku の使用が目安を超えても、sonnet / opus の上限は下がらない。拒否されたら haiku で起動し直す。どうしても必要なら説明の先頭に `[plan]` `[design]` `[fix]` `[review-large]`（sonnet）または `[opus-complex]`（opus）を付ける。台帳は `.superpowers/agent-budget.log`（git 管理外）。
 
 ## 3. 台帳と記録
 

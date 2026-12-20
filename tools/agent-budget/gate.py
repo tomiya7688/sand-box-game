@@ -16,7 +16,7 @@ import sys
 from datetime import datetime, timezone
 
 TARGET = {"haiku": 0.70, "sonnet": 0.25, "opus": 0.05}
-MARGIN = {"haiku": 1.0, "sonnet": 0.05, "opus": 0.02}
+MARGIN = {"haiku": 1.0, "sonnet": 0.0, "opus": 0.0}  # 余裕なし: 目安をそのまま上限にする（必ず守らせる）
 MIN_SAMPLE = 10  # これ未満の件数では割合で止めない（序盤の偏りを避ける）
 SANCTIONED = {
     "sonnet": ("[plan]", "[design]", "[fix]", "[review-large]"),
