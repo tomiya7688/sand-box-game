@@ -59,7 +59,7 @@ public class ArtProjectJsonLoadTests
             case "width-missing": obj.Remove("width"); break;
             case "layers-empty": obj["layers"] = new JsonArray(); break;
             case "layers-not-array": obj["layers"] = new JsonObject(); break;
-            case "layer-not-object": obj["layers"] = new JsonArray(1); break;
+            case "layer-not-object": obj["layers"] = new JsonArray(JsonValue.Create(1)); break;
             case "duplicate-names": second["name"] = "layer1"; break;
             case "blank-name": second["name"] = "  "; break;
             case "padded-name": second["name"] = " ink"; break;
@@ -145,43 +145,45 @@ public class ArtProjectJsonLoadTests
         Assert.Equal(new ArtColor(0, 0, 0, 0), canvas.SampleLayer("layer1", 1, 0));
     }
 
+    // 各ケースの不正な箇所を指す、エラーメッセージの一部（ArtProjectJson.Build などのメッセージ）。
     [Theory]
-    [InlineData("format-other")]
-    [InlineData("format-missing")]
-    [InlineData("format-not-string")]
-    [InlineData("version-2")]
-    [InlineData("version-string")]
-    [InlineData("version-1.0")]
-    [InlineData("version-missing")]
-    [InlineData("width-15")]
-    [InlineData("height-17")]
-    [InlineData("width-missing")]
-    [InlineData("layers-empty")]
-    [InlineData("layers-not-array")]
-    [InlineData("layer-not-object")]
-    [InlineData("duplicate-names")]
-    [InlineData("blank-name")]
-    [InlineData("padded-name")]
-    [InlineData("name-not-string")]
-    [InlineData("visible-string")]
-    [InlineData("visible-missing")]
-    [InlineData("active-missing")]
-    [InlineData("active-unknown")]
-    [InlineData("active-not-string")]
-    [InlineData("pixels-missing")]
-    [InlineData("pixels-15-rows")]
-    [InlineData("row-15-cells")]
-    [InlineData("row-not-array")]
-    [InlineData("colour-bad-hex")]
-    [InlineData("colour-number")]
-    [InlineData("colour-short")]
-    public void Load_Rejects_InvalidDocument(string caseName)
+    [InlineData("format-other", "format は")]
+    [InlineData("format-missing", "format は")]
+    [InlineData("format-not-string", "format は")]
+    [InlineData("version-2", "version は整数の 1")]
+    [InlineData("version-string", "version は整数の 1")]
+    [InlineData("version-1.0", "version は整数の 1")]
+    [InlineData("version-missing", "version は整数の 1")]
+    [InlineData("width-15", "width は 16")]
+    [InlineData("height-17", "height は width と同じ")]
+    [InlineData("width-missing", "width は 16")]
+    [InlineData("layers-empty", "レイヤーは 1 から")]
+    [InlineData("layers-not-array", "layers は配列")]
+    [InlineData("layer-not-object", "レイヤー 0 はオブジェクト")]
+    [InlineData("duplicate-names", "レイヤー名 \"layer1\" が重複")]
+    [InlineData("blank-name", "の名前が空、または前後に空白")]
+    [InlineData("padded-name", "の名前が空、または前後に空白")]
+    [InlineData("name-not-string", "の name は文字列")]
+    [InlineData("visible-string", "の visible は真偽値")]
+    [InlineData("visible-missing", "の visible は真偽値")]
+    [InlineData("active-missing", "active_layer は文字列")]
+    [InlineData("active-unknown", "active_layer \"無い\" に当たるレイヤーがありません")]
+    [InlineData("active-not-string", "active_layer は文字列")]
+    [InlineData("pixels-missing", "の pixels は 16 行")]
+    [InlineData("pixels-15-rows", "の pixels は 16 行")]
+    [InlineData("row-15-cells", "行目は 16 個")]
+    [InlineData("row-not-array", "行目は 16 個")]
+    [InlineData("colour-bad-hex", "\"#12345Z\" が不正")]
+    [InlineData("colour-number", "の色は null か文字列")]
+    [InlineData("colour-short", "\"#FFF\" が不正")]
+    public void Load_Rejects_InvalidDocument(string caseName, string expectedPart)
     {
         bool ok = ArtProjectJson.TryLoad(Mutate(caseName), out ArtCanvas? canvas, out string error);
 
         Assert.False(ok);
         Assert.Null(canvas);
         Assert.NotEqual("", error);
+        Assert.Contains(expectedPart, error, StringComparison.Ordinal);
     }
 
     // 重複キー・非標準の数値・末尾のゴミ・壊れた文書（段階 2 の読込の厳格さ）。

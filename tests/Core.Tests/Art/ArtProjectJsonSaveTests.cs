@@ -89,8 +89,12 @@ public class ArtProjectJsonSaveTests
     {
         var canvas = new ArtCanvas(16);
         canvas.Paint(3, 4, new ArtColor(10, 20, 30, 128));
+        canvas.AddLayer("ink");
+        canvas.Paint(7, 8, new ArtColor(200, 100, 50, 255));
+        canvas.SelectLayer("layer1");
         int undoCountBefore = canvas.UndoCount;
         byte[] rgbaBefore = canvas.CompositeRgba();
+        var layerPixelsBefore = canvas.LayerNames.ToDictionary(name => name, name => LayerPixels(canvas, name));
 
         string first = ArtProjectJson.Save(canvas);
         string second = ArtProjectJson.Save(canvas);
@@ -98,6 +102,25 @@ public class ArtProjectJsonSaveTests
         Assert.Equal(first, second);
         Assert.Equal(undoCountBefore, canvas.UndoCount);
         Assert.Equal(rgbaBefore, canvas.CompositeRgba());
+        foreach (string name in canvas.LayerNames)
+        {
+            Assert.Equal(layerPixelsBefore[name], LayerPixels(canvas, name));
+        }
+    }
+
+    // レイヤーの全画素を行優先で読む（SampleLayer を使う）。
+    private static ArtColor[] LayerPixels(ArtCanvas canvas, string name)
+    {
+        var pixels = new ArtColor[canvas.Size * canvas.Size];
+        for (int y = 0; y < canvas.Size; y++)
+        {
+            for (int x = 0; x < canvas.Size; x++)
+            {
+                pixels[y * canvas.Size + x] = canvas.SampleLayer(name, x, y);
+            }
+        }
+
+        return pixels;
     }
 
     [Fact]

@@ -21,6 +21,15 @@ public class ArtColorHexTests
         Assert.Equal(expected, actual);
     }
 
+    [Fact]
+    public void Encode_AlphaZeroWithNonZeroRgb_IsNull()
+    {
+        // A=0 は RGB が何でも透明。null で書かれ、RGB は残らない。
+        string? actual = ArtColorHex.Encode(new ArtColor(255, 0, 0, 0));
+
+        Assert.Null(actual);
+    }
+
     [Theory]
     [InlineData("#112233", 17, 34, 51, 255)]
     [InlineData("#FF000080", 255, 0, 0, 128)]
