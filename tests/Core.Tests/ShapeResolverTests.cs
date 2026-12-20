@@ -38,6 +38,17 @@ public class ShapeResolverTests
     }
 
     [Fact]
+    public void HiddenNeighbour_IsTreatedAsAir_SoNoArm()
+    {
+        // #5: 移動中に隠したマス（移動先）は空気として扱う。ChunkMesher の面と同じ規則。
+        var (reg, world, chunk, fence, _, _) = Setup();
+        chunk.Set(5, 5, 5, fence);
+        chunk.Set(6, 5, 5, fence);
+        var hidden = new HashSet<WorldPos> { new WorldPos(6, 5, 5) };
+        Assert.Equal(new[] { C }, ShapeResolver.Resolve(world, new WorldPos(5, 5, 5), reg, hidden));
+    }
+
+    [Fact]
     public void SameGroupNeighbour_AddsArm()
     {
         var (reg, world, chunk, fence, _, _) = Setup();

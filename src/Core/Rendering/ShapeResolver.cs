@@ -8,7 +8,9 @@ public static class ShapeResolver
     /// 向きを持つ形は自分の向きの分だけ時計回りに回す。NeighborFacing は自分の向きからの相対で比べる。
     /// 未読込の隣は World.GetBlock が Air を返すので接続なしになる。
     /// </summary>
-    public static IReadOnlyList<Box> Resolve(World world, WorldPos pos, BlockRegistry registry)
+    /// hidden のマスは空気として扱う（移動中のブロックの移動先。#5）。
+    public static IReadOnlyList<Box> Resolve(World world, WorldPos pos, BlockRegistry registry,
+        IReadOnlySet<WorldPos>? hidden = null)
     {
         var shape = registry.Get(world.GetBlock(pos)).Shape;
         if (shape is null) return Array.Empty<Box>();
@@ -19,7 +21,8 @@ public static class ShapeResolver
         {
             if (arm.When is null) { parts.Add(Rotate(arm.Part, turns)); continue; }
             var n = DirectionMath.Offset(pos, RotateDir(arm.When.Dir, turns));
-            var nShape = registry.Get(world.GetBlock(n)).Shape;
+            var nId = hidden is not null && hidden.Contains(n) ? (ushort)0 : world.GetBlock(n);
+            var nShape = registry.Get(nId).Shape;
             if (nShape?.Group != arm.When.NeighborGroup) continue;
             if (arm.When.NeighborFacing is { } want)
             {
