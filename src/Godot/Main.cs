@@ -389,7 +389,7 @@ public partial class Main : Node3D
         _slidAnimated.UnionWith(slidNow);
 
         List<MotionRecord>? gone = null;
-        foreach (var r in _motionNodes.Keys) if (!live.Contains(r)) (gone ??= new()).Add(r);
+        foreach (var r in _motionNodes.Keys) if (!live.Contains(r) && r.CanReleaseSlideNode(_world)) (gone ??= new()).Add(r);
         if (gone is not null)
             foreach (var r in gone)
             {

@@ -19,6 +19,15 @@ public readonly record struct MotionRecord(WorldPos From, WorldPos To, ushort Bl
             (float)((From.Y - To.Y) * k),
             (float)((From.Z - To.Z) * k));
     }
+
+    /// <summary>
+    /// 期限が切れた記録のスライド用ノードを解放してよいか（Issue #6）。
+    /// From と To のチャンクの再構築が済むまでは解放しない。打ち切られた再構築が残っていると、穴や二重描画になるため。
+    /// 読み込まれていないチャンクは待たない。
+    /// </summary>
+    public bool CanReleaseSlideNode(World world)
+        => world.GetChunk(From.Chunk) is not { MeshDirty: true }
+        && world.GetChunk(To.Chunk) is not { MeshDirty: true };
 }
 
 /// <summary>
