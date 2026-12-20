@@ -7,6 +7,9 @@
 - 計画（`docs/superpowers/plans/*.md`）を実装するときは、必ず `superpowers:subagent-driven-development` の手順で行う。
 - メインのセッションで直接コードを書いて済ませない。例外は、ワークスペースや台帳の作成など、手順上の管理作業だけ。
 - タスクごとに「実装サブエージェント」→「タスクレビュー」の順に回す。レビューを省かない。
+- Issue の修正も同じ。`src/` と `tests/` の変更は、Issue の大小にかかわらず実装サブエージェント（haiku）に任せる。本体のセッションで Edit や Write を使ってコードを直さない。
+- 独立した Issue を複数直すときは、`superpowers:dispatching-parallel-agents` の手順で並列に出す。ただし同じ作業ツリーで実装者を並列に走らせない。Issue ごとに別の worktree を使う。
+- 実装のあとは必ず、差分を別のレビュー（haiku）に通してから push する。
 
 ## 2. モデルの選び方（毎回、dispatch で必ず明示する）
 
