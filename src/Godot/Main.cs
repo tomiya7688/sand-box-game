@@ -350,7 +350,7 @@ public partial class Main : Node3D
     /// <summary>各記録の滑らせ量（Core の SlideOffset）を、描画ノードの Slide に反映する。</summary>
     private void SyncMotionSlides()
     {
-        var tick = _engine.TickCount; // 記録の期限と同じ Core のティック時計（#8）
+        var tick = _engine.TickCount; // 記録の期限と同じ Core のティック（_engine）。端数は _ticks と同じ RunTick で進むので位相が一致する。
         var fraction = _ticks.Fraction; // 次のティックまでの端数で滑らかに補間する
         var live = new HashSet<MotionRecord>();
         var slidNow = new HashSet<WorldPos>();
