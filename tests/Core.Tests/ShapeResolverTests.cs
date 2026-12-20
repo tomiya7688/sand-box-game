@@ -49,6 +49,15 @@ public class ShapeResolverTests
     }
 
     [Fact]
+    public void NoHiddenSet_DefaultsToCurrentBehaviour()
+    {
+        var (reg, world, chunk, fence, _, _) = Setup();
+        chunk.Set(5, 5, 5, fence);
+        chunk.Set(6, 5, 5, fence);
+        Assert.Equal(new[] { C, E }, ShapeResolver.Resolve(world, new WorldPos(5, 5, 5), reg));
+    }
+
+    [Fact]
     public void SameGroupNeighbour_AddsArm()
     {
         var (reg, world, chunk, fence, _, _) = Setup();

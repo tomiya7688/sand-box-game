@@ -7,8 +7,9 @@ public static class ShapeResolver
     /// 形が無ければ空。あれば Center、続けて条件を満たす腕を定義の順で返す（ブロック内 0〜1 の座標）。
     /// 向きを持つ形は自分の向きの分だけ時計回りに回す。NeighborFacing は自分の向きからの相対で比べる。
     /// 未読込の隣は World.GetBlock が Air を返すので接続なしになる。
-    /// </summary>
     /// hidden のマスは空気として扱う（移動中のブロックの移動先。#5）。
+    /// </summary>
+    /// <param name="hidden">空気として扱うマスの集合（移動中のブロックの移動先。#5）。null なら隠すマスは無い。</param>
     public static IReadOnlyList<Box> Resolve(World world, WorldPos pos, BlockRegistry registry,
         IReadOnlySet<WorldPos>? hidden = null)
     {
