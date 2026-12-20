@@ -6,6 +6,14 @@ namespace SandBox.Core;
 public readonly record struct MotionRecord(WorldPos From, WorldPos To, ushort BlockId, long StartTick, int Ticks)
 {
     /// <summary>
+    /// ティック時計から求めた進み具合（0〜1）。BehaviorEngine.TickCount と同じ時計を使うので、
+    /// currentTick が StartTick + Ticks に達した（記録が捨てられる）ときにちょうど 1 になる。
+    /// fractionOfTick は現在のティックの経過割合（0〜1）で、ティックの間を滑らかにするための補間。
+    /// </summary>
+    public double Progress(long currentTick, double fractionOfTick)
+        => Math.Clamp((currentTick - StartTick + fractionOfTick) / Ticks, 0.0, 1.0);
+
+    /// <summary>
     /// 移動先のマスの中心から見た、見た目の位置のずれ。
     /// t = clamp(elapsedTicks / Ticks, 0, 1)。戻り値は (From - To) * (1 - t)。
     /// 負の経過時間は開始位置（t = 0）と同じ扱いになる。

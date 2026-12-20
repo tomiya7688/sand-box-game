@@ -44,7 +44,6 @@ public partial class Main : Node3D
     private HashSet<MotionRecord> _knownMotions = new();
     private int _motionVersion;
     /// <summary>記録を初めて見た時刻（Time.GetTicksMsec）。</summary>
-    private readonly Dictionary<MotionRecord, ulong> _motionSeenMsec = new();
     /// <summary>アニメーションを持たないブロックの滑らせ用の一時ノード。</summary>
     private readonly Dictionary<MotionRecord, AnimatedBlockNode> _motionNodes = new();
     /// <summary>Slide を設定した _animatedNodes の位置（記録が消えたら 0 に戻す）。</summary>
@@ -351,15 +350,14 @@ public partial class Main : Node3D
     /// <summary>各記録の滑らせ量（Core の SlideOffset）を、描画ノードの Slide に反映する。</summary>
     private void SyncMotionSlides()
     {
-        var now = Time.GetTicksMsec();
+        var tick = _engine.TickCount; // 記録の期限と同じ Core のティック時計（#8）
         var live = new HashSet<MotionRecord>();
         var slidNow = new HashSet<WorldPos>();
         foreach (var r in _engine.Motions.Records)
         {
             live.Add(r);
-            if (!_motionSeenMsec.TryGetValue(r, out var seen)) _motionSeenMsec[r] = seen = now;
-            var elapsedTicks = (now - seen) / 1000.0 * BehaviorEngine.TicksPerSecond;
-            var o = r.SlideOffset(elapsedTicks);
+            // TickScheduler は端数を公開していないので、ティックごとに段階的に進める（補間は 0）
+            var o = r.SlideOffset(r.Progress(tick, 0.0) * r.Ticks);
             var slide = new Vector3(o.X, o.Y, o.Z);
 
             if (_animatedBlockIds.Contains(r.BlockId))
@@ -396,12 +394,9 @@ public partial class Main : Node3D
                 _motionNodes[r].QueueFree();
                 _motionNodes.Remove(r);
             }
-        List<MotionRecord>? forgotten = null;
-        foreach (var r in _motionSeenMsec.Keys) if (!live.Contains(r)) (forgotten ??= new()).Add(r);
-        if (forgotten is not null) foreach (var r in forgotten) _motionSeenMsec.Remove(r);
     }
 
-    /// <summary>解放されるチャンクに関わる一時ノードと時刻を片付ける。</summary>
+    /// <summary>解放されるチャンクに関わる一時ノードを片付ける。</summary>
     private void ReleaseMotionNodes(ChunkPos chunkPos)
     {
         var gone = new List<MotionRecord>();
@@ -412,8 +407,6 @@ public partial class Main : Node3D
             _motionNodes[r].QueueFree();
             _motionNodes.Remove(r);
         }
-        foreach (var r in _motionSeenMsec.Keys.ToList())
-            if (r.From.Chunk == chunkPos || r.To.Chunk == chunkPos) _motionSeenMsec.Remove(r);
     }
 
     /// <summary>解放されるチャンクの位置を有効集合から外し、その AnimatedBlockNode を解放する。</summary>
