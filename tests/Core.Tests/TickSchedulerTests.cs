@@ -47,6 +47,15 @@ public class TickSchedulerTests
     }
 
     [Fact]
+    public void Fraction_IsHalfWayAfterHalfATick()
+    {
+        var (_, _, sched) = Make();
+        sched.Advance(0.025); // 1 ティック（0.05 秒）の半分
+        Assert.Equal(0, sched.TickCount);
+        Assert.Equal(0.5, sched.Fraction, 6);
+    }
+
+    [Fact]
     public void Advance_IgnoresNegativeDelta()
     {
         var (_, _, sched) = Make();

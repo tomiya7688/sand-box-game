@@ -25,6 +25,9 @@ public sealed class TickScheduler
 
     public long TickCount { get; private set; }
 
+    /// <summary>直近のティックから次のティックまでの経過割合（0 以上 1 未満）。描画の補間に使う。</summary>
+    public double Fraction => Math.Clamp(_accumulator / _tickInterval, 0.0, 1.0);
+
     /// <summary>指定ブロックIDにティック処理を登録する。</summary>
     public void RegisterTicker(ushort blockId, IBlockTicker ticker)
     {

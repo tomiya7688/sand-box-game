@@ -351,13 +351,13 @@ public partial class Main : Node3D
     private void SyncMotionSlides()
     {
         var tick = _engine.TickCount; // 記録の期限と同じ Core のティック時計（#8）
+        var fraction = _ticks.Fraction; // 次のティックまでの端数で滑らかに補間する
         var live = new HashSet<MotionRecord>();
         var slidNow = new HashSet<WorldPos>();
         foreach (var r in _engine.Motions.Records)
         {
             live.Add(r);
-            // TickScheduler は端数を公開していないので、ティックごとに段階的に進める（補間は 0）
-            var o = r.SlideOffset(r.Progress(tick, 0.0) * r.Ticks);
+            var o = r.SlideOffset(r.Progress(tick, fraction) * r.Ticks);
             var slide = new Vector3(o.X, o.Y, o.Z);
 
             if (_animatedBlockIds.Contains(r.BlockId))
