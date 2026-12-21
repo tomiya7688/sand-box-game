@@ -12,7 +12,10 @@ public static class GraphicsApplier
     /// </summary>
     public static void Apply(GraphicsPreset preset, Viewport viewport, DirectionalLight3D? sun, Godot.Environment? env = null)
     {
-        viewport.Msaa3D = MsaaFor(preset.Msaa);
+        // 実験用（草の横線の切り分け）。通常の起動では環境変数は未設定。
+        var msaaOverride = System.Environment.GetEnvironmentVariable("SANDBOX_MSAA_EXP");
+        var msaa = int.TryParse(msaaOverride, out var m) && (m is 0 or 2 or 4) ? m : preset.Msaa;
+        viewport.Msaa3D = MsaaFor(msaa);
         viewport.ScreenSpaceAA = preset.Fxaa
             ? Viewport.ScreenSpaceAAEnum.Fxaa
             : Viewport.ScreenSpaceAAEnum.Disabled;
