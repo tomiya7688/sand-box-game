@@ -8,6 +8,9 @@ public class WorldSaveService
     // テスト用: 一時ファイルを開いて全バイトを書いた後、移動の前に呼ばれる。例外を投げて書込失敗を再現できる
     private readonly Action<Stream>? _writeHook;
 
+    // 読込時に破損と判定したチャンク。最初の保存の前に元ファイルを退避するために覚えておく
+    private readonly HashSet<ChunkPos> _corruptChunks = new();
+
     public WorldSaveService(string rootDir) => _rootDir = rootDir;
 
     internal WorldSaveService(string rootDir, Action<Stream> writeHook) : this(rootDir) =>
@@ -29,6 +32,13 @@ public class WorldSaveService
                 _writeHook?.Invoke(fs);
                 fs.Flush(true);
             }
+            // 破損として読んだチャンクは、上書きの前に元のバイト列を退避する（失敗したら上書きせず中止）
+            if (_corruptChunks.Contains(chunk.Pos) && File.Exists(path))
+            {
+                if (CorruptFileBackup.TryMove(path, DateTime.Now) == null)
+                    throw new IOException($"破損したチャンク {chunk.Pos} の退避に失敗したため、上書きを中止した。");
+                _corruptChunks.Remove(chunk.Pos);
+            }
             File.Move(tmp, path, overwrite: true);
             chunk.SaveDirty = false;
         }
@@ -47,9 +57,11 @@ public class WorldSaveService
         if (!File.Exists(path)) return new LoadResult(null, Array.Empty<string>(), false);
         try
         {
-            return _serializer.Deserialize(File.ReadAllBytes(path), pos, registry);
+            var result = _serializer.Deserialize(File.ReadAllBytes(path), pos, registry);
+            if (result.Corrupt) _corruptChunks.Add(pos);
+            return result;
         }
-        catch (IOException) { return new LoadResult(null, Array.Empty<string>(), true); }
-        catch (UnauthorizedAccessException) { return new LoadResult(null, Array.Empty<string>(), true); }
+        catch (IOException) { _corruptChunks.Add(pos); return new LoadResult(null, Array.Empty<string>(), true); }
+        catch (UnauthorizedAccessException) { _corruptChunks.Add(pos); return new LoadResult(null, Array.Empty<string>(), true); }
     }
 }
