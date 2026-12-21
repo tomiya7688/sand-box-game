@@ -89,6 +89,33 @@ public class PersistentWorldGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void CorruptFile_IsBackedUpBeforeFirstSave_OriginalBytesKept()
+    {
+        var reg = new BlockRegistry();
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var save = new WorldSaveService(_dir);
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        var original = new byte[] { 9, 8, 7, 6, 5, 4, 3 };
+        File.WriteAllBytes(path, original);
+
+        var gen = new PersistentWorldGenerator(save, reg, new MarkerGenerator(dirt));
+        var chunk = gen.Generate(new ChunkPos(1, 1), 1);
+        chunk.Set(4, 4, 4, stone);
+        save.SaveChunk(chunk, reg);
+
+        // 退避先: chunk_1_1.sbch.corrupt-yyyyMMddHHmmss（world.json と同じ規則）
+        var backups = Directory.GetFiles(_dir, "chunk_1_1.sbch.corrupt-*");
+        Assert.Single(backups);
+        Assert.Equal(original, File.ReadAllBytes(backups[0]));
+        // 保存後の本体は新しい内容で、読み直すと編集したブロックが残る
+        var reloaded = new PersistentWorldGenerator(save, reg, new MarkerGenerator(dirt)).Generate(new ChunkPos(1, 1), 1);
+        Assert.Equal(stone, reloaded.Get(4, 4, 4));
+        Assert.Empty(new PersistentWorldGenerator(save, reg, new MarkerGenerator(dirt)).Warnings);
+    }
+
+    [Fact]
     public void TickScheduler_StartTick_RestoresCount()
     {
         var reg = new BlockRegistry();
