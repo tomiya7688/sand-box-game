@@ -1,3 +1,5 @@
+using System;
+
 namespace SandBox.Core;
 
 /// <summary>チャンクのブロック配列から、隣接面カリング済みのメッシュデータを作る。</summary>
@@ -46,6 +48,8 @@ public sealed class ChunkMesher
         IReadOnlySet<WorldPos> hiddenCells)
     {
         var mesh = new MeshData();
+        // 実験用（草の横線の切り分け）。通常の起動では環境変数は未設定。
+        var topLift = double.TryParse(Environment.GetEnvironmentVariable("SANDBOX_TOP_LIFT_EXP"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lv) ? lv : 0.0;
         // 絵の升の並びは登録簿が持つ名前表（atlas と同じ並び）
         var artNames = registry.ArtTextureNames;
         var chunk = world.GetChunk(pos);
@@ -103,7 +107,7 @@ public sealed class ChunkMesher
                     var c = corners[i];
                     levels[i] = VertexLevel(world, registry, animatedBlockIds, hiddenCells, wx, y, wz, dx, dy, dz, c);
                     mesh.Normals.Add(normal);
-                    mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
+                    mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y + (dy == 1 ? (float)topLift : 0f), wz + c.Z));
                     mesh.Colors.Add(AmbientOcclusion.Apply(art ? ArtWhite : def.Color, levels[i]));
                     mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, SideArtU(art, dy, CornerUvs[i].U), SideArtV(art, dy, CornerUvs[i].V)));
                 }
