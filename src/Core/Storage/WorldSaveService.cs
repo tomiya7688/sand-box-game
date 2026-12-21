@@ -33,10 +33,11 @@ public class WorldSaveService
                 fs.Flush(true);
             }
             // 破損として読んだチャンクは、上書きの前に元のバイト列を退避する（失敗したら上書きせず中止）
-            if (_corruptChunks.Contains(chunk.Pos) && File.Exists(path))
+            if (_corruptChunks.Contains(chunk.Pos))
             {
-                if (CorruptFileBackup.TryMove(path, DateTime.Now) == null)
+                if (File.Exists(path) && CorruptFileBackup.TryMove(path, DateTime.Now) == null)
                     throw new IOException($"破損したチャンク {chunk.Pos} の退避に失敗したため、上書きを中止した。");
+                // ファイルが無くて退避するものが無い場合も、記録は消す（後の健全なファイルを退避しないため）
                 _corruptChunks.Remove(chunk.Pos);
             }
             File.Move(tmp, path, overwrite: true);

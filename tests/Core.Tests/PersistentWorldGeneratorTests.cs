@@ -116,6 +116,67 @@ public class PersistentWorldGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void HealthyChunk_Save_DoesNotBackUp_AndKeepsOriginalBytes()
+    {
+        var reg = new BlockRegistry();
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var save = new WorldSaveService(_dir);
+        var first = new Chunk(new ChunkPos(1, 1));
+        first.Set(1, 1, 1, dirt);
+        save.SaveChunk(first, reg);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        var before = File.ReadAllBytes(path);
+
+        var loaded = save.LoadChunk(new ChunkPos(1, 1), reg);
+        Assert.False(loaded.Corrupt);
+        // 再保存（同じ内容）でも退避は走らず、ファイルは同じバイト列のまま
+        save.SaveChunk(loaded.Chunk!, reg);
+
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void CorruptChunk_SavedTwice_IsBackedUpOnlyOnce()
+    {
+        var reg = new BlockRegistry();
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var save = new WorldSaveService(_dir);
+        Directory.CreateDirectory(_dir);
+        File.WriteAllBytes(Path.Combine(_dir, "chunk_1_1.sbch"), new byte[] { 9, 8, 7, 6, 5, 4, 3 });
+
+        var chunk = new PersistentWorldGenerator(save, reg, new MarkerGenerator(dirt)).Generate(new ChunkPos(1, 1), 1);
+        chunk.Set(4, 4, 4, stone);
+        save.SaveChunk(chunk, reg);
+        chunk.Set(5, 5, 5, stone);
+        save.SaveChunk(chunk, reg);
+
+        Assert.Single(Directory.GetFiles(_dir, "chunk_1_1.sbch.corrupt-*"));
+    }
+
+    [Fact]
+    public void CorruptChunk_WhoseFileVanished_DoesNotBackUpHealthyFileLater()
+    {
+        var reg = new BlockRegistry();
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var save = new WorldSaveService(_dir);
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        File.WriteAllBytes(path, new byte[] { 9, 8, 7, 6, 5, 4, 3 });
+        var chunk = new PersistentWorldGenerator(save, reg, new MarkerGenerator(dirt)).Generate(new ChunkPos(1, 1), 1);
+        File.Delete(path); // 破損ファイルが消えた状態で最初の保存（退避するものが無い）
+        save.SaveChunk(chunk, reg);
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
+
+        chunk.Set(4, 4, 4, stone);
+        save.SaveChunk(chunk, reg); // 健全なファイルを退避してはいけない
+
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
+    }
+
+    [Fact]
     public void TickScheduler_StartTick_RestoresCount()
     {
         var reg = new BlockRegistry();
