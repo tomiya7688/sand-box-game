@@ -162,8 +162,9 @@ public class ModLoaderRealDataTests
     public void RealMods_GrassArtNamesAreRegisteredInOrder()
     {
         var (_, blocks, _) = LoadWithLoader();
-        // base のうち絵を使うブロックは草だけなので、登録は草の 3 面の順（上・側・下）になる。
-        Assert.Equal(new[] { "grass_top", "grass_side", "dirt" }, blocks.ArtTextureNames);
+        // base で絵を使うブロックは草と土。登録は mod ファイルの読み込み順（ファイル名順: dirt.json が grass.json より先）になり、
+        // 草の 3 面は上・側・下の順で続く。
+        Assert.Equal(new[] { "dirt", "grass_top", "grass_side" }, blocks.ArtTextureNames);
     }
 
     [Fact]

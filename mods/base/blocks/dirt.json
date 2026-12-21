@@ -1,0 +1,1 @@
+{ "id": "base:dirt", "opaque": true, "color": [134, 96, 67], "textures": { "top": "art:dirt", "side": "art:dirt", "bottom": "art:dirt" } }
