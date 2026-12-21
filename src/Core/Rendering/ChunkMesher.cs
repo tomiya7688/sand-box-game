@@ -54,6 +54,9 @@ public sealed class ChunkMesher
         int baseX = pos.CX * Chunk.SizeXZ;
         int baseZ = pos.CZ * Chunk.SizeXZ;
 
+        // 実験用（草の横線の切り分け）。通常の起動では環境変数は未設定。
+        var mergedTop = TopMergeExp ? MergeTopLayers(world, chunk, registry, animatedBlockIds, hiddenCells, baseX, baseZ, artNames, mesh) : EmptyLayers;
+
         for (int y = 0; y < Chunk.Height; y++)
         for (int lz = 0; lz < Chunk.SizeXZ; lz++)
         for (int lx = 0; lx < Chunk.SizeXZ; lx++)
@@ -85,6 +88,8 @@ public sealed class ChunkMesher
 
             foreach (var (dx, dy, dz, corners) in Faces)
             {
+                // 層を 1 枚にまとめた上面は、ここでは出さない
+                if (dy == 1 && mergedTop[y] == id) continue;
                 // 未読込チャンクや高さ範囲外は World が Air を返すので、面は描かれる
                 var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
                 if (Covers(registry, animatedBlockIds, neighbor)) continue;
@@ -114,6 +119,69 @@ public sealed class ChunkMesher
             }
         }
         return mesh;
+    }
+
+    // 実験用。層ごとに 1 枚にまとめた上面の id（0 は、まとめていない）
+    private static readonly bool TopMergeExp = System.Environment.GetEnvironmentVariable("SANDBOX_TOP_MERGE_EXP") == "1";
+    private static readonly ushort[] EmptyLayers = new ushort[Chunk.Height];
+
+    /// <summary>
+    /// 層（y）の全 256 マスが同じ plain 全ブロックで、その上がすべて覆われていない層だけ、上面を 1 枚の四角形にまとめる。
+    /// 戻り値は層ごとの id（まとめていない層は 0）。
+    /// </summary>
+    private static ushort[] MergeTopLayers(World world, Chunk chunk, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,
+        IReadOnlySet<WorldPos> hiddenCells, int baseX, int baseZ, IReadOnlyList<string> artNames, MeshData mesh)
+    {
+        var merged = new ushort[Chunk.Height];
+        for (int y = 0; y < Chunk.Height; y++)
+        {
+            var id = chunk.Get(0, y, 0);
+            if (id == 0) continue;
+            var def = registry.Get(id);
+            if (def.Shape is not null || def.Liquid || !def.IsOpaque || animatedBlockIds.Contains(id)) continue;
+
+            bool uniform = true;
+            for (int lz = 0; lz < Chunk.SizeXZ && uniform; lz++)
+            for (int lx = 0; lx < Chunk.SizeXZ && uniform; lx++)
+            {
+                int wx = baseX + lx, wz = baseZ + lz;
+                if (chunk.Get(lx, y, lz) != id || hiddenCells.Contains(new WorldPos(wx, y, wz))
+                    || Covers(registry, animatedBlockIds, ReadCell(world, hiddenCells, new WorldPos(wx, y + 1, wz))))
+                    uniform = false;
+            }
+            if (!uniform) continue;
+
+            merged[y] = id;
+            EmitMergedTop(mesh, world, registry, animatedBlockIds, hiddenCells, id, def, y, baseX, baseZ, artNames);
+        }
+        return merged;
+    }
+
+    /// <summary>層全体の上面を 1 枚の四角形として出す（頂点順・UV・AO は通常の上面と同じ作り）。</summary>
+    private static void EmitMergedTop(MeshData mesh, World world, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,
+        IReadOnlySet<WorldPos> hiddenCells, ushort id, BlockDefinition def, int y, int baseX, int baseZ, IReadOnlyList<string> artNames)
+    {
+        var face = BlockFace.Top;
+        var texture = def.TextureFor(face);
+        bool art = def.IsArtFor(face);
+        int start = mesh.Vertices.Count;
+        var normal = new Vec3(0, 1, 0);
+        var levels = new int[4];
+        for (int i = 0; i < 4; i++)
+        {
+            var c = Faces[2].Corners[i];
+            int cellX = c.X >= 0.5f ? Chunk.SizeXZ - 1 : 0;
+            int cellZ = c.Z >= 0.5f ? Chunk.SizeXZ - 1 : 0;
+            levels[i] = VertexLevel(world, registry, animatedBlockIds, hiddenCells, baseX + cellX, y, baseZ + cellZ, 0, 1, 0, c);
+            mesh.Normals.Add(normal);
+            mesh.Vertices.Add(new Vec3(baseX + c.X * Chunk.SizeXZ, y + c.Y, baseZ + c.Z * Chunk.SizeXZ));
+            mesh.Colors.Add(AmbientOcclusion.Apply(art ? ArtWhite : def.Color, levels[i]));
+            mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, SideArtU(art, 1, CornerUvs[i].U), SideArtV(art, 1, CornerUvs[i].V)));
+        }
+        if (AmbientOcclusion.UseDefaultSplit(levels[0], levels[1], levels[2], levels[3]))
+            mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+        else
+            mesh.Indices.AddRange(new[] { start + 1, start + 2, start + 3, start + 1, start + 3, start });
     }
 
     /// <summary>
