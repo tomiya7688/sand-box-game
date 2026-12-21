@@ -119,10 +119,15 @@ public sealed class World
         var chunk = GetChunk(cp)
             ?? throw new InvalidOperationException($"チャンク {cp} は読み込まれていない。");
 
+        // 未登録の ID は、チャンクに書く前に弾く（書いてから落ちると、チャンクだけ壊れた状態が残る）。
+        if (id >= Registry.Count)
+            throw new ArgumentOutOfRangeException(nameof(id), id, "未登録のブロック ID です。");
+        var definition = Registry.Get(id);
+
         int lx = p.LocalX, lz = p.LocalZ;
         var previous = chunk.Get(lx, p.Y, lz);
         chunk.Set(lx, p.Y, lz, id);
-        if (Registry.Get(id).Shape?.HasFacing == true) chunk.SetFacing(lx, p.Y, lz, facing);
+        if (definition.Shape?.HasFacing == true) chunk.SetFacing(lx, p.Y, lz, facing);
         else chunk.ClearFacing(lx, p.Y, lz);
         if (previous != id) UpdateBehavior(chunk, p, id);
         chunk.MeshDirty = true;

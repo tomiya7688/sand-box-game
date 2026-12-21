@@ -54,6 +54,9 @@ public class BlockRegistry
     /// <summary>名前からIDを引く。未登録なら false。</summary>
     public bool TryIdOf(string name, out ushort id) => _idsByName.TryGetValue(name, out id);
 
-    /// <summary>IDから定義を引く。</summary>
-    public BlockDefinition Get(ushort id) => _definitions[id];
+    /// <summary>
+    /// IDから定義を引く。範囲外の ID は例外にせず、air（ID 0）の定義を返す。
+    /// </summary>
+    public BlockDefinition Get(ushort id) =>
+        id < _definitions.Count ? _definitions[id] : _definitions[0];
 }
