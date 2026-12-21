@@ -7,3 +7,4 @@ obj/
 tests/visual/out/
 
 __pycache__/
+.claude/worktrees/
