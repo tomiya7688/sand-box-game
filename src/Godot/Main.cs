@@ -255,7 +255,9 @@ public partial class Main : Node3D
     {
         _graphics = id;
         var preset = GraphicsPresets.Get(id);
-        _manager.LoadRadius = preset.ViewDistanceChunks;
+        // 実験用（草の横線の切り分け）。通常の起動では環境変数は未設定。
+        var radiusOverride = System.Environment.GetEnvironmentVariable("SANDBOX_VIEW_DISTANCE_EXP");
+        _manager.LoadRadius = int.TryParse(radiusOverride, out var r) && r > 0 ? r : preset.ViewDistanceChunks;
         MaxRebuildPerFrame = preset.MaxRebuildPerFrame;
         MaxGeneratePerFrame = preset.MaxGeneratePerFrame;
         GraphicsApplier.Apply(preset, GetViewport(), GetNodeOrNull<DirectionalLight3D>("Sun"), _environment);
