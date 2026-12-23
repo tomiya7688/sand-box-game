@@ -43,4 +43,13 @@ public class NotUnknownNeighborWarningTests : IDisposable
         Assert.Contains("t:nope", w);
         Assert.DoesNotContain("常に真", w);
     }
+
+    [Fact]
+    public void UnknownNeighborInsideDoubleNot_WarningDoesNotSayAlwaysTrue()
+    {
+        var report = Load("""{"not":{"not":{"neighbor":{"dir":"front","block":"t:nope"}}}}""");
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("t:nope", w);
+        Assert.DoesNotContain("常に真", w);
+    }
 }
