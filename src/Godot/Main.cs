@@ -130,6 +130,7 @@ public partial class Main : Node3D
                 startTick = info.TickCount;
                 break;
             case WorldInfoLoadStatus.Missing:
+                foreach (var w in load.Warnings) GD.PushWarning(w);
                 try { WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0)); }
                 catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
                 catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }

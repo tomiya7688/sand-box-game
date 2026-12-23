@@ -52,6 +52,15 @@ public class WorldInfoTests
     }
 
     [Fact]
+    public void WorldInfo_MissingFile_WarnsOnce()
+    {
+        var r = WorldInfoStore.Load(TempPath());
+        Assert.Equal(WorldInfoLoadStatus.Missing, r.Status);
+        Assert.Single(r.Warnings);
+        Assert.Contains("world.json", r.Warnings[0]);
+    }
+
+    [Fact]
     public void SaveDirtyChunks_ClearsFlagOnlyOnSuccess()
     {
         var dir = Path.Combine(Path.GetTempPath(), "sbtest_" + Guid.NewGuid());

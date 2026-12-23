@@ -19,7 +19,13 @@ public enum WorldInfoLoadStatus
 /// Error は Unreadable の理由（ログ用）。
 /// </summary>
 public sealed record WorldInfoLoadResult(
-    WorldInfoLoadStatus Status, WorldInfo? Info, string? BackupPath = null, string? Error = null);
+    WorldInfoLoadStatus Status, WorldInfo? Info, string? BackupPath = null, string? Error = null)
+{
+    /// <summary>
+    /// 読込時の警告（ログ用）。Missing のときは既定値で続行することを 1 件返す。他の状態では空。
+    /// </summary>
+    public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>WorldInfo を JSON ファイルとして保存・読込する。</summary>
 public static class WorldInfoStore
@@ -49,7 +55,13 @@ public static class WorldInfoStore
     /// </summary>
     public static WorldInfoLoadResult Load(string path, DateTime? now = null)
     {
-        if (!File.Exists(path)) return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null);
+        if (!File.Exists(path))
+        {
+            return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null)
+            {
+                Warnings = new[] { "world.json が無いため既定値（位置・tick は初期値）で新規作成する。直前の状態は復元しない。" },
+            };
+        }
 
         string error;
         try
