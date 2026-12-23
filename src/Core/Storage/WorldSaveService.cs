@@ -7,14 +7,22 @@ public class WorldSaveService
     private readonly ChunkSerializer _serializer = new();
     // テスト用: 一時ファイルを開いて全バイトを書いた後、移動の前に呼ばれる。例外を投げて書込失敗を再現できる
     private readonly Action<Stream>? _writeHook;
+    // テスト用: 読込でファイルの全バイトを取り出す処理。既定は File.ReadAllBytes
+    private readonly Func<string, byte[]> _readFile;
 
     // 読込時に破損と判定したチャンク。最初の保存の前に元ファイルを退避するために覚えておく
     private readonly HashSet<ChunkPos> _corruptChunks = new();
 
-    public WorldSaveService(string rootDir) => _rootDir = rootDir;
+    public WorldSaveService(string rootDir) : this(rootDir, null, File.ReadAllBytes) { }
 
-    internal WorldSaveService(string rootDir, Action<Stream> writeHook) : this(rootDir) =>
+    internal WorldSaveService(string rootDir, Action<Stream>? writeHook) : this(rootDir, writeHook, File.ReadAllBytes) { }
+
+    internal WorldSaveService(string rootDir, Action<Stream>? writeHook, Func<string, byte[]> readFile)
+    {
+        _rootDir = rootDir;
         _writeHook = writeHook;
+        _readFile = readFile;
+    }
 
     private string PathOf(ChunkPos pos) => Path.Combine(_rootDir, $"chunk_{pos.CX}_{pos.CZ}.sbch");
 
@@ -51,18 +59,16 @@ public class WorldSaveService
         }
     }
 
-    /// <summary>ファイルが無ければ Chunk は null（Corrupt ではない）。破損ファイルは削除しない。読込時の IO 例外も Corrupt として返す。</summary>
+    /// <summary>
+    /// ファイルが無ければ Chunk は null（Corrupt ではない）。破損ファイルは削除しない。
+    /// 内容が解析できない場合だけ Corrupt = true。読込時の IO 例外（一時的なロックなど）は破損扱いにせず、そのまま投げる。
+    /// </summary>
     public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry)
     {
         var path = PathOf(pos);
         if (!File.Exists(path)) return new LoadResult(null, Array.Empty<string>(), false);
-        try
-        {
-            var result = _serializer.Deserialize(File.ReadAllBytes(path), pos, registry);
-            if (result.Corrupt) _corruptChunks.Add(pos);
-            return result;
-        }
-        catch (IOException) { _corruptChunks.Add(pos); return new LoadResult(null, Array.Empty<string>(), true); }
-        catch (UnauthorizedAccessException) { _corruptChunks.Add(pos); return new LoadResult(null, Array.Empty<string>(), true); }
+        var result = _serializer.Deserialize(_readFile(path), pos, registry);
+        if (result.Corrupt) _corruptChunks.Add(pos);
+        return result;
     }
 }
