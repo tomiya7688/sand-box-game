@@ -226,6 +226,63 @@ public class PersistentWorldGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void TransientIoError_OnLoad_ThenSave_ThrowsAndKeepsOriginalBytes()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var healthy = new Chunk(new ChunkPos(1, 1));
+        healthy.Set(4, 4, 4, stone);
+        new WorldSaveService(_dir).SaveChunk(healthy, reg);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        var before = File.ReadAllBytes(path);
+
+        // 読込だけ IOException（一時的なロックを模擬）。Generate はフォールバックで返す
+        var failing = new WorldSaveService(_dir, null, p => throw new IOException("injected open failure: " + p));
+        var chunk = new PersistentWorldGenerator(failing, reg, new MarkerGenerator(dirt)).Generate(new ChunkPos(1, 1), 1);
+        chunk.Set(5, 5, 5, stone);
+
+        // 読めなかったチャンクは上書きしない。書込は IOException で止まり、元のファイルは変わらない
+        Assert.Throws<IOException>(() => failing.SaveChunk(chunk, reg));
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
+        Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
+    }
+
+    [Fact]
+    public void TransientIoError_OnLoad_ThenSuccessfulLoad_AllowsSaveAgain()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var healthy = new Chunk(new ChunkPos(1, 1));
+        healthy.Set(4, 4, 4, stone);
+        new WorldSaveService(_dir).SaveChunk(healthy, reg);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        var before = File.ReadAllBytes(path);
+
+        // 最初の読込だけ失敗し、2回目以降は成功する
+        int calls = 0;
+        var flaky = new WorldSaveService(_dir, null, p =>
+        {
+            if (calls++ == 0) throw new IOException("injected transient failure");
+            return File.ReadAllBytes(p);
+        });
+        new PersistentWorldGenerator(flaky, reg, new MarkerGenerator(dirt)).Generate(new ChunkPos(1, 1), 1);
+
+        // 読めた後は記録が外れ、編集した内容を通常どおり保存できる
+        var loaded = flaky.LoadChunk(new ChunkPos(1, 1), reg);
+        Assert.False(loaded.Corrupt);
+        loaded.Chunk!.Set(5, 5, 5, dirt);
+        flaky.SaveChunk(loaded.Chunk!, reg);
+
+        Assert.NotEqual(before, File.ReadAllBytes(path));
+        var reloaded = new WorldSaveService(_dir).LoadChunk(new ChunkPos(1, 1), reg);
+        Assert.Equal(dirt, reloaded.Chunk!.Get(5, 5, 5));
+        Assert.Equal(stone, reloaded.Chunk!.Get(4, 4, 4));
+    }
+
+    [Fact]
     public void TickScheduler_StartTick_RestoresCount()
     {
         var reg = new BlockRegistry();

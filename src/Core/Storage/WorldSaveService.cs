@@ -13,6 +13,9 @@ public class WorldSaveService
     // 読込時に破損と判定したチャンク。最初の保存の前に元ファイルを退避するために覚えておく
     private readonly HashSet<ChunkPos> _corruptChunks = new();
 
+    // 読込で IO 例外が出て、まだ一度も読めていないチャンク。健全なファイルかもしれないので上書きしない（退避もしない）
+    private readonly HashSet<ChunkPos> _unreadableChunks = new();
+
     public WorldSaveService(string rootDir) : this(rootDir, null, File.ReadAllBytes) { }
 
     internal WorldSaveService(string rootDir, Action<Stream>? writeHook) : this(rootDir, writeHook, File.ReadAllBytes) { }
@@ -28,6 +31,9 @@ public class WorldSaveService
 
     public void SaveChunk(Chunk chunk, BlockRegistry registry)
     {
+        // 読めなかったチャンクは保存しない。呼び出し側は IOException として扱い、SaveDirty を残して後で再試行する
+        if (_unreadableChunks.Contains(chunk.Pos))
+            throw new IOException($"チャンク {chunk.Pos} は読めていないため、上書きを中止した。");
         Directory.CreateDirectory(_rootDir);
         var path = PathOf(chunk.Pos);
         var tmp = path + ".tmp";
@@ -66,8 +72,20 @@ public class WorldSaveService
     public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry)
     {
         var path = PathOf(pos);
-        if (!File.Exists(path)) return new LoadResult(null, Array.Empty<string>(), false);
-        var result = _serializer.Deserialize(_readFile(path), pos, registry);
+        if (!File.Exists(path))
+        {
+            _unreadableChunks.Remove(pos);
+            return new LoadResult(null, Array.Empty<string>(), false);
+        }
+        LoadResult result;
+        try
+        {
+            result = _serializer.Deserialize(_readFile(path), pos, registry);
+        }
+        catch (IOException) { _unreadableChunks.Add(pos); throw; }
+        catch (UnauthorizedAccessException) { _unreadableChunks.Add(pos); throw; }
+        // 読めた（内容が健全かどうかに関係なく）ので、読めない記録は外す
+        _unreadableChunks.Remove(pos);
         if (result.Corrupt) _corruptChunks.Add(pos);
         return result;
     }
