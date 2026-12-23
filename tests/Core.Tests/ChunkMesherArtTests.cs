@@ -187,7 +187,8 @@ public class ChunkMesherArtTests
         Assert.Equal(48, mesh.Vertices.Count);
         for (int i = 0; i < mesh.Vertices.Count; i++)
         {
-            bool isPlain = mesh.Vertices[i].X <= 6f;
+            // 平ブロック（x 5〜6）の頂点は、上面の 0.001 マスの広がりを含めても 6 + MeshNear.Tol 以下
+            bool isPlain = mesh.Vertices[i].X <= 6f + MeshNear.Tol;
             Assert.Equal(isPlain ? AmbientOcclusion.Apply(Base, 3) : White, mesh.Colors[i]);
         }
     }

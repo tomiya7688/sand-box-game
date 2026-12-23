@@ -25,6 +25,14 @@ public sealed class ChunkMesher
 
     private static readonly Color32 ArtWhite = new(255, 255, 255);
 
+    // #28 方針 (b): 上面の四角を、隣のマスの上面と境界で重なるように、各辺を 0.001 マス広げる（継ぎ目を埋める）。
+    // UV と AO は変えない（UV は従来どおりセル内 0〜1 のまま、AO は VertexLevel が元の角で求める）。
+    private const float TopSeamMargin = 0.001f;
+
+    // 上面の角（0 または 1）を、外へ TopSeamOutset だけ広げた位置にする
+    private static Vec3 TopSeamOutset(Vec3 c) =>
+        new(c.X >= 0.5f ? 1f + TopSeamMargin : -TopSeamMargin, c.Y, c.Z >= 0.5f ? 1f + TopSeamMargin : -TopSeamMargin);
+
     private static readonly IReadOnlySet<ushort> EmptyIds = new HashSet<ushort>();
     private static readonly IReadOnlySet<WorldPos> EmptyCells = new HashSet<WorldPos>();
 
@@ -103,7 +111,8 @@ public sealed class ChunkMesher
                     var c = corners[i];
                     levels[i] = VertexLevel(world, registry, animatedBlockIds, hiddenCells, wx, y, wz, dx, dy, dz, c);
                     mesh.Normals.Add(normal);
-                    mesh.Vertices.Add(new Vec3(wx + c.X, y + c.Y, wz + c.Z));
+                    var p = dy == 1 ? TopSeamOutset(c) : c;
+                    mesh.Vertices.Add(new Vec3(wx + p.X, y + p.Y, wz + p.Z));
                     mesh.Colors.Add(AmbientOcclusion.Apply(art ? ArtWhite : def.Color, levels[i]));
                     mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, SideArtU(art, dy, CornerUvs[i].U), SideArtV(art, dy, CornerUvs[i].V)));
                 }

@@ -32,7 +32,7 @@ public class ChunkMesherAoTests
         var up = new Vec3(0, 1, 0);
         var v0 = new Vec3(x, y + 1, z);
         for (int i = 0; i < mesh.Vertices.Count; i++)
-            if (mesh.Normals[i] == up && mesh.Vertices[i] == v0 && mesh.Vertices[i + 2] == new Vec3(x + 1, y + 1, z + 1)) return i;
+            if (mesh.Normals[i] == up && MeshNear.Near(mesh.Vertices[i], v0) && MeshNear.Near(mesh.Vertices[i + 2], new Vec3(x + 1, y + 1, z + 1))) return i;
         throw new InvalidOperationException("top face not found");
     }
 
