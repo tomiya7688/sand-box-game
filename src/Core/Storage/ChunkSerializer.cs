@@ -106,7 +106,9 @@ public class ChunkSerializer
             if (count < 0 || count > ushort.MaxValue + 1) return Corrupt();
 
             // 辞書インデックス → 現在のID。未知の名前は Air にして警告を1回だけ出す
+            // 同じ名前の警告は 1 件にまとめる（ブロック名ごとに 1 回）
             var warnings = new List<string>();
+            var warnedNames = new HashSet<string>();
             var idByIndex = new ushort[count];
             for (int k = 0; k < count; k++)
             {
@@ -115,7 +117,8 @@ public class ChunkSerializer
                 else
                 {
                     idByIndex[k] = 0;
-                    warnings.Add($"未登録のブロック名を Air として読み込みました: {name}");
+                    if (warnedNames.Add(name))
+                        warnings.Add($"チャンク {pos} の未登録のブロック名を Air として読み込みました: {name}");
                 }
             }
 

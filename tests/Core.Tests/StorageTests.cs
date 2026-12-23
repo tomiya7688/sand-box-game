@@ -49,6 +49,53 @@ public class StorageTests
     }
 
     [Fact]
+    public void UnknownBlockName_WarningContainsNameAndChunkPos()
+    {
+        var saveReg = new BlockRegistry();
+        var gone = saveReg.Register(new BlockDefinition("mod:gone", true, default));
+        var pos = new ChunkPos(4, -7);
+        var chunk = new Chunk(pos);
+        chunk.Set(0, 0, 0, gone);
+        var ser = new ChunkSerializer();
+        var bytes = ser.Serialize(chunk, saveReg);
+
+        var result = ser.Deserialize(bytes, pos, new BlockRegistry());
+        var warning = Assert.Single(result.Warnings);
+        Assert.Contains("mod:gone", warning);
+        Assert.Contains(pos.ToString(), warning);
+    }
+
+    [Fact]
+    public void UnknownBlockName_SameNameTwiceInFile_WarnsOnlyOnce()
+    {
+        // 同じ名前が辞書に 2 回入ったファイルを作る（登録は重複できないので、
+        // 別名の 2 件を保存してから、ヘッダの名前バイト列を同じ長さの同名に書き換える）
+        var saveReg = new BlockRegistry();
+        var first = saveReg.Register(new BlockDefinition("mod:aaaa", true, default));
+        var second = saveReg.Register(new BlockDefinition("mod:bbbb", true, default));
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.Set(0, 0, 0, first);
+        chunk.Set(1, 0, 0, second);
+        var ser = new ChunkSerializer();
+        var bytes = ser.Serialize(chunk, saveReg);
+
+        var from = System.Text.Encoding.UTF8.GetBytes("mod:bbbb");
+        var to = System.Text.Encoding.UTF8.GetBytes("mod:aaaa");
+        int at = -1;
+        for (int i = 0; i + from.Length <= bytes.Length && at < 0; i++)
+            if (bytes.AsSpan(i, from.Length).SequenceEqual(from)) at = i;
+        Assert.True(at >= 0);
+        to.CopyTo(bytes, at);
+
+        var loadReg = new BlockRegistry();
+        var result = ser.Deserialize(bytes, new ChunkPos(0, 0), loadReg);
+        Assert.False(result.Corrupt);
+        Assert.Equal((ushort)0, result.Chunk!.Get(0, 0, 0));
+        Assert.Equal((ushort)0, result.Chunk!.Get(1, 0, 0));
+        Assert.Single(result.Warnings);
+    }
+
+    [Fact]
     public void SaveChunk_FailureMidWrite_KeepsPreviousFile()
     {
         var dir = Path.Combine(Path.GetTempPath(), "sbtest-" + Guid.NewGuid().ToString("N"));
