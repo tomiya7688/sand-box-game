@@ -198,6 +198,34 @@ public class PersistentWorldGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void TransientIoError_OnLoad_Generate_DoesNotThrow_AddsOneWarning_AndReturnsNotDirty()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var healthy = new Chunk(new ChunkPos(1, 1));
+        healthy.Set(4, 4, 4, stone);
+        new WorldSaveService(_dir).SaveChunk(healthy, reg);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        var before = File.ReadAllBytes(path);
+
+        // 読込で IOException（一時的なロックなどを模擬）。Generate はこれで止まらず、フォールバックで返す
+        var failing = new WorldSaveService(_dir, null, p => throw new IOException("injected open failure: " + p));
+        var fallback = new MarkerGenerator(dirt);
+        var gen = new PersistentWorldGenerator(failing, reg, fallback);
+
+        var result = gen.Generate(new ChunkPos(1, 1), 1);
+
+        Assert.Equal(dirt, result.Get(0, 0, 0));
+        Assert.Equal(1, fallback.Calls);
+        Assert.False(result.SaveDirty);
+        Assert.Single(gen.Warnings);
+        // 健全なファイルは退避も上書きもされない
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public void TickScheduler_StartTick_RestoresCount()
     {
         var reg = new BlockRegistry();
