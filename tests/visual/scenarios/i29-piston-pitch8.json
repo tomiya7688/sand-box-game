@@ -1,0 +1,21 @@
+{
+  "name": "i29-piston-pitch8",
+  "setup": {
+    "player": [8.5, 10.5, 6.5],
+    "yaw_degrees": 180,
+    "pitch_degrees": -8,
+    "blocks": [
+      { "block": "base:piston", "pos": [8, 9, 8], "facing": "north" },
+      { "block": "base:lever", "pos": [8, 10, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "01-start", "expect": [
+        { "block_at": { "pos": [8, 9, 8], "block": "base:piston" } },
+        { "state_at": { "pos": [8, 9, 8], "state": "idle" } } ] },
+    { "click": "right" },
+    { "snap": "02-extended-pitch8", "within_seconds": 3, "expect": [
+        { "state_at": { "pos": [8, 9, 8], "state": "extended" } },
+        { "block_at": { "pos": [8, 9, 7], "block": "base:piston_head" } } ] }
+  ]
+}
