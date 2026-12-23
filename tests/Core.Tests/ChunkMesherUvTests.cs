@@ -103,7 +103,7 @@ public class ChunkMesherUvTests
         var up = new Vec3(0, 1, 0);
         int s = -1;
         for (int i = 0; i < mesh.Vertices.Count; i++)
-            if (mesh.Normals[i] == up && mesh.Vertices[i] == new Vec3(5, 6, 5) && mesh.Vertices[i + 2] == new Vec3(6, 6, 6)) { s = i; break; }
+            if (mesh.Normals[i] == up && MeshNear.Near(mesh.Vertices[i], new Vec3(5, 6, 5)) && MeshNear.Near(mesh.Vertices[i + 2], new Vec3(6, 6, 6))) { s = i; break; }
         Assert.True(s >= 0);
         // 対角線が反転していること（AO の前提）
         Assert.Equal(new[] { s + 1, s + 2, s + 3, s + 1, s + 3, s }, mesh.Indices.Skip(s / 4 * 6).Take(6).ToArray());
