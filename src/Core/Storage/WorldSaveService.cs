@@ -31,11 +31,19 @@ public class WorldSaveService
 
     public void SaveChunk(Chunk chunk, BlockRegistry registry)
     {
-        // 読めなかったチャンクは保存しない。呼び出し側は IOException として扱い、SaveDirty を残して後で再試行する
-        if (_unreadableChunks.Contains(chunk.Pos))
-            throw new IOException($"チャンク {chunk.Pos} は読めていないため、上書きを中止した。");
-        Directory.CreateDirectory(_rootDir);
         var path = PathOf(chunk.Pos);
+        if (_unreadableChunks.Contains(chunk.Pos))
+        {
+            // 読めなかったチャンクは、保存の前に読み直す。まだ読めなければ IOException のまま中止する（記録は残り、上書きしない）
+            try { LoadChunk(chunk.Pos, registry); }
+            catch (UnauthorizedAccessException e)
+            {
+                throw new IOException($"チャンク {chunk.Pos} は読めていないため、上書きを中止した。", e);
+            }
+            // 読めた（健全でも破損でも）ので、上書きの前に元のファイルを退避する。破損なら LoadChunk が既に記録している
+            if (File.Exists(path)) _corruptChunks.Add(chunk.Pos);
+        }
+        Directory.CreateDirectory(_rootDir);
         var tmp = path + ".tmp";
         var bytes = _serializer.Serialize(chunk, registry);
         try

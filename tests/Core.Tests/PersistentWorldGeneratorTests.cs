@@ -250,6 +250,40 @@ public class PersistentWorldGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void TransientIoError_OnLoad_ThenFileReadable_SaveRereadsBacksUpOriginalAndSavesEdit()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var healthy = new Chunk(new ChunkPos(1, 1));
+        healthy.Set(4, 4, 4, stone);
+        new WorldSaveService(_dir).SaveChunk(healthy, reg);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        var before = File.ReadAllBytes(path);
+
+        // 最初の読込だけ失敗し、保存の時点では読めるようになっている
+        int calls = 0;
+        var flaky = new WorldSaveService(_dir, null, p =>
+        {
+            if (calls++ == 0) throw new IOException("injected transient failure");
+            return File.ReadAllBytes(p);
+        });
+        var chunk = new PersistentWorldGenerator(flaky, reg, new MarkerGenerator(dirt)).Generate(new ChunkPos(1, 1), 1);
+        chunk.Set(5, 5, 5, stone);
+
+        // 保存は読み直してから行う。元のファイルは退避先に残り、編集内容が本体に保存される
+        flaky.SaveChunk(chunk, reg);
+        var backups = Directory.GetFiles(_dir, "chunk_1_1.sbch.corrupt-*");
+        Assert.Single(backups);
+        Assert.Equal(before, File.ReadAllBytes(backups[0]));
+        var reloaded = new WorldSaveService(_dir).LoadChunk(new ChunkPos(1, 1), reg);
+        Assert.False(reloaded.Corrupt);
+        // 保存されるのは読めなかった間に仮生成して編集した内容（元の 4,4,4 の石は退避先に残る）
+        Assert.Equal(stone, reloaded.Chunk!.Get(5, 5, 5));
+        Assert.Equal(0, reloaded.Chunk!.Get(4, 4, 4));
+    }
+
+    [Fact]
     public void TransientIoError_OnLoad_ThenSuccessfulLoad_AllowsSaveAgain()
     {
         var reg = new BlockRegistry();
