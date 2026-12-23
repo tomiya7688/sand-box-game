@@ -27,7 +27,7 @@ internal static class BlockJson
 
             // liquid は既定で不透明にしない（opaque を省いた液体が固体として描かれないように）
             bool liquid = false;
-            if (root.TryGetProperty("liquid", out var lqEl))
+            if (root.TryGetProperty("liquid", out var lqEl) && lqEl.ValueKind != JsonValueKind.Null)
             {
                 if (lqEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 { error = "liquid が真偽値ではありません"; return null; }
@@ -35,7 +35,7 @@ internal static class BlockJson
             }
 
             bool opaque = !liquid;
-            if (root.TryGetProperty("opaque", out var opEl))
+            if (root.TryGetProperty("opaque", out var opEl) && opEl.ValueKind != JsonValueKind.Null)
             {
                 if (opEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 { error = "opaque が真偽値ではありません"; return null; }
@@ -64,7 +64,7 @@ internal static class BlockJson
             }
 
             BlockShape? shape = null;
-            if (root.TryGetProperty("shape", out var shEl))
+            if (root.TryGetProperty("shape", out var shEl) && shEl.ValueKind != JsonValueKind.Null)
             {
                 if (liquid) { error = "liquid と shape は同時に指定できません"; return null; }
                 shape = ShapeJson.Parse(shEl, out error);
@@ -77,7 +77,7 @@ internal static class BlockJson
                 texture = txEl.GetString();
             }
             BlockFaceTextures? faces = null;
-            if (root.TryGetProperty("textures", out var tsEl))
+            if (root.TryGetProperty("textures", out var tsEl) && tsEl.ValueKind != JsonValueKind.Null)
             {
                 if (tsEl.ValueKind != JsonValueKind.Object) { error = "textures がオブジェクトではありません"; return null; }
                 if (liquid) { error = "liquid と textures は同時に指定できません"; return null; }
@@ -96,7 +96,7 @@ internal static class BlockJson
                 faces = new BlockFaceTextures(values[0], values[1], values[2]);
             }
             bool movable = true;
-            if (root.TryGetProperty("movable", out var mvEl))
+            if (root.TryGetProperty("movable", out var mvEl) && mvEl.ValueKind != JsonValueKind.Null)
             {
                 if (mvEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 { error = "movable が真偽値ではありません"; return null; }
