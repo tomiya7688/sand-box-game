@@ -161,6 +161,21 @@ public class PistonSamplesTests
     }
 
     [Fact]
+    public void Piston_ImmovableBlockInColumn_StaysIdleAndWorldUnchanged()
+    {
+        // 押す列の 2 個目が movable:false（piston_head）。石が 1 個あっても、列全体を動かさない。
+        var r = Setup("base:piston", 0);
+        r.Place("base:stone", new WorldPos(6, 5, 5));
+        r.Place("base:piston_head", new WorldPos(7, 5, 5));
+        Extend(r);
+        r.Ticks(4);
+        Assert.Equal("idle", r.State(PistonPos));
+        Assert.Equal("base:stone", r.Name(new WorldPos(6, 5, 5)));
+        Assert.Equal("base:piston_head", r.Name(new WorldPos(7, 5, 5)));
+        Assert.Equal("base:air", r.Name(new WorldPos(8, 5, 5)));
+    }
+
+    [Fact]
     public void StickyPiston_PullsBlockBack()
     {
         var r = Setup("base:sticky_piston", 1);
