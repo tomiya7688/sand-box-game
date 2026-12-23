@@ -59,7 +59,18 @@ public sealed class PersistentWorldGenerator : IWorldGenerator
 
     public Chunk Generate(ChunkPos pos, long seed)
     {
-        var result = _save.LoadChunk(pos, _registry);
+        LoadResult result;
+        try
+        {
+            result = _save.LoadChunk(pos, _registry);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // 一時的なロックなどで読めなかっただけなので、破損扱いにしない（ファイルは触らない）。
+            // 警告を 1 件残して、破損時と同じくフォールバックで返す（SaveDirty は false のまま）
+            AddWarning($"チャンク {pos} のファイルを読めなかったため、メモリ上で再生成した（ファイルは変更しない）。");
+            result = new LoadResult(null, Array.Empty<string>(), false);
+        }
         foreach (var w in result.Warnings) AddWarning(w);
         if (result.Chunk != null && !result.Corrupt) return result.Chunk;
 
