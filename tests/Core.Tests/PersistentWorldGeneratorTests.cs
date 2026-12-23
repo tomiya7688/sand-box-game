@@ -177,6 +177,27 @@ public class PersistentWorldGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void TransientIoError_OnLoad_IsNotTreatedAsCorrupt_AndHealthyFileIsKept()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var save = new WorldSaveService(_dir);
+        var healthy = new Chunk(new ChunkPos(1, 1));
+        healthy.Set(4, 4, 4, stone);
+        save.SaveChunk(healthy, reg);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        var before = File.ReadAllBytes(path);
+
+        // ファイルを開く時点で IOException（ロック中などの一時的な失敗を模擬。ファイルの中身は壊れていない）
+        var failing = new WorldSaveService(_dir, null, p => throw new IOException("injected open failure: " + p));
+        Assert.Throws<IOException>(() => failing.LoadChunk(new ChunkPos(1, 1), reg));
+
+        // 破損扱いにしないので退避は作られず、健全なファイルもそのまま残る
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public void TickScheduler_StartTick_RestoresCount()
     {
         var reg = new BlockRegistry();
