@@ -267,10 +267,12 @@ public class ModLoader
                 {
                     var t = state.Transitions[i];
                     var where = $"states.{name}.transitions[{i}]";
-                    var when = RewriteCondition(t.When, c =>
+                    var when = RewriteCondition(t.When, (c, negated) =>
                     {
                         if (c is not NeighborCondition { Block: { } block } || _blocks.TryIdOf(block, out _)) return c;
-                        _report.Warn($"行動定義 {def.Id}: {where}: neighbor.block が存在しないブロックを指しています: {block}");
+                        // NeverCondition は not の中では反転して常に真になる（not の数が奇数のとき）
+                        var note = negated ? "。not の中のため、条件は常に真になる" : "";
+                        _report.Warn($"行動定義 {def.Id}: {where}: neighbor.block が存在しないブロックを指しています: {block}{note}");
                         return new NeverCondition();
                     });
                     if (ReferenceEquals(when, t.When)) continue;
@@ -310,27 +312,28 @@ public class ModLoader
     }
 
     // 条件を再帰的に歩き、葉に fix を適用する。変わらなければ元の参照を返す。
-    private static Condition RewriteCondition(Condition c, Func<Condition, Condition> fix)
+    // fix の第 2 引数 negated は、葉が not の中に奇数回入っているかどうか（true なら意味が反転する）。
+    private static Condition RewriteCondition(Condition c, Func<Condition, bool, Condition> fix, bool negated = false)
     {
         switch (c)
         {
             case AllCondition all:
             {
-                var items = all.Items.Select(x => RewriteCondition(x, fix)).ToList();
+                var items = all.Items.Select(x => RewriteCondition(x, fix, negated)).ToList();
                 return items.Zip(all.Items).All(p => ReferenceEquals(p.First, p.Second)) ? c : new AllCondition(items);
             }
             case AnyCondition any:
             {
-                var items = any.Items.Select(x => RewriteCondition(x, fix)).ToList();
+                var items = any.Items.Select(x => RewriteCondition(x, fix, negated)).ToList();
                 return items.Zip(any.Items).All(p => ReferenceEquals(p.First, p.Second)) ? c : new AnyCondition(items);
             }
             case NotCondition not:
             {
-                var inner = RewriteCondition(not.Inner, fix);
+                var inner = RewriteCondition(not.Inner, fix, !negated);
                 return ReferenceEquals(inner, not.Inner) ? c : new NotCondition(inner);
             }
             default:
-                return fix(c);
+                return fix(c, negated);
         }
     }
 
