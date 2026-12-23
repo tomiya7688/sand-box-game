@@ -17,4 +17,14 @@ public class ChunkSerializerBugHuntTests
         var result = ser.Deserialize(ser.Serialize(chunk, reg), new ChunkPos(0, 0), reg);
         Assert.False(result.Corrupt);
     }
+
+    [Fact]
+    public void FacingWithNegativeIndex_IsRejectedOnSave()
+    {
+        var reg = new BlockRegistry();
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.Facings[-1] = Facing.East;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChunkSerializer().Serialize(chunk, reg));
+    }
 }
