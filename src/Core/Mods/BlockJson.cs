@@ -20,6 +20,11 @@ internal static class BlockJson
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
             { error = $"未知のキーです: {unknownKey}"; return null; }
 
+            // 重複した color は後勝ちにせず拒否する（書き間違いに気づけるように）
+            int colorKeys = 0;
+            foreach (var p in root.EnumerateObject()) if (p.NameEquals("color")) colorKeys++;
+            if (colorKeys > 1) { error = "color キーが重複しています（color は 1 つだけ書いてください）"; return null; }
+
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
             { error = "id が無いか文字列ではありません"; return null; }
             var id = idEl.GetString();
