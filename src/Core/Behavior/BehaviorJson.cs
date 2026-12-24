@@ -42,14 +42,18 @@ internal static class BehaviorJson
             var states = new Dictionary<string, StateDefinition>();
             foreach (var prop in statesEl.EnumerateObject())
             {
-                if (prop.Name.Length == 0) { error = JsonPath.Error("states", "状態名が空です"); return null; }
-                if (System.Text.Encoding.UTF8.GetByteCount(prop.Name) > BehaviorDefinition.MaxStateNameBytes)
+                // 孤立サロゲートを含む名前は文字列として取り出せない（UTF-8 で表せず、黙って別の文字に変わるため）。理由を付けて拒否する。
+                string stateName;
+                try { stateName = prop.Name; }
+                catch (InvalidOperationException) { error = JsonPath.Error("states", "状態名に孤立サロゲートが含まれています"); return null; }
+                if (stateName.Length == 0) { error = JsonPath.Error("states", "状態名が空です"); return null; }
+                if (System.Text.Encoding.UTF8.GetByteCount(stateName) > BehaviorDefinition.MaxStateNameBytes)
                 { error = JsonPath.Error("states", $"状態名が長すぎます（UTF-8 で {BehaviorDefinition.MaxStateNameBytes} バイトまで）"); return null; }
-                if (states.ContainsKey(prop.Name))
-                { error = JsonPath.Error(JsonPath.Prop("states", prop.Name), $"状態名が重複しています: {prop.Name}"); return null; }
-                var st = ParseState(prop.Value, prop.Name, JsonPath.Prop("states", prop.Name), out error);
+                if (states.ContainsKey(stateName))
+                { error = JsonPath.Error(JsonPath.Prop("states", stateName), $"状態名が重複しています: {stateName}"); return null; }
+                var st = ParseState(prop.Value, stateName, JsonPath.Prop("states", stateName), out error);
                 if (st is null) return null;
-                states[prop.Name] = st;
+                states[stateName] = st;
             }
             if (states.Count == 0) { error = JsonPath.Error("states", "states が空です"); return null; }
             if (!states.ContainsKey(initial)) { error = JsonPath.Error("initial", $"initial が存在しない状態を指しています: {initial}"); return null; }

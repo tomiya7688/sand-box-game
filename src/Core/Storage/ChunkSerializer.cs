@@ -74,7 +74,7 @@ public class ChunkSerializer
             foreach (var (index, st) in chunk.BehaviorStates)
             {
                 w.Write(index);
-                w.Write(st.CurrentState);
+                WriteStateName(w, st.CurrentState);
                 w.Write(st.TicksInState);
                 w.Write((byte)(st.InteractPending ? 1 : 0));
                 w.Write((byte)st.ReceivedSignal);
@@ -89,6 +89,67 @@ public class ChunkSerializer
             }
         }
         return ms.ToArray();
+    }
+
+    // 状態名の書き込み。長さ（7 ビット整数）＋バイト列で、BinaryWriter.Write(string) と同じ形式。
+    // 孤立サロゲートは UTF-8 で表せないので、符号化で 3 バイト（ED A0..BF xx）に書き、黙って U+FFFD に変えない。
+    private static void WriteStateName(BinaryWriter w, string name)
+    {
+        var bytes = EncodeStateName(name);
+        uint x = (uint)bytes.Length;
+        while (x >= 0x80) { w.Write((byte)(x | 0x80)); x >>= 7; }
+        w.Write((byte)x);
+        w.Write(bytes);
+    }
+
+    // 孤立サロゲートを含まない名前は Encoding.UTF8 と同じバイト列になる（既存の保存データと互換）。
+    private static byte[] EncodeStateName(string name)
+    {
+        var list = new List<byte>(name.Length);
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (char.IsHighSurrogate(c) && i + 1 < name.Length && char.IsLowSurrogate(name[i + 1]))
+            {
+                list.AddRange(Encoding.UTF8.GetBytes(name.Substring(i, 2)));
+                i++;
+            }
+            else if (char.IsSurrogate(c))
+            {
+                list.Add((byte)(0xE0 | (c >> 12)));
+                list.Add((byte)(0x80 | ((c >> 6) & 0x3F)));
+                list.Add((byte)(0x80 | (c & 0x3F)));
+            }
+            else
+            {
+                list.AddRange(Encoding.UTF8.GetBytes(c.ToString()));
+            }
+        }
+        return list.ToArray();
+    }
+
+    // EncodeStateName の逆。ED A0..BF xx は孤立サロゲートとして読み、それ以外は UTF-8 として読む。
+    private static string DecodeStateName(byte[] b)
+    {
+        var sb = new StringBuilder(b.Length);
+        int runStart = 0;
+        int i = 0;
+        while (i < b.Length)
+        {
+            if (b[i] == 0xED && i + 2 < b.Length && b[i + 1] is >= 0xA0 and <= 0xBF && (b[i + 2] & 0xC0) == 0x80)
+            {
+                sb.Append(Encoding.UTF8.GetString(b, runStart, i - runStart));
+                sb.Append((char)((0xD << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F)));
+                i += 3;
+                runStart = i;
+            }
+            else
+            {
+                i++;
+            }
+        }
+        sb.Append(Encoding.UTF8.GetString(b, runStart, b.Length - runStart));
+        return sb.ToString();
     }
 
     /// <summary>例外は外へ投げず、読めない場合は Corrupt = true を返す。</summary>
@@ -154,7 +215,7 @@ public class ChunkSerializer
                     if (nameLen < 0 || nameLen > MaxStateNameBytes) return Corrupt();
                     var nameBytes = new byte[nameLen];
                     gr.BaseStream.ReadExactly(nameBytes);
-                    var stateName = Encoding.UTF8.GetString(nameBytes);
+                    var stateName = DecodeStateName(nameBytes);
                     int ticks = gr.ReadInt32();
                     bool pending = gr.ReadByte() != 0;
                     int signal = gr.ReadByte();
