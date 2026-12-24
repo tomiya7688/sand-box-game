@@ -236,4 +236,24 @@ public class UndoRecordTests
         Assert.Equal(0, journal.UnitCount);
         Assert.Equal(UndoStatus.NothingToUndo, journal.Undo(world).Status);
     }
+
+    [Fact]
+    public void Undo_RemovesPlacement_WhenSameCellIsPlacedAgainAfterMoveInsideUnit()
+    {
+        var (world, stone, journal) = Make();
+        var a = new WorldPos(1, 10, 1);
+        var x = new WorldPos(3, 10, 1);
+
+        journal.BeginUnit("設置");
+        world.SetBlock(a, stone);
+        world.MoveBlocks(new List<(WorldPos From, WorldPos To)> { (a, x) });
+        world.SetBlock(a, stone);
+        Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+
+        var outcome = journal.Undo(world);
+
+        Assert.Equal(UndoStatus.Undone, outcome.Status);
+        // 期待: 取り消しの後、a の石は残らない（空気に戻る）。
+        Assert.Equal(0, world.GetBlock(a));
+    }
 }
