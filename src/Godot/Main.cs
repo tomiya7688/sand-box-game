@@ -179,7 +179,7 @@ public partial class Main : Node3D
         for (int i = 0; i < _items.Count; i++)
             if (_items.Get((ushort)i).PlacesBlock is { } placed && !placeable.Contains(placed)) placeable.Add(placed);
         _player.Setup(_world, _registry, _engine, placeable);
-        // _hud は SetupGraphics の後に作られる。確認用の起動では null なので何も出さない
+        // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
         _player.SetPlacementHint(text => _hud?.SetHintLine(text));
 
@@ -220,15 +220,15 @@ public partial class Main : Node3D
         if (GetNodeOrNull<DirectionalLight3D>("Sun") is { } sun) SunBuilder.Apply(sun);
 
         _graphicsPath = ProjectSettings.GlobalizePath("user://graphics.json");
+        // 確認用の起動でも HUD を作る（置く向きなどの表示を画像に写すため）。設定の読み書きだけ行わない
+        _hud = new GraphicsHud();
+        AddChild(_hud);
         if (IsIsolated())
         {
             _graphicsWritable = false;
             ApplyGraphics(Config.IsolatedPreset, announce: false);
             return;
         }
-
-        _hud = new GraphicsHud();
-        AddChild(_hud);
 
         var load = GraphicsSettingsStore.Load(_graphicsPath);
         foreach (var w in load.Warnings) GD.PushWarning($"グラフィック設定: {w}");
