@@ -1,0 +1,16 @@
+{
+  "id": "base:trapdoor",
+  "initial": "closed",
+  "states": {
+    "closed": {
+      "transitions": [
+        { "when": { "signal_at_least": 1 }, "to": "open" }
+      ]
+    },
+    "open": {
+      "transitions": [
+        { "when": { "not": { "signal_at_least": 1 } }, "to": "closed" }
+      ]
+    }
+  }
+}
