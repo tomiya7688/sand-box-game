@@ -13,6 +13,16 @@ public class BaseBlockArtTests
 
     private static readonly ArtColor[] GrassPalette = { GrassLight, GrassMid, GrassMidDark, GrassDark };
 
+    // 上面の草だけは各成分を 0.90 倍して四捨五入する（側面と根元は変えない）。
+    private static readonly ArtColor[] TopGrassPalette = GrassPalette.Select(Scale090).ToArray();
+
+    private static byte Round090(byte v) => (byte)Math.Round(v * 0.90, MidpointRounding.AwayFromZero);
+
+    private static ArtColor Scale090(ArtColor c) => new(Round090(c.R), Round090(c.G), Round090(c.B));
+
+    // Rec.601 の輝度。
+    private static double Luma(ArtColor c) => 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
+
     private static readonly ArtColor[] DirtPalette =
     {
         new(0x8B, 0x5A, 0x2B), new(0x7A, 0x4C, 0x22), new(0x6B, 0x42, 0x20), new(0x9A, 0x6A, 0x38),
@@ -95,12 +105,60 @@ public class BaseBlockArtTests
             {
                 ArtColor c = Pixel(canvas, x, y);
                 Assert.True(IsGreen(c), $"({x},{y}) {c}");
-                Assert.Contains(c, GrassPalette);
+                Assert.Contains(c, TopGrassPalette);
                 used.Add(c);
             }
         }
 
-        Assert.True(used.Count >= 4);
+        Assert.Equal(4, used.Count);
+    }
+
+    // 上面の草の 4 色は、元の草の色の各成分を 0.90 倍して四捨五入したもの（例: 明 #70A33E → (101,147,56)）。
+    [Fact]
+    public void GrassTop_FourColorsAreNinetyPercentOfGrassPalette()
+    {
+        Assert.Equal(new ArtColor(101, 147, 56), TopGrassPalette[0]);
+        Assert.Equal(new ArtColor(75, 134, 49), TopGrassPalette[1]);
+        Assert.Equal(new ArtColor(56, 113, 41), TopGrassPalette[2]);
+        Assert.Equal(new ArtColor(41, 92, 33), TopGrassPalette[3]);
+    }
+
+    // 上面の平均輝度は、元の草の色の平均輝度の 0.90 倍（丸めの差は 1 以内）。
+    [Fact]
+    public void GrassTop_MeanLuminanceIsNinetyPercentOfOriginal()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("grass_top");
+        double actual = 0;
+        double original = 0;
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                ArtColor c = Pixel(canvas, x, y);
+                int index = Array.IndexOf(TopGrassPalette, c);
+                Assert.True(index >= 0, $"({x},{y}) {c}");
+                actual += Luma(c);
+                original += Luma(GrassPalette[index]);
+            }
+        }
+
+        double expected = 0.90 * original / (32 * 32);
+        Assert.InRange(actual / (32 * 32), expected - 1.0, expected + 1.0);
+    }
+
+    // 側面の草の房は元の 4 色のまま（上面の係数を側面へ掛けない）。
+    [Fact]
+    public void GrassSide_TuftsKeepFullGrassPalette()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("grass_side");
+        for (int x = 0; x < 32; x++)
+        {
+            int d = FirstDirtRow(canvas, x);
+            for (int y = 0; y < d - 1; y++)
+            {
+                Assert.Contains(Pixel(canvas, x, y), GrassPalette);
+            }
+        }
     }
 
     [Fact]

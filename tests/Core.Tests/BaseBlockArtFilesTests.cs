@@ -55,6 +55,42 @@ public class BaseBlockArtFilesTests
         Assert.Equal(32, root.GetProperty("height").GetInt32());
     }
 
+    // 上面の草の平均輝度（コミットされた PNG を読んだ値）は、元の草の色の平均輝度の 0.90 倍。
+    // 元の 4 色（GrassLight, GrassMid, GrassMidDark, GrassDark）の輝度の平均を、画素の並びから直接求める。
+    [Fact]
+    public void CommittedGrassTopPng_MeanLuminanceIsNinetyPercentOfOriginal()
+    {
+        var store = new ArtFileStore(RepoRoot());
+        Assert.True(store.TryLoad("grass_top", out ArtCanvas? canvas, out string error), error);
+
+        ArtColor[] original =
+        {
+            new(0x70, 0xA3, 0x3E), new(0x53, 0x95, 0x36), new(0x3E, 0x7E, 0x2D), new(0x2E, 0x66, 0x25),
+        };
+        ArtColor[] scaled = original.Select(c => new ArtColor(
+            (byte)Math.Round(c.R * 0.90, MidpointRounding.AwayFromZero),
+            (byte)Math.Round(c.G * 0.90, MidpointRounding.AwayFromZero),
+            (byte)Math.Round(c.B * 0.90, MidpointRounding.AwayFromZero))).ToArray();
+
+        double actual = 0;
+        double expected = 0;
+        for (int y = 0; y < canvas!.Size; y++)
+        {
+            for (int x = 0; x < canvas.Size; x++)
+            {
+                ArtColor c = canvas.CompositePixel(x, y);
+                int index = Array.IndexOf(scaled, c);
+                Assert.True(index >= 0, $"({x},{y}) {c}");
+                actual += 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
+                ArtColor o = original[index];
+                expected += 0.9 * (0.299 * o.R + 0.587 * o.G + 0.114 * o.B);
+            }
+        }
+
+        int count = canvas.Size * canvas.Size;
+        Assert.InRange(actual / count, expected / count - 1.0, expected / count + 1.0);
+    }
+
     [Fact]
     public void ArtGen_WritesIdenticalFilesToTempRoot()
     {
