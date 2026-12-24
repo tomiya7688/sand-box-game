@@ -1,0 +1,156 @@
+namespace SandBox.Core;
+
+/// <summary>EndUnit の結果。</summary>
+public enum UndoEndResult
+{
+    /// <summary>履歴に入れた。</summary>
+    Kept,
+    /// <summary>1 セルも変わらなかったので入れなかった。</summary>
+    Empty,
+    /// <summary>変更セル数の上限を超えたので入れなかった（捨てた記録は無い）。</summary>
+    Rejected,
+}
+
+/// <summary>Undo の結果の種類。</summary>
+public enum UndoStatus
+{
+    /// <summary>直前の単位を元に戻した。</summary>
+    Undone,
+    /// <summary>取り消せる記録が無い。</summary>
+    NothingToUndo,
+    /// <summary>現在の値が記録の後の値と違うセルがある。何も変えていない。</summary>
+    Blocked,
+    /// <summary>単位の中に未読込のチャンクのセルがある。何も変えていない。単位は残す。</summary>
+    ChunkNotLoaded,
+}
+
+/// <summary>Undo の結果。Cells は Blocked / ChunkNotLoaded のときの対象セル。</summary>
+public sealed record UndoOutcome(UndoStatus Status, IReadOnlyList<WorldPos> Cells);
+
+/// <summary>
+/// プレイヤーの操作を単位ごとに記録し、直前の単位を取り消す。
+/// BeginUnit と EndUnit で囲んだ間の World.SetBlock だけを記録する（単位の外の書き込みは記録しない）。
+/// 上限は件数（MaxUnits）と、履歴全体の変更セル数（MaxCells）の両方。古い単位から捨てる。
+/// </summary>
+public sealed class UndoJournal
+{
+    /// <summary>履歴の件数の上限。</summary>
+    public const int MaxUnits = 200;
+
+    /// <summary>履歴全体の変更セル数の上限（約 5 MB 相当）。</summary>
+    public const int MaxCells = 200_000;
+
+    private readonly int _maxUnits;
+    private readonly int _maxCells;
+    private readonly List<UndoRecord> _units = new();
+    private int _totalCells;
+
+    // 開いている単位のセル。同じ座標の後の書き込みは、最初の Before と最後の After を残す。
+    private Dictionary<WorldPos, CellChange>? _open;
+    private string _openDescription = "";
+
+    public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
+    {
+        if (maxUnits < 1) throw new ArgumentOutOfRangeException(nameof(maxUnits));
+        if (maxCells < 1) throw new ArgumentOutOfRangeException(nameof(maxCells));
+        _maxUnits = maxUnits;
+        _maxCells = maxCells;
+    }
+
+    /// <summary>単位が開いている間は true。このときの SetBlock だけが記録される。</summary>
+    public bool IsRecording => _open is not null;
+
+    /// <summary>履歴に入っている単位の数。</summary>
+    public int UnitCount => _units.Count;
+
+    /// <summary>履歴に入っている変更セルの合計。</summary>
+    public int TotalCells => _totalCells;
+
+    public void BeginUnit(string description)
+    {
+        if (_open is not null) throw new InvalidOperationException("単位が既に開いている。");
+        _open = new Dictionary<WorldPos, CellChange>();
+        _openDescription = description;
+    }
+
+    /// <summary>
+    /// 開いている単位を閉じる。空なら入れず、上限を超えるなら入れずに捨てる（古い記録は消さない）。
+    /// 入れたあとで件数か合計セル数が上限を超えたら、古い単位から捨てる。
+    /// </summary>
+    public UndoEndResult EndUnit()
+    {
+        if (_open is null) throw new InvalidOperationException("開いている単位が無い。");
+        var cells = _open.Values.ToArray();
+        string description = _openDescription;
+        _open = null;
+        _openDescription = "";
+
+        if (cells.Length == 0) return UndoEndResult.Empty;
+        if (cells.Length > _maxCells) return UndoEndResult.Rejected;
+
+        _units.Add(new UndoRecord(description, cells));
+        _totalCells += cells.Length;
+        while (_units.Count > _maxUnits || _totalCells > _maxCells)
+        {
+            _totalCells -= _units[0].Changes.Count;
+            _units.RemoveAt(0);
+        }
+        return UndoEndResult.Kept;
+    }
+
+    /// <summary>
+    /// World.SetBlock から呼ばれる。単位が開いていなければ何もしない。
+    /// 変わらない書き込みは記録しない。同じ単位で元に戻った座標は、差分から消す。
+    /// </summary>
+    public void Record(WorldPos pos, ushort beforeId, Facing? beforeFacing, ushort afterId, Facing? afterFacing)
+    {
+        if (_open is null) return;
+        if (beforeId == afterId && beforeFacing == afterFacing) return;
+
+        if (_open.TryGetValue(pos, out var first))
+        {
+            // 最初の Before は残し、After だけを更新する。
+            var merged = first with { AfterId = afterId, AfterFacing = afterFacing };
+            if (merged.BeforeId == merged.AfterId && merged.BeforeFacing == merged.AfterFacing)
+                _open.Remove(pos);
+            else
+                _open[pos] = merged;
+        }
+        else
+        {
+            _open[pos] = new CellChange(pos, beforeId, beforeFacing, afterId, afterFacing);
+        }
+    }
+
+    /// <summary>
+    /// 直前の単位を元に戻す。
+    /// 未読込チャンクのセルがあるとき、または現在の値が記録の後の値と違うセルがあるときは、何も変えずに止める（単位は残す）。
+    /// </summary>
+    public UndoOutcome Undo(World world)
+    {
+        if (_open is not null) throw new InvalidOperationException("単位が開いている間は取り消せない。");
+        if (_units.Count == 0) return new UndoOutcome(UndoStatus.NothingToUndo, Array.Empty<WorldPos>());
+
+        var unit = _units[^1];
+
+        var unloaded = unit.Changes
+            .Where(c => world.GetChunk(c.Pos.Chunk) is null)
+            .Select(c => c.Pos)
+            .ToList();
+        if (unloaded.Count > 0) return new UndoOutcome(UndoStatus.ChunkNotLoaded, unloaded);
+
+        var changed = unit.Changes
+            .Where(c => world.GetBlock(c.Pos) != c.AfterId || world.GetFacing(c.Pos) != c.AfterFacing)
+            .Select(c => c.Pos)
+            .ToList();
+        if (changed.Count > 0) return new UndoOutcome(UndoStatus.Blocked, changed);
+
+        // 取り消しの書き込みは単位の外で行うので、記録されない。
+        foreach (var c in unit.Changes)
+            world.SetBlock(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North);
+
+        _units.RemoveAt(_units.Count - 1);
+        _totalCells -= unit.Changes.Count;
+        return new UndoOutcome(UndoStatus.Undone, Array.Empty<WorldPos>());
+    }
+}

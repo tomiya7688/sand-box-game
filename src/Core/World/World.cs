@@ -9,6 +9,9 @@ public sealed class World
 
     public BlockRegistry Registry { get; }
 
+    /// <summary>元に戻す記録。null なら記録しない。単位が開いている間の SetBlock だけが記録される。</summary>
+    public UndoJournal? Journal { get; set; }
+
     private IReadOnlyDictionary<ushort, BehaviorDefinition>? _behaviorByBlock;
     private ActiveBehaviorSet? _active;
 
@@ -126,9 +129,12 @@ public sealed class World
 
         int lx = p.LocalX, lz = p.LocalZ;
         var previous = chunk.Get(lx, p.Y, lz);
+        var previousFacing = chunk.GetFacing(lx, p.Y, lz);
         chunk.Set(lx, p.Y, lz, id);
-        if (definition.Shape?.HasFacing == true) chunk.SetFacing(lx, p.Y, lz, facing);
+        Facing? storedFacing = definition.Shape?.HasFacing == true ? facing : null;
+        if (storedFacing is { } sf) chunk.SetFacing(lx, p.Y, lz, sf);
         else chunk.ClearFacing(lx, p.Y, lz);
+        Journal?.Record(p, previous, previousFacing, id, storedFacing);
         if (previous != id) UpdateBehavior(chunk, p, id);
         chunk.MeshDirty = true;
         chunk.SaveDirty = true;
