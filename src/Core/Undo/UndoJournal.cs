@@ -42,12 +42,20 @@ public sealed class UndoJournal
 
     private readonly int _maxUnits;
     private readonly int _maxCells;
-    private readonly List<UndoRecord> _units = new();
+    private readonly List<StoredUnit> _units = new();
     private int _totalCells;
 
     // 開いている単位のセル。同じ座標の後の書き込みは、最初の Before と最後の After を残す。
     private Dictionary<WorldPos, CellChange>? _open;
     private string _openDescription = "";
+
+    // 順序を数える。BeginUnit と NoteMoved のたびに進む。
+    // 単位は開始時の値を持ち、開始の後に MoveBlocks で動いた座標は、その単位の取り消しを Blocked で止める。
+    private long _clock;
+    private long _openBeginSeq;
+    private readonly Dictionary<WorldPos, long> _movedAt = new();
+
+    private readonly record struct StoredUnit(UndoRecord Record, long BeginSeq);
 
     public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
     {
@@ -71,6 +79,7 @@ public sealed class UndoJournal
         if (_open is not null) throw new InvalidOperationException("単位が既に開いている。");
         _open = new Dictionary<WorldPos, CellChange>();
         _openDescription = description;
+        _openBeginSeq = ++_clock;
     }
 
     /// <summary>
@@ -88,14 +97,39 @@ public sealed class UndoJournal
         if (cells.Length == 0) return UndoEndResult.Empty;
         if (cells.Length > _maxCells) return UndoEndResult.Rejected;
 
-        _units.Add(new UndoRecord(description, cells));
+        _units.Add(new StoredUnit(new UndoRecord(description, cells), _openBeginSeq));
         _totalCells += cells.Length;
         while (_units.Count > _maxUnits || _totalCells > _maxCells)
         {
-            _totalCells -= _units[0].Changes.Count;
+            _totalCells -= _units[0].Record.Changes.Count;
             _units.RemoveAt(0);
         }
+        PruneMoved();
         return UndoEndResult.Kept;
+    }
+
+    /// <summary>
+    /// World.MoveBlocks から、動いた元と先の座標ごとに呼ばれる（SetBlock を通らないので、ここで知らせる）。
+    /// 取り消せる単位が無く、開いている単位も無いときは覚えない。
+    /// </summary>
+    public void NoteMoved(WorldPos pos)
+    {
+        if (_open is null && _units.Count == 0) return;
+        _movedAt[pos] = ++_clock;
+    }
+
+    // 残っている単位（と開いている単位）の開始より前に動いた座標は、どの単位の判定にも効かないので消す。
+    private void PruneMoved()
+    {
+        if (_units.Count == 0 && _open is null)
+        {
+            _movedAt.Clear();
+            return;
+        }
+        if (_movedAt.Count == 0) return;
+        long floor = _units.Count > 0 ? _units[0].BeginSeq : _openBeginSeq;
+        var stale = _movedAt.Where(kv => kv.Value <= floor).Select(kv => kv.Key).ToList();
+        foreach (var key in stale) _movedAt.Remove(key);
     }
 
     /// <summary>
@@ -131,7 +165,8 @@ public sealed class UndoJournal
         if (_open is not null) throw new InvalidOperationException("単位が開いている間は取り消せない。");
         if (_units.Count == 0) return new UndoOutcome(UndoStatus.NothingToUndo, Array.Empty<WorldPos>());
 
-        var unit = _units[^1];
+        var stored = _units[^1];
+        var unit = stored.Record;
 
         var unloaded = unit.Changes
             .Where(c => world.GetChunk(c.Pos.Chunk) is null)
@@ -139,8 +174,11 @@ public sealed class UndoJournal
             .ToList();
         if (unloaded.Count > 0) return new UndoOutcome(UndoStatus.ChunkNotLoaded, unloaded);
 
+        // 単位の開始の後に MoveBlocks で動いた座標は、値が同じでも記録が当てにならないので止める。
         var changed = unit.Changes
-            .Where(c => world.GetBlock(c.Pos) != c.AfterId || world.GetFacing(c.Pos) != c.AfterFacing)
+            .Where(c => world.GetBlock(c.Pos) != c.AfterId
+                     || world.GetFacing(c.Pos) != c.AfterFacing
+                     || MovedAfter(c.Pos, stored.BeginSeq))
             .Select(c => c.Pos)
             .ToList();
         if (changed.Count > 0) return new UndoOutcome(UndoStatus.Blocked, changed);
@@ -151,6 +189,10 @@ public sealed class UndoJournal
 
         _units.RemoveAt(_units.Count - 1);
         _totalCells -= unit.Changes.Count;
+        PruneMoved();
         return new UndoOutcome(UndoStatus.Undone, Array.Empty<WorldPos>());
     }
+
+    private bool MovedAfter(WorldPos pos, long beginSeq) =>
+        _movedAt.TryGetValue(pos, out var t) && t > beginSeq;
 }
