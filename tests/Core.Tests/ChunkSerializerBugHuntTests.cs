@@ -29,4 +29,15 @@ public class ChunkSerializerBugHuntTests
         var ser = new ChunkSerializer();
         Assert.Throws<ArgumentOutOfRangeException>(() => ser.Serialize(chunk, reg));
     }
+
+    // 決定: 未登録の ID は保存のときに拒否する（air として黙って書くと、データが黙って消えるため）。
+    [Fact]
+    public void Serialize_UnregisteredId_IsNotSilentlyErasedToAir()
+    {
+        var reg = new BlockRegistry(); // 登録は base:air（ID 0）だけ
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.Set(0, 0, 0, 999);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChunkSerializer().Serialize(chunk, reg));
+    }
 }
