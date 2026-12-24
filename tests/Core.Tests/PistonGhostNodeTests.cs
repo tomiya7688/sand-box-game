@@ -26,6 +26,90 @@ public class PistonGhostNodeTests
     });
 
     [Fact]
+    public void ConsecutiveSameBlockMoves_LeaveNoGhostRecord()
+    {
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        var items = new ItemRegistry();
+        var behaviors = new BehaviorRegistry();
+        var animations = new AnimationRegistry();
+        new ModLoader(blocks, items, report, behaviors, animations).LoadMods(RealModsRoot());
+        Assert.True(behaviors.TryGet("base:piston", out var piston));
+
+        var registry = new BlockRegistry();
+        var facingShape = new BlockShape("piston", true, new Box(new Vec3(0, 0, 0), new Vec3(1, 1, 1)), Array.Empty<ShapeArm>());
+        var pistonId = registry.Register(new BlockDefinition("base:piston", false, new Color32(130, 110, 80), "base:piston",
+            Shape: facingShape, Movable: false));
+        registry.Register(new BlockDefinition("base:piston_head", false, new Color32(130, 110, 80)));
+        var stoneId = registry.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
+        var lampAId = registry.Register(new BlockDefinition("test:lamp_a", true, new Color32(255, 255, 0), "test:lamp_a"));
+        var lampBId = registry.Register(new BlockDefinition("test:lamp_b", true, new Color32(255, 255, 0), "test:lamp_b"));
+
+        const int waitA = 3;
+        var world = new World(registry);
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        world.AddChunk(chunk);
+        var active = new ActiveBehaviorSet();
+        var engine = new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition>
+        {
+            [pistonId] = piston,
+            [lampAId] = DelayedLamp("test:lamp_a", waitA),
+            [lampBId] = DelayedLamp("test:lamp_b", waitA + 1),
+        }, active);
+
+        // 同じ石を 2 回続けて押す（S0 → S1 → S2）。PistonChainTests と同じ配置
+        var s0 = new WorldPos(8, 9, 7);
+        var s1 = new WorldPos(8, 9, 6);
+        var s2 = new WorldPos(7, 9, 6);
+        var pistonA = new WorldPos(8, 9, 8);
+        var pistonB = new WorldPos(9, 9, 6);
+
+        world.SetBlock(pistonA, pistonId, Facing.North);
+        world.SetBlock(pistonB, pistonId, Facing.West);
+        world.SetBlock(new WorldPos(8, 9, 9), lampAId);
+        world.SetBlock(new WorldPos(10, 9, 6), lampBId);
+        world.SetBlock(s0, stoneId);
+        active.Add(pistonA);
+        active.Add(pistonB);
+        active.Add(new WorldPos(8, 9, 9));
+        active.Add(new WorldPos(10, 9, 6));
+
+        var observed = new List<MotionRecord>();
+        void Observe()
+        {
+            foreach (var r in engine.Motions.Records)
+                if (!observed.Contains(r)) observed.Add(r);
+        }
+
+        long? t0 = null;
+        for (int i = 0; i < 200 && t0 is null; i++)
+        {
+            engine.Tick();
+            Observe();
+            foreach (var r in engine.Motions.Records)
+                if (r.From == s0) t0 = r.StartTick;
+        }
+        Assert.True(t0 is not null, "1 つ目の押しの記録が作られなかった");
+
+        // すべての記録が期限切れになるまで進める
+        long until = t0!.Value + 20;
+        while (engine.TickCount < until)
+        {
+            engine.Tick();
+            Observe();
+        }
+
+        // 前提: 同じ石が S0→S1 と S1→S2 の 2 回動いた
+        Assert.True(observed.Any(r => r.From == s0 && r.To == s1), "S0→S1 の移動が記録されなかった");
+        Assert.True(observed.Any(r => r.From == s1 && r.To == s2), "S1→S2 の移動が記録されなかった");
+        Assert.Equal(stoneId, world.GetBlock(s2));
+
+        // 移動が終わったあと、動きの記録は 1 件も残らない
+        Assert.True(engine.Motions.Records.Count == 0,
+            $"移動が終わった後も記録が残っている: {string.Join(" | ", engine.Motions.Records.Select(r => $"{r.StartTick}:{r.From}->{r.To}/{r.Ticks}"))}");
+    }
+
+    [Fact]
     public void Consecutive_Moves_OfSameBlock_LeaveNoGhostSlideNode_AfterRecordsExpire()
     {
         var report = new LoadReport();
