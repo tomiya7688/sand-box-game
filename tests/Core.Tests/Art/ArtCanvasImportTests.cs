@@ -193,4 +193,22 @@ public class ArtCanvasImportTests
         Assert.Equal(2, session.Canvas.UndoCount);
         Assert.Equal(new ArtColor(5, 5, 0, 255), session.Canvas.Sample(5, 5));
     }
+
+    [Fact]
+    public void EditorSession_SizeMismatch_ThrowsWithoutTouchingOpenStroke()
+    {
+        var session = new ArtEditorSession(new ArtCanvas(16));
+        session.SetColor(Red);
+        session.PointerDown(0, 0);
+        Assert.True(session.IsDrawing);
+        ArtColor[] before = ReadAll(session.Canvas);
+        int undoBefore = session.Canvas.UndoCount;
+
+        Assert.Throws<ArgumentException>(() => session.ImportRgba(new byte[10], 4, 4));
+
+        // 失敗時は一切変えない: 開いているストロークは閉じず、履歴も増えず、画素も変わらない。
+        Assert.True(session.IsDrawing);
+        Assert.Equal(undoBefore, session.Canvas.UndoCount);
+        Assert.Equal(before, ReadAll(session.Canvas));
+    }
 }
