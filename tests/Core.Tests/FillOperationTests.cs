@@ -152,6 +152,26 @@ public class FillOperationTests
     }
 
     [Fact]
+    public void Replace_OverVolumeLimit_RejectionLeavesOuterColumnUnchanged()
+    {
+        var (w, b) = Setup((0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (2, 1));
+        var stone = b.IdOf("base:stone");
+        // x=32 の列は 33×32×32 の範囲の一番外側（32×32×32 の集計の外）
+        var before = new ushort[32 * 32];
+        for (var y = 0; y < 32; y++)
+        for (var z = 0; z < 32; z++)
+            before[y * 32 + z] = w.GetBlock(new WorldPos(32, 5 + y, z));
+
+        var r = FillOperation.Fill(w, new WorldPos(0, 5, 0), new WorldPos(32, 36, 31), FillMode.Replace, stone);
+        Assert.Equal(FillReason.TooLarge, r.Reason);
+        Assert.Equal(0, r.ChangedCount);
+
+        for (var y = 0; y < 32; y++)
+        for (var z = 0; z < 32; z++)
+            Assert.Equal(before[y * 32 + z], w.GetBlock(new WorldPos(32, 5 + y, z)));
+    }
+
+    [Fact]
     public void Fill_OutsideHeight_IsRejected()
     {
         var (w, b) = Setup();
