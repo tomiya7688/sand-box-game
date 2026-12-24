@@ -236,9 +236,9 @@ public class ModLoaderTests : IDisposable
     {
         // mod フォルダ名 "user" の構造物 house（ID user:house）と、プレイヤーの構造物 house（ID user:house）が衝突する
         var modRoot = Path.Combine(_tmp, "mods");
-        Directory.CreateDirectory(Path.Combine(modRoot, "user", "blocks"));
+        Directory.CreateDirectory(Path.Combine(modRoot, "base", "blocks"));
         Directory.CreateDirectory(Path.Combine(modRoot, "user", "structures"));
-        File.WriteAllText(Path.Combine(modRoot, "user", "blocks", "stone.json"), "{ \"id\": \"base:stone\", \"opaque\": true, \"color\": [128, 128, 128] }");
+        File.WriteAllText(Path.Combine(modRoot, "base", "blocks", "stone.json"), "{ \"id\": \"base:stone\", \"opaque\": true, \"color\": [128, 128, 128] }");
         File.WriteAllText(Path.Combine(modRoot, "user", "structures", "house.json"), "{\"format\":1,\"size\":[1,1,1],\"palette\":[\"base:stone\"],\"cells\":[{\"p\":[0,0,0],\"b\":0}]}");
         var blocks = new BlockRegistry();
         var structures = new StructureLibrary();
