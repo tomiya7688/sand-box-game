@@ -27,12 +27,26 @@ public sealed record WorldInfoLoadResult(
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
 }
 
+/// <summary>
+/// world.json の保存結果。Ok が false のとき Error に理由を入れる（成功時は空文字）。
+/// 値が保存できない（NaN や無限大を含む）場合は例外を投げず、このレコードで失敗を返す。元のファイルには触れない。
+/// </summary>
+public sealed record WorldInfoSaveResult(bool Ok, string Error);
+
 /// <summary>WorldInfo を JSON ファイルとして保存・読込する。</summary>
 public static class WorldInfoStore
 {
-    /// <summary>一時ファイル経由で原子的に保存する。失敗時は元のファイルに触れず例外を投げる。</summary>
-    public static void Save(string path, WorldInfo info)
+    /// <summary>
+    /// 一時ファイル経由で原子的に保存する。PlayerX/Y/Z が有限でなければ、何も書かずに失敗を返す。
+    /// 入出力の失敗は従来どおり例外を投げる（元のファイルには触れない）。
+    /// </summary>
+    public static WorldInfoSaveResult Save(string path, WorldInfo info)
     {
+        if (!double.IsFinite(info.PlayerX) || !double.IsFinite(info.PlayerY) || !double.IsFinite(info.PlayerZ))
+        {
+            return new WorldInfoSaveResult(false, "プレイヤー位置が有限の値でないため、world.json を保存しない。");
+        }
+
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var tmp = path + ".tmp";
@@ -46,6 +60,7 @@ public static class WorldInfoStore
             try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             throw;
         }
+        return new WorldInfoSaveResult(true, "");
     }
 
     /// <summary>

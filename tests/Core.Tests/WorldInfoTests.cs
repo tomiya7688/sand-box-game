@@ -66,6 +66,28 @@ public class WorldInfoTests
     }
 
     [Fact]
+    public void WorldInfo_SaveNaNPlayerX_DoesNotThrow_AndKeepsExistingFile()
+    {
+        var path = TempPath();
+        try
+        {
+            WorldInfoStore.Save(path, new WorldInfo(42, 1, 2, 3, 100));
+            var before = File.ReadAllBytes(path);
+
+            WorldInfoSaveResult? result = null;
+            var ex = Record.Exception(() => { result = WorldInfoStore.Save(path, new WorldInfo(42, double.NaN, 2, 3, 100)); });
+
+            Assert.Null(ex);
+            Assert.NotNull(result);
+            Assert.False(result!.Ok);
+            Assert.False(string.IsNullOrEmpty(result.Error));
+            Assert.Equal(before, File.ReadAllBytes(path));
+            Assert.False(File.Exists(path + ".tmp"));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void WorldInfo_MissingFile_ReturnsMissing()
     {
         var r = WorldInfoStore.Load(TempPath());
