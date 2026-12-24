@@ -30,4 +30,17 @@ public static class FacingMath
 
     /// <summary>向きに対応する Y 軸回りの角度（度）。北 0、東 -90、南 -180、西 -270（上から見て時計回り）。</summary>
     public static float YawDegrees(Facing facing) => -90f * (int)facing;
+
+    /// <summary>向きの名前（北・東・南・西）。画面の表示に使う。</summary>
+    public static string Name(Facing facing) => facing switch
+    {
+        Facing.North => "北",
+        Facing.East => "東",
+        Facing.South => "南",
+        _ => "西",
+    };
+
+    /// <summary>通常モードの「置く向き」表示の文言。向きを持たないブロックは null（表示しない）。視線（dx, dz）から今このまま置いたときの向きを出す。</summary>
+    public static string? PlacementText(bool hasFacing, float dx, float dz)
+        => hasFacing ? "置く向き: " + Name(FromLook(dx, dz)) : null;
 }

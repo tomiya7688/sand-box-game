@@ -25,6 +25,7 @@ public partial class PlayerController : Camera3D
     private StructureLibrary? _library;
     private StructureStore? _store;
     private Action<string> _showMessage = _ => { };
+    private Action<string?> _showHint = _ => { };
 
     /// <summary>Main から World と Registry を受け取る。設置するブロックは base:stone を初期値にする。</summary>
     public void Setup(World world, BlockRegistry registry, BehaviorEngine engine, IReadOnlyList<ushort> placeable)
@@ -45,6 +46,9 @@ public partial class PlayerController : Camera3D
         _showMessage = showMessage;
     }
 
+    /// <summary>通常モードで「置く向き」を常時表示する先を受け取る。null を渡すと隠す。</summary>
+    public void SetPlacementHint(Action<string?> showHint) => _showHint = showHint;
+
     public override void _Ready() => Input.MouseMode = Input.MouseModeEnum.Captured;
 
     private bool _editing;
@@ -61,6 +65,7 @@ public partial class PlayerController : Camera3D
         _editing = editing;
         if (editing)
         {
+            _showHint(null);
             _mouseModeBeforeEditing = Input.MouseMode;
             SetProcessUnhandledInput(false);
             SetProcess(false);
@@ -133,6 +138,17 @@ public partial class PlayerController : Camera3D
         if (Input.IsKeyPressed(Key.Shift)) dir += Vector3.Down;
         if (dir != Vector3.Zero)
             GlobalPosition += dir.Normalized() * Speed * (float)delta;
+
+        UpdatePlacementHint();
+    }
+
+    /// <summary>通常モードのとき、選択中のブロックが向きを持つなら、今の視線で置く向きを表示する。構造物モード中は R が構造物の回転なので表示しない。</summary>
+    private void UpdatePlacementHint()
+    {
+        if (_registry is null || _selection.Active) { _showHint(null); return; }
+        var d = -GlobalTransform.Basis.Z;
+        bool hasFacing = _registry.Get(_selectedId).Shape?.HasFacing == true;
+        _showHint(FacingMath.PlacementText(hasFacing, d.X, d.Z));
     }
 
     /// <summary>数字キーの枠 index（0〜8）。キー 2・3 は構造物モードの操作に使うので枠にしない。範囲外や対象外のキーは null。</summary>

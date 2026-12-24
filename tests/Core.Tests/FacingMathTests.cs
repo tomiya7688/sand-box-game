@@ -24,4 +24,20 @@ public class FacingMathTests
     [InlineData(Facing.West, -270f)]
     public void YawDegrees_IsMinusNinetyPerTurn(Facing facing, float expected)
         => Assert.Equal(expected, FacingMath.YawDegrees(facing));
+
+    [Theory]
+    [InlineData(Facing.North, "北")]
+    [InlineData(Facing.East, "東")]
+    [InlineData(Facing.South, "南")]
+    [InlineData(Facing.West, "西")]
+    public void Name_IsJapaneseCompassPoint(Facing facing, string expected)
+        => Assert.Equal(expected, FacingMath.Name(facing));
+
+    [Fact]
+    public void PlacementText_ShowsFacingOnlyWhenBlockHasFacing()
+    {
+        Assert.Equal("置く向き: 東", FacingMath.PlacementText(true, 1f, 0f));
+        Assert.Equal("置く向き: 北", FacingMath.PlacementText(true, 0f, -1f));
+        Assert.Null(FacingMath.PlacementText(false, 1f, 0f));
+    }
 }
