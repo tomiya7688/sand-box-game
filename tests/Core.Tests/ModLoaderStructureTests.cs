@@ -102,6 +102,20 @@ public class ModLoaderStructureTests : IDisposable
         Assert.Empty(loader.Structures.Entries);
     }
 
+    [Theory]
+    [InlineData("Bad Name")]
+    [InlineData("Sample")]
+    [InlineData("a.b")]
+    public void LoadMods_InvalidModFolderName_WarnsAndSkipsStructure(string modFolder)
+    {
+        Put(modFolder, "blocks", "stone.json", Stone);
+        var path = Put(modFolder, "structures", "hut.json", Hut);
+        var (loader, report) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains(path, w);
+        Assert.Empty(loader.Structures.Entries);
+    }
+
     [Fact]
     public void LoadMods_TemplateMayUseBlockFromLaterMod()
     {

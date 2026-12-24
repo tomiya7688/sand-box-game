@@ -75,12 +75,18 @@ public class ModLoader
     private void LoadStructures(string modDir, string dir)
     {
         var modName = Path.GetFileName(modDir);
+        var modNameValid = IsValidNamespace(modName);
         foreach (var file in JsonFiles(dir))
         {
             var stem = Path.GetFileNameWithoutExtension(file);
             if (!StructureNames.IsValidName(stem))
             {
                 _report.Warn($"{file}: 構造物の名前が不正なので読み飛ばします");
+                continue;
+            }
+            if (!modNameValid)
+            {
+                _report.Warn($"{file}: mod フォルダ名 '{modName}' が不正（英小文字・数字・_・- のみ）なので構造物を読み飛ばします");
                 continue;
             }
             var id = modName + ":" + stem;
@@ -104,6 +110,17 @@ public class ModLoader
             var entry = new StructureEntry(id, result.Template.Name ?? stem, result.Template, true);
             if (!_structures.AddMod(entry)) _report.Warn($"{file}: 識別名が重複しています: {id}");
         }
+    }
+
+    // ID の名前空間（mod フォルダ名）の規則: 空でなく、英小文字・数字・_・- だけ。
+    private static bool IsValidNamespace(string name)
+    {
+        if (name.Length == 0) return false;
+        foreach (var c in name)
+        {
+            if (!(c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_' or '-')) return false;
+        }
+        return true;
     }
 
     private void LoadBlocks(string[] mods, string dir)
