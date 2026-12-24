@@ -91,9 +91,18 @@ public static class WorldInfoStore
             else
             {
                 var info = JsonSerializer.Deserialize<WorldInfo>(text);
-                if (info != null) return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info);
-                // JSON の null リテラルは読めないものとして扱う
-                error = "world.json の内容が null だった。";
+                if (info != null)
+                {
+                    // 値が範囲外（負の tick、極端な座標）なら、黙って受け入れず読めないものとして扱う
+                    var invalid = FindInvalidValue(info);
+                    if (invalid == null) return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info);
+                    error = invalid;
+                }
+                else
+                {
+                    // JSON の null リテラルは読めないものとして扱う
+                    error = "world.json の内容が null だった。";
+                }
             }
         }
         catch (JsonException e) { error = e.Message; }
@@ -101,6 +110,25 @@ public static class WorldInfoStore
         catch (UnauthorizedAccessException e) { error = e.Message; }
 
         return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, CorruptFileBackup.TryMove(path, now ?? DateTime.Now), error);
+    }
+
+    /// <summary>座標の絶対値の上限。これを超える座標は読めないものとして扱う。</summary>
+    private const double MaxAbsCoordinate = 30000000;
+
+    /// <summary>
+    /// 値の範囲が不正なら理由（ログ用）を返す。問題なければ null。
+    /// 負の TickCount は読めない。座標の絶対値が <see cref="MaxAbsCoordinate"/> を超えたら読めない。
+    /// </summary>
+    private static string? FindInvalidValue(WorldInfo info)
+    {
+        if (info.TickCount < 0) return "world.json の TickCount が負の値だった。";
+        if (Math.Abs(info.PlayerX) > MaxAbsCoordinate
+            || Math.Abs(info.PlayerY) > MaxAbsCoordinate
+            || Math.Abs(info.PlayerZ) > MaxAbsCoordinate)
+        {
+            return "world.json の座標が範囲外（絶対値が 30000000 を超える）だった。";
+        }
+        return null;
     }
 
     /// <summary>WorldInfo の必須項目（<see cref="WorldInfo"/> の各プロパティ名）。</summary>
