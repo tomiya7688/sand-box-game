@@ -1,6 +1,6 @@
 namespace SandBox.Core;
 
-public enum PlaceReason { Ok, TooLarge, UnknownBlock, OutOfHeight, ChunkNotLoaded, Blocked }
+public enum PlaceReason { Ok, TooLarge, UnknownBlock, OutOfHeight, ChunkNotLoaded, Blocked, InvalidFacing }
 
 /// <summary>Ok のとき PlacedCount が置いた数。拒否のとき FirstPos と BlockName が最初に失敗したセル、FailedCount がその項目で失敗した総数。</summary>
 public sealed record PlaceResult(PlaceReason Reason, int PlacedCount, WorldPos? FirstPos, string? BlockName, int FailedCount)
@@ -20,6 +20,7 @@ public sealed record PlaceResult(PlaceReason Reason, int PlacedCount, WorldPos? 
             PlaceReason.OutOfHeight => $"置けません: {at} が高さの範囲外です{more}",
             PlaceReason.ChunkNotLoaded => $"置けません: {at} のチャンクが読み込まれていません{more}",
             PlaceReason.Blocked => $"置けません: {at} に {BlockName} があります{more}",
+            PlaceReason.InvalidFacing => $"置けません: {at} の向きが範囲外です{more}",
             _ => "置けません",
         };
     }

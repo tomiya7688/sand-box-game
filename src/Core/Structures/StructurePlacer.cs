@@ -26,11 +26,12 @@ public static class StructurePlacer
             positions[i] = new WorldPos(origin.X + cells[i].X, origin.Y + cells[i].Y, origin.Z + cells[i].Z);
 
         // 検査は項目ごとに全セルを走査し、最初に失敗した項目の理由を返す（書き込みは一切しない）。
-        // 順序: OutOfHeight -> ChunkNotLoaded -> Blocked -> UnknownBlock。
+        // 順序: OutOfHeight -> ChunkNotLoaded -> Blocked -> UnknownBlock -> InvalidFacing。
         var rejection = Scan(cells, positions, p => p.Y < 0 || p.Y >= Chunk.Height, _ => null, PlaceReason.OutOfHeight)
             ?? Scan(cells, positions, p => world.GetChunk(p.Chunk) is null, _ => null, PlaceReason.ChunkNotLoaded)
             ?? Scan(cells, positions, p => IsBlocked(world, rotated, p, out _), p => BlockNameAt(world, p), PlaceReason.Blocked)
-            ?? ScanUnknown(cells, positions, registry);
+            ?? ScanUnknown(cells, positions, registry)
+            ?? ScanFacing(cells, positions);
         if (rejection is not null) return rejection;
 
         for (var i = 0; i < cells.Count; i++)
@@ -74,6 +75,19 @@ public static class StructurePlacer
             count++;
         }
         return count == 0 ? null : new PlaceResult(PlaceReason.UnknownBlock, 0, first, name, count);
+    }
+
+    private static PlaceResult? ScanFacing(IReadOnlyList<StructureCell> cells, WorldPos[] positions)
+    {
+        WorldPos? first = null;
+        var count = 0;
+        for (var i = 0; i < cells.Count; i++)
+        {
+            if (cells[i].Facing is not { } f || (int)f is >= 0 and <= 3) continue;
+            if (first is null) first = positions[i];
+            count++;
+        }
+        return count == 0 ? null : new PlaceResult(PlaceReason.InvalidFacing, 0, first, null, count);
     }
 
     private static string? BlockNameAt(World world, WorldPos p) => world.Registry.Get(world.GetBlock(p)).Name;

@@ -168,6 +168,23 @@ public class StructurePlacerTests
     }
 
     [Fact]
+    public void Place_InvalidFacingInLaterCell_WritesNothing()
+    {
+        var (w, _, _) = Setup();
+        // 1 つ目は正しい石、2 つ目の階段の向きだけ範囲外 (4)。拒否されて、1 つ目も書かれないこと。
+        var t = StructureTestKit.Box(2, 1, 1,
+            new StructureCell(0, 0, 0, "base:stone", null),
+            new StructureCell(1, 0, 0, "base:stairs", (Facing)4));
+
+        var r = StructurePlacer.Place(w, t, 0, Origin);
+
+        Assert.False(r.IsOk);
+        Assert.Equal((ushort)0, w.GetBlock(Origin));
+        Assert.Equal((ushort)0, w.GetBlock(new WorldPos(Origin.X + 1, Origin.Y, Origin.Z)));
+        Assert.False(AnyDirty(w));
+    }
+
+    [Fact]
     public void Place_RefusalOrder_HeightBeforeChunkBeforeBlocked()
     {
         // 高さ範囲外のセルと石に当たるセルが同居: 2 段の箱を Chunk.Height - 2 に置くと上の段が範囲外
