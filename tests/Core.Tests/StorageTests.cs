@@ -168,6 +168,67 @@ public class StorageTests
     }
 
     [Fact]
+    public void SaveChunk_CorruptFile_MoveFails_ReturnsFailureAndKeepsBytes()
+    {
+        // 移動の失敗を、正式ファイルを不変（immutable）にして起こす。一時ファイルは作られたまま、移動だけが拒否される。
+        // chattr に頼るため Linux 限定（それ以外の OS では何もしない）。root で実行する必要がある
+        if (!OperatingSystem.IsLinux()) return;
+
+        var dir = Path.Combine(Path.GetTempPath(), "sbmove_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var reg = new BlockRegistry();
+            var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+            var pos = new ChunkPos(5, 6);
+            Directory.CreateDirectory(dir);
+            var canonical = Path.Combine(dir, "chunk_5_6.sbch");
+            var corruptBytes = new byte[] { 0x0A, 0x0B, 0x0C, 0x0D, 0x0E };
+            File.WriteAllBytes(canonical, corruptBytes);
+
+            var now = new DateTime(2026, 1, 2, 3, 4, 5);
+            var save = new WorldSaveService(dir, null, File.ReadAllBytes, () => now);
+
+            // 破損として読み、保存時に退避対象として記録させる
+            Assert.True(save.LoadChunk(pos, reg).Corrupt);
+
+            // 正式ファイルを不変にする。退避（新しい名前への作成）は通り、正式な名前への移動だけが拒否される
+            Chattr("+i", canonical);
+            try
+            {
+                var chunk = new Chunk(pos);
+                chunk.Set(1, 1, 1, stone);
+                chunk.SaveDirty = true;
+                Assert.ThrowsAny<UnauthorizedAccessException>(() => save.SaveChunk(chunk, reg));
+
+                // 移動が失敗したら、正式な名前のファイルは退避前の破損バイト列のまま。退避の残りも一時ファイルも残らない
+                Assert.Equal(corruptBytes, File.ReadAllBytes(canonical));
+                Assert.Empty(Directory.GetFiles(dir, "*.corrupt-*"));
+                Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+                // 保存は済んでいないので、まだ保存待ちのまま
+                Assert.True(chunk.SaveDirty);
+            }
+            finally
+            {
+                Chattr("-i", canonical);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    private static void Chattr(string option, string file)
+    {
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("chattr", new[] { option, file })
+        {
+            UseShellExecute = false,
+        })!;
+        p.WaitForExit();
+        Assert.Equal(0, p.ExitCode);
+    }
+
+    [Fact]
     public void BehaviorState_SurvivesRoundTrip()
     {
         var reg = new BlockRegistry();
