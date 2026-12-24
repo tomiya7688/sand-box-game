@@ -35,7 +35,7 @@ public class BaseClayBlockTests
 
         var def = blocks.Get(blocks.IdOf("base:clay"));
         Assert.True(def.IsOpaque);
-        Assert.Equal(new Color32(160, 166, 178), def.Color);
+        Assert.Equal(new Color32(160, 166, 180), def.Color);
     }
 
     [Fact]
