@@ -131,6 +131,10 @@ public partial class PlayerController : Camera3D
             bool on = _preview.Toggle();
             _showMessage($"置く位置の予告: {(on ? "オン" : "オフ")}");
         }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, Keycode: Key.Z })
+        {
+            UndoLast();
+        }
         else if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
             Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -306,7 +310,7 @@ public partial class PlayerController : Camera3D
         if (PlaceTarget() is not { } target) return;
         try
         {
-            var result = StructurePlacer.Place(_world, entry.Template, _selection.QuarterTurns, target);
+            var result = RecordUnit("構造物を置く", () => StructurePlacer.Place(_world, entry.Template, _selection.QuarterTurns, target));
             var text = result.Describe();
             _showMessage(text);
             if (result.IsOk) GD.Print(text);
@@ -384,11 +388,33 @@ public partial class PlayerController : Camera3D
         {
             // 予告と同じ規則（空気のマスだけ、範囲内、読込済み）。空気でないマスには置かない
             if (!SinglePlacement.CanPlace(_world, target)) return;
-            _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z));
+            RecordUnit("ブロックを置く", () => _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z)));
             return;
         }
         // 未読込チャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
         if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
-        _world.SetBlock(target, 0);
+        RecordUnit("ブロックを壊す", () => _world.SetBlock(target, 0));
+    }
+
+    /// <summary>1 回の配置操作を Undo の単位で囲む。単位は必ず閉じる（RunUnit の finally）。Journal が無ければそのまま実行する。</summary>
+    private T RecordUnit<T>(string description, Func<T> body) =>
+        _world?.Journal is { } journal ? journal.RunUnit(description, body) : body();
+
+    private void RecordUnit(string description, Action body) =>
+        RecordUnit(description, () => { body(); return 0; });
+
+    /// <summary>直前の配置操作を元に戻す（Ctrl+Z）。戻せない理由はメッセージで示し、単位は残す。</summary>
+    private void UndoLast()
+    {
+        if (_world?.Journal is not { } journal) return;
+        var outcome = journal.Undo(_world);
+        _showMessage(outcome.Status switch
+        {
+            UndoStatus.Undone => "元に戻しました",
+            UndoStatus.NothingToUndo => "戻せるものがありません",
+            UndoStatus.Blocked => $"戻せません: 後から変わったブロックがあります（{outcome.Cells.Count} 個）",
+            UndoStatus.ChunkNotLoaded => "戻せません: 未読込のチャンクがあります",
+            _ => "戻せません",
+        });
     }
 }

@@ -115,6 +115,31 @@ public sealed class UndoJournal
     }
 
     /// <summary>
+    /// 1 回の操作を単位で囲んで実行する。body が例外を投げても単位は必ず閉じる（try/finally）。
+    /// 例外は呼び出し元へそのまま伝える。途中まで書かれたセルは、閉じた単位として取り消せる。
+    /// </summary>
+    public T RunUnit<T>(string description, Func<T> body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        BeginUnit(description);
+        try
+        {
+            return body();
+        }
+        finally
+        {
+            EndUnit();
+        }
+    }
+
+    /// <summary>RunUnit の値を返さない版。</summary>
+    public void RunUnit(string description, Action body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        RunUnit(description, () => { body(); return 0; });
+    }
+
+    /// <summary>
     /// World.MoveBlocks から、動いた元と先の座標ごとに呼ばれる（SetBlock を通らないので、ここで知らせる）。
     /// 取り消せる単位が無く、開いている単位も無いときは覚えない。
     /// </summary>

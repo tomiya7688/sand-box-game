@@ -177,4 +177,63 @@ public class UndoRecordTests
         Assert.Equal(0, world.GetBlock(a));
         Assert.Equal(0, journal.UnitCount);
     }
+
+    [Fact]
+    public void RunUnit_WrapsPlacement_AndUndoRestoresIt()
+    {
+        var (world, stone, journal) = Make();
+        var a = new WorldPos(1, 10, 1);
+        var b = new WorldPos(2, 10, 1);
+
+        int placed = journal.RunUnit("設置", () =>
+        {
+            world.SetBlock(a, stone);
+            world.SetBlock(b, stone);
+            return 2;
+        });
+
+        Assert.Equal(2, placed);
+        Assert.False(journal.IsRecording);
+        Assert.Equal(1, journal.UnitCount);
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        Assert.Equal(0, world.GetBlock(a));
+        Assert.Equal(0, world.GetBlock(b));
+    }
+
+    [Fact]
+    public void RunUnit_ClosesUnit_WhenBodyThrows_KeepsPartialCells_AndAllowsNextUnit()
+    {
+        var (world, stone, journal) = Make();
+        var a = new WorldPos(1, 10, 1);
+        var b = new WorldPos(2, 10, 1);
+
+        Assert.Throws<InvalidOperationException>(() => journal.RunUnit("構造物", () =>
+        {
+            world.SetBlock(a, stone);
+            throw new InvalidOperationException("途中で失敗");
+        }));
+
+        // 例外で単位が開いたままにならない。
+        Assert.False(journal.IsRecording);
+        Assert.Equal(1, journal.UnitCount);
+
+        // 途中まで書かれたセルは、閉じた単位として取り消せる。
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        Assert.Equal(0, world.GetBlock(a));
+
+        // 以後の単位は通常どおり開ける。
+        journal.RunUnit("設置", () => world.SetBlock(b, stone));
+        Assert.Equal(1, journal.UnitCount);
+    }
+
+    [Fact]
+    public void RunUnit_EmptyBody_KeepsNothing()
+    {
+        var (world, _, journal) = Make();
+
+        journal.RunUnit("何もしない", () => 0);
+
+        Assert.Equal(0, journal.UnitCount);
+        Assert.Equal(UndoStatus.NothingToUndo, journal.Undo(world).Status);
+    }
 }
