@@ -44,6 +44,28 @@ public class WorldInfoTests
     }
 
     [Fact]
+    public void WorldInfo_LowerCaseKeys_IsUnreadable_NotOk()
+    {
+        // Deserialize は大文字小文字を区別するので、小文字のキーは欠損として扱う（Seed=0 で読まない）
+        var path = TempPath();
+        string? backup = null;
+        try
+        {
+            File.WriteAllText(path, "{\"seed\":42,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":0}");
+            var r = WorldInfoStore.Load(path);
+            backup = r.BackupPath;
+            Assert.NotEqual(WorldInfoLoadStatus.Ok, r.Status);
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+            Assert.Null(r.Info);
+        }
+        finally
+        {
+            File.Delete(path);
+            if (backup != null) File.Delete(backup);
+        }
+    }
+
+    [Fact]
     public void WorldInfo_MissingFile_ReturnsMissing()
     {
         var r = WorldInfoStore.Load(TempPath());
