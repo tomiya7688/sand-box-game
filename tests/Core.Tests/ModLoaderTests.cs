@@ -23,9 +23,9 @@ public class ModLoaderTests : IDisposable
     }
 
     // 一時 mod を作って読み込み、レポートとレジストリを返す
-    private (LoadReport report, BlockRegistry blocks, ItemRegistry items) LoadTemp(string kind, string file, string json)
+    private (LoadReport report, BlockRegistry blocks, ItemRegistry items) LoadTemp(string kind, string file, string json, string mod = "x")
     {
-        var dir = Path.Combine(_tmp, "m", kind);
+        var dir = Path.Combine(_tmp, mod, kind);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, file), json);
         var report = new LoadReport();
@@ -118,7 +118,7 @@ public class ModLoaderTests : IDisposable
     [Fact]
     public void AirBlockJson_IsIgnoredWithWarning()
     {
-        var (report, blocks, _) = LoadTemp("blocks", "air.json", "{\"id\":\"base:air\",\"color\":[1,2,3]}");
+        var (report, blocks, _) = LoadTemp("blocks", "air.json", "{\"id\":\"base:air\",\"color\":[1,2,3]}", "base");
         Assert.Equal(1, blocks.Count);
         Assert.Single(report.Warnings);
         Assert.False(blocks.Get(0).IsOpaque);
@@ -148,7 +148,7 @@ public class ModLoaderTests : IDisposable
     [Fact]
     public void DuplicateItem_KeepsFirstAndWarns()
     {
-        var dir = Path.Combine(_tmp, "m", "items");
+        var dir = Path.Combine(_tmp, "x", "items");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "a.json"), "{\"id\":\"x:i\"}");
         File.WriteAllText(Path.Combine(dir, "b.json"), "{\"id\":\"x:i\"}");
@@ -162,7 +162,7 @@ public class ModLoaderTests : IDisposable
     [Fact]
     public void LoneSurrogateId_IsSkippedWithWarning_SiblingStillLoads()
     {
-        var dir = Path.Combine(_tmp, "m", "blocks");
+        var dir = Path.Combine(_tmp, "x", "blocks");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "a.json"), "{\"id\":\"\\ud800\",\"color\":[1,2,3]}");
         File.WriteAllText(Path.Combine(dir, "b.json"), "{\"id\":\"x:ok\",\"color\":[1,2,3]}");
@@ -191,12 +191,38 @@ public class ModLoaderTests : IDisposable
     }
 
     [Fact]
+    public void BlockNamespaceDifferentFromModFolder_WarnsOnceAndStillLoads()
+    {
+        var dir = Path.Combine(_tmp, "aaa", "blocks");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "stone.json"), "{\"id\":\"base:stone\",\"color\":[1,2,3]}");
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
+        Assert.True(blocks.TryIdOf("base:stone", out _));
+        Assert.Single(report.Warnings);
+    }
+
+    [Fact]
+    public void ItemNamespaceDifferentFromModFolder_WarnsOnceAndStillLoads()
+    {
+        var dir = Path.Combine(_tmp, "aaa", "items");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "stone.json"), "{\"id\":\"base:stone_item\"}");
+        var report = new LoadReport();
+        var items = new ItemRegistry();
+        new ModLoader(new BlockRegistry(), items, report).LoadMods(_tmp);
+        Assert.True(items.TryIdOf("base:stone_item", out _));
+        Assert.Single(report.Warnings);
+    }
+
+    [Fact]
     public void RegistryFull_WarnsInsteadOfThrowing()
     {
         var blocks = new BlockRegistry();
         for (int i = blocks.Count; i <= ushort.MaxValue; i++)
             blocks.Register(new BlockDefinition("f:b" + i, true, new Color32(0, 0, 0)));
-        var dir = Path.Combine(_tmp, "m", "blocks");
+        var dir = Path.Combine(_tmp, "x", "blocks");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "a.json"), "{\"id\":\"x:over\",\"color\":[1,2,3]}");
         var report = new LoadReport();
