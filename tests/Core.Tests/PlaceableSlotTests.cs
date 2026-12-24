@@ -58,4 +58,12 @@ public class PlaceableSlotTests
         ushort[] withAir = { 10, PlaceableSlots.AirId, 12 };
         Assert.Null(PlaceableSlots.IndexOf(withAir, PlaceableSlots.AirId));
     }
+
+    [Fact]
+    public void IndexOf_IdBeyondNinthSlot_ReturnsNull()
+    {
+        // 枠は 9 件まで。10 番目（index 9）の id は枠の外なので、IndexOf は null を返す
+        ushort[] tenIds = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 };
+        Assert.Null(PlaceableSlots.IndexOf(tenIds, 19));
+    }
 }
