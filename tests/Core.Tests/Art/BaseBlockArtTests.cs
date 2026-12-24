@@ -136,6 +136,31 @@ public class BaseBlockArtTests
         Assert.Equal(3, depths.Count);
     }
 
+    // 縁の深さは 2 列（x/2 のセル）ごとに決まる。同じセルの 2 列は同じ深さ。
+    [Fact]
+    public void GrassSide_ColumnPairsShareEdgeDepth()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("grass_side");
+        for (int x = 0; x < 32; x += 2)
+        {
+            Assert.Equal(FirstDirtRow(canvas, x), FirstDirtRow(canvas, x + 1));
+        }
+    }
+
+    // 隣のセル（x/2 が 1 つ違う）は、どこかで違う深さになる（縁が一直線にならない）。
+    [Fact]
+    public void GrassSide_NeighbouringCellsDifferSomewhere()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("grass_side");
+        bool differs = false;
+        for (int x = 0; x + 2 < 32; x += 2)
+        {
+            differs |= FirstDirtRow(canvas, x) != FirstDirtRow(canvas, x + 2);
+        }
+
+        Assert.True(differs);
+    }
+
     [Fact]
     public void GrassSide_RootBandIsDarkestGreen()
     {
