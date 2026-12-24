@@ -42,6 +42,8 @@ internal static class BehaviorJson
                 if (prop.Name.Length == 0) { error = JsonPath.Error("states", "状態名が空です"); return null; }
                 if (System.Text.Encoding.UTF8.GetByteCount(prop.Name) > BehaviorDefinition.MaxStateNameBytes)
                 { error = JsonPath.Error("states", $"状態名が長すぎます（UTF-8 で {BehaviorDefinition.MaxStateNameBytes} バイトまで）"); return null; }
+                if (states.ContainsKey(prop.Name))
+                { error = JsonPath.Error(JsonPath.Prop("states", prop.Name), $"状態名が重複しています: {prop.Name}"); return null; }
                 var st = ParseState(prop.Value, prop.Name, JsonPath.Prop("states", prop.Name), out error);
                 if (st is null) return null;
                 states[prop.Name] = st;

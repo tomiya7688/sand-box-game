@@ -139,4 +139,18 @@ public class BehaviorDefinitionTests : IDisposable
         Assert.Equal(1, behaviors.Count);
         Assert.Single(report.Warnings);
     }
+
+    [Fact]
+    public void DuplicateStateName_IsRejectedWithReason()
+    {
+        Write("behaviors", "dup.json",
+            "{ \"id\": \"m:d\", \"initial\": \"a\", \"states\": { " +
+            "\"a\": { \"transitions\": [ { \"to\": \"b\", \"when\": { \"timer\": 5 } } ] }, " +
+            "\"a\": {} } }");
+        var report = new LoadReport();
+        var behaviors = new BehaviorRegistry();
+        new ModLoader(new BlockRegistry(), new ItemRegistry(), report, behaviors).LoadMods(_tmp);
+        Assert.False(behaviors.TryGet("m:d", out _));
+        Assert.Contains(report.Warnings, w => w.Contains("dup.json") && w.Contains("重複"));
+    }
 }
