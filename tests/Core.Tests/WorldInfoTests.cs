@@ -68,6 +68,7 @@ public class WorldInfoTests
         {
             var reg = new BlockRegistry();
             reg.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
+            reg.Register(new BlockDefinition("base:dirt", true, new Color32(134, 96, 67)));
             reg.Register(new BlockDefinition("base:grass", true, new Color32(60, 170, 60)));
             var world = new World(reg);
             // R37: 新規チャンクは既定で SaveDirty=false なので、編集済みとして明示的に立てる
@@ -102,6 +103,7 @@ public class WorldInfoTests
         {
             var reg = new BlockRegistry();
             reg.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
+            reg.Register(new BlockDefinition("base:dirt", true, new Color32(134, 96, 67)));
             reg.Register(new BlockDefinition("base:grass", true, new Color32(60, 170, 60)));
             var world = new World(reg);
             // R37: 新規チャンクは既定で SaveDirty=false なので、編集済みとして明示的に立てる

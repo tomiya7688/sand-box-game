@@ -17,6 +17,7 @@ public class FinalReviewFixTests : IDisposable
     {
         var reg = new BlockRegistry();
         stone = reg.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
+        reg.Register(new BlockDefinition("base:dirt", true, new Color32(134, 96, 67)));
         grass = reg.Register(new BlockDefinition("base:grass", true, new Color32(0, 200, 0)));
         return reg;
     }
