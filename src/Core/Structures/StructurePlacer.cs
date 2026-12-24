@@ -17,6 +17,10 @@ public static class StructurePlacer
 
         var registry = world.Registry;
         var cells = rotated.Cells;
+        // 座標の加算の前に溢れを検査する。溢れるセルがあれば、折り返して別の場所に書かないよう拒否する（何も書かない）。
+        if (cells.Any(c => !FitsInInt(origin.X, c.X) || !FitsInInt(origin.Y, c.Y) || !FitsInInt(origin.Z, c.Z)))
+            return new PlaceResult(PlaceReason.TooLarge, 0, null, null, 1);
+
         var positions = new WorldPos[cells.Count];
         for (var i = 0; i < cells.Count; i++)
             positions[i] = new WorldPos(origin.X + cells[i].X, origin.Y + cells[i].Y, origin.Z + cells[i].Z);
@@ -35,6 +39,12 @@ public static class StructurePlacer
             world.SetBlock(positions[i], id, cells[i].Facing ?? Facing.North);
         }
         return new PlaceResult(PlaceReason.Ok, cells.Count, null, null, 0);
+    }
+
+    private static bool FitsInInt(int origin, int offset)
+    {
+        var sum = (long)origin + offset;
+        return sum >= int.MinValue && sum <= int.MaxValue;
     }
 
     private static PlaceResult? Scan(IReadOnlyList<StructureCell> cells, WorldPos[] positions,
