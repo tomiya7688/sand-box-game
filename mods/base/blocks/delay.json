@@ -1,0 +1,6 @@
+{
+  "id": "base:delay",
+  "opaque": true,
+  "color": [110, 95, 140],
+  "behavior": "base:delay"
+}
