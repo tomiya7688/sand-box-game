@@ -127,6 +127,47 @@ public class StorageTests
     }
 
     [Fact]
+    public void SaveChunk_CorruptFile_BackupWriteFails_KeepsCanonicalFileUntouched()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "sbbackup_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var reg = new BlockRegistry();
+            var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+            var pos = new ChunkPos(3, 4);
+            Directory.CreateDirectory(dir);
+            var canonical = Path.Combine(dir, "chunk_3_4.sbch");
+            var corruptBytes = new byte[] { 0x01, 0x02, 0x03, 0x04, 0x05 };
+            File.WriteAllBytes(canonical, corruptBytes);
+
+            var now = new DateTime(2026, 1, 2, 3, 4, 5);
+            var save = new WorldSaveService(dir, null, File.ReadAllBytes, () => now);
+
+            // 破損として読み、保存時に退避対象として記録させる
+            Assert.True(save.LoadChunk(pos, reg).Corrupt);
+
+            // 退避名を書けない状態にする（同じ名前をディレクトリで塞ぐ）
+            var backupName = canonical + ".corrupt-" + now.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            Directory.CreateDirectory(backupName);
+
+            var chunk = new Chunk(pos);
+            chunk.Set(1, 1, 1, stone);
+            chunk.SaveDirty = true;
+            Assert.Throws<IOException>(() => save.SaveChunk(chunk, reg));
+
+            // 退避の書込みが失敗したら、正式な名前のファイルは元の破損バイト列のまま、一時ファイルも残らない
+            Assert.Equal(corruptBytes, File.ReadAllBytes(canonical));
+            Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+            // 保存は済んでいないので、まだ保存待ちのまま
+            Assert.True(chunk.SaveDirty);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void BehaviorState_SurvivesRoundTrip()
     {
         var reg = new BlockRegistry();
