@@ -32,7 +32,7 @@ public class ModLoaderStructureTests : IDisposable
     [Fact]
     public void LoadMods_ModWithoutStructuresFolder_LoadsAsBefore()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         var (loader, report) = Load();
         Assert.Empty(report.Warnings);
         Assert.Empty(loader.Structures.Entries);
@@ -41,7 +41,7 @@ public class ModLoaderStructureTests : IDisposable
     [Fact]
     public void LoadMods_ValidTemplate_AddsEntryWithModPrefixedId()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         Put("sample", "structures", "hut.json", Hut);
         var (loader, report) = Load();
         Assert.Empty(report.Warnings);
@@ -51,7 +51,7 @@ public class ModLoaderStructureTests : IDisposable
     [Fact]
     public void LoadMods_UnknownBlock_WarnsAndSkips()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         Put("sample", "structures", "nope_house.json", Hut.Replace("base:stone", "x:missing"));
         var (loader, report) = Load();
         var w = Assert.Single(report.Warnings);
@@ -63,7 +63,7 @@ public class ModLoaderStructureTests : IDisposable
     [Fact]
     public void LoadMods_BrokenJson_WarnsAndDoesNotMoveFile()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         var path = Put("sample", "structures", "broken.json", "not json");
         var (loader, report) = Load();
         Assert.Single(report.Warnings);
@@ -75,7 +75,7 @@ public class ModLoaderStructureTests : IDisposable
     [Fact]
     public void LoadMods_BaseAirInPalette_Warns()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         Put("sample", "structures", "air.json", Hut.Replace("base:stone", "base:air"));
         var (loader, report) = Load();
         Assert.Single(report.Warnings);
@@ -85,7 +85,7 @@ public class ModLoaderStructureTests : IDisposable
     [Fact]
     public void LoadMods_TooLarge_Warns()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         Put("sample", "structures", "big.json", Hut.Replace("[1,1,1]", "[33,1,1]"));
         var (loader, report) = Load();
         Assert.Single(report.Warnings);
@@ -95,7 +95,7 @@ public class ModLoaderStructureTests : IDisposable
     [Fact]
     public void LoadMods_InvalidFileName_Warns()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         Put("sample", "structures", "Bad Name.json", Hut);
         var (loader, report) = Load();
         Assert.Single(report.Warnings);
@@ -108,7 +108,7 @@ public class ModLoaderStructureTests : IDisposable
     [InlineData("a.b")]
     public void LoadMods_InvalidModFolderName_WarnsAndSkipsStructure(string modFolder)
     {
-        Put(modFolder, "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         var path = Put(modFolder, "structures", "hut.json", Hut);
         var (loader, report) = Load();
         var w = Assert.Single(report.Warnings);
@@ -120,7 +120,7 @@ public class ModLoaderStructureTests : IDisposable
     public void LoadMods_TemplateMayUseBlockFromLaterMod()
     {
         Put("a", "structures", "t.json", Hut);
-        Put("b", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         var (loader, report) = Load();
         Assert.Empty(report.Warnings);
         Assert.Equal("a:t", Assert.Single(loader.Structures.Entries).Id);
@@ -137,7 +137,7 @@ public class ModLoaderStructureTests : IDisposable
     [Fact]
     public void LoadMods_ModEntriesAreReadOnly()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         Put("sample", "structures", "hut.json", Hut);
         var (loader, _) = Load();
         Assert.True(Assert.Single(loader.Structures.Entries).IsReadOnly);

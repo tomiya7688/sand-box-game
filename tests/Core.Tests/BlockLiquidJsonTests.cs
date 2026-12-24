@@ -14,7 +14,7 @@ public class BlockLiquidJsonTests : IDisposable
 
     private (LoadReport report, BlockRegistry blocks) LoadTemp(string json)
     {
-        var dir = Path.Combine(_tmp, "m", "blocks");
+        var dir = Path.Combine(_tmp, "t", "blocks");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "b.json"), json);
         var report = new LoadReport();

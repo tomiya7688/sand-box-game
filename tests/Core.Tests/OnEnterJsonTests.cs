@@ -19,7 +19,7 @@ public class OnEnterJsonTests : IDisposable
         var json = "{\"id\":\"m:x\",\"initial\":\"s\",\"states\":{\"s\":{\"on_enter\":" + onEnterValue + "}}}";
         File.WriteAllText(Path.Combine(dir, "x.json"), json);
         // push.fill / retract.clear が指すブロックを用意する（無いと参照解決で警告される）
-        var blocks = Path.Combine(_tmp, "m", "blocks");
+        var blocks = Path.Combine(_tmp, "base", "blocks");
         Directory.CreateDirectory(blocks);
         File.WriteAllText(Path.Combine(blocks, "head.json"), "{ \"id\": \"base:piston_head\", \"color\": [1,2,3] }");
         var report = new LoadReport();

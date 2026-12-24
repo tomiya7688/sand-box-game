@@ -13,7 +13,7 @@ public class ShapeJsonTests : IDisposable
 
     private (LoadReport report, BlockRegistry blocks) LoadBlock(string json)
     {
-        var dir = Path.Combine(_tmp, "m", "blocks");
+        var dir = Path.Combine(_tmp, "t", "blocks");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "a.json"), json);
         var report = new LoadReport();
@@ -71,7 +71,7 @@ public class ShapeJsonTests : IDisposable
     [Fact]
     public void BlockWithoutShape_HasNullShape()
     {
-        var dir = Path.Combine(_tmp, "m", "blocks");
+        var dir = Path.Combine(_tmp, "t", "blocks");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "a.json"), "{\"id\":\"t:x\",\"color\":[1,2,3]}");
         var blocks = new BlockRegistry();

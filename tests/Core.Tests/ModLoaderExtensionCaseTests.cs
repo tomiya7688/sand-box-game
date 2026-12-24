@@ -33,7 +33,7 @@ public class ModLoaderExtensionCaseTests : IDisposable
     [Fact]
     public void LoadMods_UpperCaseJsonExtension_IsLoaded()
     {
-        Put("sample", "blocks", "stone.json", Stone);
+        Put("base", "blocks", "stone.json", Stone);
         Put("sample", "structures", "hut.JSON", Hut);
         var (loader, report) = Load();
         Assert.Empty(report.Warnings);

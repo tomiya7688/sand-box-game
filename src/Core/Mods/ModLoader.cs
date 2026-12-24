@@ -65,10 +65,10 @@ public class ModLoader
         foreach (var mod in mods) LoadAnimations(Path.Combine(mod, "animations"));
         foreach (var mod in mods) LoadBehaviors(Path.Combine(mod, "behaviors"));
         ResolveBehaviorAnimations();
-        foreach (var mod in mods) LoadBlocks(mods, Path.Combine(mod, "blocks"));
+        foreach (var mod in mods) LoadBlocks(mods, mod, Path.Combine(mod, "blocks"));
         ResolveBehaviorBlocks();
         WarnUnreachableStates();
-        foreach (var mod in mods) LoadItems(Path.Combine(mod, "items"));
+        foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
         // 構造物は全 mod のブロックが登録された後に読む（パレットのブロック名を解決するため）
         foreach (var mod in mods) LoadStructures(mod, Path.Combine(mod, "structures"));
     }
@@ -124,7 +124,15 @@ public class ModLoader
         return true;
     }
 
-    private void LoadBlocks(string[] mods, string dir)
+    // ID の名前空間（"base:stone" の base）が mod フォルダ名と違うときは警告する。受け入れは変えない（既存の mod を壊さないため）。
+    private void WarnIfNamespaceDiffers(string file, string modDir, string id)
+    {
+        var modName = Path.GetFileName(modDir);
+        var ns = id.Substring(0, id.IndexOf(':'));
+        if (ns != modName) _report.Warn($"{file}: ID の名前空間 '{ns}' が mod フォルダ名 '{modName}' と違います: {id}");
+    }
+
+    private void LoadBlocks(string[] mods, string modDir, string dir)
     {
         foreach (var file in JsonFiles(dir))
         {
@@ -135,6 +143,7 @@ public class ModLoader
             try { def = BlockJson.Parse(text, out error); }
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            WarnIfNamespaceDiffers(file, modDir, def.Name);
             if (def.Name == "base:air") { _report.Warn($"{file}: base:air は自動登録済みのため無視します"); continue; }
             if (_blocks.TryIdOf(def.Name, out _)) { _report.Warn($"{file}: ブロック ID が重複しています: {def.Name}"); continue; }
             if (def.Behavior is { } bh && !_behaviors.TryGet(bh, out _))
@@ -400,7 +409,7 @@ public class ModLoader
         }
     }
 
-    private void LoadItems(string dir)
+    private void LoadItems(string modDir, string dir)
     {
         foreach (var file in JsonFiles(dir))
         {
@@ -411,6 +420,7 @@ public class ModLoader
             try { raw = ItemJson.Parse(text, out error); }
             catch (Exception ex) { raw = null; error = "想定外のエラー: " + ex.Message; }
             if (raw is null) { _report.Warn($"{file}: {error}"); continue; }
+            WarnIfNamespaceDiffers(file, modDir, raw.Value.Id);
             if (_items.TryIdOf(raw.Value.Id, out _)) { _report.Warn($"{file}: アイテム ID が重複しています: {raw.Value.Id}"); continue; }
 
             ushort? places = null;
