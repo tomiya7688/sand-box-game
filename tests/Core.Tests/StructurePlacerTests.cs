@@ -234,6 +234,34 @@ public class StructurePlacerTests
     }
 
     [Fact]
+    public void Place_StraddlesChunkBoundaryAlongZ()
+    {
+        // 隣の chunk (0,-1) は z=-16..-1。起点 z=-1 の箱 (z=-1..1) は、負側の chunk と z=0 の chunk の両方にまたがる。
+        var (w, blocks, _) = Setup((0, 0), (0, -1));
+        var negOrigin = new WorldPos(4, 10, -1);
+        Assert.True(StructurePlacer.Place(w, Hut(), 0, negOrigin).IsOk);
+        Assert.Equal("base:stone", blocks.Get(w.GetBlock(new WorldPos(4, 10, -1))).Name);
+        Assert.Equal("base:stone", blocks.Get(w.GetBlock(new WorldPos(4, 10, 0))).Name);
+        foreach (var cp in new[] { new ChunkPos(0, 0), new ChunkPos(0, -1) })
+        {
+            Assert.True(w.GetChunk(cp)!.SaveDirty);
+            Assert.True(w.GetChunk(cp)!.MeshDirty);
+        }
+    }
+
+    [Fact]
+    public void Place_TopCellAtExactHeight255_Succeeds()
+    {
+        var (w, _, _) = Setup();
+        // 高さ 2。起点 Y=254 なので、Y=254 と最上段の Y=255 がちょうど範囲内（Chunk.Height - 1）。
+        var t = StructureTestKit.Box(1, 2, 1, new StructureCell(0, 0, 0, "base:stone", null), new StructureCell(0, 1, 0, "base:stone", null));
+        var r = StructurePlacer.Place(w, t, 0, new WorldPos(4, Chunk.Height - 2, 4));
+        Assert.True(r.IsOk);
+        Assert.Equal(PlaceReason.Ok, r.Reason);
+        Assert.NotEqual((ushort)0, w.GetBlock(new WorldPos(4, Chunk.Height - 1, 4)));
+    }
+
+    [Fact]
     public void Place_AtBoundary_MarksNeighbourChunkMeshDirty()
     {
         var (w, _, _) = Setup((0, 0), (-1, 0));
