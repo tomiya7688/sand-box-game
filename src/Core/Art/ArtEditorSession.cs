@@ -132,6 +132,13 @@ public sealed class ArtEditorSession
         return Canvas.Redo();
     }
 
+    // 画像の取込。開いているストロークを閉じてから ArtCanvas.ImportRgba に委譲する（戻り値と例外は同じ）。
+    public bool ImportRgba(byte[] rgba, int width, int height)
+    {
+        ReleasePointer();
+        return Canvas.ImportRgba(rgba, width, height);
+    }
+
     // 読込用。古いキャンバスのストロークを閉じてから差し替える。Tool と Color は保つ。
     public void ReplaceCanvas(ArtCanvas canvas)
     {
