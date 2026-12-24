@@ -407,7 +407,10 @@ public class ModLoader
         try
         {
             if (!Directory.Exists(dir)) return Array.Empty<string>();
-            var files = Directory.GetFiles(dir, "*.json");
+            // 拡張子は大文字小文字を区別しない（Linux の "*.json" は .JSON に一致しないため、全件列挙して絞る）。
+            var files = Directory.GetFiles(dir)
+                .Where(f => string.Equals(Path.GetExtension(f), ".json", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
             Array.Sort(files, StringComparer.Ordinal);
             return files;
         }
