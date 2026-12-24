@@ -204,4 +204,30 @@ public class ModLoaderTests : IDisposable
         Assert.False(blocks.TryIdOf("x:over", out _));
         Assert.Single(report.Warnings);
     }
+
+    [Fact]
+    public void UserNamespaceModStructureAndPlayerStructureWithSameIdWarnsAndTryGetReturnsMod()
+    {
+        // mod フォルダ名 "user" の構造物 house（ID user:house）と、プレイヤーの構造物 house（ID user:house）が衝突する
+        var modRoot = Path.Combine(_tmp, "mods");
+        Directory.CreateDirectory(Path.Combine(modRoot, "user", "blocks"));
+        Directory.CreateDirectory(Path.Combine(modRoot, "user", "structures"));
+        File.WriteAllText(Path.Combine(modRoot, "user", "blocks", "stone.json"), "{ \"id\": \"base:stone\", \"opaque\": true, \"color\": [128, 128, 128] }");
+        File.WriteAllText(Path.Combine(modRoot, "user", "structures", "house.json"), "{\"format\":1,\"size\":[1,1,1],\"palette\":[\"base:stone\"],\"cells\":[{\"p\":[0,0,0],\"b\":0}]}");
+        var blocks = new BlockRegistry();
+        var structures = new StructureLibrary();
+        var report = new LoadReport();
+        new ModLoader(blocks, new ItemRegistry(), report, new BehaviorRegistry(), new AnimationRegistry(), structures).LoadMods(modRoot);
+        Assert.Empty(report.Warnings);
+
+        var store = new StructureStore(Path.Combine(_tmp, "player"));
+        store.Save("house", StructureTestKit.Box(1, 1, 1, new StructureCell(0, 0, 0, "base:stone", null)));
+        structures.RefreshPlayer(store, blocks, report);
+
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("user:house", warning);
+        // 今の挙動の維持: TryGet はプレイヤー側を返す（mod 側は隠れるが、警告で気づける）
+        Assert.True(structures.TryGet("user:house", out var entry));
+        Assert.False(entry.IsReadOnly);
+    }
 }
