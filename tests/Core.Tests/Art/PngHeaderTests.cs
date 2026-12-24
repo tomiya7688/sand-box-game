@@ -89,6 +89,20 @@ public class PngHeaderTests
     }
 
     [Fact]
+    public void PngHeader_TruncatedAt23Bytes_ReturnsFalse()
+    {
+        // 24 バイト未満は IHDR の高さの最後の 1 バイトが欠けるので false（実装の境界 MinimumLength = 24）。
+        byte[] full = BuildPng(16, 16);
+        byte[] truncated = full[..23];
+
+        bool ok = PngHeader.TryReadSize(truncated, out int width, out int height);
+
+        Assert.False(ok);
+        Assert.Equal(0, width);
+        Assert.Equal(0, height);
+    }
+
+    [Fact]
     public void TruncatedInsideSignature_ReturnsFalse()
     {
         byte[] full = BuildPng(16, 16);
