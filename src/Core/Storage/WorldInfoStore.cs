@@ -94,14 +94,14 @@ public static class WorldInfoStore
     /// <summary>
     /// JSON オブジェクトに無い必須項目の名前を返す。全部そろっていれば null。
     /// ルートがオブジェクトでなければ null を返し、型の不一致は後段の Deserialize に任せる。
-    /// 比較は Deserialize と同じく大文字小文字を区別しない。
+    /// 比較は Deserialize と同じく大文字小文字を区別する（ordinal）。小文字のキーは欠損扱いになる。
     /// </summary>
     private static string? FindMissingField(string json)
     {
         using var doc = JsonDocument.Parse(json);
         if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
 
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var p in doc.RootElement.EnumerateObject()) names.Add(p.Name);
         foreach (var f in RequiredFields)
         {
