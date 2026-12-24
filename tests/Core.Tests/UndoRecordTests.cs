@@ -1,0 +1,125 @@
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+public class UndoRecordTests
+{
+    private static (World world, ushort stone, UndoJournal journal) Make(int maxUnits = UndoJournal.MaxUnits, int maxCells = UndoJournal.MaxCells)
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var world = new World(reg);
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        var journal = new UndoJournal(maxUnits, maxCells);
+        world.Journal = journal;
+        return (world, stone, journal);
+    }
+
+    [Fact]
+    public void Undo_RestoresBlocks_AfterOneRecordedOperation()
+    {
+        var (world, stone, journal) = Make();
+        var a = new WorldPos(1, 10, 1);
+        var b = new WorldPos(2, 10, 1);
+
+        journal.BeginUnit("設置");
+        world.SetBlock(a, stone);
+        world.SetBlock(b, stone);
+        Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+        Assert.Equal(1, journal.UnitCount);
+
+        var outcome = journal.Undo(world);
+
+        Assert.Equal(UndoStatus.Undone, outcome.Status);
+        Assert.Equal(0, world.GetBlock(a));
+        Assert.Equal(0, world.GetBlock(b));
+        Assert.Equal(0, journal.UnitCount);
+    }
+
+    [Fact]
+    public void Record_EvictsOldestUnits_BeyondCountLimit()
+    {
+        var (world, stone, journal) = Make();
+        int total = UndoJournal.MaxUnits + 1;
+
+        for (int i = 0; i < total; i++)
+        {
+            journal.BeginUnit("設置");
+            world.SetBlock(new WorldPos(i % 16, i / 16, 0), stone);
+            Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+        }
+
+        Assert.Equal(UndoJournal.MaxUnits, journal.UnitCount);
+
+        for (int i = 0; i < UndoJournal.MaxUnits; i++)
+            Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+
+        // 最初の 1 件は捨てられているので、取り消しても戻らない（取り消せる記録が残っていない）。
+        Assert.Equal(stone, world.GetBlock(new WorldPos(0, 0, 0)));
+        Assert.Equal(UndoStatus.NothingToUndo, journal.Undo(world).Status);
+    }
+
+    [Fact]
+    public void Record_RejectsUnit_OverCellLimit()
+    {
+        var (world, stone, journal) = Make(maxCells: 5);
+
+        journal.BeginUnit("fill: 大きい");
+        for (int i = 0; i < 6; i++)
+            world.SetBlock(new WorldPos(i, 10, 0), stone);
+
+        Assert.Equal(UndoEndResult.Rejected, journal.EndUnit());
+        Assert.Equal(0, journal.UnitCount);
+        Assert.Equal(0, journal.TotalCells);
+        Assert.Equal(UndoStatus.NothingToUndo, journal.Undo(world).Status);
+    }
+
+    [Fact]
+    public void Undo_StopsWithoutChanges_WhenCurrentValueDiffers()
+    {
+        var (world, stone, journal) = Make();
+        var a = new WorldPos(1, 10, 1);
+        var b = new WorldPos(2, 10, 1);
+
+        journal.BeginUnit("設置");
+        world.SetBlock(a, stone);
+        world.SetBlock(b, stone);
+        journal.EndUnit();
+
+        // 記録の後に、別の操作（記録の外）で a が変わった。
+        world.SetBlock(a, 0);
+
+        var outcome = journal.Undo(world);
+
+        Assert.Equal(UndoStatus.Blocked, outcome.Status);
+        Assert.Contains(a, outcome.Cells);
+        Assert.DoesNotContain(b, outcome.Cells);
+        // 何も変えていないこと: b は元の値のまま、記録も残っている。
+        Assert.Equal(stone, world.GetBlock(b));
+        Assert.Equal(0, world.GetBlock(a));
+        Assert.Equal(1, journal.UnitCount);
+    }
+
+    [Fact]
+    public void Undo_StopsWithoutChanges_WhenChunkIsNotLoaded()
+    {
+        var (world, stone, journal) = Make();
+        var a = new WorldPos(1, 10, 1);
+        var b = new WorldPos(WorldPos.ChunkSize + 1, 10, 1); // 別のチャンク (1,0)
+        world.AddChunk(new Chunk(new ChunkPos(1, 0)));
+
+        journal.BeginUnit("fill: 2 チャンク");
+        world.SetBlock(a, stone);
+        world.SetBlock(b, stone);
+        journal.EndUnit();
+
+        world.RemoveChunk(new ChunkPos(1, 0));
+
+        var outcome = journal.Undo(world);
+
+        Assert.Equal(UndoStatus.ChunkNotLoaded, outcome.Status);
+        Assert.Equal(stone, world.GetBlock(a));
+        Assert.Equal(1, journal.UnitCount); // 単位は捨てない
+    }
+}
