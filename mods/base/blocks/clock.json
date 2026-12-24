@@ -1,0 +1,6 @@
+{
+  "id": "base:clock",
+  "opaque": true,
+  "color": [200, 160, 60],
+  "behavior": "base:clock"
+}
