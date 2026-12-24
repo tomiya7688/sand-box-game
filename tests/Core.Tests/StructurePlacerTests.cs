@@ -129,6 +129,22 @@ public class StructurePlacerTests
     }
 
     [Fact]
+    public void Place_RefusesWhenOnlyTopCellAboveHeight()
+    {
+        var (w, _, _) = Setup();
+        // 高さ 7。起点 Y=250 なので、Y=250..255 の 6 段は範囲内、最上段の Y=256 だけが範囲外。
+        var cells = Enumerable.Range(0, 7).Select(y => new StructureCell(0, y, 0, "base:stone", null)).ToArray();
+        var t = StructureTestKit.Box(1, 7, 1, cells);
+        var r = StructurePlacer.Place(w, t, 0, new WorldPos(4, 250, 4));
+        Assert.Equal(PlaceReason.OutOfHeight, r.Reason);
+        Assert.Equal(0, r.PlacedCount);
+        Assert.Equal(1, r.FailedCount);
+        for (var y = 250; y < Chunk.Height; y++)
+            Assert.Equal((ushort)0, w.GetBlock(new WorldPos(4, y, 4)));
+        Assert.False(AnyDirty(w));
+    }
+
+    [Fact]
     public void Place_RefusesUnloadedChunk_WritesNothing()
     {
         var (w, _, _) = Setup((0, 0));
