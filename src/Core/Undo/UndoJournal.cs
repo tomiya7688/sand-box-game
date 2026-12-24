@@ -58,7 +58,7 @@ public sealed class UndoJournal
     // 開いている単位の中で MoveBlocks が動かした座標。単位の取り消しは、これらを検査も復元もしない。
     private HashSet<WorldPos> _openMoved = new();
 
-    private readonly record struct StoredUnit(UndoRecord Record, long BeginSeq, IReadOnlySet<WorldPos> Moved);
+    private readonly record struct StoredUnit(UndoRecord Record, long BeginSeq, long EndSeq, IReadOnlySet<WorldPos> Moved);
 
     public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
     {
@@ -103,7 +103,7 @@ public sealed class UndoJournal
         if (cells.Length == 0) return UndoEndResult.Empty;
         if (cells.Length > _maxCells) return UndoEndResult.Rejected;
 
-        _units.Add(new StoredUnit(new UndoRecord(description, cells), _openBeginSeq, moved));
+        _units.Add(new StoredUnit(new UndoRecord(description, cells), _openBeginSeq, _clock, moved));
         _totalCells += cells.Length;
         while (_units.Count > _maxUnits || _totalCells > _maxCells)
         {
@@ -174,6 +174,9 @@ public sealed class UndoJournal
         if (_open is null) return;
         if (beforeId == afterId && beforeFacing == afterFacing) return;
 
+        // 移動のあとに同じ座標へ置いた記録は、除外の対象にしない（移動の前の状態だけを除外する）。
+        _openMoved.Remove(pos);
+
         if (_open.TryGetValue(pos, out var first))
         {
             // 最初の Before は残し、After だけを更新する。
@@ -214,7 +217,7 @@ public sealed class UndoJournal
         var changed = own
             .Where(c => world.GetBlock(c.Pos) != c.AfterId
                      || world.GetFacing(c.Pos) != c.AfterFacing
-                     || MovedAfter(c.Pos, stored.BeginSeq))
+                     || MovedAfter(c.Pos, stored.EndSeq))
             .Select(c => c.Pos)
             .ToList();
         if (changed.Count > 0) return new UndoOutcome(UndoStatus.Blocked, changed);
@@ -229,6 +232,6 @@ public sealed class UndoJournal
         return new UndoOutcome(UndoStatus.Undone, Array.Empty<WorldPos>());
     }
 
-    private bool MovedAfter(WorldPos pos, long beginSeq) =>
-        _movedAt.TryGetValue(pos, out var t) && t > beginSeq;
+    private bool MovedAfter(WorldPos pos, long endSeq) =>
+        _movedAt.TryGetValue(pos, out var t) && t > endSeq;
 }
