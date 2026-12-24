@@ -10,7 +10,7 @@ public static class WaterShading
     public const double DepthFalloff = 3.0;
 
     /// <summary>水面（深さ 0）の不透明度。</summary>
-    public const double AlphaShallow = 0.45;
+    public const double AlphaShallow = 0.55;
 
     /// <summary>深い所（深さ 1）の不透明度。</summary>
     public const double AlphaDeep = 0.88;
