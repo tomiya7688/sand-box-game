@@ -1,0 +1,17 @@
+{
+  "id": "base:clock",
+  "initial": "off",
+  "states": {
+    "off": {
+      "transitions": [
+        { "when": { "timer": 10 }, "to": "on" }
+      ]
+    },
+    "on": {
+      "signal": 15,
+      "transitions": [
+        { "when": { "timer": 10 }, "to": "off" }
+      ]
+    }
+  }
+}
