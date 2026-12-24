@@ -159,6 +159,71 @@ public sealed class ArtCanvas
         return changed;
     }
 
+    // RGBA 8bit（行優先、長さ width*height*4）の画像を、選択中のレイヤーの内容と置き換えて取り込む。
+    // 辺より大きい画像は、縦横の大きいほうを辺に合わせて最近傍で縮小し、中央に置く（拡大はしない）。
+    // 置かれなかった画素は透明になる。変化がなければ false（履歴に積まない）。1 回の取り消しで戻る。
+    // ストローク中は InvalidOperationException。
+    // rgba が null、幅か高さが 1 未満、長さ不一致は ArgumentException 系（呼び出し側の不具合、キャンバスは変えない）。
+    public bool ImportRgba(byte[] rgba, int width, int height)
+    {
+        ThrowIfStrokeOpen();
+        ArgumentNullException.ThrowIfNull(rgba);
+        if (width < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), width, "幅は 1 以上にしてください。");
+        }
+        if (height < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), height, "高さは 1 以上にしてください。");
+        }
+        long expectedLength = (long)width * height * 4;
+        if (rgba.LongLength != expectedLength)
+        {
+            throw new ArgumentException(
+                $"長さ {rgba.Length} は幅 {width} × 高さ {height} × 4 と一致しません。",
+                nameof(rgba));
+        }
+
+        ArtColor[] next = BuildImportedPixels(rgba, width, height);
+        ArtColor[] pixels = _layers[_activeIndex].Pixels;
+        if (pixels.AsSpan().SequenceEqual(next))
+        {
+            return false;
+        }
+
+        ArtSnapshot before = Capture();
+        Array.Copy(next, pixels, next.Length);
+        _history.Record(before);
+        return true;
+    }
+
+    // 取り込み用の画素列（辺 Size の正方形、行優先）を作る。縮小は最近傍、配置は中央。
+    private ArtColor[] BuildImportedPixels(byte[] rgba, int width, int height)
+    {
+        int longest = Math.Max(width, height);
+        bool shrink = longest > Size;
+        int drawWidth = Math.Max(1, shrink ? (int)((long)width * Size / longest) : width);
+        int drawHeight = Math.Max(1, shrink ? (int)((long)height * Size / longest) : height);
+        int originX = (Size - drawWidth) / 2;
+        int originY = (Size - drawHeight) / 2;
+
+        var next = new ArtColor[Size * Size];
+        Array.Fill(next, ArtColor.Transparent);
+        for (int dy = 0; dy < drawHeight; dy++)
+        {
+            // 各セルの中心を元画像へ写す（最近傍）。
+            int sy = (int)((2L * dy + 1) * height / (2L * drawHeight));
+            for (int dx = 0; dx < drawWidth; dx++)
+            {
+                int sx = (int)((2L * dx + 1) * width / (2L * drawWidth));
+                int source = (sy * width + sx) * 4;
+                var color = new ArtColor(rgba[source], rgba[source + 1], rgba[source + 2], rgba[source + 3]);
+                next[(originY + dy) * Size + (originX + dx)] = color.IsTransparent ? ArtColor.Transparent : color;
+            }
+        }
+        return next;
+    }
+
     // レイヤーを最上段に追加して選択する（表示）。名前は前後の空白を除く。
     // 空・重複は ArgumentException、上限超過は InvalidOperationException（変更なし）。
     // ストローク中も InvalidOperationException。
