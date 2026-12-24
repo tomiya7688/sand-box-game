@@ -34,7 +34,14 @@ public sealed class StructureLibrary
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(report);
-        SetPlayer(store.LoadAll(registry, report, now));
+        var entries = store.LoadAll(registry, report, now);
+        // 識別名が mod 側と同じなら、プレイヤー側が勝つ（TryGet の挙動は変えない）。mod 側が隠れるので警告する。
+        foreach (var e in entries)
+        {
+            if (_mods.Any(m => m.Id == e.Id))
+                report.Warn($"構造物 {e.Id}: mod の構造物と識別名が重複しています。プレイヤー側を使い、mod 側は隠れます");
+        }
+        SetPlayer(entries);
     }
 
     public bool TryGet(string id, out StructureEntry entry)
