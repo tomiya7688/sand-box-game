@@ -97,6 +97,25 @@ public class FacingStorageTests
     }
 
     [Fact]
+    public void FacingOnNonFacingBlock_InFile_IsDroppedWithOneWarning()
+    {
+        var (reg, _, _) = Setup();
+        // 添字 5 と 9 は air（向きを持たない）。どちらにも向きを書いた v3 ファイル。
+        var bytes = BuildFile(3, w =>
+        {
+            w.Write(0); // 状態の節は空
+            w.Write(2); // 向きの件数
+            w.Write(5); w.Write((byte)Facing.East);
+            w.Write(9); w.Write((byte)Facing.West);
+        });
+        var result = new ChunkSerializer().Deserialize(bytes, new ChunkPos(0, 0), reg);
+        Assert.False(result.Corrupt);
+        Assert.Empty(result.Chunk!.Facings);
+        Assert.Single(result.Warnings);
+        Assert.Contains("向き", result.Warnings[0]);
+    }
+
+    [Fact]
     public void Version2File_LoadsAndResavesAsV3()
     {
         var (reg, _, _) = Setup();
