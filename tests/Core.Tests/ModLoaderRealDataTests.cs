@@ -130,6 +130,18 @@ public class ModLoaderRealDataTests
         Assert.Equal(new Color32(132, 204, 196), water.Color);
     }
 
+    [Fact]
+    public void RealMods_Sandstone_IsRegisteredAsOpaqueCubeWithColor()
+    {
+        var (report, blocks, _, _, _) = Load();
+        Assert.Empty(report.Warnings);
+
+        Assert.True(blocks.TryIdOf("base:sandstone", out var id));
+        var sandstone = blocks.Get(id);
+        Assert.True(sandstone.IsOpaque);
+        Assert.Equal(new Color32(196, 178, 124), sandstone.Color);
+    }
+
     /// <summary>Load() と同じ読み込みを行い、ArtTexturePaths を見るために loader も返す。</summary>
     private static (LoadReport report, BlockRegistry blocks, ModLoader loader) LoadWithLoader()
     {
