@@ -1,0 +1,20 @@
+{
+  "name": "trapdoor-open-and-closed",
+  "setup": {
+    "player": [8.5, 10.0, 11.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -10,
+    "blocks": [
+      { "block": "base:trapdoor", "pos": [8, 9, 8], "facing": "north" },
+      { "block": "base:lever", "pos": [8, 9, 9] }
+    ]
+  },
+  "steps": [
+    { "snap": "01-closed", "expect": [
+        { "block_at": { "pos": [8, 9, 8], "block": "base:trapdoor" } },
+        { "state_at": { "pos": [8, 9, 8], "state": "closed" } } ] },
+    { "click": "right" },
+    { "snap": "02-open", "within_seconds": 3, "expect": [
+        { "state_at": { "pos": [8, 9, 8], "state": "open" } } ] }
+  ]
+}

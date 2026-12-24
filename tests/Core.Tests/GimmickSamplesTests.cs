@@ -87,7 +87,7 @@ public class GimmickSamplesTests
         }
         var added = new[]
         {
-            "base:lever_on", "base:lever_off", "base:button_press", "base:button_release",
+            "base:lever_on", "base:lever_off", "base:button_press", "base:button_release", "base:trapdoor_open",
             "sample:windmill_spin", "sample:door_open", "sample:door_close", "sample:door_held",
         };
         foreach (var id in added) Assert.True(r.Animations.TryGet(id, out _), id);

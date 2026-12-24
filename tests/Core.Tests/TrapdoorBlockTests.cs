@@ -62,4 +62,14 @@ public class TrapdoorBlockTests
         Assert.Equal(new NotCondition(new SignalAtLeastCondition(1)), open.When);
         Assert.Equal("closed", open.To);
     }
+
+    [Fact]
+    public void Trapdoor_OpenStateUsesOpenAnimation()
+    {
+        var (report, _, behaviors) = Load();
+        Assert.Empty(report.Warnings);
+        Assert.True(behaviors.TryGet("base:trapdoor", out var trapdoor));
+        Assert.Equal("base:trapdoor_open", trapdoor.States["open"].Animation);
+        Assert.Null(trapdoor.States["closed"].Animation);
+    }
 }
