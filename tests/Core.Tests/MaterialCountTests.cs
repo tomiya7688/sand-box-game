@@ -68,4 +68,49 @@ public class MaterialCountTests
         Assert.Equal(0, r.Total);
         Assert.Empty(r.Entries);
     }
+
+    [Fact]
+    public void Count_RangePartlyInUnloadedChunk_ChunkNotLoaded()
+    {
+        var (w, b) = Setup();
+        // チャンク (0,0) は読み込み済み（x 0..15）。範囲の x 14..17 は、x 16 以降の未読込チャンク (1,0) にかかる。
+        w.SetBlock(new WorldPos(14, 5, 0), b.IdOf("base:stone"));
+
+        var r = MaterialCount.Count(w, new WorldPos(14, 5, 0), new WorldPos(17, 5, 1));
+
+        Assert.Equal(MaterialReason.ChunkNotLoaded, r.Reason);
+        // 読み込み済みの部分に石があっても数えず、Count の値（合計 1）は返さない。
+        Assert.Equal(0, r.Total);
+        Assert.Empty(r.Entries);
+    }
+
+    [Fact]
+    public void Count_RangeOutsideHeight_OutOfHeight()
+    {
+        var (w, _) = Setup();
+
+        // y が 0 未満にかかる
+        var below = MaterialCount.Count(w, new WorldPos(0, -1, 0), new WorldPos(1, 5, 1));
+        Assert.Equal(MaterialReason.OutOfHeight, below.Reason);
+        Assert.Equal(0, below.Total);
+        Assert.Empty(below.Entries);
+
+        // y が 256 以上にかかる（高さは 0..255）
+        var above = MaterialCount.Count(w, new WorldPos(0, 250, 0), new WorldPos(1, Chunk.Height, 1));
+        Assert.Equal(MaterialReason.OutOfHeight, above.Reason);
+        Assert.Equal(0, above.Total);
+        Assert.Empty(above.Entries);
+    }
+
+    [Fact]
+    public void Count_VolumeExactlyAtFillLimit_Accepted()
+    {
+        var (w, _) = Setup();
+        // 16 × 256 × 8 = 32768 セル（FillLimits.MaxVolume と同じ）。チャンク (0,0) の中に収まる。
+        var r = MaterialCount.Count(w, new WorldPos(0, 0, 0), new WorldPos(15, 255, 7));
+
+        Assert.Equal(MaterialReason.Ok, r.Reason);
+        Assert.Equal(new StructureSize(16, 256, 8), r.Size);
+        Assert.Equal(0, r.Total);
+    }
 }
