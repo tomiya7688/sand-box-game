@@ -185,6 +185,26 @@ public class StructurePlacerTests
     }
 
     [Fact]
+    public void Place_RotatedInvalidFacing_RefusedBeforeNormalization_WritesNothing()
+    {
+        var (w, _, _) = Setup();
+        // 元テンプレートの向き 4 は範囲外。回転すると TurnOnce が (4+1)%4=1 に直してしまうので、
+        // 回転の前の値で検査して拒否されること（何も書かないこと）。
+        var t = StructureTestKit.Box(2, 1, 1,
+            new StructureCell(0, 0, 0, "base:stone", null),
+            new StructureCell(1, 0, 0, "base:stairs", (Facing)4));
+
+        var r = StructurePlacer.Place(w, t, 1, Origin);
+
+        Assert.False(r.IsOk);
+        Assert.Equal(PlaceReason.InvalidFacing, r.Reason);
+        Assert.Equal(0, r.PlacedCount);
+        for (var dz = 0; dz < 2; dz++)
+            Assert.Equal((ushort)0, w.GetBlock(new WorldPos(Origin.X, Origin.Y, Origin.Z + dz)));
+        Assert.False(AnyDirty(w));
+    }
+
+    [Fact]
     public void Place_RefusalOrder_HeightBeforeChunkBeforeBlocked()
     {
         // 高さ範囲外のセルと石に当たるセルが同居: 2 段の箱を Chunk.Height - 2 に置くと上の段が範囲外

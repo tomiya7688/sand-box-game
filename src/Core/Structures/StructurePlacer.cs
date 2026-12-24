@@ -9,6 +9,9 @@ public static class StructurePlacer
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(template);
 
+        // 向きの検査は回転の前の元テンプレートで行う。回転すると範囲外の向きが mod 4 で正規化され、通ってしまうため。
+        var invalidFacing = template.Cells.Where(c => c.Facing is { } f && ((int)f < 0 || (int)f > 3)).ToList();
+
         var rotated = StructureRotator.Rotate(template, quarterTurns);
         var size = rotated.Size;
         if (size.X > StructureLimits.MaxX || size.Y > StructureLimits.MaxY || size.Z > StructureLimits.MaxZ
@@ -31,7 +34,7 @@ public static class StructurePlacer
             ?? Scan(cells, positions, p => world.GetChunk(p.Chunk) is null, _ => null, PlaceReason.ChunkNotLoaded)
             ?? Scan(cells, positions, p => IsBlocked(world, rotated, p, out _), p => BlockNameAt(world, p), PlaceReason.Blocked)
             ?? ScanUnknown(cells, positions, registry)
-            ?? ScanFacing(cells, positions);
+            ?? (invalidFacing.Count == 0 ? null : FacingRejection(template, quarterTurns, origin, invalidFacing));
         if (rejection is not null) return rejection;
 
         for (var i = 0; i < cells.Count; i++)
@@ -77,17 +80,17 @@ public static class StructurePlacer
         return count == 0 ? null : new PlaceResult(PlaceReason.UnknownBlock, 0, first, name, count);
     }
 
-    private static PlaceResult? ScanFacing(IReadOnlyList<StructureCell> cells, WorldPos[] positions)
+    // 元テンプレートで範囲外と判定された向きの拒否。報告する座標は、最初の 1 セルだけを同じ回転に通して求める
+    // （セルの並びは TryCreate で正規化されるため、回転後の列と添字で対応づけない）。
+    private static PlaceResult FacingRejection(StructureTemplate template, int quarterTurns, WorldPos origin,
+        IReadOnlyList<StructureCell> invalid)
     {
-        WorldPos? first = null;
-        var count = 0;
-        for (var i = 0; i < cells.Count; i++)
-        {
-            if (cells[i].Facing is not { } f || (int)f is >= 0 and <= 3) continue;
-            if (first is null) first = positions[i];
-            count++;
-        }
-        return count == 0 ? null : new PlaceResult(PlaceReason.InvalidFacing, 0, first, null, count);
+        var only = new[] { invalid[0] with { Facing = null } };
+        if (!StructureTemplate.TryCreate(template.Name, template.Size, only, null, out var one, out var error))
+            throw new InvalidOperationException(error);
+        var at = StructureRotator.Rotate(one!, quarterTurns).Cells[0];
+        var first = new WorldPos(origin.X + at.X, origin.Y + at.Y, origin.Z + at.Z);
+        return new PlaceResult(PlaceReason.InvalidFacing, 0, first, null, invalid.Count);
     }
 
     private static string? BlockNameAt(World world, WorldPos p) => world.Registry.Get(world.GetBlock(p)).Name;
