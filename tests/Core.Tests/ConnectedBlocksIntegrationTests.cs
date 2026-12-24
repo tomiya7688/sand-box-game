@@ -7,8 +7,11 @@ namespace Core.Tests;
 public class ConnectedBlocksIntegrationTests
 {
     private static readonly Box C = new(new Vec3(0.375f, 0, 0.375f), new Vec3(0.625f, 1, 0.625f));
-    private static readonly Box E = new(new Vec3(0.625f, 0, 0.4375f), new Vec3(1, 1, 0.5625f));
-    private static readonly Box W = new(new Vec3(0, 0, 0.4375f), new Vec3(0.375f, 1, 0.5625f));
+    // 横木は各方向 2 本（y 0.375〜0.5625 と 0.75〜0.9375）
+    private static readonly Box E1 = new(new Vec3(0.625f, 0.375f, 0.4375f), new Vec3(1, 0.5625f, 0.5625f));
+    private static readonly Box E2 = new(new Vec3(0.625f, 0.75f, 0.4375f), new Vec3(1, 0.9375f, 0.5625f));
+    private static readonly Box W1 = new(new Vec3(0, 0.375f, 0.4375f), new Vec3(0.375f, 0.5625f, 0.5625f));
+    private static readonly Box W2 = new(new Vec3(0, 0.75f, 0.4375f), new Vec3(0.375f, 0.9375f, 0.5625f));
 
     private static string RealModsRoot()
     {
@@ -37,9 +40,9 @@ public class ConnectedBlocksIntegrationTests
         world.SetBlock(mid, fence);
         world.SetBlock(right, fence);
 
-        Assert.Equal(new[] { C, E, W }, ShapeResolver.Resolve(world, mid, blocks));
-        Assert.Equal(new[] { C, E }, ShapeResolver.Resolve(world, left, blocks));
-        Assert.Equal(168, new ChunkMesher().Build(world, new ChunkPos(0, 0), blocks).Vertices.Count);
+        Assert.Equal(new[] { C, E1, E2, W1, W2 }, ShapeResolver.Resolve(world, mid, blocks));
+        Assert.Equal(new[] { C, E1, E2 }, ShapeResolver.Resolve(world, left, blocks));
+        Assert.Equal(264, new ChunkMesher().Build(world, new ChunkPos(0, 0), blocks).Vertices.Count);
 
         chunk.MeshDirty = false;
         world.SetBlock(mid, (ushort)0);
