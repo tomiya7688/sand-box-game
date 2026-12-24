@@ -102,6 +102,34 @@ public class UndoRecordTests
     }
 
     [Fact]
+    public void Undo_StopsWithoutChanges_WhenMoveBlocksRefillsSameValueCell()
+    {
+        var (world, stone, journal) = Make();
+        var a = new WorldPos(1, 10, 1);
+        var x = new WorldPos(3, 10, 1);
+        var c = new WorldPos(5, 10, 1);
+
+        journal.BeginUnit("設置");
+        world.SetBlock(a, stone);
+        journal.EndUnit();
+
+        // 記録の後に、押し出しで a の石が出て、別の石が a に入る（値は記録の後の値と同じ）。
+        world.SetBlock(c, stone);
+        world.MoveBlocks(new List<(WorldPos From, WorldPos To)> { (a, x) });
+        world.MoveBlocks(new List<(WorldPos From, WorldPos To)> { (c, a) });
+        Assert.Equal(stone, world.GetBlock(a));
+
+        var outcome = journal.Undo(world);
+
+        Assert.Equal(UndoStatus.Blocked, outcome.Status);
+        Assert.Contains(a, outcome.Cells);
+        // 何も変えていないこと: プレイヤーが置いていない石は消えず、記録も残る。
+        Assert.Equal(stone, world.GetBlock(a));
+        Assert.Equal(0, world.GetBlock(c));
+        Assert.Equal(1, journal.UnitCount);
+    }
+
+    [Fact]
     public void Undo_StopsWithoutChanges_WhenChunkIsNotLoaded()
     {
         var (world, stone, journal) = Make();

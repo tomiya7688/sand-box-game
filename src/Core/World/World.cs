@@ -235,6 +235,8 @@ public sealed class World
 
             src.MeshDirty = true; src.SaveDirty = true;
             dst.MeshDirty = true; dst.SaveDirty = true;
+            Journal?.NoteMoved(from);
+            Journal?.NoteMoved(to);
             MarkCellMeshDirty(from);
             MarkCellMeshDirty(to);
         }
