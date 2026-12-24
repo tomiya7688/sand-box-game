@@ -123,6 +123,38 @@ public class StructureLibraryPlayerTests : IDisposable
     }
 
     [Fact]
+    public void ModReadFirst_ThenRefreshPlayer_SameId_ListsOnceAndPlayerWins()
+    {
+        var dir = NewDir();
+        var store = new StructureStore(dir);
+        store.Save("alpha", Hut());
+        var lib = new StructureLibrary();
+        Assert.True(lib.AddMod(new StructureEntry("user:alpha", "alpha", Hut(), IsReadOnly: true)));
+
+        lib.RefreshPlayer(store, MakeRegistry(), new LoadReport());
+
+        Assert.Single(lib.Entries, e => e.Id == "user:alpha");
+        Assert.True(lib.TryGet("user:alpha", out var entry));
+        Assert.False(entry.IsReadOnly);
+    }
+
+    [Fact]
+    public void PlayerReadFirst_ThenModSameId_TryGetReturnsPlayerAndListsOnce()
+    {
+        var dir = NewDir();
+        var store = new StructureStore(dir);
+        store.Save("alpha", Hut());
+        var lib = new StructureLibrary();
+        lib.RefreshPlayer(store, MakeRegistry(), new LoadReport());
+
+        lib.AddMod(new StructureEntry("user:alpha", "alpha", Hut(), IsReadOnly: true));
+
+        Assert.True(lib.TryGet("user:alpha", out var entry));
+        Assert.False(entry.IsReadOnly);
+        Assert.Single(lib.Entries, e => e.Id == "user:alpha");
+    }
+
+    [Fact]
     public void Entries_SameStemFromPlayerAndMod_BothListed()
     {
         var dir = NewDir();
