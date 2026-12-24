@@ -53,7 +53,8 @@ public static class BaseBlockArt
             case "grass_side":
                 for (int x = 0; x < canvas.Size; x++)
                 {
-                    int depth = MinGrassDepth + (int)(ProceduralTile.Hash(SideDepthSeed, x, 0) % GrassDepthVariants);
+                    // 深さは 2 列（x/2 のセル）ごとに決める。隣の 2 列が同じ深さになり、縁が塊に見える。
+                    int depth = MinGrassDepth + (int)(ProceduralTile.Hash(SideDepthSeed, x / 2, 0) % GrassDepthVariants);
                     for (int y = 0; y < canvas.Size; y++)
                     {
                         ArtColor color = y < depth - 1 ? GrassTuft(SideSeed, x, y)
