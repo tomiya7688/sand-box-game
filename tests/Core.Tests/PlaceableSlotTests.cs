@@ -38,4 +38,24 @@ public class PlaceableSlotTests
     {
         Assert.Equal(9, PlaceableSlots.Count);
     }
+
+    [Fact]
+    public void IndexOf_IdInSlots_ReturnsItsSlotIndex()
+    {
+        Assert.Equal(1, PlaceableSlots.IndexOf(Placeable, 11));
+    }
+
+    [Fact]
+    public void IndexOf_IdNotInSlots_ReturnsNull()
+    {
+        Assert.Null(PlaceableSlots.IndexOf(Placeable, 99));
+    }
+
+    [Fact]
+    public void IndexOf_Air_ReturnsNull()
+    {
+        // 空気（id 0）は、枠に入っていても拾う対象にしない（中クリックで空気を選ばない）
+        ushort[] withAir = { 10, PlaceableSlots.AirId, 12 };
+        Assert.Null(PlaceableSlots.IndexOf(withAir, PlaceableSlots.AirId));
+    }
 }

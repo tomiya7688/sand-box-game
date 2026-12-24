@@ -91,6 +91,7 @@ public partial class PlayerController : Camera3D
                 if (_selection.Active) PlaceStructure();
                 else EditBlock(place: true);
             }
+            else if (button.ButtonIndex == MouseButton.Middle) PickBlock();
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false } digit && SlotOfKey(digit.Keycode) is int slot)
         {
@@ -153,6 +154,15 @@ public partial class PlayerController : Camera3D
         if (_registry is null || PlaceableSlots.AtSlot(_placeable, slot) is not { } id) return;
         _selectedId = id;
         GD.Print($"設置ブロック: {_registry.Get(_selectedId).Name}");
+    }
+
+    /// <summary>中クリック（Pick Block）: 視線の先のブロックが設置の枠にあれば、その枠を選ぶ。無ければ何もしない。</summary>
+    private void PickBlock()
+    {
+        if (_world is null || _registry is null) return;
+        if (RaycastLook() is not { } h) return;
+        if (PlaceableSlots.IndexOf(_placeable, _world.GetBlock(h.Block)) is not { } slot) return;
+        SelectSlot(slot);
     }
 
     /// <summary>設置するブロックの名前（"base:stone" など）。</summary>
