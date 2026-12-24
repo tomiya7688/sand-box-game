@@ -1,0 +1,23 @@
+{
+  "id": "base:delay",
+  "initial": "idle",
+  "states": {
+    "idle": {
+      "transitions": [
+        { "when": { "signal_at_least": 1 }, "to": "waiting" }
+      ]
+    },
+    "waiting": {
+      "transitions": [
+        { "when": { "not": { "signal_at_least": 1 } }, "to": "idle" },
+        { "when": { "timer": 10 }, "to": "on" }
+      ]
+    },
+    "on": {
+      "signal": 15,
+      "transitions": [
+        { "when": { "not": { "signal_at_least": 1 } }, "to": "idle" }
+      ]
+    }
+  }
+}
