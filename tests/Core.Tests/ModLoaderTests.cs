@@ -206,7 +206,7 @@ public class ModLoaderTests : IDisposable
     }
 
     [Fact]
-    public void UserNamespaceModStructureAndPlayerStructureWithSameIdWarnsAndTryGetReturnsMod()
+    public void UserNamespaceModStructureAndPlayerStructureWithSameIdWarnsAndTryGetReturnsPlayer()
     {
         // mod フォルダ名 "user" の構造物 house（ID user:house）と、プレイヤーの構造物 house（ID user:house）が衝突する
         var modRoot = Path.Combine(_tmp, "mods");
