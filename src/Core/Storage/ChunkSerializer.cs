@@ -46,7 +46,7 @@ public class ChunkSerializer
         var facings = new List<KeyValuePair<int, Facing>>();
         foreach (var kv in chunk.Facings)
         {
-            if ((uint)kv.Key >= BlockCount) continue;
+            if ((uint)kv.Key >= BlockCount) throw new ArgumentOutOfRangeException(nameof(chunk), "向きの添字が範囲外です。");
             if (!Enum.IsDefined(kv.Value)) throw new ArgumentOutOfRangeException(nameof(chunk), "向きが範囲外です。");
             if (registry.Get(chunk.Get(kv.Key % Chunk.SizeXZ, kv.Key / (Chunk.SizeXZ * Chunk.SizeXZ), kv.Key / Chunk.SizeXZ % Chunk.SizeXZ)).Shape?.HasFacing == true) facings.Add(kv);
         }
