@@ -92,9 +92,9 @@ public partial class PlayerController : Camera3D
                 else EditBlock(place: true);
             }
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key1 })
+        else if (@event is InputEventKey { Pressed: true, Echo: false } digit && SlotOfKey(digit.Keycode) is int slot)
         {
-            CycleSelected();
+            SelectSlot(slot);
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key2 })
         {
@@ -134,14 +134,25 @@ public partial class PlayerController : Camera3D
             GlobalPosition += dir.Normalized() * Speed * (float)delta;
     }
 
-    /// <summary>設置するブロックを、places_block を持つアイテムのブロックの中で順に切り替える。</summary>
-    private void CycleSelected()
+    /// <summary>数字キーの枠 index（0〜8）。キー 2・3 は構造物モードの操作に使うので枠にしない。範囲外や対象外のキーは null。</summary>
+    private static int? SlotOfKey(Key key) => key switch
     {
-        if (_placeable.Count == 0) return;
-        int i = -1;
-        for (int k = 0; k < _placeable.Count; k++) if (_placeable[k] == _selectedId) { i = k; break; }
-        _selectedId = _placeable[(i + 1) % _placeable.Count];
-        GD.Print($"設置ブロック: {_registry!.Get(_selectedId).Name}");
+        Key.Key1 => 0,
+        Key.Key4 => 3,
+        Key.Key5 => 4,
+        Key.Key6 => 5,
+        Key.Key7 => 6,
+        Key.Key8 => 7,
+        Key.Key9 => 8,
+        _ => null,
+    };
+
+    /// <summary>枠 index の設置ブロックを選ぶ。範囲外の枠は何もしない。</summary>
+    private void SelectSlot(int slot)
+    {
+        if (_registry is null || PlaceableSlots.AtSlot(_placeable, slot) is not { } id) return;
+        _selectedId = id;
+        GD.Print($"設置ブロック: {_registry.Get(_selectedId).Name}");
     }
 
     /// <summary>設置するブロックの名前（"base:stone" など）。</summary>

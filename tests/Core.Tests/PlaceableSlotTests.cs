@@ -1,0 +1,41 @@
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+public class PlaceableSlotTests
+{
+    private static readonly ushort[] Placeable = { 10, 11, 12 };
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(1, 11)]
+    [InlineData(2, 12)]
+    public void Index_InRange_ReturnsThatSlotsBlock(int index, ushort expected)
+    {
+        Assert.Equal(expected, PlaceableSlots.AtSlot(Placeable, index));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(8)]
+    [InlineData(-1)]
+    [InlineData(9)]
+    public void Index_OutOfRange_ReturnsNull(int index)
+    {
+        Assert.Null(PlaceableSlots.AtSlot(Placeable, index));
+    }
+
+    [Fact]
+    public void EmptyList_ReturnsNullForEverySlot()
+    {
+        for (int i = 0; i < PlaceableSlots.Count; i++)
+            Assert.Null(PlaceableSlots.AtSlot(Array.Empty<ushort>(), i));
+    }
+
+    [Fact]
+    public void Count_IsNine()
+    {
+        Assert.Equal(9, PlaceableSlots.Count);
+    }
+}
