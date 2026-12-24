@@ -168,6 +168,48 @@ public class StorageTests
     }
 
     [Fact]
+    public void SaveChunk_WhenCanonicalPathIsDirectory_MoveFailsWithoutLosingBackup()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "sbmove_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var reg = new BlockRegistry();
+            var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+            var pos = new ChunkPos(5, 6);
+            Directory.CreateDirectory(dir);
+            var canonical = Path.Combine(dir, "chunk_5_6.sbch");
+            var corruptBytes = new byte[] { 0x0A, 0x0B, 0x0C, 0x0D, 0x0E };
+            File.WriteAllBytes(canonical, corruptBytes);
+
+            var now = new DateTime(2026, 2, 3, 4, 5, 6);
+            var save = new WorldSaveService(dir, null, File.ReadAllBytes, () => now);
+
+            // 破損として読み、保存時に退避対象として記録させる
+            Assert.True(save.LoadChunk(pos, reg).Corrupt);
+
+            // 正式な名前のファイルを消し、同じ名前を空のディレクトリに差し替える（そこへの移動を失敗させる）
+            File.Delete(canonical);
+            Directory.CreateDirectory(canonical);
+
+            var chunk = new Chunk(pos);
+            chunk.Set(1, 1, 1, stone);
+            chunk.SaveDirty = true;
+            Assert.ThrowsAny<IOException>(() => save.SaveChunk(chunk, reg));
+
+            // 正式な名前は変わらずディレクトリのまま、一時ファイルも残らない
+            Assert.True(Directory.Exists(canonical));
+            Assert.Empty(Directory.GetFiles(canonical));
+            Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+            // 保存は済んでいないので、まだ保存待ちのまま
+            Assert.True(chunk.SaveDirty);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void BehaviorState_SurvivesRoundTrip()
     {
         var reg = new BlockRegistry();
