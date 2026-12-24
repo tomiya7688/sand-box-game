@@ -49,7 +49,11 @@ public partial class PlayerController : Camera3D
     /// <summary>通常モードで「置く向き」を常時表示する先を受け取る。null を渡すと隠す。</summary>
     public void SetPlacementHint(Action<string?> showHint) => _showHint = showHint;
 
-    public override void _Ready() => Input.MouseMode = Input.MouseModeEnum.Captured;
+    public override void _Ready()
+    {
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+        CreatePreviewBox();
+    }
 
     private bool _editing;
     private Input.MouseModeEnum _mouseModeBeforeEditing = Input.MouseModeEnum.Captured;
@@ -66,6 +70,7 @@ public partial class PlayerController : Camera3D
         if (editing)
         {
             _showHint(null);
+            if (_previewBox is not null) _previewBox.Visible = false;
             _mouseModeBeforeEditing = Input.MouseMode;
             SetProcessUnhandledInput(false);
             SetProcess(false);
@@ -121,6 +126,11 @@ public partial class PlayerController : Camera3D
         {
             PushCorner();
         }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q })
+        {
+            bool on = _preview.Toggle();
+            _showMessage($"置く位置の予告: {(on ? "オン" : "オフ")}");
+        }
         else if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
             Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -140,6 +150,70 @@ public partial class PlayerController : Camera3D
             GlobalPosition += dir.Normalized() * Speed * (float)delta;
 
         UpdatePlacementHint();
+        UpdatePlacementPreview();
+    }
+
+    /// <summary>置く位置の予告に使う半透明の箱。World の子にはせず、カメラの子で TopLevel にして絶対座標で置く。</summary>
+    private MeshInstance3D? _previewBox;
+    private StandardMaterial3D? _previewOkMaterial;
+    private StandardMaterial3D? _previewNgMaterial;
+    private readonly PlacementPreview _preview = new();
+
+    private void CreatePreviewBox()
+    {
+        _previewOkMaterial = PreviewMaterial(new Color(1f, 1f, 1f, 0.3f));
+        _previewNgMaterial = PreviewMaterial(new Color(1f, 0.2f, 0.2f, 0.4f));
+        _previewBox = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = Vector3.One },
+            TopLevel = true,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        AddChild(_previewBox);
+    }
+
+    private static StandardMaterial3D PreviewMaterial(Color color) => new()
+    {
+        AlbedoColor = color,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+    };
+
+    /// <summary>
+    /// 置く位置に半透明の箱を出す。通常モードで、予告がオンのときだけ。
+    /// 単体ブロックの設置だけを対象にする（構造物モード中、右クリックが操作になる動く block の上は出さない）。
+    /// 置けない（範囲外、または空気でない）マスは赤くする。
+    /// </summary>
+    private void UpdatePlacementPreview()
+    {
+        if (_previewBox is null) return;
+        if (!_preview.Enabled || _selection.Active || PreviewTarget() is not { } target)
+        {
+            _previewBox.Visible = false;
+            return;
+        }
+        _previewBox.Visible = true;
+        _previewBox.GlobalPosition = new Vector3(target.X + 0.5f, target.Y + 0.5f, target.Z + 0.5f);
+        _previewBox.MaterialOverride = CanPlaceAt(target) ? _previewOkMaterial : _previewNgMaterial;
+    }
+
+    /// <summary>予告の位置。EditBlock(place: true) が置く先と同じ規則で決める。置かれない場合は null。</summary>
+    private WorldPos? PreviewTarget()
+    {
+        if (_world is null || _registry is null) return null;
+        if (RaycastLook() is not { } h || h.Adjacent == h.Block) return null;
+        // 動きを持つブロックへの右クリックは設置ではなく操作になるので、予告を出さない
+        if (_engine is not null && _registry.Get(_world.GetBlock(h.Block)).Behavior is not null) return null;
+        return h.Adjacent;
+    }
+
+    /// <summary>置けるか。範囲内で、読込済みのチャンクにあり、空気のマス。EditBlock は空気の確認をしないので、予告の色だけに使う。</summary>
+    private bool CanPlaceAt(WorldPos target)
+    {
+        if (_world is null) return false;
+        if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return false;
+        return _world.GetBlock(target) == PlaceableSlots.AirId;
     }
 
     /// <summary>通常モードのとき、選択中のブロックが向きを持つなら、今の視線で置く向きを表示する。構造物モード中は R が構造物の回転なので表示しない。</summary>
