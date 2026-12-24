@@ -208,13 +208,8 @@ public partial class PlayerController : Camera3D
         return h.Adjacent;
     }
 
-    /// <summary>置けるか。範囲内で、読込済みのチャンクにあり、空気のマス。EditBlock は空気の確認をしないので、予告の色だけに使う。</summary>
-    private bool CanPlaceAt(WorldPos target)
-    {
-        if (_world is null) return false;
-        if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return false;
-        return _world.GetBlock(target) == PlaceableSlots.AirId;
-    }
+    /// <summary>置けるか。予告の色と設置の判定は、どちらも Core の SinglePlacement.CanPlace を使う。</summary>
+    private bool CanPlaceAt(WorldPos target) => _world is not null && SinglePlacement.CanPlace(_world, target);
 
     /// <summary>通常モードのとき、選択中のブロックが向きを持つなら、今の視線で置く向きを表示する。構造物モード中は R が構造物の回転なので表示しない。</summary>
     private void UpdatePlacementHint()
@@ -384,10 +379,16 @@ public partial class PlayerController : Camera3D
         // 視点がブロック内（Adjacent == Block）の場合は設置しない（PlaceTarget と同じ規則）
         if (place && PlaceTarget() is null) return;
         var target = place ? h.Adjacent : h.Block;
+
+        if (place)
+        {
+            // 予告と同じ規則（空気のマスだけ、範囲内、読込済み）。空気でないマスには置かない
+            if (!SinglePlacement.CanPlace(_world, target)) return;
+            _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z));
+            return;
+        }
         // 未読込チャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
         if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
-
-        if (place) _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z));
-        else _world.SetBlock(target, 0);
+        _world.SetBlock(target, 0);
     }
 }
