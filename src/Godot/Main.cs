@@ -181,6 +181,7 @@ public partial class Main : Node3D
         _player.Setup(_world, _registry, _engine, placeable);
         // _hud は SetupGraphics の後に作られる。確認用の起動では null なので何も出さない
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
+        _player.SetPlacementHint(text => _hud?.SetHintLine(text));
 
         _artSession = new ArtEditorSession();
         _artScreen = new ArtEditorScreen();

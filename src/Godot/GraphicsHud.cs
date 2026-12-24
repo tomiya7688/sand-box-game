@@ -6,12 +6,23 @@ namespace SandBox.GodotLayer;
 public partial class GraphicsHud : CanvasLayer
 {
     private Label? _label;
+    private Label? _hintLabel;
     private double _remaining;
 
     public override void _Ready()
     {
         _label = new Label { Position = new Vector2(8, 8), Visible = false };
         AddChild(_label);
+        _hintLabel = new Label { Position = new Vector2(8, 32), Visible = false };
+        AddChild(_hintLabel);
+    }
+
+    /// <summary>左上の常時表示の 1 行（置く向きなど）を text に差し替える。null なら隠す。ShowMessage の一時表示とは別に持つ。</summary>
+    public void SetHintLine(string? text)
+    {
+        if (_hintLabel is null) return;
+        _hintLabel.Visible = text is not null;
+        if (text is not null && _hintLabel.Text != text) _hintLabel.Text = text;
     }
 
     /// <summary>左上の Label に text を出し、seconds 秒後に隠す。GD.Print も呼ぶ。</summary>
