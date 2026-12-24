@@ -34,7 +34,8 @@ internal static class ShapeJson
         var group = gEl.GetString()!;
 
         bool hasFacing = false;
-        if (el.TryGetProperty("facing", out var fEl))
+        // 任意キーの null は省略と同じ扱い（Issue #60）
+        if (el.TryGetProperty("facing", out var fEl) && fEl.ValueKind != JsonValueKind.Null)
         {
             if (fEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             { error = "shape.facing が真偽値ではありません"; return null; }
@@ -45,7 +46,7 @@ internal static class ShapeJson
         if (!ParseBox(cEl, BoxKeys, "shape.center", out var center, out error)) return null;
 
         var arms = new List<ShapeArm>();
-        if (el.TryGetProperty("arms", out var aEl))
+        if (el.TryGetProperty("arms", out var aEl) && aEl.ValueKind != JsonValueKind.Null)
         {
             if (aEl.ValueKind != JsonValueKind.Array) { error = "shape.arms が配列ではありません"; return null; }
             foreach (var armEl in aEl.EnumerateArray())
@@ -53,7 +54,7 @@ internal static class ShapeJson
                 if (armEl.ValueKind != JsonValueKind.Object) { error = "arms の要素がオブジェクトではありません"; return null; }
                 if (!ParseBox(armEl, ArmKeys, "arms の要素", out var part, out error)) return null;
                 ArmCondition? when = null;
-                if (armEl.TryGetProperty("when", out var wEl))
+                if (armEl.TryGetProperty("when", out var wEl) && wEl.ValueKind != JsonValueKind.Null)
                 {
                     when = ParseWhen(wEl, out error);
                     if (when is null) return null;
@@ -75,7 +76,7 @@ internal static class ShapeJson
         if (!w.TryGetProperty("dir", out var dEl) || dEl.ValueKind != JsonValueKind.String || !Dirs.TryGetValue(dEl.GetString()!, out var dir))
         { error = "when.dir が無いか不正です（north/east/south/west/up/down）"; return null; }
         Facing? nf = null;
-        if (w.TryGetProperty("facing", out var nfEl))
+        if (w.TryGetProperty("facing", out var nfEl) && nfEl.ValueKind != JsonValueKind.Null)
         {
             if (nfEl.ValueKind != JsonValueKind.String || !Facings.TryGetValue(nfEl.GetString()!, out var f))
             { error = "when.facing が不正です（north/east/south/west）"; return null; }

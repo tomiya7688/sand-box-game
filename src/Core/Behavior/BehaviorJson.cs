@@ -181,7 +181,8 @@ internal static class BehaviorJson
         }
 
         var transitions = new List<Transition>();
-        if (el.TryGetProperty("transitions", out var trEl))
+        // 任意キーの null は省略と同じ扱い（Issue #60）
+        if (el.TryGetProperty("transitions", out var trEl) && trEl.ValueKind != JsonValueKind.Null)
         {
             var trPath = JsonPath.Prop(path, "transitions");
             if (trEl.ValueKind != JsonValueKind.Array) { error = JsonPath.Error(trPath, $"状態 {name} の transitions が配列ではありません"); return null; }
@@ -202,7 +203,7 @@ internal static class BehaviorJson
             }
         }
         IReadOnlyList<StateEffect> onEnter = Array.Empty<StateEffect>();
-        if (el.TryGetProperty("on_enter", out var onEnterEl))
+        if (el.TryGetProperty("on_enter", out var onEnterEl) && onEnterEl.ValueKind != JsonValueKind.Null)
         {
             var parsed = ParseOnEnter(onEnterEl, JsonPath.Prop(path, "on_enter"), out error);
             if (parsed is null) return null;
@@ -233,8 +234,9 @@ internal static class BehaviorJson
         if (JsonKeys.TryFindUnknown(el, EffectKeys, out var unknownKey))
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
 
-        var hasPush = el.TryGetProperty("push", out var pushEl);
-        var hasRetract = el.TryGetProperty("retract", out var retractEl);
+        // 任意キーの null は省略と同じ扱い（Issue #60）。null のキーは「無い」として数える。
+        var hasPush = el.TryGetProperty("push", out var pushEl) && pushEl.ValueKind != JsonValueKind.Null;
+        var hasRetract = el.TryGetProperty("retract", out var retractEl) && retractEl.ValueKind != JsonValueKind.Null;
         if (hasPush && hasRetract)
         { error = JsonPath.Error(path, "push と retract はどちらか 1 つだけ指定してください"); return null; }
         if (hasPush) return ParsePush(pushEl, JsonPath.Prop(path, "push"), out error);
@@ -325,7 +327,8 @@ internal static class BehaviorJson
         string? key = null;
         foreach (var k in ConditionKeys)
         {
-            if (!el.TryGetProperty(k, out _)) continue;
+            // null のキーは「無い」として数える（Issue #60）
+            if (!el.TryGetProperty(k, out var kv) || kv.ValueKind == JsonValueKind.Null) continue;
             if (key is not null) { error = JsonPath.Error(path, $"条件のキーが複数あります: {key}, {k}"); return null; }
             key = k;
         }
@@ -386,8 +389,9 @@ internal static class BehaviorJson
         if (dirIdx < 0)
         { error = JsonPath.Error(dirPath, $"不正な方向です: {dirEl.GetString()}"); return null; }
 
+        // 任意キーの null は省略と同じ扱い（Issue #60）
         string? block = null;
-        if (v.TryGetProperty("block", out var blockEl))
+        if (v.TryGetProperty("block", out var blockEl) && blockEl.ValueKind != JsonValueKind.Null)
         {
             var blockPath = JsonPath.Prop(path, "block");
             if (blockEl.ValueKind != JsonValueKind.String)
@@ -398,7 +402,7 @@ internal static class BehaviorJson
         }
 
         string? state = null;
-        if (v.TryGetProperty("state", out var stateEl))
+        if (v.TryGetProperty("state", out var stateEl) && stateEl.ValueKind != JsonValueKind.Null)
         {
             var statePath = JsonPath.Prop(path, "state");
             if (stateEl.ValueKind != JsonValueKind.String)
