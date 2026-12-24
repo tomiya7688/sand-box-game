@@ -40,4 +40,21 @@ public class ChunkSerializerBugHuntTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => new ChunkSerializer().Serialize(chunk, reg));
     }
+
+    // 状態名に孤立サロゲート（"\uD800"）を含む状態を保存し、読み直して同じ名前になることを確かめる。
+    [Fact]
+    public void BehaviorState_LoneSurrogateName_RoundTripsExactly()
+    {
+        var reg = new BlockRegistry();
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        var state = new BlockBehaviorState("a\uD800b", 3, false, 0);
+        chunk.BehaviorStates[0] = state;
+
+        var ser = new ChunkSerializer();
+        var result = ser.Deserialize(ser.Serialize(chunk, reg), new ChunkPos(0, 0), reg);
+
+        Assert.False(result.Corrupt);
+        Assert.NotNull(result.Chunk);
+        Assert.Equal("a\uD800b", result.Chunk!.BehaviorStates[0].CurrentState);
+    }
 }
