@@ -1,0 +1,12 @@
+{
+  "id": "base:trapdoor",
+  "opaque": false,
+  "color": [160, 120, 70],
+  "behavior": "base:trapdoor",
+  "shape": {
+    "group": "trapdoor",
+    "facing": true,
+    "center": { "min": [0, 0, 0], "max": [1, 0.25, 1] },
+    "arms": []
+  }
+}
