@@ -229,15 +229,29 @@ public class ChunkSerializer
                 {
                     int facingCount = gr.ReadInt32();
                     if (facingCount < 0 || facingCount > BlockCount) return Corrupt();
+                    // 向きを持たない位置の向きは捨てる（データは変えない）。捨てた件数は警告 1 件にまとめる。
+                    int droppedFacings = 0;
+                    var seenFacingIndices = new HashSet<int>();
                     for (int k = 0; k < facingCount; k++)
                     {
                         int index = gr.ReadInt32();
                         if ((uint)index >= BlockCount) return Corrupt();
                         byte f = gr.ReadByte();
                         if (f > (byte)Facing.West) return Corrupt();
-                        if (chunk.Facings.ContainsKey(index)) return Corrupt();
+                        // 重複は、捨てる行でも破損とみなす
+                        if (!seenFacingIndices.Add(index)) return Corrupt();
+                        int fx = index % Chunk.SizeXZ;
+                        int fz = index / Chunk.SizeXZ % Chunk.SizeXZ;
+                        int fy = index / (Chunk.SizeXZ * Chunk.SizeXZ);
+                        if (registry.Get(chunk.Get(fx, fy, fz)).Shape?.HasFacing != true)
+                        {
+                            droppedFacings++;
+                            continue;
+                        }
                         chunk.Facings[index] = (Facing)f;
                     }
+                    if (droppedFacings > 0)
+                        warnings.Add($"チャンク {pos} の向きを持たないブロックにある向きを {droppedFacings} 件捨てて読み込みました。");
                 }
             }
 
