@@ -97,7 +97,7 @@ public static class VisualPalette
     public static readonly Rgb8 WaterShallow = new(132, 204, 196);
 
     /// <summary>水の深い色（深いほど濃い）。第 4.d 節 water_deep。</summary>
-    public static readonly Rgb8 WaterDeep = new(30, 92, 124);
+    public static readonly Rgb8 WaterDeep = new(24, 80, 112);
 
     /// <summary>岸の泡の色。第 4.d 節 foam。</summary>
     public static readonly Rgb8 Foam = new(250, 246, 236);

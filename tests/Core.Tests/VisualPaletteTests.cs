@@ -34,7 +34,7 @@ public class VisualPaletteTests
     [InlineData("Sun", 255, 236, 204)]
     [InlineData("Ambient", 176, 188, 208)]
     [InlineData("WaterShallow", 132, 204, 196)]
-    [InlineData("WaterDeep", 30, 92, 124)]
+    [InlineData("WaterDeep", 24, 80, 112)]
     [InlineData("Foam", 250, 246, 236)]
     public void Color_MatchesSpecPaletteTable(string name, byte r, byte g, byte b)
     {

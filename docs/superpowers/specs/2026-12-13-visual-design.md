@@ -204,7 +204,7 @@ brightness(level) = AO_CURVE[level]   AO_CURVE = { 0.55, 0.72, 0.86, 1.00 }
 | sun | (255, 236, 204) | 太陽光 |
 | ambient | (176, 188, 208) | 環境光 |
 | water_shallow | (132, 204, 196) | 浅い水（やわらかい青緑） |
-| water_deep | (30, 92, 124) | 深い水 |
+| water_deep | (24, 80, 112) | 深い水（#47 で濃く） |
 | foam | (250, 246, 236) | 泡（真っ白を避けた生成り） |
 
 - 純白 (255,255,255) を避ける、濃い色を少量の差し色に使う、という点が Cottagecore の取り入れ内容（第 2 章）。ブロック自体の色は mod（ゲーム内容）が決める。ここでは空・霧・光・水（エンジン側の見た目）だけを決め、ブロックの色は触らない。
@@ -294,7 +294,7 @@ p.Phases       = { 0.0, 1.7, 4.1 }
 ```
 depthFactor  = 1 - exp(-3.0 * depth01)          // 浅い所で急に色が付き、深いと飽和
 color        = lerp(water_shallow, water_deep, depthFactor)
-alpha        = lerp(0.45, 0.88, depthFactor)
+alpha        = lerp(0.55, 0.88, depthFactor)
 ```
 
 - `fragment()` は頂点色の R（`depth01`）から同じ式で色とアルファを決める（式の一致は uniform の定数で保つ）。

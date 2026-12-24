@@ -13,7 +13,7 @@ public class WaterShadingTests
     public void Constants_MatchSpec()
     {
         Assert.Equal(3.0, WaterShading.DepthFalloff);
-        Assert.Equal(0.45, WaterShading.AlphaShallow);
+        Assert.Equal(0.55, WaterShading.AlphaShallow);
         Assert.Equal(0.88, WaterShading.AlphaDeep);
         Assert.Equal(3.0, WaterShading.FresnelPower);
         Assert.Equal(0.6, WaterShading.FresnelMax);
@@ -38,14 +38,14 @@ public class WaterShadingTests
     [Fact]
     public void Alpha_IsShallowValueAtSurface()
     {
-        Assert.Equal(0.45, WaterShading.Alpha(0), 9);
+        Assert.Equal(0.55, WaterShading.Alpha(0), 9);
     }
 
-    // lerp(0.45, 0.88, 0.950213) ≒ 0.858592
+    // lerp(0.55, 0.88, 0.950213) ≒ 0.863570
     [Fact]
     public void Alpha_AtFullDepthMatchesSpec()
     {
-        Assert.Equal(0.858592, WaterShading.Alpha(1.0), 5);
+        Assert.Equal(0.863570, WaterShading.Alpha(1.0), 5);
     }
 
     [Fact]
@@ -70,15 +70,15 @@ public class WaterShadingTests
         Assert.Equal(196, b, 9);
     }
 
-    // 深さ 1 は depthFactor 0.950213 での lerp。R ≒ 35.08、G ≒ 97.58、B ≒ 127.58
+    // 深さ 1 は depthFactor 0.950213 での lerp。深い色 (24,80,112) で R ≒ 29.38、G ≒ 86.17、B ≒ 116.18
     // （実装者の brief の記述 36.1 と 129.6 は式と一致しないため、式の値で確かめる）
     [Fact]
     public void Color_AtFullDepthIsLerpedTowardDeepColor()
     {
         var (r, g, b) = WaterShading.Color(1.0);
-        Assert.Equal(35.08, r, 1);
-        Assert.Equal(97.58, g, 1);
-        Assert.Equal(127.58, b, 1);
+        Assert.Equal(29.38, r, 1);
+        Assert.Equal(86.17, g, 1);
+        Assert.Equal(116.18, b, 1);
     }
 
     [Fact]
