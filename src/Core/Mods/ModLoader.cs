@@ -13,6 +13,7 @@ public class ModLoader
     private readonly StructureLibrary _structures;
     // 絵の名前（"art:" を除く）→ 採用した PNG のフルパス。読み込みで採用されたものだけ入る。
     private readonly Dictionary<string, string> _artTexturePaths = new();
+    private readonly HashSet<string> _warnedDuplicateArt = new(StringComparer.Ordinal);
 
     public StructureLibrary Structures => _structures;
 
@@ -227,12 +228,21 @@ public class ModLoader
     }
 
     // 絵の PNG を全 mod から名前順に探し、最初に見つかったフルパスを返す。無ければ null。
-    private static string? FindArtTexture(string[] mods, string name)
+    // 同じ名前の絵が後の mod にもあれば、捨てる側と採用する側のフォルダ名を一度だけ警告する（先勝ちは変えない）。
+    private string? FindArtTexture(string[] mods, string name)
     {
-        foreach (var mod in mods)
+        for (int i = 0; i < mods.Length; i++)
         {
-            var path = Path.Combine(mod, "textures", name + ".png");
-            if (File.Exists(path)) return path;
+            var path = Path.Combine(mods[i], "textures", name + ".png");
+            if (!File.Exists(path)) continue;
+            for (int j = i + 1; j < mods.Length; j++)
+            {
+                if (!File.Exists(Path.Combine(mods[j], "textures", name + ".png"))) continue;
+                if (_warnedDuplicateArt.Add(name))
+                    _report.Warn($"絵 '{name}' が mod '{Path.GetFileName(mods[i])}' と '{Path.GetFileName(mods[j])}' の両方にあります。先に読んだ '{Path.GetFileName(mods[i])}' の絵を使い、'{Path.GetFileName(mods[j])}' の絵は捨てます");
+                break;
+            }
+            return path;
         }
         return null;
     }

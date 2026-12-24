@@ -135,6 +135,22 @@ public class ModLoaderArtTextureTests : IDisposable
     }
 
     [Fact]
+    public void SameArtNameInTwoMods_WarnsOnceAndKeepsFirstMod()
+    {
+        PutPng("a", "stone2");
+        PutPng("b", "stone2");
+        Put("c", "blocks", "x.json", Block("c:x", "art:stone2"));
+        Put("c", "blocks", "y.json", Block("c:y", "art:stone2"));
+        var (loader, report, blocks) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("'a'", w);
+        Assert.Contains("'b'", w);
+        Assert.Contains("stone2", w);
+        Assert.Equal("art:stone2", blocks.Get(blocks.IdOf("c:x")).Texture);
+        Assert.Equal(Path.Combine(_root, "a", "textures", "stone2.png"), loader.ArtTexturePaths["stone2"]);
+    }
+
+    [Fact]
     public void BlockJson_KeepsArtTextureString()
     {
         var def = BlockJson.Parse("""{ "id": "sample:a", "opaque": true, "color": [1, 2, 3], "texture": "art:stone2" }""", out var error);
