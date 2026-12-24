@@ -66,15 +66,47 @@ public static class WorldInfoStore
         string error;
         try
         {
-            var info = JsonSerializer.Deserialize<WorldInfo>(File.ReadAllText(path));
-            if (info != null) return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info);
-            // JSON の null リテラルは読めないものとして扱う
-            error = "world.json の内容が null だった。";
+            var text = File.ReadAllText(path);
+            // 必要な項目が欠けていたら、既定値（0）で埋めて Ok にせず読めない扱いにする
+            var missing = FindMissingField(text);
+            if (missing != null)
+            {
+                error = $"world.json に必要な項目 {missing} が無い。";
+            }
+            else
+            {
+                var info = JsonSerializer.Deserialize<WorldInfo>(text);
+                if (info != null) return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info);
+                // JSON の null リテラルは読めないものとして扱う
+                error = "world.json の内容が null だった。";
+            }
         }
         catch (JsonException e) { error = e.Message; }
         catch (IOException e) { error = e.Message; }
         catch (UnauthorizedAccessException e) { error = e.Message; }
 
         return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, CorruptFileBackup.TryMove(path, now ?? DateTime.Now), error);
+    }
+
+    /// <summary>WorldInfo の必須項目（<see cref="WorldInfo"/> の各プロパティ名）。</summary>
+    private static readonly string[] RequiredFields = { "Seed", "PlayerX", "PlayerY", "PlayerZ", "TickCount" };
+
+    /// <summary>
+    /// JSON オブジェクトに無い必須項目の名前を返す。全部そろっていれば null。
+    /// ルートがオブジェクトでなければ null を返し、型の不一致は後段の Deserialize に任せる。
+    /// 比較は Deserialize と同じく大文字小文字を区別しない。
+    /// </summary>
+    private static string? FindMissingField(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in doc.RootElement.EnumerateObject()) names.Add(p.Name);
+        foreach (var f in RequiredFields)
+        {
+            if (!names.Contains(f)) return f;
+        }
+        return null;
     }
 }
