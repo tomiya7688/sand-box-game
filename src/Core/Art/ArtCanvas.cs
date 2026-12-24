@@ -167,6 +167,24 @@ public sealed class ArtCanvas
     public bool ImportRgba(byte[] rgba, int width, int height)
     {
         ThrowIfStrokeOpen();
+        ValidateImport(rgba, width, height);
+
+        ArtColor[] next = BuildImportedPixels(rgba, width, height);
+        ArtColor[] pixels = _layers[_activeIndex].Pixels;
+        if (pixels.AsSpan().SequenceEqual(next))
+        {
+            return false;
+        }
+
+        ArtSnapshot before = Capture();
+        Array.Copy(next, pixels, next.Length);
+        _history.Record(before);
+        return true;
+    }
+
+    // ImportRgba の引数検査。副作用なし（ストロークも履歴も見ない）。ArtEditorSession が閉じる前に使う。
+    internal static void ValidateImport(byte[] rgba, int width, int height)
+    {
         ArgumentNullException.ThrowIfNull(rgba);
         if (width < 1)
         {
@@ -183,18 +201,6 @@ public sealed class ArtCanvas
                 $"長さ {rgba.Length} は幅 {width} × 高さ {height} × 4 と一致しません。",
                 nameof(rgba));
         }
-
-        ArtColor[] next = BuildImportedPixels(rgba, width, height);
-        ArtColor[] pixels = _layers[_activeIndex].Pixels;
-        if (pixels.AsSpan().SequenceEqual(next))
-        {
-            return false;
-        }
-
-        ArtSnapshot before = Capture();
-        Array.Copy(next, pixels, next.Length);
-        _history.Record(before);
-        return true;
     }
 
     // 取り込み用の画素列（辺 Size の正方形、行優先）を作る。縮小は最近傍、配置は中央。

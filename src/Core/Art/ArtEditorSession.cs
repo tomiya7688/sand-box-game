@@ -132,9 +132,11 @@ public sealed class ArtEditorSession
         return Canvas.Redo();
     }
 
-    // 画像の取込。開いているストロークを閉じてから ArtCanvas.ImportRgba に委譲する（戻り値と例外は同じ）。
+    // 画像の取込。先に引数を検証し、失敗したら例外を投げ、開いているストロークには触れない（失敗時は一切変えない）。
+    // 検証が通ったときだけ開いているストロークを閉じ、ArtCanvas.ImportRgba に委譲する。
     public bool ImportRgba(byte[] rgba, int width, int height)
     {
+        ArtCanvas.ValidateImport(rgba, width, height);
         ReleasePointer();
         return Canvas.ImportRgba(rgba, width, height);
     }
