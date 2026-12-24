@@ -16,13 +16,15 @@ public class ChunkSerializerBugHuntTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new ChunkSerializer().Serialize(chunk, reg));
     }
 
-    [Fact]
-    public void BehaviorStateWithNegativeIndex_RoundTripIsNotCorrupt()
+    // 決定: 動きの状態の添字は 0 以上 BlockCount 未満。範囲外は保存のときに拒否する（読めない状態のファイルを作らない）。
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ)]
+    public void BehaviorStateIndexOutOfRange_IsRejectedOnSave(int index)
     {
-        // 決定: 負の添字は不正な値。保存のときに拒否する（読めない状態のファイルを作らない）。
         var reg = new BlockRegistry();
         var chunk = new Chunk(new ChunkPos(0, 0));
-        chunk.BehaviorStates[-1] = new BlockBehaviorState("idle", 0, false, 0);
+        chunk.BehaviorStates[index] = new BlockBehaviorState("idle", 0, false, 0);
 
         var ser = new ChunkSerializer();
         Assert.Throws<ArgumentOutOfRangeException>(() => ser.Serialize(chunk, reg));

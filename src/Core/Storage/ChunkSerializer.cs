@@ -35,7 +35,7 @@ public class ChunkSerializer
         // 書き込み前に動きの状態を検証する（途中まで書いたデータを残さない）
         foreach (var (index, st) in chunk.BehaviorStates)
         {
-            if (index < 0) throw new ArgumentOutOfRangeException(nameof(chunk), "動きの状態の添字は 0 以上で指定してください。");
+            if ((uint)index >= BlockCount) throw new ArgumentOutOfRangeException(nameof(chunk), "動きの状態の添字が範囲外です。");
             if (st.CurrentState is null) throw new ArgumentNullException(nameof(chunk), "CurrentState が null です。");
             if (Encoding.UTF8.GetByteCount(st.CurrentState) > MaxStateNameBytes)
                 throw new ArgumentOutOfRangeException(nameof(chunk), "状態名が長すぎます。");
