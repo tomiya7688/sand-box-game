@@ -89,6 +89,32 @@ public class PngHeaderTests
     }
 
     [Fact]
+    public void TruncatedInsideSignature_ReturnsFalse()
+    {
+        byte[] full = BuildPng(16, 16);
+        byte[] truncated = full[..5];
+
+        bool ok = PngHeader.TryReadSize(truncated, out int width, out int height);
+
+        Assert.False(ok);
+        Assert.Equal(0, width);
+        Assert.Equal(0, height);
+    }
+
+    [Fact]
+    public void TruncatedInsideWidth_ReturnsFalse()
+    {
+        byte[] full = BuildPng(16, 16);
+        byte[] truncated = full[..18];
+
+        bool ok = PngHeader.TryReadSize(truncated, out int width, out int height);
+
+        Assert.False(ok);
+        Assert.Equal(0, width);
+        Assert.Equal(0, height);
+    }
+
+    [Fact]
     public void EmptyArray_ReturnsFalse()
     {
         bool ok = PngHeader.TryReadSize([], out int width, out int height);
