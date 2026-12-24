@@ -98,7 +98,7 @@ public class ModLoaderRealDataTests
 
         var fence = blocks.Get(blocks.IdOf("base:fence")).Shape!;
         Assert.Equal("fence", fence.Group);
-        Assert.Equal(4, fence.Arms.Count);
+        Assert.Equal(8, fence.Arms.Count); // 横木 2 本 × 4 方向
 
         var pane = blocks.Get(blocks.IdOf("base:glass_pane")).Shape!;
         Assert.Equal("pane", pane.Group);
