@@ -11,6 +11,8 @@ public class WorldSaveService
     private readonly Action<Stream>? _writeHook;
     // テスト用: 読込でファイルの全バイトを取り出す処理。既定は File.ReadAllBytes
     private readonly Func<string, byte[]> _readFile;
+    // テスト用: 退避名に使う時刻。既定は現在時刻
+    private readonly Func<DateTime> _now;
 
     // 上書きの前に退避が必要なチャンクと、退避する元のバイト列。
     // 正式な名前への移動（置き換え）が成功すると元のファイルは消えるため、読込時のバイト列を覚えておき、移動の後で書き出す
@@ -24,10 +26,14 @@ public class WorldSaveService
     internal WorldSaveService(string rootDir, Action<Stream>? writeHook) : this(rootDir, writeHook, File.ReadAllBytes) { }
 
     internal WorldSaveService(string rootDir, Action<Stream>? writeHook, Func<string, byte[]> readFile)
+        : this(rootDir, writeHook, readFile, () => DateTime.Now) { }
+
+    internal WorldSaveService(string rootDir, Action<Stream>? writeHook, Func<string, byte[]> readFile, Func<DateTime> now)
     {
         _rootDir = rootDir;
         _writeHook = writeHook;
         _readFile = readFile;
+        _now = now;
     }
 
     private string PathOf(ChunkPos pos) => Path.Combine(_rootDir, $"chunk_{pos.CX}_{pos.CZ}.sbch");
@@ -52,8 +58,9 @@ public class WorldSaveService
         Directory.CreateDirectory(_rootDir);
         var tmp = path + ".tmp";
         var bytes = _serializer.Serialize(chunk, registry);
-        // 退避するバイト列。移動の前に確かめ、移動が成功してから書き出す（移動に失敗したら何もしない）
-        byte[]? backup = null;
+        // 退避の順序: 元のバイト列の退避を、正式な名前を上書きする移動より前に確実に書き終える。
+        // 退避が書けなければ正式なファイルには触れず、保存を中止する。
+        string? backupPath = null;
         try
         {
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -62,21 +69,37 @@ public class WorldSaveService
                 _writeHook?.Invoke(fs);
                 fs.Flush(true);
             }
-            if (_backupBytes.TryGetValue(chunk.Pos, out var old) && File.Exists(path)) backup = old;
-            // 新しいファイルを正式な名前へ移す（置き換え）。ここで失敗しても正式な名前のファイルと記録は残す
-            File.Move(tmp, path, overwrite: true);
+            if (_backupBytes.TryGetValue(chunk.Pos, out var old) && File.Exists(path))
+            {
+                backupPath = WriteBackup(path, old, _now());
+                if (backupPath == null)
+                    throw new IOException($"破損したチャンク {chunk.Pos} の退避に失敗したため、上書きを中止した。正式なファイルは変更していない。");
+            }
+            // 退避が済んでから、新しいファイルを正式な名前へ移す（置き換え）
+            try
+            {
+                File.Move(tmp, path, overwrite: true);
+            }
+            catch
+            {
+                // 移動に失敗したら、書いた退避ファイルの残りは消す（正式なファイルは残す）
+                if (backupPath != null) TryDeleteQuietly(backupPath);
+                throw;
+            }
             chunk.SaveDirty = false;
             _backupBytes.Remove(chunk.Pos);
         }
         catch
         {
             // 失敗時は一時ファイルを消し、元のファイルには触れない
-            try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            TryDeleteQuietly(tmp);
             throw;
         }
-        // 移動は成功済み。上書き前の元のバイト列を破損退避名で書く。失敗したら、保存は済んでいるが元の内容は残せなかったと知らせる
-        if (backup != null && WriteBackup(path, backup, DateTime.Now) == null)
-            throw new IOException($"破損したチャンク {chunk.Pos} の退避に失敗した。新しい内容は保存済みだが、元のバイト列は残せなかった。");
+    }
+
+    private static void TryDeleteQuietly(string file)
+    {
+        try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>
