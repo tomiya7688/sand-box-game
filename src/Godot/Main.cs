@@ -151,6 +151,8 @@ public partial class Main : Node3D
 
         _generator = new PersistentWorldGenerator(_save, _registry, Config.WorldGeneratorFactory?.Invoke(_registry) ?? new FlatTerrainGenerator(_registry, SurfaceY));
         _world = new World(_registry);
+        // Undo の履歴はメモリだけに持つ（保存はしない）
+        _world.Journal = new UndoJournal();
         // チャンクを 1 つも追加する前に動きを結び付ける。以後に追加されるチャンクは AddChunk 経由で登録される
         _world.BindBehaviors(_behaviorByBlock, _active);
         // 解放前に編集済みチャンクを保存する（R36）
