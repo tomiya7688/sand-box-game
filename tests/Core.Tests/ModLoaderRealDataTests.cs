@@ -184,4 +184,23 @@ public class ModLoaderRealDataTests
         var (_, blocks, _) = LoadWithLoader();
         Assert.True(blocks.ArtTextureNames.Count <= TextureAtlasLayout.ArtCapacity - 8);
     }
+
+    [Fact]
+    public void RealMods_RedSand_IsRegisteredWithSandBehaviorAndRedColor()
+    {
+        var (report, blocks, _) = LoadWithLoader();
+        Assert.True(blocks.TryIdOf("base:red_sand", out var id), "base:red_sand が登録されていません");
+
+        var red = blocks.Get(id);
+        var sand = blocks.Get(blocks.IdOf("base:sand"));
+        Assert.True(red.IsOpaque);
+        Assert.Equal(new Color32(222, 160, 110), red.Color);
+        Assert.Equal("grain", red.Texture);
+        // 振る舞いは砂と同じ。砂には落下の定義がまだ無い（behavior も null）ので、同じ値であることだけを確かめる。
+        Assert.Equal(sand.Behavior, red.Behavior);
+        Assert.Equal(sand.Shape, red.Shape);
+        Assert.Equal(sand.Movable, red.Movable);
+        Assert.Equal(sand.Liquid, red.Liquid);
+        Assert.Empty(report.Warnings);
+    }
 }
