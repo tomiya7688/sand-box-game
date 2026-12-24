@@ -1,10 +1,15 @@
 namespace SandBox.Core;
 
-/// <summary>平らな地形を作る生成器。乱数を使わないためシードは無視する。base:stone と base:grass は読込済みレジストリから引く。</summary>
+/// <summary>平らな地形を作る生成器。乱数を使わないためシードは無視する。base:stone・base:dirt・base:grass は読込済みレジストリから引く。
+/// 層: 地表（SurfaceY）が草、その下 3 層が土、さらに下が石。SurfaceY=8 なら y=0〜4 が石、y=5〜7 が土、y=8 が草。</summary>
 public sealed class FlatTerrainGenerator : IWorldGenerator
 {
+    /// <summary>地表の草の直下から石までの土の層の厚さ（SurfaceY=8 のとき y=5〜7）。</summary>
+    private const int DirtDepth = 3;
+
     private readonly int _surfaceY;
     private readonly ushort _stone;
+    private readonly ushort _dirt;
     private readonly ushort _grass;
 
     public FlatTerrainGenerator(BlockRegistry registry, int surfaceY)
@@ -13,6 +18,7 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
             throw new ArgumentOutOfRangeException(nameof(surfaceY));
         _surfaceY = surfaceY;
         _stone = Require(registry, "base:stone");
+        _dirt = Require(registry, "base:dirt");
         _grass = Require(registry, "base:grass");
     }
 
@@ -28,7 +34,9 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)
         {
-            for (int y = 0; y < _surfaceY; y++) chunk.Set(x, y, z, _stone);
+            int dirtFrom = Math.Max(0, _surfaceY - DirtDepth);
+            for (int y = 0; y < dirtFrom; y++) chunk.Set(x, y, z, _stone);
+            for (int y = dirtFrom; y < _surfaceY; y++) chunk.Set(x, y, z, _dirt);
             chunk.Set(x, _surfaceY, z, _grass);
         }
         return chunk;

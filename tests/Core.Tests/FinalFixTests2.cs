@@ -87,6 +87,7 @@ public class FinalFixTests2 : IDisposable
     {
         var reg = new BlockRegistry();
         reg.Register(new BlockDefinition("base:stone", true, new Color32(1, 1, 1)));
+        reg.Register(new BlockDefinition("base:dirt", true, new Color32(134, 96, 67)));
         reg.Register(new BlockDefinition("base:grass", true, new Color32(1, 1, 1)));
         var world = new World(reg);
         var bad = new Chunk(new ChunkPos(0, 0));
