@@ -1,0 +1,20 @@
+{
+  "name": "i52-placement-preview",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-preview-on-default", "expect": [ { "selected_block": "base:stone" } ] },
+    { "key": "q" },
+    { "wait": 0.5 },
+    { "snap": "01-preview-off", "expect": [ { "selected_block": "base:stone" } ] },
+    { "key": "q" },
+    { "wait": 0.5 },
+    { "snap": "02-preview-on-again", "expect": [ { "selected_block": "base:stone" } ] }
+  ]
+}
