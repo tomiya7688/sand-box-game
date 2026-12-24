@@ -44,6 +44,29 @@ public class WorldInfoTests
     }
 
     [Fact]
+    public void WorldInfo_MissingFields_IsUnreadable_NotOk()
+    {
+        foreach (var json in new[] { "{}", "{\"Seed\":42}" })
+        {
+            var path = TempPath();
+            string? backup = null;
+            try
+            {
+                File.WriteAllText(path, json);
+                var r = WorldInfoStore.Load(path);
+                backup = r.BackupPath;
+                Assert.NotEqual(WorldInfoLoadStatus.Ok, r.Status);
+                Assert.Null(r.Info);
+            }
+            finally
+            {
+                File.Delete(path);
+                if (backup != null) File.Delete(backup);
+            }
+        }
+    }
+
+    [Fact]
     public void WorldInfo_MissingFile_ReturnsMissing()
     {
         var r = WorldInfoStore.Load(TempPath());
