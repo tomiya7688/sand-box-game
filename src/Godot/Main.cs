@@ -131,7 +131,11 @@ public partial class Main : Node3D
                 break;
             case WorldInfoLoadStatus.Missing:
                 foreach (var w in load.Warnings) GD.PushWarning(w);
-                try { WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0)); }
+                try
+                {
+                    var created = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0));
+                    if (!created.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {created.Error}");
+                }
                 catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
                 catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
                 break;
@@ -492,7 +496,8 @@ public partial class Main : Node3D
         try
         {
             var p = _player.GlobalPosition;
-            WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount));
+            var saved = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount));
+            if (!saved.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {saved.Error}");
         }
         catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
         catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
