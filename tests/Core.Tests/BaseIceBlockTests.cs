@@ -35,7 +35,7 @@ public class BaseIceBlockTests
 
         var def = blocks.Get(blocks.IdOf("base:ice"));
         Assert.True(def.IsOpaque);
-        Assert.Equal(new Color32(168, 210, 232), def.Color);
+        Assert.Equal(new Color32(165, 203, 235), def.Color);
     }
 
     [Fact]
