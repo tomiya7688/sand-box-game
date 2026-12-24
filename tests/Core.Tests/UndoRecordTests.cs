@@ -150,4 +150,31 @@ public class UndoRecordTests
         Assert.Equal(stone, world.GetBlock(a));
         Assert.Equal(1, journal.UnitCount); // 単位は捨てない
     }
+
+    [Fact]
+    public void Undo_IgnoresCoords_MovedInsideSameUnit()
+    {
+        var (world, stone, journal) = Make();
+        var a = new WorldPos(1, 10, 1);   // 単位の中で置いて、同じ単位の中で押し出す
+        var b = new WorldPos(2, 10, 1);   // 単位の中で置いて、動かさない
+        var x = new WorldPos(3, 10, 1);   // 押し出しの先
+
+        journal.BeginUnit("設置と押し出し");
+        world.SetBlock(a, stone);
+        world.SetBlock(b, stone);
+        world.MoveBlocks(new List<(WorldPos From, WorldPos To)> { (a, x) });
+        Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+
+        var outcome = journal.Undo(world);
+
+        // 押し出しで動いた座標（a と x）は止まらない。
+        Assert.Equal(UndoStatus.Undone, outcome.Status);
+        Assert.Empty(outcome.Cells);
+        // 単位の中で置いたブロックのうち、動かなかった b だけが戻る。
+        Assert.Equal(0, world.GetBlock(b));
+        // 動いた座標には触らない: 押し出された石は x に残り、a は空のままで別のブロックを消さない。
+        Assert.Equal(stone, world.GetBlock(x));
+        Assert.Equal(0, world.GetBlock(a));
+        Assert.Equal(0, journal.UnitCount);
+    }
 }

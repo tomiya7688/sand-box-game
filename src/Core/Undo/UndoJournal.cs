@@ -55,7 +55,10 @@ public sealed class UndoJournal
     private long _openBeginSeq;
     private readonly Dictionary<WorldPos, long> _movedAt = new();
 
-    private readonly record struct StoredUnit(UndoRecord Record, long BeginSeq);
+    // 開いている単位の中で MoveBlocks が動かした座標。単位の取り消しは、これらを検査も復元もしない。
+    private HashSet<WorldPos> _openMoved = new();
+
+    private readonly record struct StoredUnit(UndoRecord Record, long BeginSeq, IReadOnlySet<WorldPos> Moved);
 
     public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
     {
@@ -80,6 +83,7 @@ public sealed class UndoJournal
         _open = new Dictionary<WorldPos, CellChange>();
         _openDescription = description;
         _openBeginSeq = ++_clock;
+        _openMoved = new HashSet<WorldPos>();
     }
 
     /// <summary>
@@ -90,14 +94,16 @@ public sealed class UndoJournal
     {
         if (_open is null) throw new InvalidOperationException("開いている単位が無い。");
         var cells = _open.Values.ToArray();
+        var moved = _openMoved;
         string description = _openDescription;
         _open = null;
         _openDescription = "";
+        _openMoved = new HashSet<WorldPos>();
 
         if (cells.Length == 0) return UndoEndResult.Empty;
         if (cells.Length > _maxCells) return UndoEndResult.Rejected;
 
-        _units.Add(new StoredUnit(new UndoRecord(description, cells), _openBeginSeq));
+        _units.Add(new StoredUnit(new UndoRecord(description, cells), _openBeginSeq, moved));
         _totalCells += cells.Length;
         while (_units.Count > _maxUnits || _totalCells > _maxCells)
         {
@@ -114,6 +120,8 @@ public sealed class UndoJournal
     /// </summary>
     public void NoteMoved(WorldPos pos)
     {
+        // 開いている単位の中の移動は、その単位だけの除外にする（後で取り消す単位の判定には使わない）。
+        if (_open is not null) _openMoved.Add(pos);
         if (_open is null && _units.Count == 0) return;
         _movedAt[pos] = ++_clock;
     }
@@ -168,14 +176,17 @@ public sealed class UndoJournal
         var stored = _units[^1];
         var unit = stored.Record;
 
-        var unloaded = unit.Changes
+        // 単位の中で MoveBlocks が動かした座標は、この単位の取り消しの対象外（検査も復元もしない）。
+        var own = unit.Changes.Where(c => !stored.Moved.Contains(c.Pos)).ToList();
+
+        var unloaded = own
             .Where(c => world.GetChunk(c.Pos.Chunk) is null)
             .Select(c => c.Pos)
             .ToList();
         if (unloaded.Count > 0) return new UndoOutcome(UndoStatus.ChunkNotLoaded, unloaded);
 
-        // 単位の開始の後に MoveBlocks で動いた座標は、値が同じでも記録が当てにならないので止める。
-        var changed = unit.Changes
+        // 単位の開始の後（この単位の外）に MoveBlocks で動いた座標は、値が同じでも記録が当てにならないので止める。
+        var changed = own
             .Where(c => world.GetBlock(c.Pos) != c.AfterId
                      || world.GetFacing(c.Pos) != c.AfterFacing
                      || MovedAfter(c.Pos, stored.BeginSeq))
@@ -184,7 +195,7 @@ public sealed class UndoJournal
         if (changed.Count > 0) return new UndoOutcome(UndoStatus.Blocked, changed);
 
         // 取り消しの書き込みは単位の外で行うので、記録されない。
-        foreach (var c in unit.Changes)
+        foreach (var c in own)
             world.SetBlock(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North);
 
         _units.RemoveAt(_units.Count - 1);
