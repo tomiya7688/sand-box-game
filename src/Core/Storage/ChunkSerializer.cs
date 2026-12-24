@@ -26,6 +26,8 @@ public class ChunkSerializer
             if (!indexById.TryGetValue(id, out var idx))
             {
                 idx = (ushort)names.Count;
+                // 未登録の ID は Get が air を返すため、ここで拒否する（黙って air として書くとデータが消える）
+                if (id >= registry.Count) throw new ArgumentOutOfRangeException(nameof(chunk), $"未登録のブロック ID です: {id}");
                 indexById[id] = idx;
                 names.Add(registry.Get(id).Name);
             }
