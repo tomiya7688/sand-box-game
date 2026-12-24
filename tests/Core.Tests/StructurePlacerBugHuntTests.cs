@@ -17,12 +17,17 @@ public class StructurePlacerBugHuntTests
         Assert.True(StructureTemplate.TryCreate("wrap", new StructureSize(3, 1, 3), cells, null, out var t, out var error), error);
 
         var (blocks, behaviors, _) = StructureTestKit.LoadRealMods();
-        // 負の側のチャンク（折り返した座標が属する側）だけを読み込む。
-        var (w, _) = StructureTestKit.NewWorld(blocks, behaviors, (-134217728, 0)); // int.MinValue / 16
+        // origin 側のチャンク（x = int.MaxValue - 1, int.MaxValue を含む）と、折り返し先のチャンク（x = int.MinValue, int.MinValue + 1 を含む）の両方を読み込む。
+        // どちらも読込済みにしておけば、ChunkNotLoaded で拒否されることなく溢れの経路まで届く。
+        var (w, _) = StructureTestKit.NewWorld(blocks, behaviors,
+            (134217727, 0),   // int.MaxValue / 16（origin 側）
+            (-134217728, 0)); // int.MinValue / 16（折り返し先）
 
         var origin = new WorldPos(int.MaxValue - 1, 10, 4);
         var r = StructurePlacer.Place(w, t!, 0, origin);
 
+        // 拒否の理由が溢れ由来であること（未読込ではないこと）を確かめる。
+        Assert.NotEqual(PlaceReason.ChunkNotLoaded, r.Reason);
         Assert.False(r.IsOk, $"折り返しで置けてしまった: Reason={r.Reason}, PlacedCount={r.PlacedCount}");
         // 折り返した座標（負の X）のどこにも書かれていないこと。
         for (var x = int.MinValue; x <= int.MinValue + 1; x++)
