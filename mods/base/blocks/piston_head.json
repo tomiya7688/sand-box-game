@@ -6,7 +6,7 @@
   "shape": {
     "group": "piston_head",
     "facing": true,
-    "center": { "min": [0, 0, 0], "max": [1, 1, 0.25] },
+    "center": { "min": [0, 0, 0.75], "max": [1, 1, 1] },
     "arms": []
   }
 }
