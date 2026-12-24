@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace SandBox.Core;
 
 /// <summary>チャンクをファイルへ保存・読込する。保存は一時ファイル経由で原子的に行う。</summary>
@@ -10,8 +12,9 @@ public class WorldSaveService
     // テスト用: 読込でファイルの全バイトを取り出す処理。既定は File.ReadAllBytes
     private readonly Func<string, byte[]> _readFile;
 
-    // 読込時に破損と判定したチャンク。最初の保存の前に元ファイルを退避するために覚えておく
-    private readonly HashSet<ChunkPos> _corruptChunks = new();
+    // 上書きの前に退避が必要なチャンクと、退避する元のバイト列。
+    // 正式な名前への移動（置き換え）が成功すると元のファイルは消えるため、読込時のバイト列を覚えておき、移動の後で書き出す
+    private readonly Dictionary<ChunkPos, byte[]> _backupBytes = new();
 
     // 読込で IO 例外が出て、まだ一度も読めていないチャンク。健全なファイルかもしれないので上書きしない（退避もしない）
     private readonly HashSet<ChunkPos> _unreadableChunks = new();
@@ -35,17 +38,22 @@ public class WorldSaveService
         if (_unreadableChunks.Contains(chunk.Pos))
         {
             // 読めなかったチャンクは、保存の前に読み直す。まだ読めなければ IOException のまま中止する（記録は残り、上書きしない）
-            try { LoadChunk(chunk.Pos, registry); }
+            try
+            {
+                LoadChunkCore(chunk.Pos, registry, out var raw);
+                // 読めた（健全でも破損でも）ので、上書きの前に元のバイト列を退避対象として覚える（ファイルが無ければ null）
+                if (raw != null) _backupBytes[chunk.Pos] = raw;
+            }
             catch (UnauthorizedAccessException e)
             {
                 throw new IOException($"チャンク {chunk.Pos} は読めていないため、上書きを中止した。", e);
             }
-            // 読めた（健全でも破損でも）ので、上書きの前に元のファイルを退避する。破損なら LoadChunk が既に記録している
-            if (File.Exists(path)) _corruptChunks.Add(chunk.Pos);
         }
         Directory.CreateDirectory(_rootDir);
         var tmp = path + ".tmp";
         var bytes = _serializer.Serialize(chunk, registry);
+        // 退避するバイト列。移動の前に確かめ、移動が成功してから書き出す（移動に失敗したら何もしない）
+        byte[]? backup = null;
         try
         {
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -54,16 +62,11 @@ public class WorldSaveService
                 _writeHook?.Invoke(fs);
                 fs.Flush(true);
             }
-            // 破損として読んだチャンクは、上書きの前に元のバイト列を退避する（失敗したら上書きせず中止）
-            if (_corruptChunks.Contains(chunk.Pos))
-            {
-                if (File.Exists(path) && CorruptFileBackup.TryMove(path, DateTime.Now) == null)
-                    throw new IOException($"破損したチャンク {chunk.Pos} の退避に失敗したため、上書きを中止した。");
-                // ファイルが無くて退避するものが無い場合も、記録は消す（後の健全なファイルを退避しないため）
-                _corruptChunks.Remove(chunk.Pos);
-            }
+            if (_backupBytes.TryGetValue(chunk.Pos, out var old) && File.Exists(path)) backup = old;
+            // 新しいファイルを正式な名前へ移す（置き換え）。ここで失敗しても正式な名前のファイルと記録は残す
             File.Move(tmp, path, overwrite: true);
             chunk.SaveDirty = false;
+            _backupBytes.Remove(chunk.Pos);
         }
         catch
         {
@@ -71,14 +74,21 @@ public class WorldSaveService
             try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             throw;
         }
+        // 移動は成功済み。上書き前の元のバイト列を破損退避名で書く。失敗したら、保存は済んでいるが元の内容は残せなかったと知らせる
+        if (backup != null && WriteBackup(path, backup, DateTime.Now) == null)
+            throw new IOException($"破損したチャンク {chunk.Pos} の退避に失敗した。新しい内容は保存済みだが、元のバイト列は残せなかった。");
     }
 
     /// <summary>
     /// ファイルが無ければ Chunk は null（Corrupt ではない）。破損ファイルは削除しない。
     /// 内容が解析できない場合だけ Corrupt = true。読込時の IO 例外（一時的なロックなど）は破損扱いにせず、そのまま投げる。
     /// </summary>
-    public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry)
+    public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry) => LoadChunkCore(pos, registry, out _);
+
+    // raw には読んだバイト列を入れる（ファイルが無い・読めない場合は null）
+    private LoadResult LoadChunkCore(ChunkPos pos, BlockRegistry registry, out byte[]? raw)
     {
+        raw = null;
         var path = PathOf(pos);
         if (!File.Exists(path))
         {
@@ -88,13 +98,31 @@ public class WorldSaveService
         LoadResult result;
         try
         {
-            result = _serializer.Deserialize(_readFile(path), pos, registry);
+            raw = _readFile(path);
+            result = _serializer.Deserialize(raw, pos, registry);
         }
         catch (IOException) { _unreadableChunks.Add(pos); throw; }
         catch (UnauthorizedAccessException) { _unreadableChunks.Add(pos); throw; }
         // 読めた（内容が健全かどうかに関係なく）ので、読めない記録は外す
         _unreadableChunks.Remove(pos);
-        if (result.Corrupt) _corruptChunks.Add(pos);
+        if (result.Corrupt && raw != null) _backupBytes[pos] = raw;
         return result;
+    }
+
+    // path.corrupt-yyyyMMddHHmmss（重複時は -n）へ bytes を書く。失敗したら null
+    private static string? WriteBackup(string path, byte[] bytes, DateTime now)
+    {
+        var baseName = path + ".corrupt-" + now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+        try
+        {
+            var target = baseName;
+            for (int n = 1; File.Exists(target); n++) target = $"{baseName}-{n}";
+            using var fs = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            fs.Write(bytes);
+            fs.Flush(true);
+            return target;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
     }
 }
