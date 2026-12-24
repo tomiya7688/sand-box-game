@@ -128,9 +128,7 @@ public class DelayBlockTests
         Assert.Equal("idle", rig.State(Delay));
     }
 
-    // 未実装: BehaviorJson の timer は上限を見ていない（src/Core の変更が必要。今回は JSON のみの指示のため保留）。
-    // 上限を入れたら Skip を外す。
-    [Fact(Skip = "src/Core/Behavior/BehaviorJson.cs の timer に上限 EffectLimits.MaxTicks が無い。src/Core の変更は今回の範囲外")]
+    [Fact]
     public void Delay_TimerAboveMaxIsRejected()
     {
         // timer 21 は上限 20（EffectLimits.MaxTicks）を超えるので、読込時に警告が出て行動定義は登録されない
