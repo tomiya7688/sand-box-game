@@ -88,6 +88,46 @@ public class WorldInfoTests
     }
 
     [Fact]
+    public void WorldInfo_NegativeTickCount_IsUnreadable()
+    {
+        var path = TempPath();
+        string? backup = null;
+        try
+        {
+            File.WriteAllText(path, "{\"Seed\":42,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":-1}");
+            var r = WorldInfoStore.Load(path);
+            backup = r.BackupPath;
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+            Assert.Null(r.Info);
+        }
+        finally
+        {
+            File.Delete(path);
+            if (backup != null) File.Delete(backup);
+        }
+    }
+
+    [Fact]
+    public void WorldInfo_ExtremeCoordinate_IsUnreadable()
+    {
+        var path = TempPath();
+        string? backup = null;
+        try
+        {
+            File.WriteAllText(path, "{\"Seed\":42,\"PlayerX\":30000001,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":0}");
+            var r = WorldInfoStore.Load(path);
+            backup = r.BackupPath;
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+            Assert.Null(r.Info);
+        }
+        finally
+        {
+            File.Delete(path);
+            if (backup != null) File.Delete(backup);
+        }
+    }
+
+    [Fact]
     public void WorldInfo_MissingFile_ReturnsMissing()
     {
         var r = WorldInfoStore.Load(TempPath());
