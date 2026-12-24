@@ -19,6 +19,9 @@ internal static class BehaviorJson
         try
         {
             using var doc = JsonDocument.Parse(json);
+            // System.Text.Json は重複キーを拒否せず後勝ちで読むので、どちらが正しいか分からないまま動かないよう先に拒否する
+            var dupError = FindDuplicateKey(json);
+            if (dupError is not null) { error = dupError; return null; }
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
@@ -73,6 +76,84 @@ internal static class BehaviorJson
             error = "JSON 不正: " + ex.Message;
             return null;
         }
+    }
+
+    /// <summary>同じオブジェクト内に同じキーがあれば、その場所（ルートからの JSON パス）を付けた理由を返す。無ければ null。</summary>
+    private static string? FindDuplicateKey(string json)
+    {
+        var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions
+        {
+            MaxDepth = MaxDepth * 4,
+            CommentHandling = JsonCommentHandling.Disallow,
+        });
+        // 開いている各コンテナ。オブジェクトは Keys を、配列は Index を使う。
+        var stack = new Stack<(string Path, HashSet<string>? Keys, int Index, string? PendingName)>();
+        try
+        {
+            while (reader.Read())
+            {
+                switch (reader.TokenType)
+                {
+                    case JsonTokenType.PropertyName:
+                    {
+                        var (path, keys, _, _) = stack.Peek();
+                        var name = reader.GetString()!;
+                        if (!keys!.Add(name))
+                            return JsonPath.Error(path, $"キーが重複しています: {name}");
+                        stack.Pop();
+                        stack.Push((path, keys, 0, name));
+                        break;
+                    }
+                    case JsonTokenType.StartObject:
+                    case JsonTokenType.StartArray:
+                    {
+                        var valuePath = ChildPath(stack);
+                        stack.Push(reader.TokenType == JsonTokenType.StartObject
+                            ? (valuePath, new HashSet<string>(StringComparer.Ordinal), 0, null)
+                            : (valuePath, null, 0, null));
+                        break;
+                    }
+                    case JsonTokenType.EndObject:
+                    case JsonTokenType.EndArray:
+                        stack.Pop();
+                        break;
+                    default:
+                        // 値（文字列・数・真偽・null）も配列の要素を 1 つ進める
+                        if (stack.Count > 0 && stack.Peek().Keys is null) IncrementIndex(stack);
+                        break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return null; // 不正な JSON は JsonDocument.Parse 側で既に拒否している
+        }
+        return null;
+    }
+
+    // 値の位置の JSON パスを返す。配列の要素なら添字を進める。
+    private static string ChildPath(Stack<(string Path, HashSet<string>? Keys, int Index, string? PendingName)> stack)
+    {
+        if (stack.Count == 0) return "";
+        var top = stack.Pop();
+        string result;
+        if (top.Keys is null)
+        {
+            result = JsonPath.Index(top.Path, top.Index);
+            stack.Push((top.Path, null, top.Index + 1, null));
+        }
+        else
+        {
+            result = JsonPath.Prop(top.Path, top.PendingName!);
+            stack.Push(top);
+        }
+        return result;
+    }
+
+    private static void IncrementIndex(Stack<(string Path, HashSet<string>? Keys, int Index, string? PendingName)> stack)
+    {
+        var top = stack.Pop();
+        stack.Push((top.Path, null, top.Index + 1, null));
     }
 
     private static StateDefinition? ParseState(JsonElement el, string name, string path, out string error)
