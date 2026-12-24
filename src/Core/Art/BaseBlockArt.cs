@@ -25,6 +25,9 @@ public static class BaseBlockArt
     private static readonly ArtColor GrassDark = new(0x2E, 0x66, 0x25);
     private static readonly ArtColor GrassRoot = new(0x25, 0x53, 0x1F);
 
+    // 上面の草の明るさ。上面の各成分にこの係数を掛けて四捨五入する（側面と根元は変えない）。
+    private const double GrassTopScale = 0.90;
+
     // 土のパレット（4 色）。
     private static readonly ArtColor[] DirtPalette =
     {
@@ -45,7 +48,7 @@ public static class BaseBlockArt
                 {
                     for (int x = 0; x < canvas.Size; x++)
                     {
-                        canvas.Paint(x, y, GrassTuft(TopSeed, x, y));
+                        canvas.Paint(x, y, GrassTopTuft(TopSeed, x, y));
                     }
                 }
 
@@ -93,6 +96,19 @@ public static class BaseBlockArt
             6 => GrassLight,
             _ => GrassDark,
         };
+    }
+
+    // 上面の草の房。GrassTuft の色を GrassTopScale 倍する（側面の GrassTuft は変えない）。
+    private static ArtColor GrassTopTuft(int seed, int x, int y)
+    {
+        ArtColor c = GrassTuft(seed, x, y);
+        return new ArtColor(ScaleChannel(c.R), ScaleChannel(c.G), ScaleChannel(c.B));
+    }
+
+    // 1 成分を GrassTopScale 倍して四捨五入する。
+    private static byte ScaleChannel(byte value)
+    {
+        return (byte)Math.Round(value * GrassTopScale, MidpointRounding.AwayFromZero);
     }
 
     // 1 x 1 の粒ごとに土の 4 色から選ぶ。
