@@ -32,7 +32,9 @@ public partial class DevEntry : Node
         {
             var preset = VisualCheckGraphics.Resolve(System.Environment.GetEnvironmentVariable(VisualCheckGraphics.EnvName), out var presetWarning);
             if (presetWarning is not null) GD.PushWarning(presetWarning);
-            config = config with { Isolated = true, IsolatedPreset = preset, OnReady = main => SetupVisualCheck(main, args) };
+            // 隔離モードの保存は一時フォルダへ行く（実データの world には触れない）
+            var saveRoot = IsolatedSaveRoot.Choose(System.IO.Path.GetTempPath(), System.Guid.NewGuid().ToString("N"));
+            config = config with { Isolated = true, IsolatedPreset = preset, SaveRootDir = saveRoot, OnReady = main => SetupVisualCheck(main, args) };
             // 台本の setup.floor で地形を選ぶ。既定は平らな地面（台本が前提にするので、terrain-1 にはしない）
             config = ReadSetup(args) switch
             {

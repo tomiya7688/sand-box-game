@@ -10,6 +10,8 @@ public sealed record GameConfig
     public string? ModsDir { get; init; }
     /// <summary>アートの保存先。null なら res:// の実パス。</summary>
     public string? ArtRootDir { get; init; }
+    /// <summary>保存の親フォルダ（world などを作る場所）。null なら user:// の実パス。</summary>
+    public string? SaveRootDir { get; init; }
     /// <summary>true ならプレイヤーのテンプレートを読まず、グラフィック設定を読み書きしない（確認用の起動）。</summary>
     public bool Isolated { get; init; }
     /// <summary>Isolated のときに当てるプリセット。</summary>
