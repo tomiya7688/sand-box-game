@@ -168,40 +168,27 @@ public class StructurePlacerTests
     }
 
     [Fact]
-    public void Place_InvalidFacingInLaterCell_WritesNothing()
+    public void Place_InvalidFacingInLaterCell_CannotBeCreated()
     {
-        var (w, _, _) = Setup();
-        // 1 つ目は正しい石、2 つ目の階段の向きだけ範囲外 (4)。拒否されて、1 つ目も書かれないこと。
-        var t = StructureTestKit.Box(2, 1, 1,
+        // 2 つ目の階段の向きだけ範囲外 (4)。テンプレートの作成で拒否されるので、何も置かれる前に止まる。
+        var cells = new[]
+        {
             new StructureCell(0, 0, 0, "base:stone", null),
-            new StructureCell(1, 0, 0, "base:stairs", (Facing)4));
-
-        var r = StructurePlacer.Place(w, t, 0, Origin);
-
-        Assert.False(r.IsOk);
-        Assert.Equal((ushort)0, w.GetBlock(Origin));
-        Assert.Equal((ushort)0, w.GetBlock(new WorldPos(Origin.X + 1, Origin.Y, Origin.Z)));
-        Assert.False(AnyDirty(w));
+            new StructureCell(1, 0, 0, "base:stairs", (Facing)4),
+        };
+        Assert.False(StructureTemplate.TryCreate("t", new StructureSize(2, 1, 1), cells, null, out _, out _));
     }
 
     [Fact]
-    public void Place_RotatedInvalidFacing_RefusedBeforeNormalization_WritesNothing()
+    public void Place_RotatedInvalidFacing_CannotBeCreated()
     {
-        var (w, _, _) = Setup();
-        // 元テンプレートの向き 4 は範囲外。回転すると TurnOnce が (4+1)%4=1 に直してしまうので、
-        // 回転の前の値で検査して拒否されること（何も書かないこと）。
-        var t = StructureTestKit.Box(2, 1, 1,
+        // 元の向き 4 は範囲外。回転で (4+1)%4=1 に直る前に、作成の時点で拒否される。
+        var cells = new[]
+        {
             new StructureCell(0, 0, 0, "base:stone", null),
-            new StructureCell(1, 0, 0, "base:stairs", (Facing)4));
-
-        var r = StructurePlacer.Place(w, t, 1, Origin);
-
-        Assert.False(r.IsOk);
-        Assert.Equal(PlaceReason.InvalidFacing, r.Reason);
-        Assert.Equal(0, r.PlacedCount);
-        for (var dz = 0; dz < 2; dz++)
-            Assert.Equal((ushort)0, w.GetBlock(new WorldPos(Origin.X, Origin.Y, Origin.Z + dz)));
-        Assert.False(AnyDirty(w));
+            new StructureCell(1, 0, 0, "base:stairs", (Facing)4),
+        };
+        Assert.False(StructureTemplate.TryCreate("t", new StructureSize(2, 1, 1), cells, null, out _, out _));
     }
 
     [Fact]

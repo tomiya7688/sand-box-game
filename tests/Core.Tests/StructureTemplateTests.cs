@@ -105,6 +105,15 @@ public class StructureTemplateTests
         Assert.False(TryMake(new StructureSize(3, 2, 3), cells, out _));
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(-1)]
+    public void TryCreate_RejectsFacingOutsideZeroToThree(int facing)
+    {
+        var cells = new[] { new StructureCell(0, 0, 0, "base:stairs", (Facing)facing) };
+        Assert.False(TryMake(new StructureSize(3, 2, 3), cells, out _));
+    }
+
     [Fact]
     public void TryCreate_RejectsZeroCells()
     {

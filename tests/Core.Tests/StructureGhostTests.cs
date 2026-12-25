@@ -120,12 +120,11 @@ public class StructureGhostTests
     }
 
     [Fact]
-    public void Check_InvalidFacing_IsRefused()
+    public void Check_InvalidFacing_CannotBeCreated()
     {
-        var (w, _) = Setup();
+        // 向きが 0〜3 の外のテンプレートは作れない（TryCreate が拒否する）。
         var cells = new[] { new StructureCell(0, 0, 0, "base:stairs", (Facing)7) };
-        var t = StructureTestKit.Box(1, 1, 1, cells);
-        Assert.Equal(PlaceReason.InvalidFacing, StructurePlacer.Check(w, t, 0, Origin).Reason);
+        Assert.False(StructureTemplate.TryCreate("t", new StructureSize(1, 1, 1), cells, null, out _, out _));
     }
 
     [Fact]
