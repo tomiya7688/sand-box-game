@@ -5,7 +5,7 @@ using Xunit;
 namespace Core.Tests;
 
 /// <summary>
-/// #277: 保存で IOException / UnauthorizedAccessException / ArgumentException 以外の例外が出ても、
+/// #277: 保存で IOException / UnauthorizedAccessException 以外の例外が出ても、
 /// 解放（unload）と他のチャンクの保存は止まらない。失敗したチャンクは読み込んだまま残す。
 /// 例外は writeHook（ファイルへ書く途中）から投げ、保存の本物の経路を通す。
 /// </summary>

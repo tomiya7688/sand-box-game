@@ -59,6 +59,26 @@ public class ChunkManagerSaveErrorScopeTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => mgr.SaveDirtyChunks(save, _reg));
     }
 
+    // シリアライザが検出するプログラムのバグ（未登録のブロック ID）。ArgumentOutOfRangeException のまま伝わる
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnregisteredBlockId_PropagatesInsteadOfBeingSaveFailure(bool unload)
+    {
+        var save = new WorldSaveService(_dir);
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: save, registry: _reg);
+        mgr.Update(new ChunkPos(0, 0), 100);
+        _world.SetBlock(new WorldPos(3, 20, 4), _stone);
+        _world.GetChunk(new ChunkPos(0, 0))!.Set(3, 21, 4, 999);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        {
+            if (unload) mgr.Update(new ChunkPos(10, 0), 0);
+            else mgr.SaveDirtyChunks(save, _reg);
+        });
+    }
+
     [Fact]
     public void SaveDirtyChunks_IOError_IsReturnedAsFailure()
     {
