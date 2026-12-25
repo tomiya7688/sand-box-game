@@ -41,6 +41,63 @@ public class AutosaveRunnerTests : IDisposable
     }
 
     [Fact]
+    public void FailingChunk_IsRetriedUntilLimit_ThenGivenUpAndNotAttemptedAgain()
+    {
+        var (reg, world, _, bad) = TwoChunks();
+        var save = new WorldSaveService(_dir);
+        var runner = new AutosaveRunner();
+
+        // 1〜4 回目の失敗は、まだ再試行する（通常の失敗の通知）
+        for (int i = 1; i <= 4; i++)
+        {
+            var r = runner.Run(world, save, reg, int.MaxValue);
+            Assert.Equal(new[] { bad.Pos }, r.Failed.ToArray());
+            Assert.Empty(r.GaveUp);
+            Assert.DoesNotContain("諦め", r.Message);
+        }
+
+        // 5 回目（上限）で諦める。明確な通知を出す
+        var fifth = runner.Run(world, save, reg, int.MaxValue);
+        Assert.Equal(new[] { bad.Pos }, fifth.GaveUp.ToArray());
+        Assert.Contains("諦めた", fifth.Message);
+        Assert.Contains("ディスクの空き", fifth.Message);
+
+        // 以後は試さない（失敗の一覧にも入らず、通知も出ない）
+        var sixth = runner.Run(world, save, reg, int.MaxValue);
+        Assert.Empty(sixth.Failed);
+        Assert.Empty(sixth.GaveUp);
+        Assert.Null(sixth.Message);
+        Assert.True(bad.SaveDirty);
+    }
+
+    [Fact]
+    public void SuccessResetsTheFailureCount()
+    {
+        var (reg, world, _, bad) = TwoChunks();
+        var save = new WorldSaveService(_dir);
+        var runner = new AutosaveRunner();
+        for (int i = 0; i < 4; i++) runner.Run(world, save, reg, int.MaxValue);
+
+        // 4 回失敗した後に成功すると、回数はリセットされる
+        bad.SetBehaviorState(0, 0, 0, new BlockBehaviorState("ok", 0, false, 0));
+        bad.SaveDirty = true;
+        var saved = runner.Run(world, save, reg, int.MaxValue);
+        Assert.Empty(saved.Failed);
+        Assert.False(bad.SaveDirty);
+
+        // 再び壊れても、次の 4 回は諦めない（リセットされているため）
+        bad.SetBehaviorState(0, 0, 0, new BlockBehaviorState(new string('a', BehaviorDefinition.MaxStateNameBytes + 1), 0, false, 0));
+        bad.SaveDirty = true;
+        for (int i = 0; i < 4; i++)
+        {
+            var r = runner.Run(world, save, reg, int.MaxValue);
+            Assert.Empty(r.GaveUp);
+        }
+        var fifth = runner.Run(world, save, reg, int.MaxValue);
+        Assert.Equal(new[] { bad.Pos }, fifth.GaveUp.ToArray());
+    }
+
+    [Fact]
     public void AllSaved_HasNoMessage()
     {
         var (reg, world, _, bad) = TwoChunks();

@@ -509,6 +509,7 @@ public partial class Main : Node3D
     {
         var result = _autosave.Run(_world, _save, _registry, maxChunks);
         foreach (var pos in result.Failed) GD.PushWarning($"チャンク {pos} の保存に失敗した。次回再試行する。");
+        foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
         // 保存の失敗は画面にも出す（ログだけでは気づけないため）
         if (result.Message != null) _hud?.ShowMessage(result.Message, 5.0);
         if (!_worldInfoWritable) return;
