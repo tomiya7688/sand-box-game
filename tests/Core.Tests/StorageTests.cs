@@ -207,6 +207,60 @@ public class StorageTests
     }
 
     [Fact]
+    public void SaveChunk_CorruptFile_CommitMoveFails_KeepsFileAtCanonicalPath()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "sbcommit_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var reg = new BlockRegistry();
+            var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+            var pos = new ChunkPos(7, 8);
+            Directory.CreateDirectory(dir);
+            var canonical = Path.Combine(dir, "chunk_7_8.sbch");
+            var corruptBytes = new byte[] { 0x11, 0x22, 0x33, 0x44, 0x55 };
+            File.WriteAllBytes(canonical, corruptBytes);
+
+            var now = new DateTime(2026, 3, 4, 5, 6, 7);
+            var failNextMove = true;
+            // 書込み後・移動前に一時ファイルを消し、File.Move を失敗させる（退避は成功させたうえで）
+            var save = new WorldSaveService(dir, s =>
+            {
+                if (failNextMove)
+                {
+                    failNextMove = false;
+                    File.Delete(canonical + ".tmp");
+                }
+            }, File.ReadAllBytes, () => now);
+
+            // 前提: 破損として読めていて、保存時に退避対象として記録されている
+            Assert.True(save.LoadChunk(pos, reg).Corrupt);
+
+            var chunk = new Chunk(pos);
+            chunk.Set(1, 1, 1, stone);
+            chunk.SaveDirty = true;
+            Assert.ThrowsAny<IOException>(() => save.SaveChunk(chunk, reg));
+
+            // 移動が失敗したら、正式な名前のファイルは元の破損バイト列のまま残り、一時ファイルも残らない
+            Assert.True(File.Exists(canonical));
+            Assert.Equal(corruptBytes, File.ReadAllBytes(canonical));
+            Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+            Assert.True(chunk.SaveDirty);
+
+            // 退避先の記録は残っているので、移動が成功する再試行では元のバイト列が退避される
+            save.SaveChunk(chunk, reg);
+            var backups = Directory.GetFiles(dir, "chunk_7_8.sbch.corrupt-*");
+            Assert.Single(backups);
+            Assert.Equal(corruptBytes, File.ReadAllBytes(backups[0]));
+            Assert.False(chunk.SaveDirty);
+            Assert.False(save.LoadChunk(pos, reg).Corrupt);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void BehaviorState_SurvivesRoundTrip()
     {
         var reg = new BlockRegistry();
