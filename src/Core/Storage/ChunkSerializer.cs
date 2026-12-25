@@ -267,6 +267,17 @@ public class ChunkSerializer
                         warnings.Add($"チャンク {pos} の向きを持たないブロックにある向きを {droppedFacings} 件捨てて読み込みました。");
                     if (droppedUnknownFacings > 0)
                         warnings.Add($"チャンク {pos} の未登録のブロックの位置にある向きを {droppedUnknownFacings} 件捨てて読み込みました。");
+
+                    // 向きを持つ形のブロックは、向きの行が必要。無いと隣の判定が North とみなして誤るので破損として拒否する（Issue #72 項目 2）。
+                    // 未登録の名前で空気になった位置は対象外。
+                    for (int qi = 0; qi < BlockCount; qi++)
+                    {
+                        if (unknownCell[qi] || chunk.Facings.ContainsKey(qi)) continue;
+                        int qx = qi % Chunk.SizeXZ;
+                        int qz = qi / Chunk.SizeXZ % Chunk.SizeXZ;
+                        int qy = qi / (Chunk.SizeXZ * Chunk.SizeXZ);
+                        if (registry.Get(chunk.Get(qx, qy, qz)).Shape?.HasFacing == true) return Corrupt();
+                    }
                 }
             }
 
