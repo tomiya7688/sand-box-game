@@ -19,6 +19,8 @@ done
 [ -x "$GODOT" ] || { echo "Godot が見つからない: $GODOT（GODOT で指定）" >&2; exit 2; }
 [ -f "$SCENARIO" ] || { echo "台本が無い: $SCENARIO" >&2; exit 2; }
 jq empty "$SCENARIO" 2>/dev/null || { echo "台本が JSON として読めない: $SCENARIO" >&2; exit 2; }
+# steps は手順（オブジェクト）の配列であること。外れると後の jq が終了 5 などで落ち、台本の誤りが別の終了コードになる
+jq -e '(.steps // []) | type == "array" and all(.[]; type == "object")' "$SCENARIO" >/dev/null 2>&1 || { echo "台本の steps が手順の配列でない（台本の誤り）: $SCENARIO" >&2; exit 2; }
 
 # xdotool の失敗は道具（または台本のキー名）の失敗。検査の失敗（1）と区別して 2 で終わる
 xd() { xdotool "$@" || { echo "xdotool が失敗した（終了 2）: $*" >&2; exit 2; }; }

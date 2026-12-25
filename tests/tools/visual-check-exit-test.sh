@@ -43,6 +43,10 @@ run_case() { # 名前 期待 台本の内容 [FAIL_KEY]
 run_case "xdotool の失敗は 2" 2 '{"steps":[{"key":"Return"}]}' 1
 # 2. 台本の expect_files が配列でないとき、検査を素通りさせず 2
 run_case "expect_files の形が違う台本は 2" 2 '{"steps":[],"expect_files":"oops"}'
+# 2b. steps が配列でないとき、jq の失敗（終了 5）を漏らさず台本の誤り 2
+run_case "steps が数値の台本（jq の失敗）は 2" 2 '{"steps":5}'
+# 2c. steps の要素が手順（オブジェクト）でないとき、jq の失敗を漏らさず 2
+run_case "steps の要素が数値の台本（jq の失敗）は 2" 2 '{"steps":[5]}'
 # 3. 正しい台本は合格（0）のまま
 run_case "正しい台本は 0" 0 '{"steps":[{"key":"Return"}]}'
 
