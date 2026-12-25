@@ -256,9 +256,9 @@ public class WorldInfoTests
     }
 
     [Fact]
-    public void WorldInfo_TransientReadIOException_ThenHealthyFile_IsNotMovedAside()
+    public void WorldInfo_HealthyFileWithIOExceptionOnRead_IsNotMovedAside()
     {
-        // 読込の一時的な IOException（別プロセスのロック相当）。健全なファイルは退避せず、後で読めれば Ok になること
+        // 読込の一時的な IOException（別プロセスのロック・権限相当）。健全なファイルは退避せず、後で読めれば Ok になること
         var path = TempPath();
         var dir = Path.GetDirectoryName(path)!;
         try
@@ -266,8 +266,11 @@ public class WorldInfoTests
             WorldInfoStore.Save(path, new WorldInfo(42, 1, 2, 3, 100));
             var before = File.ReadAllBytes(path);
 
-            // 排他で開いたままにして、読込だけ IOException にする
-            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            // 読込だけ IOException にする。旧コードが退避を試みたときは、両 OS で名前変更が成功するように共有モードを選ぶ。
+            // Linux: 排他ロックで読込を失敗させる（名前変更は妨げられない）。
+            // Windows: 排他ロックだと名前変更も失敗して退避が起きないため、読込共有を外し、削除共有だけ許す。
+            var holdShare = OperatingSystem.IsWindows() ? FileShare.Write | FileShare.Delete : FileShare.None;
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, holdShare))
             {
                 var r = WorldInfoStore.Load(path);
                 Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
