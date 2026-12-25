@@ -69,4 +69,12 @@ public class ModLoaderIssue145Tests : IDisposable
         Assert.True(blocks.TryIdOf("base:stone", out _));
         Assert.False(blocks.TryIdOf("base:ghost", out _));
     }
+
+    [Fact]
+    public void EmptyModsFolder_ProducesOneWarning()
+    {
+        Directory.CreateDirectory(_root);
+        var (_, report, _) = Load();
+        Assert.Single(report.Warnings);
+    }
 }

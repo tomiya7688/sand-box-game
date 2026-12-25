@@ -56,6 +56,7 @@ public class ModLoader
         {
             if (!Directory.Exists(modsRoot)) { _report.Warn($"mods フォルダがありません: {modsRoot}"); return; }
             mods = Directory.GetDirectories(modsRoot);
+            if (mods.Length == 0) _report.Warn($"mods フォルダに mod がありません: {modsRoot}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
