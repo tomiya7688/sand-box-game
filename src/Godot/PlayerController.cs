@@ -115,6 +115,13 @@ public partial class PlayerController : Camera3D
             _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * MouseSensitivity, -1.5f, 1.5f);
             Rotation = new Vector3(_pitch, _yaw, 0);
         }
+        else if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
+            && Input.MouseMode == Input.MouseModeEnum.Visible)
+        {
+            // Esc で解放したあとの左クリックは、ブロックを壊さずに取り込み直すだけ（#287）
+            _mouse.Click();
+            ApplyMouseMode();
+        }
         else if (@event is InputEventMouseButton { Pressed: true } button && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
             if (button.ButtonIndex == MouseButton.Left) EditBlock(place: false);
