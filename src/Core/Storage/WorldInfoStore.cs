@@ -34,6 +34,12 @@ public sealed record WorldInfoLoadResult(
     /// 書き直すと既定の Seed で元の値を上書きし、元の Seed は退避ファイルにしか残らなくなる（#160）。
     /// </summary>
     public bool MayWriteWorldInfo => WorldInfoStore.MayWriteAfterLoad(Status);
+
+    /// <summary>
+    /// チャンクの保存を止める理由（画面に出す文）。止めないなら null。
+    /// world.json が無い・読めないのにチャンクのファイルがある場合、別の Seed の地形で上書きしないために止める（#396）。
+    /// </summary>
+    public string? ChunkSaveRefusedReason { get; init; }
 }
 
 /// <summary>
@@ -120,6 +126,36 @@ public static class WorldInfoStore
     /// 例外は外へ投げない。now はテスト用で、省略時は現在のローカル時刻。
     /// </summary>
     public static WorldInfoLoadResult Load(string path, DateTime? now = null)
+    {
+        // 退避などでファイルを動かす前に、起動時点のチャンクの有無を見る
+        var hasChunks = HasChunkFiles(path);
+        var missing = !File.Exists(path);
+        var result = LoadInfo(path, now);
+        if (!hasChunks) return result;
+        // world.json だけが無い場合も Missing にしない。新規作成すると既定の Seed になる（#396）
+        if (result.Status == WorldInfoLoadStatus.Missing)
+            result = new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, "world.json が無いが、チャンクのファイルがある。");
+        if (result.Status != WorldInfoLoadStatus.Unreadable) return result;
+        var state = missing ? "無い" : "読めない";
+        return result with
+        {
+            ChunkSaveRefusedReason = $"world.json が{state}ため、チャンクの保存を止めている（保存済みの地形を上書きしないため）。元の world.json を戻して起動し直してほしい。",
+        };
+    }
+
+    // world.json と同じ場所にチャンクのファイルがあるか。調べられない場合は、上書きを避けるため「ある」とする
+    private static bool HasChunkFiles(string path)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "chunk_*.sbch").Any();
+        }
+        catch (IOException) { return true; }
+        catch (UnauthorizedAccessException) { return true; }
+    }
+
+    private static WorldInfoLoadResult LoadInfo(string path, DateTime? now)
     {
         if (!File.Exists(path))
         {

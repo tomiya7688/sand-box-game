@@ -36,6 +36,9 @@ public class WorldSaveService
         _now = now;
     }
 
+    /// <summary>null でなければ、このサービスはチャンクを一切書かない。値は画面に出す理由（#396）。</summary>
+    public string? SaveRefusedReason { get; set; }
+
     private string PathOf(ChunkPos pos) => Path.Combine(_rootDir, $"chunk_{pos.CX}_{pos.CZ}.sbch");
 
     /// <summary>
@@ -43,6 +46,7 @@ public class WorldSaveService
     /// </summary>
     public IReadOnlyList<string> SaveChunk(Chunk chunk, BlockRegistry registry)
     {
+        if (SaveRefusedReason != null) throw new IOException(SaveRefusedReason);
         var path = PathOf(chunk.Pos);
         if (chunk.ReadOnly)
             throw new IOException($"チャンク {chunk.Pos} はファイルを読めなかったため読み取り専用。保存しない（ファイルは変更していない）。");
