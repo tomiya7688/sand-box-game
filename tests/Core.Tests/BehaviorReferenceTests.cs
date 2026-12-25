@@ -113,4 +113,35 @@ public class BehaviorReferenceTests : IDisposable
         var (report, _) = Load();
         Assert.Empty(report.Warnings);
     }
+
+    [Fact]
+    public void MissingNeighborBlock_WarningNamesFile()
+    {
+        Write("m", "behaviors", "d.json", Def("{\"neighbor\":{\"dir\":\"east\",\"block\":\"t:nope\"}}"));
+        var (report, _) = Load();
+        var w = Assert.Single(report.Warnings, x => x.Contains("neighbor.block"));
+        Assert.Contains("d.json", w);
+    }
+
+    [Fact]
+    public void MissingAnimation_WarningNamesFile()
+    {
+        Write("m", "behaviors", "d.json",
+            "{ \"id\": \"m:d\", \"initial\": \"a\", \"states\": {"
+            + " \"a\": { \"animation\": \"nope\", \"transitions\": [] } } }");
+        var (report, _) = Load();
+        var w = Assert.Single(report.Warnings, x => x.Contains("animation が存在しない"));
+        Assert.Contains("d.json", w);
+    }
+
+    [Fact]
+    public void UnreachableState_WarningNamesFile()
+    {
+        Write("m", "behaviors", "d.json",
+            "{ \"id\": \"m:d\", \"initial\": \"a\", \"states\": {"
+            + " \"a\": { \"transitions\": [] }, \"b\": { \"transitions\": [] } } }");
+        var (report, _) = Load();
+        var w = Assert.Single(report.Warnings, x => x.Contains("入れません"));
+        Assert.Contains("d.json", w);
+    }
 }
