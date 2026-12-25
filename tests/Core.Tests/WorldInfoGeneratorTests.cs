@@ -51,4 +51,31 @@ public class WorldInfoGeneratorTests
         }
         finally { File.Delete(path); }
     }
+
+    [Theory]
+    [InlineData("123")]
+    [InlineData("{\"a\":1}")]
+    public void NonStringGenerator_IsTreatedAsUnknown_NotCorrupt(string generator)
+    {
+        var path = TempPath();
+        string? backup = null;
+        try
+        {
+            var json = "{\"Seed\":42,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":7,\"Generator\":" + generator + "}";
+            File.WriteAllText(path, json);
+            var r = WorldInfoStore.Load(path);
+            backup = r.BackupPath;
+            Assert.Equal(WorldInfoLoadStatus.Ok, r.Status);
+            Assert.Single(r.Warnings);
+            Assert.Equal(42, r.Info!.Seed);
+            Assert.Equal(7, r.Info.TickCount);
+            Assert.Equal(WorldGeneratorNames.Flat, WorldGeneratorNames.Resolve(r.Info.Generator));
+            Assert.Equal(json, File.ReadAllText(path));
+        }
+        finally
+        {
+            File.Delete(path);
+            if (backup != null) File.Delete(backup);
+        }
+    }
 }
