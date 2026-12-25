@@ -143,7 +143,7 @@ public sealed class UndoJournal
     public T RunUnit<T>(string description, Func<T> body) => RunUnit(description, body, out _);
 
     /// <summary>
-    /// RunUnit と同じ。EndUnit の結果を result で返す（world 版と同じ。上限を超えた単位は Rejected）。
+    /// RunUnit と同じ。EndUnit の結果を result で返す。上限を超えた単位は Rejected だが、文字列版はセルを取り消さない（ロールバックしない。呼び出し元はロールバックを前提にしてはいけない）。
     /// </summary>
     public T RunUnit<T>(string description, Func<T> body, out UndoEndResult result)
     {
