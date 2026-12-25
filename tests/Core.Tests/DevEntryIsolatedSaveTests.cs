@@ -1,5 +1,5 @@
 using System.IO;
-using SandBox.Core.Art;
+using SandBox.Core;
 
 namespace SandBox.Core.Tests;
 
@@ -28,23 +28,31 @@ public class DevEntryIsolatedSaveTests
         Assert.NotEqual(Path.GetFullPath(a), Path.GetFullPath(b));
     }
 
+    private static readonly SaveRoots Real = new("/real/user", "/real/project", "/real/user/art");
+
     [Fact]
-    public void Art_NotIsolated_UsesRealRoot()
+    public void Resolve_NotIsolated_UsesRealRoots()
     {
-        const string real = "/real/project";
+        var roots = IsolatedSaveRoots.Resolve(isolated: false, tempRoot: "/tmp/isolated", Real);
 
-        var root = ArtSaveRoot.Choose(isolated: false, isolatedRoot: "/tmp/isolated", realRoot: real);
-
-        Assert.Equal(real, root);
+        Assert.Equal(Real, roots);
     }
 
     [Fact]
-    public void Art_Isolated_UsesTempRootNotRealRoot()
+    public void Resolve_Isolated_UsesTempRootForWorldArtAndFallback()
     {
         var temp = Path.Combine(Path.GetTempPath(), "devkit-test-temp", "run-art");
 
-        var root = ArtSaveRoot.Choose(isolated: true, isolatedRoot: temp, realRoot: "/real/project");
+        var roots = IsolatedSaveRoots.Resolve(isolated: true, tempRoot: temp, Real);
 
-        Assert.Equal(temp, root);
+        Assert.Equal(new SaveRoots(temp, temp, temp), roots);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void Resolve_IsolatedWithoutTempRoot_Throws(string? temp)
+    {
+        Assert.Throws<ArgumentException>(() => IsolatedSaveRoots.Resolve(isolated: true, temp, Real));
     }
 }

@@ -147,7 +147,12 @@ public partial class Main : Node3D
             if (def.Behavior is { } bh && behaviors.TryGet(bh, out var bd)) _behaviorByBlock[(ushort)id] = bd;
         }
 
-        var saveDir = System.IO.Path.Combine(Config.SaveRootDir ?? ProjectSettings.GlobalizePath("user://"), "world");
+        // 世界と絵の保存先はここで一度だけ決める（隔離モードでは退避先も含めて一時フォルダ）
+        var saveRoots = IsolatedSaveRoots.Resolve(IsIsolated(), Config.SaveRootDir, new SaveRoots(
+            World: Config.SaveRootDir ?? ProjectSettings.GlobalizePath("user://"),
+            Art: string.IsNullOrWhiteSpace(Config.ArtRootDir) ? ProjectSettings.GlobalizePath("res://") : Config.ArtRootDir,
+            Fallback: ProjectSettings.GlobalizePath("user://art")));
+        var saveDir = System.IO.Path.Combine(saveRoots.World, "world");
         _save = new WorldSaveService(saveDir);
         // 終了時の保存に失敗したら閉じずに残して画面に出す（_Notification で終了する）
         GetTree().AutoAcceptQuit = false;
@@ -279,8 +284,7 @@ public partial class Main : Node3D
         _artSession = new ArtEditorSession();
         _artScreen = new ArtEditorScreen();
         AddChild(_artScreen);
-        // 隔離モードでは世界の保存と同じ一時フォルダへ向ける（実データの res:// には書かない）
-        _artScreen.Setup(_artSession, ArtSaveRoot.Choose(IsIsolated(), Config.SaveRootDir, Config.ArtRootDir));
+        _artScreen.Setup(_artSession, saveRoots);
 
         Config.OnReady?.Invoke(this);
     }
