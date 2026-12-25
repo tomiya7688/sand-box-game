@@ -12,11 +12,11 @@
 
 ## Global Constraints
 
-- ブロック・アイテム・数値の ID を C# に書かない（CLAUDE.md 8b）。`PlayerController` の既存の `"base:stone"`（初期選択）は残すが、増やさない。
+- ブロック・アイテム・数値の ID を C# に書かない（CLAUDE.md 8b）。`PlayerController` の既存の `"base:stone"`（初期選択）は Task 9 で消し、アイテムの JSON の `start_selected` に移す。
 - 体力 `base:health`: 0〜20、初期値 20。空腹 `base:hunger`: 0〜20、初期値 20。
 - 空腹は `every` 1200 で -1。体力は、空腹 0 の間 `every` 80 で -1、空腹 18 以上の間 `every` 80 で +1。回復で空腹は追加で減らさない。
 - `every` は、保存されるワールドのティック番号が割り切れたティックに適用する（20 ティック = 1 秒）。
-- 体力 0 になってから 60 ティック後に、リスポーン地点へ移し、全数値を初期値に戻す。所持品は残す。
+- 体力 0 になった時点ではリスポーンしない。0 になってから 60 ティック（3 秒）後に、リスポーン地点へ移し、全数値を初期値に戻す。所持品は残す。
 - 食べ物の回復量: 生の作物・果実 +3、生の肉・魚 +2、パンなどの加工食品 +5、焼いた肉・魚 +8、複数の材料の料理 +10。空腹だけを回復する。空腹 20 では食べられない（`use.when`）。超えた分は 20 に丸める。
 - リスポーン地点の順: (1) `set_spawn` で設定した地点（ブロックの 1 マス上）、(2) ワールドの初期地点。ベッドの有無は確かめない。
 - 初期地点: x=0、z=0 の列の一番上の空気でないブロックの 1 マス上。一度だけ決めて `world.json` に保存する。古い保存は最初の読込で一度だけ決める。
@@ -41,13 +41,19 @@
 - Ruling: リスポーン時のカメラは地点の (x+0.5, y+3, z+0.5) — 今の開始位置の目の高さと同じ — 天井の低い場所のベッドではブロックの中から見える。
 - Ruling: 0,0 の列が全部空気のときの初期地点は、開始位置の目の高さから 3 下 — 空の生成器（確認用）でも値が決まる — 通常の地形では起きない。
 - Ruling: 数値は画面右上に `体力 20/20  空腹 20/20` の 1 行で出し、倒れている間は末尾に `（倒れた。まもなく復帰）` を付ける — 左上は他の表示で埋まっている — 見た目は後で作り直せる。
+- Ruling: 初期選択のブロックを C# に書かず、アイテムの任意項目 `"start_selected": true` で決める。`mods/base/items/stone_item.json` に付け、`PlayerController` の `"base:stone"` は消す — 8b は特定のブロック ID を C# に書くことを禁じ、どの mod からも同じ形で指定できる。`door.json` は開始時の選択が石であることを確かめるので、選ばれるものは変えない — アイテムの項目が 1 つ増える。不要になれば項目と読込を消し、先頭のアイテムを選ぶ形にする。
+- Ruling: 重複した ID と未知の stat / item 名は、警告して該当する単位だけを読み飛ばし、読込は続ける。単位は Task 3 の表のとおり — 既存の読込（ブロック、アイテム、行動定義）と同じで、player-state 設計の「警告して無効にする」に合う — 後の mod で base の数値を上書きできない。必要になれば上書きの指定を足す。
+- Ruling: 保存する地点の X / Y / Z は、それぞれ -30000000〜30000000（両端を含む）を有効とする — 設計書に上限の記載が無く、`WorldInfoStore.MaxAbsCoordinate`（プレイヤー位置の上限）と同じ値にすれば規則が 1 つで済む — 上限を変えるときは定数を 1 つ直す。範囲外の地点を持つ `world.json` は全体が読めない扱いになる。
+- Ruling: アイテムバーは、置くアイテム（登録順、同じブロックは 1 枠）、`use` だけのアイテム（登録順）の順に並べる。初期選択は、並びの中で最初の `start_selected` のアイテム、無ければ先頭、並びが空なら選択なし — 設計書に並びと初期選択の記載が無く、今の枠と開始時の選択（石）を変えずに済む — 並びか選択が不便なら `ItemBarSlots` と JSON を直す。保存形式には影響しない。
+- Ruling: テスト用の ID は `t:hp`、`t:food` のままにする — mod のデータと同じ `名前空間:名前` の形で、`t` は既存のテストでも使う名前空間。`base:` にすると実データの ID と紛れる — 不便ならテスト内の文字列を置き換えるだけで、実データには影響しない。
+- Ruling: リスポーンは、体力 0 と同時ではなく 60 ティック（3 秒）後に行う — 設計書は「空腹」の節で「0 になれば `Respawn()`」、「飢餓ダメージ」の節で「60 ティック後」と食い違う。後者は即時を明示して否定し、player-state 設計の `at_min.respawn.after: 60` を正としている — 待ち時間が合わなければ `health.json` の `after` を直す。0 にはできない（1 以上）ので、即時にするなら検査の下限も直す。
 
 ## Review Focus
 
 - 空腹 18 と回復が同じティックに重なる（1200 は 80 の倍数） → 開始時の値で判定（Task 4）。
 - 倒れている間の食事・回復 → 生き返らない（Task 4、5）。
 - `take` が足りない `use` / 作業台 → 何も変わらない（Task 2、5）。
-- 存在しない stat / item を指す遷移・`use` → ただで `give` されず、警告して無効（Task 3、5）。
+- 重複した ID → 警告して後の定義を読み飛ばす（Task 3、5）。存在しない stat / item を指す遷移・`use` → ただで `give` されず、警告して無効（Task 3、5）。
 - 古い `world.json`（新項目なし） → 読めて、値は初期値、初期地点は一度だけ決まる（Task 7、8）。
 - 復旧待ちのワールド → `world.json` を書かない（今の動きのまま。Task 8）。
 - 数値の定義が 1 つも無い mods → 表示が空で、例外が出ない（Task 4、8）。
@@ -80,7 +86,7 @@
 - `void Respawn()`（全定義を `Initial` に戻し、`RespawnIn = null`、`Position = RespawnPosition`）
 - 削除: `InitialHealth`、`MaxHealthValue`、`Health`、`MaxHealth`、`ReduceHealth`。持ち物の API は変えない。
 
-- [ ] **Step 1: 失敗するテストを書く**（定義はテスト専用の `t:hp`（0〜20、初期 20、`RespawnAfter` 60）と `t:food`（0〜20、初期 20））
+- [ ] **Step 1: 失敗するテストを書く**（定義はテスト専用の `t:hp`（0〜20、初期 20、`RespawnAfter` 60）と `t:food`（0〜20、初期 20）。以下の表の hp / food は、この 2 つの略）
 
 ```
 NewPlayer_UsesInitialValues                 : Stat("t:hp") == 20、Stat("t:food") == 20
@@ -145,6 +151,16 @@ UsesPlayerInteract_IsTrueOnlyWithCondition  : timer だけの定義は false
 **Interfaces — Consumes:** `StatRegistry`、`BehaviorJson.ParseCondition`。
 **Produces:** `public StatRegistry Stats { get; } = new();`（`ModLoader`。コンストラクタは変えない）。`LoadMods` は stats を行動定義より先に読み、全 mod の後で `change[].when` の未知の stat を持つ `change` を警告して捨てる。`ResolveBehaviorItems` は未知の stat を指す条件・`on_enter` を持つ遷移も `NeverCondition` にする。
 
+重複と未知の名前（どれも警告にファイル名か行動定義の ID と、問題の名前を書き、例外は出さない）:
+
+| 場面 | 読み飛ばす単位 | 残るもの |
+|---|---|---|
+| `stats` の ID が重複（同じ mod でも別の mod でも） | 後に読んだ定義 | 先に読んだ定義 |
+| `change[].when` が未知の stat を指す | その `change` 1 件 | 定義と他の `change` |
+| 行動定義の条件か遷移先の `on_enter` が未知の stat / item を指す | その遷移 1 件（`not` の中でも条件全体を `NeverCondition` にする） | 定義と他の遷移 |
+| アイテムの ID が重複（Task 5） | 後に読んだアイテム（`use` も使わない） | 先に読んだアイテム |
+| `use` の `when` か `effects` が未知の stat / item を指す（Task 5） | `use` 全体 | アイテムと `places_block` |
+
 base の中身（そのまま書く）:
 
 ```json
@@ -159,15 +175,17 @@ base の中身（そのまま書く）:
   "change": [ { "every": 1200, "add": -1 } ] }
 ```
 
-- [ ] **Step 1: 失敗するテストを書く**（一時フォルダの作り方は `InventoryReferenceTests.cs`、実データは `BaseWheatCropTests.RealModsRoot`）
+- [ ] **Step 1: 失敗するテストを書く**（一時フォルダの作り方は `InventoryReferenceTests.cs`、実データは `BaseWheatCropTests.RealModsRoot`。一時の mod フォルダ名は、ID の名前空間に合わせて `t` にする）
 
 ```
 RealBase_LoadsHealthAndHunger_WithoutWarnings : 上の値がすべて一致し、警告 0
 Stat_InvalidRange_IsRejected                  : min>=max、initial が範囲外、every 0、after 0、未知キー
-Stat_DuplicateId_WarnsAndKeepsFirst
+Stat_DuplicateId_WarnsAndKeepsFirst           : t:hp を a.json（max 20）と b.json（max 10）に書く → 警告 1 件（b.json と t:hp を含む）、max は 20
+Stat_DuplicateId_AcrossMods_KeepsFirst        : 後の mod の同じ ID も同じ扱い
 Stat_ChangeWhenUsesOtherCondition_IsRejected  : {"timer":1}
-Stat_ChangeWhenUnknownStat_DropsThatChange    : 他の change は残る
-Behavior_UnknownStatRef_DisablesTransition    : 条件と on_enter の両方。警告に ID
+Stat_ChangeWhenUnknownStat_DropsThatChange    : t:none → 警告 1 件（t:none を含む）、他の change は残る
+Behavior_UnknownStatRef_DisablesTransition    : 条件、not の中の条件、on_enter の 3 通り。警告に t:none、同じ状態の他の遷移は動く
+Behavior_UnknownItemRef_DisablesTransition    : take / give が t:none を指す → 警告に t:none、遷移せず何も増えない
 ```
 
 - [ ] **Step 2:** `dotnet test tests/Core.Tests --filter StatLoadTests` → 失敗
@@ -230,7 +248,8 @@ Use_WhenFull_DoesNothing               : food 20 → false、個数そのまま
 Use_WithoutItem_DoesNothing            : take 不足 → false、food そのまま
 Use_WhileDead_DoesNothing
 Load_UseWithOtherEffectOrCondition_IsRejected : set_spawn、timer、player_interact
-Load_UseWithUnknownRef_DisablesUseOnly : 警告 1 件、places_block は残る
+Load_UseWithUnknownRef_DisablesUseOnly : 未知の item（take / give / has）と未知の stat（when / effects）のそれぞれで、警告 1 件（t:none を含む）、Use == null、places_block は残る
+Load_DuplicateItemId_WarnsAndKeepsFirst : 同じ ID で add が 3 と 5 → 警告 1 件、先の 3 が残る
 ```
 
 - [ ] **Step 2:** `dotnet test tests/Core.Tests --filter ItemUseTests` → 失敗
@@ -307,7 +326,7 @@ ExistingBarSlots_AreUnchanged           : ItemBarSlots.FromItems の先頭 9 件
 **Interfaces — Produces:**
 - `record SavedPosition(int X, int Y, int Z)`
 - `WorldInfo` の末尾に任意項目 `IReadOnlyDictionary<string,int>? Stats = null, SavedPosition? WorldSpawn = null, SavedPosition? BedSpawn = null`（null は書かない）。`WorldInfoFile` と `ToFile` にも同じ 3 項目
-- `FindInvalidValue`: 地点の X / Z の絶対値が 30000000 超、または Y が -30000000〜30000000 の外なら読めない扱い（保存も拒否）
+- `FindInvalidValue`: `WorldSpawn` と `BedSpawn` の X / Y / Z のどれかが -30000000〜30000000（両端を含む）の外なら読めない扱い（保存も拒否）。既存の `MaxAbsCoordinate` を使う。int のまま `Math.Abs` を呼ぶと `int.MinValue` で例外になるので、double に変えてから比べる
 - `static WorldPos? WorldSpawnFinder.Find(Chunk origin)` — `ChunkPos(0,0)` のチャンクの (0,y,0) を上から見て、最初の空気でないマスの 1 マス上。全部空気なら null
 
 - [ ] **Step 1: 失敗するテストを書く**
@@ -317,7 +336,9 @@ SaveLoad_RoundTripsStatsAndSpawns
 Load_OldFileWithoutNewFields_IsOkWithNulls
 Save_OmitsNullFields                      : JSON に "Stats" などが無い
 Save_KeepsUnknownKeys_WithNewFields
-Load_SpawnOutOfRange_IsUnreadable
+Load_SpawnAtLimit_IsOk                    : X / Y / Z のそれぞれで 30000000 と -30000000 は読める（両方の地点）
+Load_SpawnOutOfRange_IsUnreadable         : X / Y / Z のそれぞれで 30000001、-30000001、int.MinValue は読めない（両方の地点）
+Save_SpawnOutOfRange_IsRejected           : 30000001 は保存されず、元のファイルが残る
 SpawnFinder_TopNonAirPlusOne              : y=8 の地面 → 9、上に浮いたブロックがあればその上
 SpawnFinder_TopCell255_Returns256
 SpawnFinder_AllAir_ReturnsNull
@@ -365,18 +386,21 @@ Main_TicksStatsAndMovesPlayerOnRespawn
 ### Task 9: アイテムの選択と使用（操作）
 
 **Files:**
-- Modify: `src/Core/Input/ItemBarSlots.cs`、`src/Core/Input/ControlsHelp.cs`、`src/Godot/PlayerController.cs`、`src/Godot/Main.cs`
+- Modify: `src/Core/Input/ItemBarSlots.cs`、`src/Core/Input/ControlsHelp.cs`、`src/Core/Items/ItemDefinition.cs`、`src/Core/Mods/ItemJson.cs`、`src/Core/Mods/ModLoader.cs`、`src/Godot/PlayerController.cs`、`src/Godot/Main.cs`、`mods/base/items/stone_item.json`
 - Test: Modify `tests/Core.Tests/ItemBarSlotsTests.cs`、Create `tests/Core.Tests/PlayerUseWiringTests.cs`
 
 **Interfaces — Consumes:** `ItemUseRunner.TryUse`、`BehaviorDefinition.UsesPlayerInteract`。
 **Produces:**
-- `static List<ushort> ItemBarSlots.FromItems(IReadOnlyList<ItemDefinition> items)` — 戻り値は**アイテム ID**（番号）。置くアイテムを登録順（同じブロックは 1 枠）、その後ろに `use` だけのアイテム
+- `static List<ushort> ItemBarSlots.FromItems(IReadOnlyList<ItemDefinition> items)` — 戻り値は**アイテム ID**（番号）。置くアイテムを登録順（同じブロックは 1 枠）、その後ろに `use` だけのアイテム（登録順）。どちらも無いアイテムは入れない
+- アイテムの JSON に任意の `start_selected`（真偽値。省略と null は false、真偽値以外はアイテムごと拒否）。`ItemDefinition` の末尾に `bool StartSelected = false`
+- `static int ItemBarSlots.InitialIndex(IReadOnlyList<ushort> selectable, IReadOnlyList<ItemDefinition> items)` — 並びの中で最初の `StartSelected` の位置。無ければ 0、並びが空なら -1
 - `static int ItemBarSlots.Cycle(int count, int current, int step)` — 端で回り込む。`current` が -1 なら 0
 - `PlayerController.Setup(world, registry, engine, ItemRegistry items, IReadOnlyList<ushort> selectable, actor, Func<ushort, bool> takesRightClick)`。`_selectedId` は選択中のアイテムになる
 
 規則:
 - 右クリック: (1) 視線の先が `takesRightClick`（行動定義の `UsesPlayerInteract`）なら `Interact`、(2) 選択中のアイテムの `TryUse`（視線の先が無くてもよい）、(3) `PlacesBlock` があれば設置。予告は (1) と `PlacesBlock` なしで出さない。
-- ホイール上下で前後のアイテム（構造物モード中は無効）。数字キー、中クリック（`PlacesBlock` が一致するアイテム）は今と同じ動き。初期選択は `base:stone` を置くアイテム。
+- ホイール上下で前後のアイテム（構造物モード中は無効）。数字キー、中クリック（`PlacesBlock` が一致するアイテム）は今と同じ動き。初期選択は `ItemBarSlots.InitialIndex` の位置（-1 なら選択なし）。`PlayerController` の `TryIdOf("base:stone", ...)` と、その警告は消す。
+- `stone_item.json` は `{ "id": "base:stone_item", "places_block": "base:stone", "start_selected": true }` にする。
 - `SelectedBlockName` は置くブロックの名前（置けないアイテムはアイテム名）。バーと選択行の名前も同じ規則。
 - `ControlsHelp.Lines()` に「ホイール: アイテムを切り替え」を足し、右クリックの行を「置く・使う」にする。
 
@@ -386,6 +410,10 @@ Main_TicksStatsAndMovesPlayerOnRespawn
 FromItems_PlaceItemsFirstThenUseOnly_DedupByBlock
 FromItems_ItemWithNeither_IsExcluded
 Cycle_WrapsBothWays                       : (3, 2, 1) → 0、(3, 0, -1) → 2、(3, -1, 1) → 0、(0, -1, 1) → -1
+InitialIndex_PrefersFirstStartSelected    : 指定が 2 件なら並びで先の方、指定なし → 0、空 → -1
+Load_StartSelected_ParsesBoolOnly         : true / 省略 / null / "yes"（拒否）
+RealBase_InitialSelection_PlacesStone     : 実データの初期選択の PlacesBlock が base:stone
+Controller_HasNoBlockIdLiteral            : PlayerController のコード（コメントを除く）に "base: で始まる文字列が無い
 Controller_RightClickOrder                : EditBlock 内で Interact → ItemUseRunner.TryUse → SetBlock の順
 Controller_UsesPlayerInteractPredicate    : `.Behavior is not null` が PlayerController に残っていない
 Controller_HandlesWheel
@@ -395,7 +423,7 @@ Controller_HandlesWheel
 - [ ] **Step 2:** `dotnet test tests/Core.Tests --filter "ItemBarSlots|PlayerUseWiring"` → 失敗
 - [ ] **Step 3:** 実装する
 - [ ] **Step 4:** `dotnet test tests/Core.Tests && dotnet build SandBoxGame.csproj` → 成功
-- [ ] **Step 5:** `git add src tests/Core.Tests && git commit -m "feat: 持っているアイテムを右クリックで使い、ホイールで切り替える"`
+- [ ] **Step 5:** `git add src mods/base/items/stone_item.json tests/Core.Tests && git commit -m "feat: 持っているアイテムを右クリックで使い、ホイールで切り替える"`
 
 ### Task 10: 画面の確認と記録
 
@@ -406,5 +434,5 @@ Controller_HandlesWheel
 - [ ] **Step 1:** 台本を作る（形式は `tests/visual/scenarios/door.json`）。`setup.blocks` に `base:workbench` と `base:wooden_bed` を並べ、撮影は `01-hud`（右上の数値の行と下のバー）、`02-blocks`（作業台とベッドを斜め上から）。ベッドを右クリックし、`state_at` で状態を確かめる
 - [ ] **Step 2:** `tools/visual-check/run.sh tests/visual/scenarios/visual-survival.json <出力先>` → 終了 0。2 枚を開き、数値の行の重なり・読みやすさ、2 ブロックの見分けを 1 行ずつ報告する。問題は直すか Issue にする
 - [ ] **Step 3:** 既存の台本のうち `door.json`、`piston.json`、`visual-button.json` を実行 → 終了 0（右クリックと数字キーが変わっていないこと）
-- [ ] **Step 4:** 設計書の「実装はしていない（NOT RUN）」を事実に直し、台本で確かめていない項目（死亡、食事、ホイール、保存の再読込）は「NOT RUN」と書く。機能一覧の該当行を `実装済` にし、`python3 tools/feature-checklist/check.py` を通す
+- [ ] **Step 4:** 設計書の「実装はしていない（NOT RUN）」を事実に直し、「空腹」の節の「体力が 0 になれば `Respawn()`」を「0 になって 60 ティック後に `Respawn()`」に直す。台本で確かめていない項目（死亡、食事、ホイール、保存の再読込）は「NOT RUN」と書く。機能一覧の該当行を `実装済` にし、`python3 tools/feature-checklist/check.py` を通す
 - [ ] **Step 5:** `dotnet test tests/Core.Tests && tools/license-check/check.sh` → 成功。`git add tests docs && git commit -m "test: 生存の数値の画面確認の台本と記録を足す"`
