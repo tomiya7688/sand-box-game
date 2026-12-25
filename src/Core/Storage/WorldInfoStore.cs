@@ -71,6 +71,11 @@ public static class WorldInfoStore
             File.WriteAllText(tmp, JsonSerializer.Serialize(ToFile(info)));
             File.Move(tmp, path, overwrite: true);
         }
+        // 読んだ "Generator" の中の孤立サロゲートは書き直せず JsonException になる。定期保存でゲームを落とさず、失敗を返す（#378）
+        catch (JsonException e)
+        {
+            return new WorldInfoSaveResult(false, $"JSON に書けない値があるため world.json を保存しない。（{e.Message}）");
+        }
         catch
         {
             try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
