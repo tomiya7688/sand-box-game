@@ -5,7 +5,7 @@
 ## 共通の規則
 
 - 状態は `src/Core/Player/PlayerState.cs`（新設、Godot 非依存）に置く: 数値、所持品（アイテム名 → 個数）、リスポーン地点。保存は `players/local.json`（新設）。マルチではサーバーが持つ。
-- 条件 timer の上限は実装済みの `EffectLimits.MaxTimerTicks` = 72000 だけで、push / retract の上限は `EffectLimits.MaxTicks` = 20 のまま（`BehaviorJson.cs:296, 316`）。PlayerX/Y/Z は正常な保存のたびに（チャンク保存に失敗した回を除く。Main.cs:13-15）現在位置から書き直す（`Main.cs:590-591`。保存される値は、保存した時点の最後の位置）。
+- 条件 timer の上限は実装済みの `EffectLimits.MaxTimerTicks` = 72000 だけで、push / retract の上限は `EffectLimits.MaxTicks` = 20 のまま（`BehaviorJson.cs:301, 321`）。PlayerX/Y/Z は正常な保存のたびに（チャンク保存に失敗した回を除く。Main.cs:13-15）現在位置から書き直す（`Main.cs:647-648`。保存される値は、保存した時点の最後の位置）。
   - Ruling: 72000 の上限はタイマー（`MaxTimerTicks`）だけに使い、プレイヤー位置（PlayerX/Y/Z）の上限としては使わない。位置は定期保存のたびに上書きする — 位置を上限で間引くと、再起動後の位置がずれるため — 間引きを入れると、再起動後の位置が最大 0.5 マスずれる。上書きを毎回にしても書き込みが少し増えるだけで、挙動は変わらない。
 - 操作者: `BehaviorEngine.Interact(pos, player)` が操作者を一時的に覚える（保存しない）。操作者がいない遷移（timer だけ等）で、プレイヤー向けの条件か効果を含むものは採らない（`not` の中でも同じ）。
 - 効果の列は全部成功するか、何も起きないか。`take` の不足などで失敗したら、その遷移を飛ばす（push の失敗と同じ扱い）。
@@ -92,13 +92,13 @@
 ```
 
 - `set_spawn` は、操作者の地点をそのブロックの 1 マス上にし、ブロックの位置と ID を覚える。リスポーン時に違うブロックなら、ワールドの初期地点へ戻る。
-- 初期地点は今は無い。`world.json` の `PlayerX/Y/Z` は自動保存のたびに現在位置で上書きされる（`Main.cs:590-591`。終了時だけではない。チャンク保存に失敗した回は書かない）。`WorldInfo.cs` に初期地点を別項目で足す。
+- 初期地点は今は無い。`world.json` の `PlayerX/Y/Z` は、定期保存（自動保存）が成功するたびに、その時点の現在位置で上書きされる（`Main.cs:647-648`。終了時だけではない。チャンク保存に失敗した回は書かない）。`WorldInfo.cs` に初期地点を別項目で足す。
 - src: `StateEffect.cs`、`BehaviorJson.cs`、`EffectPlanner.cs`、`Core/Player/`、`WorldInfo.cs`、`Main.cs`。
 - 未決: 就寝で夜を飛ばすこと（昼夜の仕組みが無い）。地点が塞がれた場合。
 
 ## timer の上限と長い連鎖
 
-- 条件の `timer` は 1〜72000 ティック（`EffectLimits.MaxTimerTicks`、最大 1 時間。検査は `BehaviorJson.cs:403-404`）。push / retract の `ticks` は 1〜20 ティック（`EffectLimits.MaxTicks`）のまま。
+- 条件の `timer` は 1〜72000 ティック（`EffectLimits.MaxTimerTicks`、最大 1 時間。検査は `BehaviorJson.cs:423-424`）。72000 の上限は条件の `timer` だけに使い、push / retract の `ticks` には使わない。push / retract の `ticks` は 1〜20 ティック（`EffectLimits.MaxTicks`）のまま。
 - 決定（実装済み）: 条件の `timer` の上限だけを 72000（1 時間）に分けて上げた。push / retract の `ticks` は 20 のまま。
 
 ### 定数
@@ -106,7 +106,7 @@
 | 定数 | 値 | 対象 |
 |---|---|---|
 | `EffectLimits.MaxTicks` | 20 | push / retract の `ticks`（変更なし） |
-| `EffectLimits.MaxTimerTicks` | 72000（実装済み） | 条件 `timer` の上限（`MaxTicks` とは別の定数で、同じ値にしない）。定義は `StateEffect.cs:24`、検査は `BehaviorJson.cs:403-404` |
+| `EffectLimits.MaxTimerTicks` | 72000（実装済み） | 条件 `timer` の上限（`MaxTicks` とは別の定数で、同じ値にしない）。定義は `StateEffect.cs:24`、検査は `BehaviorJson.cs:423-424` |
 
 ### テストの更新（実装時に行う。この設計では編集しない）
 
