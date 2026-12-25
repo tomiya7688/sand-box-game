@@ -19,6 +19,8 @@ public partial class PlayerController : Camera3D
     private World? _world;
     private BlockRegistry? _registry;
     private ushort _selectedId;
+    /// <summary>設置するブロックが決まっているか。false のとき（base:stone 未登録など）は置かない。空気（0）を置くことは無い。</summary>
+    private bool _hasSelection;
     private BehaviorEngine? _engine;
     private IReadOnlyList<ushort> _placeable = System.Array.Empty<ushort>();
     private readonly StructureSelection _selection = new();
@@ -36,7 +38,16 @@ public partial class PlayerController : Camera3D
         _registry = registry;
         _engine = engine;
         _placeable = placeable;
-        if (registry.TryIdOf("base:stone", out var id)) _selectedId = id;
+        if (registry.TryIdOf("base:stone", out var id))
+        {
+            _selectedId = id;
+            _hasSelection = true;
+        }
+        else
+        {
+            // 未登録のまま既定値（0 = 空気）で置くと空気を設置してしまうため、置かずに警告する
+            GD.PushWarning("設置ブロックの初期値 base:stone が未登録のため、ブロックを置けない（base の stone.json を確認する）");
+        }
     }
 
     /// <summary>構造物テンプレートの操作に必要なものを受け取る。store が null なら保存しない（確認用の起動）。</summary>
@@ -313,6 +324,7 @@ public partial class PlayerController : Camera3D
     {
         if (_registry is null || PlaceableSlots.AtSlot(_placeable, slot) is not { } id) return;
         _selectedId = id;
+        _hasSelection = true;
         GD.Print($"設置ブロック: {_registry.Get(_selectedId).Name}");
     }
 
@@ -326,7 +338,7 @@ public partial class PlayerController : Camera3D
     }
 
     /// <summary>設置するブロックの名前（"base:stone" など）。</summary>
-    public string SelectedBlockName => _registry is null ? "" : _registry.Get(_selectedId).Name;
+    public string SelectedBlockName => _registry is null || !_hasSelection ? "" : _registry.Get(_selectedId).Name;
 
     /// <summary>視線の先のブロックの名前。何にも当たらなければ null。</summary>
     public string? LookBlockName()
@@ -467,6 +479,8 @@ public partial class PlayerController : Camera3D
 
         if (place)
         {
+            // 設置ブロック未決定（初期値の登録なし）のときは置かない（空気を置かないため）
+            if (!_hasSelection) return;
             // 予告と同じ規則（空気のマスだけ、範囲内、読込済み）。空気でないマスには置かない
             if (!SinglePlacement.CanPlace(_world, target)) return;
             RecordUnit("ブロックを置く", () => _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z)));
