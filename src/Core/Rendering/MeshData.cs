@@ -17,4 +17,6 @@ public sealed class MeshData
     public List<int> TranslucentIndices { get; } = new();
     /// <summary>水のメッシュ（液体ブロックの面）。固体の Vertices とは別のサーフェスになる。</summary>
     public WaterMeshData Water { get; } = new();
+    /// <summary>メッシュを作るときに出た警告（向きの記録が無い形のブロックなど）。描画には使わない。</summary>
+    public List<string> Warnings { get; } = new();
 }
