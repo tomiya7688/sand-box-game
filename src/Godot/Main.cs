@@ -49,6 +49,7 @@ public partial class Main : Node3D
     /// <summary>Slide を設定した _animatedNodes の位置（記録が消えたら 0 に戻す）。</summary>
     private readonly HashSet<WorldPos> _slidAnimated = new();
     private WorldSaveService _save = null!;
+    private readonly AutosaveRunner _autosave = new();
     private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
     /// <summary>
@@ -506,8 +507,10 @@ public partial class Main : Node3D
     /// <summary>ダーティなチャンクとワールド情報を保存する。失敗してもゲームは続行し、ログに残す。</summary>
     private void SaveAll(int maxChunks)
     {
-        var failed = _manager.SaveDirtyChunks(_save, _registry, maxChunks);
-        foreach (var pos in failed) GD.PushWarning($"チャンク {pos} の保存に失敗した。次回再試行する。");
+        var result = _autosave.Run(_world, _save, _registry, maxChunks);
+        foreach (var pos in result.Failed) GD.PushWarning($"チャンク {pos} の保存に失敗した。次回再試行する。");
+        // 保存の失敗は画面にも出す（ログだけでは気づけないため）
+        if (result.Message != null) _hud?.ShowMessage(result.Message, 5.0);
         if (!_worldInfoWritable) return;
         try
         {
