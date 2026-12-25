@@ -41,6 +41,23 @@ public class FillOperationTests
         Assert.Equal(0, r.ChangedCount);
     }
 
+    [Fact]
+    public void ReplaceBlocks_AtIntMaxValueCoordinate_WithLoadedChunk_ReturnsFinitelyAndRejects()
+    {
+        // Z 側の同じ境界。置き換え元は石にして、折り返しても収集リストが増え続けないようにする。
+        var (w, b) = Setup((0, int.MaxValue >> 4));
+
+        var r = RunWithTimeout(() => FillOperation.ReplaceBlocks(
+            w,
+            new WorldPos(0, 5, int.MaxValue - 1),
+            new WorldPos(0, 5, int.MaxValue),
+            b.IdOf("base:stone"),
+            0), 10_000);
+
+        Assert.Equal(FillReason.TooLarge, r.Reason);
+        Assert.Equal(0, r.ChangedCount);
+    }
+
     private static (World World, BlockRegistry Blocks) Setup(params (int, int)[] chunks)
     {
         var (blocks, behaviors, _) = StructureTestKit.LoadRealMods();
