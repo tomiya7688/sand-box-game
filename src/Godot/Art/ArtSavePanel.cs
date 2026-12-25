@@ -1,4 +1,5 @@
 using Godot;
+using SandBox.Core;
 using SandBox.Core.Art;
 
 namespace SandBox.GodotLayer;
@@ -33,11 +34,11 @@ public partial class ArtSavePanel : VBoxContainer
 
         var nameField = new LineEdit { PlaceholderText = "name", FocusMode = Control.FocusModeEnum.Click };
         nameField.TextChanged += _ => ShowMessage(ApplyNameCheck() ?? "");
-        // 名前欄にフォーカスがあっても Ctrl+S で保存できるようにする。
+        // 名前欄にフォーカスがあっても Ctrl+S（macOS は Command+S）で保存できるようにする。
         // LineEdit が先に受けると文字として入る環境があり、_UnhandledKeyInput まで届かないため、ここで受ける。
         nameField.GuiInput += @event =>
         {
-            if (@event is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, Keycode: Key.S })
+            if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.S } saveKey && ShortcutModifiers.IsPrimary(saveKey.CtrlPressed, saveKey.MetaPressed))
             {
                 TrySave();
                 nameField.AcceptEvent();
