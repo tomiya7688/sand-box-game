@@ -28,6 +28,12 @@ public sealed record WorldInfoLoadResult(
     /// 読込時の警告（ログ用）。Missing のときは既定値で続行することを 1 件返す。他の状態では空。
     /// </summary>
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// このセッションで world.json を書いてよいか。読めなかった（Unreadable）場合は、退避できた後でも false。
+    /// 書き直すと既定の Seed で元の値を上書きし、元の Seed は退避ファイルにしか残らなくなる（#160）。
+    /// </summary>
+    public bool MayWriteWorldInfo => WorldInfoStore.MayWriteAfterLoad(Status);
 }
 
 /// <summary>
@@ -84,6 +90,23 @@ public static class WorldInfoStore
             return new WorldInfoSaveResult(false, "チャンクの保存に失敗したため、world.json を書かない（前の world.json を残す）。");
         return Save(path, info);
     }
+
+    /// <summary>
+    /// 読込の結果で書いてよいかを決め、よければ <see cref="SaveAfterChunks"/> で world.json を書く（#160）。
+    /// 書いてはいけない場合はファイルに触れず null を返す（失敗ではない）。Main の定期保存はこれだけを呼ぶ。
+    /// </summary>
+    public static WorldInfoSaveResult? SaveIfAllowed(string path, WorldInfoLoadStatus loadStatus, WorldInfo info, AutosaveResult chunks, int gaveUpCount)
+    {
+        if (!MayWriteAfterLoad(loadStatus)) return null;
+        return SaveAfterChunks(path, info, chunks, gaveUpCount);
+    }
+
+    /// <summary>
+    /// 読込の結果から、このセッションで world.json を書いてよいかを決める（#160）。
+    /// 読めなかった（Unreadable）場合は、退避できた後でも書かない。書き直すと既定の Seed で元の値を上書きし、
+    /// 元の Seed は退避ファイルにしか残らなくなる。
+    /// </summary>
+    public static bool MayWriteAfterLoad(WorldInfoLoadStatus status) => status != WorldInfoLoadStatus.Unreadable;
 
     /// <summary>
     /// world.json を読み込む。「無い」と「あるが読めない」を区別して返す。

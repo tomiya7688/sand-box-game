@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using SandBox.Core;
 using Xunit;
 
@@ -6,9 +5,8 @@ namespace Core.Tests;
 
 /// <summary>
 /// #167: チャンク保存が失敗したら world.json を書かず、前の world.json を残す。
-/// Godot 層（Main.cs）はテストから実行できないので、Main.SaveAll がどちらの保存を呼ぶかをソースから読み、
-/// 同じ方を呼ぶ。限界: ソースの文字列を見るだけで、Main 自体は実行していない。
-/// SaveAfterChunks はリフレクションで呼ぶ（修正前のコードでもコンパイルでき、挙動の失敗になるように）。
+/// Main と同じ入口 SaveIfAllowed（中で SaveAfterChunks を呼ぶ。#160）を通す。
+/// Main がその入口を呼ぶことは MainSaveGateWiringTests が確かめる。
 /// </summary>
 public class ChunkSaveFailureWorldInfoTests : IDisposable
 {
@@ -42,40 +40,24 @@ public class ChunkSaveFailureWorldInfoTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
     }
 
-    private static string MainSaveAllBody()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"))) dir = dir.Parent;
-        Assert.NotNull(dir);
-        var source = File.ReadAllText(Path.Combine(dir!.FullName, "src", "Godot", "Main.cs"));
-        int start = source.IndexOf("private string? SaveAll(", StringComparison.Ordinal);
-        Assert.True(start >= 0, "Main.SaveAll が見つからない");
-        // コメントを除いて、呼び出しだけを見る
-        return Regex.Replace(source[start..], "//.*", "");
-    }
+    // Main と同じく、起動時の読込結果を持ち、保存のたびに入口の SaveIfAllowed へ渡す
+    private WorldInfoLoadStatus _loadStatus = WorldInfoLoadStatus.Missing;
+
+    private void Startup() => _loadStatus = WorldInfoStore.Load(WorldJson).Status;
 
     // Main.SaveAll と同じ順で、チャンクを保存してから world.json を保存する
     private void SaveAll(AutosaveRunner runner, long tick)
     {
         var chunks = runner.Run(_world, _save, _reg, int.MaxValue);
         var info = new WorldInfo(1, 0, 0, 0, tick);
-        var body = MainSaveAllBody();
-        if (Regex.IsMatch(body, @"WorldInfoStore\.SaveAfterChunks\(\s*_worldInfoPath,\s*info,\s*result,\s*_autosave\.GaveUpCount\s*\)"))
-        {
-            var method = typeof(WorldInfoStore).GetMethod("SaveAfterChunks");
-            Assert.NotNull(method);
-            method!.Invoke(null, new object[] { WorldJson, info, chunks, runner.GaveUpCount });
-        }
-        else
-        {
-            Assert.Matches(@"WorldInfoStore\.Save\(", body);
-            WorldInfoStore.Save(WorldJson, info);
-        }
+        WorldInfoStore.SaveIfAllowed(WorldJson, _loadStatus, info, chunks, runner.GaveUpCount);
     }
 
     private byte[] WritePreviousWorldJson()
     {
         Assert.True(WorldInfoStore.Save(WorldJson, new WorldInfo(1, 0, 0, 0, 100)).Ok);
+        Startup();
+        Assert.Equal(WorldInfoLoadStatus.Ok, _loadStatus);
         return File.ReadAllBytes(WorldJson);
     }
 
@@ -110,6 +92,21 @@ public class ChunkSaveFailureWorldInfoTests : IDisposable
         SaveAll(runner, 400);
         Assert.Equal(0, runner.GaveUpCount);
         Assert.Equal(new WorldInfo(1, 0, 0, 0, 400), WorldInfoStore.Load(WorldJson).Info);
+    }
+
+    [Fact]
+    public void UnreadableAtStartup_AllChunksSaved_WorldJsonBytesUnchanged()
+    {
+        File.WriteAllText(WorldJson, "{\"Seed\": 1.5}");
+        Startup();
+        Assert.Equal(WorldInfoLoadStatus.Unreadable, _loadStatus);
+        // 読込で退避されるので、同じ場所に置き直して、書き換えられないことを見る
+        File.WriteAllText(WorldJson, "{\"Seed\": 1.5}");
+        var previous = File.ReadAllBytes(WorldJson);
+
+        SaveAll(new AutosaveRunner(), 200);
+
+        Assert.Equal(previous, File.ReadAllBytes(WorldJson));
     }
 
     [Fact]
