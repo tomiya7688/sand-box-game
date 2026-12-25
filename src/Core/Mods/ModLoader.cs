@@ -563,7 +563,8 @@ public class ModLoader
         }
     }
 
-    // has（条件）か take / give（遷移先の on_enter）が存在しないアイテムを指す遷移は、条件ごと NeverCondition にする。
+    // any の中の has が存在しないアイテムを指すときは、その分岐だけを捨てる。
+    // それ以外で has（条件）か take / give（遷移先の on_enter）が存在しないアイテムを指す遷移は、条件ごと NeverCondition にする。
     // 作用だけ消すと材料なしで give できてしまい、葉の置き換えは not の中で常に真になるため。
     // 持ち物を使うのに右クリックを必須にしていない遷移は、操作者がいないと起きないので警告する。
     private void ResolveBehaviorItems()
@@ -578,21 +579,30 @@ public class ModLoader
                 {
                     var t = state.Transitions[i];
                     var where = $"states.{name}.transitions[{i}]";
-                    var items = ConditionItems(t.When).Concat(def.States[t.To].OnEnter.Select(e => e switch
+                    var droppedItems = new List<string>();
+                    // null は any では解決できないので、元の条件のまま下の検査で Never にする
+                    var when = DropUnknownItemBranches(t.When, droppedItems) ?? t.When;
+                    var items = ConditionItems(when).Concat(def.States[t.To].OnEnter.Select(e => e switch
                     {
                         TakeEffect take => take.Item,
                         GiveEffect give => give.Item,
                         _ => null,
                     }).OfType<string>()).Distinct().ToList();
-                    if (items.Count == 0) continue;
                     var unknown = items.Where(x => !_items.TryIdOf(x, out _)).ToList();
                     if (unknown.Count > 0)
                     {
                         _report.Warn($"行動定義 {def.Id}: {where}: 存在しないアイテムを指すため、この遷移は起きません: {string.Join("、", unknown)}");
                         fixedTransitions ??= new List<Transition>(state.Transitions);
                         fixedTransitions[i] = t with { When = new NeverCondition() };
+                        continue;
                     }
-                    else if (!RequiresInteract(t.When))
+                    if (!ReferenceEquals(when, t.When))
+                    {
+                        _report.Warn($"行動定義 {def.Id}: {where}: 存在しないアイテムを指すため、any の分岐を捨てます: {string.Join("、", droppedItems.Distinct())}");
+                        fixedTransitions ??= new List<Transition>(state.Transitions);
+                        fixedTransitions[i] = t with { When = when };
+                    }
+                    if (items.Count > 0 && !RequiresInteract(when))
                     {
                         _report.Warn($"行動定義 {def.Id}: {where}: has / take / give は右クリックのあったティックでだけ働きます");
                     }
@@ -602,6 +612,44 @@ public class ModLoader
                 fixedStates[name] = state with { Transitions = fixedTransitions };
             }
             if (fixedStates is not null) _behaviors.Replace(def with { States = fixedStates });
+        }
+    }
+
+    // any から、存在しないアイテムが必要な分岐を捨てる。null は条件全体が解決できないことを表す。
+    // 変わらなければ元の参照を返す。捨てた分岐のアイテムは dropped に入れる。
+    private Condition? DropUnknownItemBranches(Condition c, List<string> dropped)
+    {
+        switch (c)
+        {
+            case HasItemCondition has:
+                return _items.TryIdOf(has.Item, out _) ? c : null;
+            case AllCondition all:
+            {
+                var items = all.Items.Select(x => DropUnknownItemBranches(x, dropped)).ToList();
+                if (items.Any(x => x is null)) return null;
+                return items.Zip(all.Items).All(p => ReferenceEquals(p.First, p.Second)) ? c : new AllCondition(items!);
+            }
+            case AnyCondition any:
+            {
+                var items = new List<Condition>();
+                var lost = new List<string>();
+                foreach (var branch in any.Items)
+                {
+                    if (DropUnknownItemBranches(branch, dropped) is { } kept) items.Add(kept);
+                    else lost.AddRange(ConditionItems(branch).Where(x => !_items.TryIdOf(x, out _)));
+                }
+                if (items.Count == 0 && any.Items.Count > 0) return null;
+                dropped.AddRange(lost);
+                return items.SequenceEqual(any.Items, ReferenceEqualityComparer.Instance) ? c : new AnyCondition(items);
+            }
+            case NotCondition not:
+            {
+                var inner = DropUnknownItemBranches(not.Inner, dropped);
+                if (inner is null) return null;
+                return ReferenceEquals(inner, not.Inner) ? c : new NotCondition(inner);
+            }
+            default:
+                return c;
         }
     }
 
