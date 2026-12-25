@@ -489,6 +489,7 @@ public partial class PlayerController : Camera3D
     {
         if (_world?.Journal is not { } journal) return;
         var outcome = journal.Undo(_world);
+        _materialLine = null;
         _showMessage(outcome.Status switch
         {
             UndoStatus.Undone => "元に戻しました",
