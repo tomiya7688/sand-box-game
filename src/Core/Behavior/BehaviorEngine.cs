@@ -21,6 +21,8 @@ public sealed class BehaviorEngine
     private readonly EffectPlanner _planner;
     // chance 条件の乱数の種。同じ種・同じ位置・同じティックなら必ず同じ結果になる
     private readonly long _seed;
+    // chance 条件ごとの塩（定義の中での通し番号）。同じ位置・同じティックでも条件ごとに別の値にする
+    private readonly Dictionary<ChanceCondition, int> _chanceSalts = new(ReferenceEqualityComparer.Instance);
     private static readonly IReadOnlyDictionary<NeighborDir, NeighborInfo> NoNeighbors =
         new Dictionary<NeighborDir, NeighborInfo>();
 
@@ -56,6 +58,11 @@ public sealed class BehaviorEngine
             foreach (var st in def.States.Values)
                 foreach (var t in st.Transitions) CollectDirs(t.When, dirs);
             _neighborDirs[def] = dirs.ToArray();
+
+            // 状態名の順に数えるので、辞書の並びによらず同じ番号になる
+            int salt = 0;
+            foreach (var name in def.States.Keys.Order(StringComparer.Ordinal))
+                foreach (var t in def.States[name].Transitions) AssignSalts(t.When, ref salt);
         }
     }
 
@@ -227,7 +234,7 @@ public sealed class BehaviorEngine
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
-        ChanceCondition ch => ChanceHash(_seed, pos, TickCount) < ch.Probability * 4294967296.0,
+        ChanceCondition ch => ChanceHash(_seed, pos, TickCount, _chanceSalts[ch]) < ch.Probability * 4294967296.0,
         AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos)),
         AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos)),
         NotCondition n => !Evaluate(n.Inner, s, neighbors, pos),
@@ -237,16 +244,17 @@ public sealed class BehaviorEngine
     };
 
     /// <summary>
-    /// chance 条件の判定値。種・位置・ティック番号から 32 bit の一様な値を作る（System.Random は使わない）。
+    /// chance 条件の判定値。種・位置・ティック番号・塩から 32 bit の一様な値を作る（System.Random は使わない）。
     /// 戻り値は 0 以上 2^32 未満で、Probability * 2^32 と比べて真偽を決める。
     /// </summary>
-    internal static uint ChanceHash(long seed, WorldPos pos, long tick)
+    internal static uint ChanceHash(long seed, WorldPos pos, long tick, int salt)
     {
         ulong h = Mix64((ulong)seed);
         h = Mix64(h ^ (uint)pos.X);
         h = Mix64(h ^ (uint)pos.Y);
         h = Mix64(h ^ (uint)pos.Z);
         h = Mix64(h ^ (ulong)tick);
+        h = Mix64(h ^ (uint)salt);
         return (uint)(h >> 32);
     }
 
@@ -261,6 +269,18 @@ public sealed class BehaviorEngine
             z *= 0x94D049BB133111EBUL;
             z ^= z >> 31;
             return z;
+        }
+    }
+
+    /// <summary>条件を再帰的にたどり、chance 条件に深さ優先の順で番号を振る。</summary>
+    private void AssignSalts(Condition c, ref int next)
+    {
+        switch (c)
+        {
+            case ChanceCondition ch: _chanceSalts[ch] = next++; break;
+            case NotCondition n: AssignSalts(n.Inner, ref next); break;
+            case AllCondition all: foreach (var i in all.Items) AssignSalts(i, ref next); break;
+            case AnyCondition any: foreach (var i in any.Items) AssignSalts(i, ref next); break;
         }
     }
 

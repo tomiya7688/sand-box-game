@@ -96,6 +96,54 @@ public class ChanceConditionTests : IDisposable
         Assert.NotEqual(Trace(def, 42, 1000), Trace(def, 43, 1000));
     }
 
+    // 毎ティック状態を a に戻し、条件 when がそのティックに真になったかを 1000 ティック分返す
+    private List<bool> Evaluate(string when, long seed = 42, long startTick = 0, int x = 5, int ticks = 1000)
+    {
+        var (report, reg) = Load(
+            "{\"id\":\"t:flip\",\"initial\":\"a\",\"states\":{" +
+            "\"a\":{\"transitions\":[{\"to\":\"b\",\"when\":" + when + "}]},\"b\":{}}}");
+        Assert.Empty(report.Warnings);
+        var def = reg.Get("t:flip");
+        var registry = new BlockRegistry();
+        var world = new World(registry);
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        world.AddChunk(chunk);
+        var shape = new BlockShape("g", true, new Box(new Vec3(0, 0, 0), new Vec3(1, 1, 1)), Array.Empty<ShapeArm>());
+        var id = registry.Register(new BlockDefinition("t:block", true, new Color32(128, 128, 128), def.Id, shape));
+        var active = new ActiveBehaviorSet();
+        var engine = new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition> { [id] = def }, active, seed);
+        var scheduler = new TickScheduler(world, registry, startTick: startTick, engine: engine);
+        var pos = new WorldPos(x, 5, 5);
+        world.SetBlock(pos, id, Facing.North);
+        active.Add(pos);
+
+        var results = new List<bool>(ticks);
+        for (var i = 0; i < ticks; i++)
+        {
+            chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, new BlockBehaviorState("a", 0, false, 0));
+            scheduler.Advance(0.05000001);
+            Assert.Equal(startTick + i + 1, scheduler.TickCount);
+            results.Add(engine.CurrentStateName(pos) == "b");
+        }
+        return results;
+    }
+
+    private const string Half = "{\"chance\":0.5}";
+
+    [Fact]
+    public void Chance_TwoConditionsSamePositionAndTick_AreIndependent()
+    {
+        var both = Evaluate("{\"all\":[" + Half + "," + Half + "]}");
+        Assert.InRange(both.Count(b => b), 180, 320);
+    }
+
+    [Fact]
+    public void Chance_SecondBranch_CanBeChosenWhenFirstFails()
+    {
+        var secondOnly = Evaluate("{\"all\":[{\"not\":" + Half + "}," + Half + "]}");
+        Assert.InRange(secondOnly.Count(b => b), 180, 320);
+    }
+
     [Theory]
     [InlineData("1.5")]
     [InlineData("-0.1")]
