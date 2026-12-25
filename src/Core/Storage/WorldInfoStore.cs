@@ -118,6 +118,13 @@ public static class WorldInfoStore
     {
         if (!File.Exists(path))
         {
+            // 壊れた world.json の退避先が残っていれば「無い」とみなさない。作り直すと別の Seed になる（#160）
+            var corrupt = FindCorruptBackup(path);
+            if (corrupt != null)
+            {
+                return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null,
+                    $"world.json が無く、壊れた world.json の退避ファイルが残っている: {corrupt}。新しく始めるなら、このファイルを手で削除する。");
+            }
             return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null)
             {
                 Warnings = new[] { "world.json が無いため既定値（位置・tick は初期値）で新規作成する。直前の状態は復元しない。" },
@@ -191,6 +198,18 @@ public static class WorldInfoStore
         }
 
         return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, CorruptFileBackup.TryMove(path, now ?? DateTime.Now), error);
+    }
+
+    /// <summary>path の破損退避ファイル（<see cref="CorruptFileBackup"/>）があれば 1 件返す。調べられない場合は null。</summary>
+    private static string? FindCorruptBackup(string path)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            return Directory.EnumerateFiles(dir, Path.GetFileName(path) + ".corrupt-*").FirstOrDefault();
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>座標の絶対値の上限。これを超える座標は読めないものとして扱う。</summary>
