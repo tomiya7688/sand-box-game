@@ -541,12 +541,9 @@ public partial class Main : Node3D
         // world.json の保存で例外が出ても画面に残るよう、先に画面に出す
         if (message != null) _hud?.ShowMessage(message, 5.0);
         var worldInfoFailed = SaveWorldInfo();
-        if (retryGaveUp && worldInfoFailed)
-        {
-            message = AutosaveRunner.AppendWorldInfoFailure(message);
-            _hud?.ShowMessage(message, 5.0);
-        }
-        return message;
+        var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);
+        if (final != message) _hud?.ShowMessage(final!, 5.0);
+        return final;
     }
 
     /// <summary>world.json を保存する。失敗したら true（ログには残す）。書けない状態なら何もせず false。</summary>

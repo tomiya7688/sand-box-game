@@ -82,9 +82,12 @@ public sealed class AutosaveRunner
     /// <summary>終了時に world.json の保存が失敗したときの文。終了後は再試行されないので、その旨を書く。</summary>
     public const string WorldInfoExitFailureText = "ワールド情報（world.json）の保存に失敗した。もう一度閉じると終了する。";
 
-    /// <summary>終了時の結果の文に、world.json の失敗の文を足す。結果の文が無ければ失敗の文だけを返す。</summary>
-    public static string AppendWorldInfoFailure(string? saveMessage) =>
-        (saveMessage ?? "") + WorldInfoExitFailureText;
+    /// <summary>
+    /// 保存全体の結果の文。終了時（retryGaveUp）に world.json の保存が失敗していたら、その文を足す。
+    /// それ以外は saveMessage をそのまま返す。
+    /// </summary>
+    public static string? ResultMessage(string? saveMessage, bool retryGaveUp, bool worldInfoFailed) =>
+        retryGaveUp && worldInfoFailed ? (saveMessage ?? "") + WorldInfoExitFailureText : saveMessage;
 
     // 今回、再試行を止めたチャンクがあるときの通知。位置と上限の回数を書く
     private static string? GiveUpMessage(IReadOnlyList<ChunkPos> gaveUp, int limit)
