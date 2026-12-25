@@ -28,6 +28,7 @@ public partial class PlayerController : Camera3D
     private StructureStore? _store;
     private Action<string> _showMessage = _ => { };
     private Action<string?> _showHint = _ => { };
+    private Action<string?> _showSelection = _ => { };
     /// <summary>構造物モード中の 2 行目に出す材料数。範囲を確定した時点の値で、次の角 A かモード切替で消す。</summary>
     private string? _materialLine;
 
@@ -61,6 +62,9 @@ public partial class PlayerController : Camera3D
 
     /// <summary>通常モードで「置く向き」を常時表示する先を受け取る。null を渡すと隠す。</summary>
     public void SetPlacementHint(Action<string?> showHint) => _showHint = showHint;
+
+    /// <summary>設置するブロックの表示名を受け取る先。null を渡すと隠す。</summary>
+    public void SetSelectionHint(Action<string?> showSelection) => _showSelection = showSelection;
 
     public override void _Ready()
     {
@@ -325,7 +329,10 @@ public partial class PlayerController : Camera3D
         if (_registry is null || PlaceableSlots.AtSlot(_placeable, slot) is not { } id) return;
         _selectedId = id;
         _hasSelection = true;
-        GD.Print($"設置ブロック: {_registry.Get(_selectedId).Name}");
+        var def = _registry.Get(_selectedId);
+        var shown = BlockDisplayName.Choose(def.DisplayName, def.Name);
+        _showSelection($"選択: {shown}");
+        GD.Print($"設置ブロック: {shown}");
     }
 
     /// <summary>中クリック（Pick Block）: 視線の先のブロックが設置の枠にあれば、その枠を選ぶ。無ければ何もしない。</summary>

@@ -7,6 +7,7 @@ public partial class GraphicsHud : CanvasLayer
 {
     private Label? _label;
     private Label? _hintLabel;
+    private Label? _selectionLabel;
     private double _remaining;
 
     public override void _Ready()
@@ -15,6 +16,16 @@ public partial class GraphicsHud : CanvasLayer
         AddChild(_label);
         _hintLabel = new Label { Position = new Vector2(8, 32), Visible = false };
         AddChild(_hintLabel);
+        _selectionLabel = new Label { Position = new Vector2(8, 56), Visible = false };
+        AddChild(_selectionLabel);
+    }
+
+    /// <summary>数字キーで選んでいる設置ブロックの名前を出す 1 行。null なら隠す。</summary>
+    public void SetSelectionLine(string? text)
+    {
+        if (_selectionLabel is null) return;
+        _selectionLabel.Visible = text is not null;
+        if (text is not null && _selectionLabel.Text != text) _selectionLabel.Text = text;
     }
 
     /// <summary>左上の常時表示の 1 行（置く向きなど）を text に差し替える。null なら隠す。ShowMessage の一時表示とは別に持つ。</summary>

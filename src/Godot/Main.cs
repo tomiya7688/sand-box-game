@@ -209,6 +209,7 @@ public partial class Main : Node3D
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
         _player.SetPlacementHint(text => _hud?.SetHintLine(text));
+        _player.SetSelectionHint(text => _hud?.SetSelectionLine(text));
 
         _artSession = new ArtEditorSession();
         _artScreen = new ArtEditorScreen();
