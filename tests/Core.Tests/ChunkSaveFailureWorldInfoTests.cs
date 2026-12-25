@@ -8,7 +8,7 @@ namespace Core.Tests;
 /// #167: チャンク保存が失敗したら world.json を書かず、前の world.json を残す。
 /// Godot 層（Main.cs）はテストから実行できないので、Main.SaveAll がどちらの保存を呼ぶかをソースから読み、
 /// 同じ方を呼ぶ。限界: ソースの文字列を見るだけで、Main 自体は実行していない。
-/// SaveAfterChunks はリフレクションで呼ぶ（修正前のコードでもコンパイルでき、挙動の失敗になるように）。
+/// Main の入口は SaveIfAllowed（中で SaveAfterChunks を呼ぶ。#160）。
 /// </summary>
 public class ChunkSaveFailureWorldInfoTests : IDisposable
 {
@@ -60,11 +60,9 @@ public class ChunkSaveFailureWorldInfoTests : IDisposable
         var chunks = runner.Run(_world, _save, _reg, int.MaxValue);
         var info = new WorldInfo(1, 0, 0, 0, tick);
         var body = MainSaveAllBody();
-        if (Regex.IsMatch(body, @"WorldInfoStore\.SaveAfterChunks\(\s*_worldInfoPath,\s*info,\s*result,\s*_autosave\.GaveUpCount\s*\)"))
+        if (Regex.IsMatch(body, @"WorldInfoStore\.SaveIfAllowed\(\s*_worldInfoPath,\s*_worldInfoLoadStatus,\s*info,\s*result,\s*_autosave\.GaveUpCount\s*\)"))
         {
-            var method = typeof(WorldInfoStore).GetMethod("SaveAfterChunks");
-            Assert.NotNull(method);
-            method!.Invoke(null, new object[] { WorldJson, info, chunks, runner.GaveUpCount });
+            WorldInfoStore.SaveIfAllowed(WorldJson, WorldInfoLoadStatus.Ok, info, chunks, runner.GaveUpCount);
         }
         else
         {

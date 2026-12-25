@@ -52,11 +52,8 @@ public partial class Main : Node3D
     private readonly AutosaveRunner _autosave = new();
     private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
-    /// <summary>
-    /// world.json へ書いてよいか。読めない world.json を退避できなかった場合は false にし、
-    /// 元のファイルを上書きしないよう、このセッション中はワールド情報を保存しない。
-    /// </summary>
-    private bool _worldInfoWritable = true;
+    // 起動時の world.json の読込結果。定期保存で書いてよいかは WorldInfoStore.SaveIfAllowed が決める（#160）
+    private WorldInfoLoadStatus _worldInfoLoadStatus;
     /// <summary>解放前の保存に失敗して読込を続けているチャンク。同じ警告を毎フレーム出さないために使う。</summary>
     private readonly HashSet<ChunkPos> _unloadSaveFailed = new();
     private long _seed;
@@ -134,6 +131,7 @@ public partial class Main : Node3D
         // 保存済みワールド情報があれば復元する。無ければ新規作成して直ちに保存する。
         // 読めない場合は退避済みのファイルを残し、起動時には書かずに既定値をメモリ上だけで使う（R39）
         var load = WorldInfoStore.Load(_worldInfoPath);
+        _worldInfoLoadStatus = load.Status;
         var playerStart = new Vector3(8, SurfaceY + 4, 8);
         long startTick = 0;
         _seed = DefaultSeed;
@@ -160,14 +158,15 @@ public partial class Main : Node3D
                 catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
                 break;
             case WorldInfoLoadStatus.Unreadable:
+                // 退避の有無にかかわらず、このセッションではワールド情報を保存しない（退避後に書くと元の Seed を既定値で上書きする。#160）
+                // 未対応の場合: チャンクはあるが world.json が無い（Missing）ときは、既定の Seed で新規作成するため、
+                // 既存チャンクを生成した元の Seed は失われる（#160 の範囲外。別 Issue で扱う）
                 if (load.BackupPath != null)
                 {
-                    GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。理由: {load.Error}");
+                    GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。このセッションではワールド情報を保存しない。理由: {load.Error}");
                 }
                 else
                 {
-                    // 退避していない元のファイルを上書きしないよう、このセッションではワールド情報を保存しない
-                    _worldInfoWritable = false;
                     GD.PushWarning($"ワールド情報を読めず、元のファイルは退避していない。既定値で起動し、このセッションではワールド情報を保存しない。理由: {load.Error}");
                 }
                 break;
@@ -549,14 +548,13 @@ public partial class Main : Node3D
     /// <summary>world.json を保存する。失敗や、チャンクの失敗で書かなかった場合は true（ログには残す）。書けない状態なら何もせず false。</summary>
     private bool SaveWorldInfo(AutosaveResult result)
     {
-        if (!_worldInfoWritable) return false;
         try
         {
             var p = _player.GlobalPosition;
             var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
-            var saved = WorldInfoStore.SaveAfterChunks(_worldInfoPath, info, result, _autosave.GaveUpCount);
-            if (saved.Ok) return false;
+            var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
+            if (saved is null || saved.Ok) return false;
             GD.PushWarning($"ワールド情報の保存に失敗した: {saved.Error}");
             return true;
         }
