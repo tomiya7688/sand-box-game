@@ -3,13 +3,27 @@
   "initial": "closed",
   "states": {
     "closed": {
+      "animation": null,
       "transitions": [
-        { "when": { "signal_at_least": 1 }, "to": "open" }
+        { "when": { "signal_at_least": 1 }, "to": "opening" }
+      ]
+    },
+    "opening": {
+      "animation": "base:trapdoor_open",
+      "transitions": [
+        { "when": { "timer": 5 }, "to": "open" }
       ]
     },
     "open": {
+      "animation": "base:trapdoor_held",
       "transitions": [
-        { "when": { "not": { "signal_at_least": 1 } }, "to": "closed" }
+        { "when": { "not": { "signal_at_least": 1 } }, "to": "closing" }
+      ]
+    },
+    "closing": {
+      "animation": "base:trapdoor_close",
+      "transitions": [
+        { "when": { "timer": 5 }, "to": "closed" }
       ]
     }
   }
