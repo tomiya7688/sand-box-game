@@ -18,7 +18,9 @@ public static class VoxelRaycast
     {
         float len = MathF.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z);
         // NaN・ゼロベクトル・無限大の方向は「当たりなし」にする（#152）。
-        if (float.IsNaN(len) || len == 0f || !float.IsFinite(len) || maxDistance <= 0f) return null;
+        // 無限大・NaN の最大距離と、有限でない始点も「当たりなし」にする（無限ループと不定の Floor を防ぐ）。
+        if (float.IsNaN(len) || len == 0f || !float.IsFinite(len) || maxDistance <= 0f || !float.IsFinite(maxDistance)) return null;
+        if (!float.IsFinite(origin.X) || !float.IsFinite(origin.Y) || !float.IsFinite(origin.Z)) return null;
         float dx = direction.X / len, dy = direction.Y / len, dz = direction.Z / len;
 
         int x = (int)MathF.Floor(origin.X);
