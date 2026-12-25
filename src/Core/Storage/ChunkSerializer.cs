@@ -152,7 +152,7 @@ public class ChunkSerializer
         return sb.ToString();
     }
 
-    /// <summary>例外は外へ投げず、読めない場合は Corrupt = true を返す。</summary>
+    /// <summary>壊れていて読めない場合は Corrupt = true を返す。壊れたファイル以外が原因の例外は外へ投げる。</summary>
     public LoadResult Deserialize(byte[] data, ChunkPos expected, BlockRegistry registry)
     {
         try
@@ -296,7 +296,8 @@ public class ChunkSerializer
             chunk.SaveDirty = false;
             return new LoadResult(chunk, warnings, false);
         }
-        catch (Exception)
+        // 壊れたファイルが起こす例外だけを破損にする。それ以外（プログラムの誤り、メモリ不足）は外へ投げる（#264）
+        catch (Exception e) when (e is IOException or InvalidDataException or FormatException)
         {
             return Corrupt();
         }
