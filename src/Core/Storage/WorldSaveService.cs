@@ -38,7 +38,10 @@ public class WorldSaveService
 
     private string PathOf(ChunkPos pos) => Path.Combine(_rootDir, $"chunk_{pos.CX}_{pos.CZ}.sbch");
 
-    public void SaveChunk(Chunk chunk, BlockRegistry registry)
+    /// <summary>
+    /// チャンクを保存する。返り値は、保存できずに捨てた状態の警告（無ければ空）。保存の失敗は例外で知らせる。
+    /// </summary>
+    public IReadOnlyList<string> SaveChunk(Chunk chunk, BlockRegistry registry)
     {
         var path = PathOf(chunk.Pos);
         if (chunk.ReadOnly)
@@ -65,7 +68,8 @@ public class WorldSaveService
         }
         Directory.CreateDirectory(_rootDir);
         var tmp = path + ".tmp";
-        var bytes = _serializer.Serialize(chunk, registry);
+        var warnings = new List<string>();
+        var bytes = _serializer.Serialize(chunk, registry, warnings);
         // 退避の順序: 元のバイト列の退避を、正式な名前を上書きする移動より前に確実に書き終える。
         // 退避が書けなければ正式なファイルには触れず、保存を中止する。
         string? backupPath = null;
@@ -96,6 +100,7 @@ public class WorldSaveService
             }
             chunk.SaveDirty = false;
             _backupBytes.Remove(chunk.Pos);
+            return warnings;
         }
         catch
         {

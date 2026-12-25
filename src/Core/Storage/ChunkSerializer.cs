@@ -11,7 +11,10 @@ public class ChunkSerializer
     private const int MaxStateNameBytes = BehaviorDefinition.MaxStateNameBytes;
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;
 
-    public byte[] Serialize(Chunk chunk, BlockRegistry registry)
+    /// <summary>
+    /// チャンクをバイト列にする。形式で保存できず捨てた状態があれば、warnings に警告を足す（#142）。
+    /// </summary>
+    public byte[] Serialize(Chunk chunk, BlockRegistry registry, ICollection<string>? warnings = null)
     {
         // 使用されているIDだけを辞書に入れ、ブロック配列は辞書インデックスで書く
         var indexById = new Dictionary<ushort, ushort>();
@@ -58,14 +61,18 @@ public class ChunkSerializer
                 throw new ArgumentOutOfRangeException(nameof(chunk), "ReceivedSignal は 0..255 の範囲で指定してください。");
         }
 
-        // 向きは、向きを持つ形のブロックの分だけ書く
+        // 向きは、向きを持つ形のブロックの分だけ書く。捨てた件数は警告 1 件にまとめる（黙って消さない。#142）
         var facings = new List<KeyValuePair<int, Facing>>();
+        int unsavedFacings = 0;
         foreach (var kv in chunk.Facings)
         {
             if ((uint)kv.Key >= BlockCount) throw new ArgumentOutOfRangeException(nameof(chunk), "向きの添字が範囲外です。");
             if (!Enum.IsDefined(kv.Value)) throw new ArgumentOutOfRangeException(nameof(chunk), "向きが範囲外です。");
             if (registry.Get(chunk.Get(kv.Key % Chunk.SizeXZ, kv.Key / (Chunk.SizeXZ * Chunk.SizeXZ), kv.Key / Chunk.SizeXZ % Chunk.SizeXZ)).Shape?.HasFacing == true) facings.Add(kv);
+            else unsavedFacings++;
         }
+        if (unsavedFacings > 0)
+            warnings?.Add($"チャンク {chunk.Pos} の向きを持たないブロックにある向きを {unsavedFacings} 件捨てて保存しました。");
 
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))

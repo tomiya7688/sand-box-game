@@ -55,6 +55,11 @@ public sealed class ChunkManager
     public event Action<ChunkPos, Exception>? OnGenerateFailed;
 
     /// <summary>
+    /// 保存はできたが、形式で保存できない状態を捨てたときに警告 1 件ごとに呼ばれる。呼び出し側がログへ出す（#142）。
+    /// </summary>
+    public event Action<string>? OnSaveWarning;
+
+    /// <summary>
     /// 半径内のチャンクを読み込み、半径外のチャンクを解放する。
     /// 解放前の保存で例外が起きたチャンクは、データを失わないよう
     /// 読み込んだまま残し（SaveDirty も残る）、その位置を一覧で返す（空なら全て成功）。次回の Update で再試行する。
@@ -87,8 +92,10 @@ public sealed class ChunkManager
             if (_save != null && c.SaveDirty)
             {
                 // どの例外でも、そのチャンクだけ失敗として扱う（解放と他の保存を止めない。SaveDirty は残る。#277）
-                try { _save.SaveChunk(c, _registry); }
+                IReadOnlyList<string> warnings;
+                try { warnings = _save.SaveChunk(c, _registry); }
                 catch (Exception) { failed.Add(c.Pos); continue; }
+                foreach (var w in warnings) OnSaveWarning?.Invoke(w);
                 // 保存できたら、次の読込はファイルから行えるので生成器を呼んでよい
                 _generateFailed.Remove(c.Pos);
             }
@@ -124,12 +131,11 @@ public sealed class ChunkManager
         foreach (var c in targets)
         {
             // どの例外でも、そのチャンクだけ失敗として次へ進む（SaveDirty は残る。#277）
-            try
-            {
-                save.SaveChunk(c, registry);
-                _generateFailed.Remove(c.Pos);
-            }
-            catch (Exception) { failed.Add(c.Pos); }
+            IReadOnlyList<string> warnings;
+            try { warnings = save.SaveChunk(c, registry); }
+            catch (Exception) { failed.Add(c.Pos); continue; }
+            _generateFailed.Remove(c.Pos);
+            foreach (var w in warnings) OnSaveWarning?.Invoke(w);
         }
         return failed;
     }

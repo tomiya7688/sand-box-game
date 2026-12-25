@@ -195,6 +195,7 @@ public partial class Main : Node3D
         _world.BindBehaviors(_behaviorByBlock, _active);
         // 解放前に編集済みチャンクを保存する（R36）
         _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
+        _manager.OnSaveWarning += w => GD.PushWarning(w);
         _manager.OnGenerateFailed += (pos, e) =>
             GD.PushWarning($"チャンク ({pos.CX}, {pos.CZ}) の地形を生成できなかったため、空にした。ここに置いたブロックは保存され、次回以降の読込でも空の地形とともに残る: {e.Message}");
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
