@@ -12,6 +12,7 @@ public class ModLoader
     private readonly BehaviorRegistry _behaviors;
     private readonly AnimationRegistry _animations;
     private readonly StructureLibrary _structures;
+    private readonly BiomeRegistry _biomes;
     // 絵の名前（"art:" を除く）→ 採用した PNG のフルパス。読み込みで採用されたものだけ入る。
     private readonly Dictionary<string, string> _artTexturePaths = new();
     private readonly HashSet<string> _warnedDuplicateArt = new(StringComparer.Ordinal);
@@ -19,6 +20,9 @@ public class ModLoader
     private readonly List<(string File, BlockDefinition Def)> _shapedBlocks = new();
 
     public StructureLibrary Structures => _structures;
+
+    /// <summary>読み込んだバイオーム（mods/&lt;ns&gt;/biomes）。地形生成はまだ使わない。</summary>
+    public BiomeRegistry Biomes => _biomes;
 
     /// <summary>絵の名前 → PNG のフルパス。Godot 側が atlas に読み込むために使う。</summary>
     public IReadOnlyDictionary<string, string> ArtTexturePaths => _artTexturePaths;
@@ -39,8 +43,14 @@ public class ModLoader
     }
 
     public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors, AnimationRegistry animations, StructureLibrary structures)
+        : this(blocks, items, report, behaviors, animations, structures, new BiomeRegistry())
+    {
+    }
+
+    public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors, AnimationRegistry animations, StructureLibrary structures, BiomeRegistry biomes)
     {
         _structures = structures;
+        _biomes = biomes;
         _animations = animations;
         _blocks = blocks;
         _items = items;
@@ -77,8 +87,41 @@ public class ModLoader
         ResolveBehaviorBlocks();
         WarnUnreachableStates();
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
+        foreach (var mod in mods) LoadBiomes(mod, Path.Combine(mod, "biomes"));
         // 構造物は全 mod のブロックが登録された後に読む（パレットのブロック名を解決するため）
         foreach (var mod in mods) LoadStructures(mod, Path.Combine(mod, "structures"));
+    }
+
+    // mods/<ns>/biomes/<stem>.json → "<ns>:<stem>"。ID はファイル名から作るので、名前空間は mod フォルダ名と必ず一致する。
+    private void LoadBiomes(string modDir, string dir)
+    {
+        var modName = Path.GetFileName(modDir);
+        if (!IsValidNamespace(modName))
+        {
+            foreach (var file in JsonFiles(dir))
+                _report.Warn($"{file}: mod フォルダ名 '{modName}' が不正（英小文字・数字・_ のみ）なのでバイオームを読み飛ばします");
+            return;
+        }
+        foreach (var file in JsonFiles(dir))
+        {
+            var id = modName + ":" + Path.GetFileNameWithoutExtension(file);
+            if (!NamespacedId.TryParse(id, out _))
+            {
+                _report.Warn($"{file}: バイオームの名前が不正なので読み飛ばします: {id}");
+                continue;
+            }
+            var text = ReadFile(file);
+            if (text is null) continue;
+            BiomeDefinition? def;
+            string error;
+            var notes = new List<string>();
+            try { def = BiomeJson.Parse(text, id, out error, notes); }
+            catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
+            foreach (var n in notes) _report.Warn($"{file}: {n}");
+            if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            try { _biomes.Register(def); }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
+        }
     }
 
     private void LoadStructures(string modDir, string dir)
