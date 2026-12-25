@@ -259,6 +259,7 @@ public partial class PlayerController : Camera3D
     private PlaceResult? _ghostResult;
     private string? _ghostRefusal;
     private double _ghostClock;
+    private string? _ghostLoggedError;
 
     /// <summary>
     /// 構造物モードで、置く位置にテンプレートの半透明の表示を出す。通常モードでは隠す。Q（予告）がオフのときも隠す。
@@ -288,9 +289,10 @@ public partial class PlayerController : Camera3D
         {
             if (shapeChanged)
             {
+                _ghost.SetShape(StructureGhost.Build(entry.Template, turns, _registry!));
+                // 作れた後で覚える。失敗したら次のフレームで作り直し、古い形を出さない
                 _ghostTemplate = entry.Template;
                 _ghostTurns = turns;
-                _ghost.SetShape(StructureGhost.Build(entry.Template, turns, _registry!));
             }
 
             if (shapeChanged || target != _ghostTarget || _ghostClock >= 0.2)
@@ -298,11 +300,17 @@ public partial class PlayerController : Camera3D
                 _ghostClock = 0;
                 _ghostTarget = target;
                 _ghostResult = StructurePlacer.Check(_world!, entry.Template, turns, target);
+                _ghostLoggedError = null;
             }
         }
         catch (Exception e)
         {
-            GD.PushError($"構造物の予告を作れなかった: {e.Message}");
+            // 失敗が続く間は毎回ここへ来るため、理由が変わったときだけ記録する
+            if (e.Message != _ghostLoggedError)
+            {
+                _ghostLoggedError = e.Message;
+                GD.PushError($"構造物の予告を作れなかった: {e.Message}");
+            }
             _ghostResult = null;
         }
 
