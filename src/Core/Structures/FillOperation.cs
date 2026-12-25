@@ -29,11 +29,11 @@ public static class FillOperation
         // 先に変えるセルを全部集めてから書く。範囲の検証はここまでで済んでいるので、書き込みの途中で拒否されることはない。
         var changes = new List<WorldPos>();
         for (var y = box.MinY; y <= box.MaxY; y++)
-        for (var z = box.MinZ; z <= box.MaxZ; z++)
-        for (var x = box.MinX; x <= box.MaxX; x++)
+        for (long z = box.MinZ; z <= box.MaxZ; z++)
+        for (long x = box.MinX; x <= box.MaxX; x++)
         {
-            if (!InShape(mode, x, y, z, box)) continue;
-            var p = new WorldPos(x, y, z);
+            if (!InShape(mode, (int)x, y, (int)z, box)) continue;
+            var p = new WorldPos((int)x, y, (int)z);
             if (world.GetBlock(p) != blockId) changes.Add(p);
         }
 
@@ -57,10 +57,10 @@ public static class FillOperation
         if (fromBlockId != toBlockId)
         {
             for (var y = box.MinY; y <= box.MaxY; y++)
-            for (var z = box.MinZ; z <= box.MaxZ; z++)
-            for (var x = box.MinX; x <= box.MaxX; x++)
+            for (long z = box.MinZ; z <= box.MaxZ; z++)
+            for (long x = box.MinX; x <= box.MaxX; x++)
             {
-                var p = new WorldPos(x, y, z);
+                var p = new WorldPos((int)x, y, (int)z);
                 if (world.GetBlock(p) == fromBlockId) changes.Add(p);
             }
         }
@@ -75,6 +75,9 @@ public static class FillOperation
         if (box.Volume > FillLimits.MaxVolume)
             return Fail(FillReason.TooLarge,
                 $"範囲が大きすぎます（{box.Volume} セル。上限は {FillLimits.MaxVolume} セル）");
+        // 終端の次の値が int を超える範囲は、StructurePlacer の FitsInInt と同じく TooLarge で拒否する。
+        if ((long)box.MaxX + 1 > int.MaxValue || (long)box.MaxZ + 1 > int.MaxValue)
+            return Fail(FillReason.TooLarge, "範囲が座標の上限を超えます");
         if (blockId >= world.Registry.Count)
             return Fail(FillReason.UnknownBlock, $"未登録のブロック ID です（{blockId}）");
         if (box.MinY < 0 || box.MaxY >= Chunk.Height)
