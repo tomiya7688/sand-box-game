@@ -44,7 +44,9 @@ public class GeneratorFailure230Tests
         var ex = Record.Exception(() => mgr.Update(new ChunkPos(0, 0), 100));
 
         Assert.Null(ex);
-        Assert.Null(world.GetChunk(new ChunkPos(0, 0)));
+        var failedChunk = world.GetChunk(new ChunkPos(0, 0));
+        Assert.NotNull(failedChunk);
+        Assert.Equal((ushort)0, failedChunk.Get(0, 0, 0)); // ID 0 は air
         Assert.NotNull(world.GetChunk(new ChunkPos(1, 0)));
     }
 }
