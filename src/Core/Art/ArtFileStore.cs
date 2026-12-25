@@ -13,17 +13,27 @@ public sealed class ArtFileStore
     private const string JsonSuffix = ".art.json";
 
     private readonly string _rootDirectory;
+    private readonly Action<string, string> _replace;
 
     // rootDirectory は絶対パス。ArtNames のテクスチャ相対パスをこの下に連結する。
     public ArtFileStore(string rootDirectory)
+        : this(rootDirectory, (source, target) => File.Move(source, target, overwrite: true))
+    {
+    }
+
+    // replace(元, 先) はファイルの置き換え。テストが途中の失敗を起こすために差し替える。
+    internal ArtFileStore(string rootDirectory, Action<string, string> replace)
     {
         ArgumentNullException.ThrowIfNull(rootDirectory);
+        ArgumentNullException.ThrowIfNull(replace);
         _rootDirectory = rootDirectory;
+        _replace = replace;
     }
 
     // 名前が無効なら ArgumentException（ArtNames のパス組み立てが投げる）。I/O の失敗は例外にせず Ok=false で返す。
-    // JSON と PNG を両方とも一時ファイルに書けたときだけ、JSON → PNG の順に置き換える。
-    // 置き換えで PNG が失敗し、保存前のファイルがあった場合は、JSON を保存前の状態に戻す。
+    // 両方を一時ファイルに書けたときだけ、PNG → JSON の順に置き換える。PNG が失敗した時点では JSON は元のままなので、戻す必要がない。
+    // JSON の置き換えが失敗したら PNG を控え（.bak）から戻す。それも失敗したら PngSaved=true と Error で知らせ、控えを残す。
+    // 保存前に何も無かった場合だけ、PNG が失敗しても JSON を残し、JsonSaved=true で知らせる（描いた絵を失わないため）。
     public ArtSaveResult Save(string name, ArtCanvas canvas)
     {
         ArgumentNullException.ThrowIfNull(canvas);
@@ -31,9 +41,12 @@ public sealed class ArtFileStore
         string pngPath = FullPath(ArtNames.PngPath(name));
         string jsonTemp = jsonPath + ".tmp";
         string pngTemp = pngPath + ".tmp";
-        bool overwrote = File.Exists(jsonPath) || File.Exists(pngPath);
-        byte[]? oldJson = null;
-        bool jsonMoved = false;
+        string pngBackup = pngPath + ".bak";
+        bool hadPng = File.Exists(pngPath);
+        bool overwrote = File.Exists(jsonPath) || hadPng;
+        bool tempsReady = false;
+        bool pngMoved = false;
+        bool keepBackup = false;
         string step = "JSON を保存できません: ";
 
         try
@@ -42,17 +55,30 @@ public sealed class ArtFileStore
             File.WriteAllBytes(jsonTemp, Encoding.UTF8.GetBytes(ArtProjectJson.Save(canvas)));
             step = "PNG を保存できません: ";
             File.WriteAllBytes(pngTemp, PngEncoder.Encode(canvas));
+            if (hadPng)
+            {
+                File.Copy(pngPath, pngBackup, overwrite: true);
+            }
+
+            tempsReady = true;
+            _replace(pngTemp, pngPath);
+            pngMoved = true;
             step = "JSON を保存できません: ";
-            oldJson = File.Exists(jsonPath) ? File.ReadAllBytes(jsonPath) : null;
-            File.Move(jsonTemp, jsonPath, overwrite: true);
-            jsonMoved = true;
-            step = "PNG を保存できません: ";
-            File.Move(pngTemp, pngPath, overwrite: true);
+            _replace(jsonTemp, jsonPath);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (IsFileError(exception))
         {
-            // 保存前に何も無ければ、書けた JSON は残して、その状態を明記する。
-            bool jsonSaved = jsonMoved && (!overwrote || !TryRestore(jsonPath, oldJson));
+            if (pngMoved)
+            {
+                string? restoreError = TryRestorePng(pngPath, hadPng ? pngBackup : null);
+                keepBackup = hadPng && restoreError is not null;
+                string detail = restoreError is null
+                    ? ""
+                    : $"（PNG を元に戻せません。PNG だけが新しい内容です: {restoreError}）";
+                return new ArtSaveResult(false, overwrote, false, restoreError is not null, step + exception.Message + detail);
+            }
+
+            bool jsonSaved = tempsReady && !overwrote && TryReplace(jsonTemp, jsonPath);
             string prefix = jsonSaved ? "JSON は保存済み・PNG は未保存です: " : step;
             return new ArtSaveResult(false, overwrote, jsonSaved, false, prefix + exception.Message);
         }
@@ -60,6 +86,10 @@ public sealed class ArtFileStore
         {
             TryDelete(jsonTemp);
             TryDelete(pngTemp);
+            if (!keepBackup)
+            {
+                TryDelete(pngBackup);
+            }
         }
 
         return new ArtSaveResult(true, overwrote, true, true, "");
@@ -149,27 +179,42 @@ public sealed class ArtFileStore
         return Path.Combine(_rootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
     }
 
-    // 置き換え済みの JSON を保存前の状態（null なら無し）に戻す。戻せなければ false。
-    private static bool TryRestore(string path, byte[]? oldBytes)
+    // 置き換え済みの PNG を保存前の状態（backupPath が null なら無し）に戻す。戻せなければ理由を返す。
+    private string? TryRestorePng(string pngPath, string? backupPath)
     {
         try
         {
-            if (oldBytes is null)
+            if (backupPath is null)
             {
-                File.Delete(path);
+                File.Delete(pngPath);
             }
             else
             {
-                File.WriteAllBytes(path, oldBytes);
+                _replace(backupPath, pngPath);
             }
 
+            return null;
+        }
+        catch (Exception exception) when (IsFileError(exception))
+        {
+            return exception.Message;
+        }
+    }
+
+    private bool TryReplace(string source, string target)
+    {
+        try
+        {
+            _replace(source, target);
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (IsFileError(exception))
         {
             return false;
         }
     }
+
+    private static bool IsFileError(Exception exception) => exception is IOException or UnauthorizedAccessException;
 
     private static void TryDelete(string path)
     {

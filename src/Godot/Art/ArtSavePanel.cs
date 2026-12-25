@@ -100,8 +100,8 @@ public partial class ArtSavePanel : VBoxContainer
         ArtSaveResult result = new ArtFileStore(ResolveRoot()).Save(name, canvas);
         bool fellBack = false;
         string? fallbackError = null;
-        // JSON がまだ書かれていないときだけ退避する。JSON を書いた後の失敗で二か所に分けない。
-        if (!result.Ok && !result.JsonSaved)
+        // どちらのファイルも新しくなっていないときだけ退避する。片方だけ新しい失敗は、隠さずに表示する。
+        if (!result.Ok && !result.JsonSaved && !result.PngSaved)
         {
             ArtSaveResult retry = new ArtFileStore(ProjectSettings.GlobalizePath(FallbackDirectory)).Save(name, canvas);
             if (retry.Ok)
