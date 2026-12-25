@@ -92,13 +92,13 @@
 ```
 
 - `set_spawn` は、操作者の地点をそのブロックの 1 マス上にし、ブロックの位置と ID を覚える。リスポーン時に違うブロックなら、ワールドの初期地点へ戻る。
-- 初期地点は今は無い。`world.json` の `PlayerX/Y/Z` は自動保存のたびに現在位置で上書きされる（`Main.cs:590-591`。終了時だけではない。チャンク保存に失敗した回は書かない）。`WorldInfo.cs` に初期地点を別項目で足す。
+- 初期地点は今は無い。`world.json` の `PlayerX/Y/Z` は、定期保存（自動保存）が成功するたびに、その時点の現在位置で上書きされる（`Main.cs:590-591`。終了時だけではない。チャンク保存に失敗した回は書かない）。`WorldInfo.cs` に初期地点を別項目で足す。
 - src: `StateEffect.cs`、`BehaviorJson.cs`、`EffectPlanner.cs`、`Core/Player/`、`WorldInfo.cs`、`Main.cs`。
 - 未決: 就寝で夜を飛ばすこと（昼夜の仕組みが無い）。地点が塞がれた場合。
 
 ## timer の上限と長い連鎖
 
-- 条件の `timer` は 1〜72000 ティック（`EffectLimits.MaxTimerTicks`、最大 1 時間。検査は `BehaviorJson.cs:403-404`）。push / retract の `ticks` は 1〜20 ティック（`EffectLimits.MaxTicks`）のまま。
+- 条件の `timer` は 1〜72000 ティック（`EffectLimits.MaxTimerTicks`、最大 1 時間。検査は `BehaviorJson.cs:403-404`）。72000 の上限は条件の `timer` だけに使い、push / retract の `ticks` には使わない。push / retract の `ticks` は 1〜20 ティック（`EffectLimits.MaxTicks`）のまま。
 - 決定（実装済み）: 条件の `timer` の上限だけを 72000（1 時間）に分けて上げた。push / retract の `ticks` は 20 のまま。
 
 ### 定数
