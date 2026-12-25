@@ -279,7 +279,8 @@ public partial class Main : Node3D
         _artSession = new ArtEditorSession();
         _artScreen = new ArtEditorScreen();
         AddChild(_artScreen);
-        _artScreen.Setup(_artSession, Config.ArtRootDir);
+        // 隔離モードでは世界の保存と同じ一時フォルダへ向ける（実データの res:// には書かない）
+        _artScreen.Setup(_artSession, ArtSaveRoot.Choose(IsIsolated(), Config.SaveRootDir, Config.ArtRootDir));
 
         Config.OnReady?.Invoke(this);
     }
