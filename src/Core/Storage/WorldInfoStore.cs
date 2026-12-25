@@ -18,7 +18,7 @@ public enum WorldInfoLoadStatus
 
 /// <summary>
 /// world.json の読込結果。Info は Status が Ok のときだけ非 null。
-/// BackupPath は Unreadable のとき、元のファイルを退避した先（退避に失敗した場合は null）。
+/// BackupPath は Unreadable のとき、元のファイルを退避した先（以前の起動で退避したものを含む。退避していない場合は null）。
 /// Error は Unreadable の理由（ログ用）。
 /// </summary>
 public sealed record WorldInfoLoadResult(
@@ -36,8 +36,8 @@ public sealed record WorldInfoLoadResult(
     public bool MayWriteWorldInfo => WorldInfoStore.MayWriteAfterLoad(Status);
 
     /// <summary>
-    /// チャンクの保存を止める理由（画面に出す文）。止めないなら null。
-    /// world.json が無い・読めないのにチャンクのファイルがある場合、別の Seed の地形で上書きしないために止める（#396）。
+    /// チャンクの保存を止める理由と直し方（画面に出す 3 行の文）。止めないなら null。
+    /// Unreadable のときは、チャンクのファイルの有無にかかわらず必ず入る。別の地形で上書きしないため（#396、設計 §5.1）。
     /// </summary>
     public string? ChunkSaveRefusedReason { get; init; }
 }
@@ -127,20 +127,29 @@ public static class WorldInfoStore
     /// </summary>
     public static WorldInfoLoadResult Load(string path, DateTime? now = null)
     {
-        // 退避などでファイルを動かす前に、起動時点のチャンクの有無を見る
-        var hasChunks = HasChunkFiles(path);
-        var missing = !File.Exists(path);
         var result = LoadInfo(path, now);
-        if (!hasChunks) return result;
         // world.json だけが無い場合も Missing にしない。新規作成すると既定の Seed になる（#396）
-        if (result.Status == WorldInfoLoadStatus.Missing)
+        if (result.Status == WorldInfoLoadStatus.Missing && HasChunkFiles(path))
             result = new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, "world.json が無いが、チャンクのファイルがある。");
         if (result.Status != WorldInfoLoadStatus.Unreadable) return result;
-        var state = missing ? "無い" : "読めない";
-        return result with
-        {
-            ChunkSaveRefusedReason = $"world.json が{state}ため、チャンクの保存を止めている（保存済みの地形を上書きしないため）。元の world.json を戻して起動し直してほしい。",
-        };
+        // チャンクのファイルが無くても止める。flat の地形を書くと、元の地形の記録と食い違う（設計 §5.1）
+        return result with { ChunkSaveRefusedReason = RecoveryGuide(path, result.BackupPath) };
+    }
+
+    // 復旧待ちの案内（設計 §5.1）。何が起きたか・退避先・直し方を 1 行ずつ書く
+    private static string RecoveryGuide(string path, string? backup)
+    {
+        var inPlace = backup == null && File.Exists(path);
+        var state = backup != null || inPlace ? "読めない" : "無い";
+        var where = backup != null ? $"壊れたファイルの退避先: {backup}"
+            : inPlace ? $"壊れたファイルは退避していない。元の場所のまま: {path}"
+            : "退避ファイルは見つからない。";
+        var fix = backup != null ? $"退避ファイルを修正し、{path} に戻して"
+            : inPlace ? "使用中や権限が原因なら読めるようにし、内容が壊れているならそのファイルを修正して"
+            : $"元の world.json を {path} に戻して";
+        return $"world.json が{state}ため、ワールド情報とチャンクの保存を止めている。このセッションの変更は保存されない。\n"
+            + $"{where}\n"
+            + $"直し方: ゲームを終了し、{fix}から起動し直す。";
     }
 
     // world.json と同じ場所にチャンクのファイルがあるか。調べられない場合は、上書きを避けるため「ある」とする
@@ -165,7 +174,7 @@ public static class WorldInfoStore
             var corrupt = FindCorruptBackup(path);
             if (corrupt != null)
             {
-                return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null,
+                return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, corrupt,
                     $"world.json が無く、壊れた world.json の退避ファイルが残っている: {corrupt}。新しく始めるなら、このファイルを手で削除する。");
             }
             return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null)
