@@ -118,6 +118,28 @@ public class ModLoaderRealDataTests
     }
 
     [Fact]
+    public void RealMods_LadderIsThinFullHeightPanelWithItem()
+    {
+        var (report, blocks, items, _, _) = Load();
+        Assert.Empty(report.Warnings);
+
+        Assert.True(blocks.TryIdOf("base:ladder", out var id), "base:ladder が登録されていません");
+        var shape = blocks.Get(id).Shape!;
+        Assert.Equal("ladder", shape.Group);
+
+        // 壁に付く薄い板: 水平の一方の軸の厚みが 0.125 以下で、高さは 0〜1。
+        var panel = shape.Center;
+        var thickness = Math.Min(panel.Max.X - panel.Min.X, panel.Max.Z - panel.Min.Z);
+        Assert.True(thickness <= 0.125f, $"はしごの厚みが {thickness} です（0.125 以下のはず）");
+        Assert.Equal(0f, panel.Min.Y);
+        Assert.Equal(1f, panel.Max.Y);
+        Assert.Empty(shape.Arms);
+
+        Assert.True(items.TryIdOf("base:ladder_item", out var iid));
+        Assert.Equal(id, items.Get(iid).PlacesBlock);
+    }
+
+    [Fact]
     public void RealMods_WaterIsLiquidAndNotOpaque()
     {
         var (report, blocks, _, _, _) = Load();

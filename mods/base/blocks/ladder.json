@@ -1,0 +1,10 @@
+{
+  "id": "base:ladder",
+  "opaque": false,
+  "color": [140, 102, 61],
+  "shape": {
+    "group": "ladder",
+    "facing": true,
+    "center": { "min": [0, 0, 0], "max": [1, 1, 0.125] }
+  }
+}
