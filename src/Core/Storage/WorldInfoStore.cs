@@ -296,9 +296,19 @@ public static class WorldInfoStore
             return json;
         }
 
-        var root = JsonNode.Parse(json)!.AsObject();
-        root[field] = value;
-        return root.ToJsonString();
+        try
+        {
+            var root = JsonNode.Parse(json)!.AsObject();
+            root[field] = value;
+            return root.ToJsonString();
+        }
+        catch (InvalidOperationException)
+        {
+            // 他の項目（Generator など）の文字列に孤立サロゲートがあると、書き直しが例外になる（#407）。
+            // Load は例外を投げず、元のファイルに触れないまま読めないものとして返す
+            seedError = $"world.json の {field} を書き直せない。他の項目の文字列に孤立サロゲートがある。";
+            return json;
+        }
     }
 
     /// <summary>
