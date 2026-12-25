@@ -9,9 +9,18 @@ public static class AutosaveSettings
     /// <summary>既定の保存間隔（秒）。</summary>
     public const double DefaultIntervalSeconds = 30.0;
 
-    /// <summary>保存間隔の値を有効な範囲にする。0 以下・非有限（NaN、無限大）は既定値に戻す。</summary>
-    public static double NormalizeIntervalSeconds(double seconds) =>
-        double.IsFinite(seconds) && seconds > 0 ? seconds : DefaultIntervalSeconds;
+    /// <summary>保存間隔の最小値（秒）。毎フレームの保存で重くなるのを防ぐ。</summary>
+    public const double MinIntervalSeconds = 1.0;
+
+    /// <summary>
+    /// 保存間隔の値を有効な範囲にする。0 以下・非有限（NaN、無限大）は既定値に戻す。
+    /// 正の値でも最小値（1 秒）未満は最小値に切り上げる。
+    /// </summary>
+    public static double NormalizeIntervalSeconds(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds <= 0) return DefaultIntervalSeconds;
+        return seconds < MinIntervalSeconds ? MinIntervalSeconds : seconds;
+    }
 
     /// <summary>
     /// 保存された設定（JSON: {"saveIntervalSeconds": 数値}）から保存間隔を読む。

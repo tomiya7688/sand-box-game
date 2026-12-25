@@ -68,4 +68,12 @@ public class AutosaveSettingsTests : IDisposable
     {
         Assert.Equal(AutosaveSettings.DefaultIntervalSeconds, AutosaveSettings.NormalizeIntervalSeconds(value));
     }
+
+    [Theory]
+    [InlineData(1e-9)]
+    [InlineData(0.5)]
+    public void TinyPositiveInterval_IsClampedToOneSecond(double value)
+    {
+        Assert.Equal(1.0, AutosaveSettings.NormalizeIntervalSeconds(value));
+    }
 }
