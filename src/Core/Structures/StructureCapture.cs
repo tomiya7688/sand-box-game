@@ -20,6 +20,9 @@ public static class StructureCapture
         if (sx > StructureLimits.MaxX || sy > StructureLimits.MaxY || sz > StructureLimits.MaxZ)
             return Fail(CaptureReason.TooLarge,
                 $"範囲が大きすぎます（{sx}×{sy}×{sz}。上限は {StructureLimits.MaxX}×{StructureLimits.MaxY}×{StructureLimits.MaxZ}）");
+        // 終端の次の値が int を超える範囲は、FillOperation と同じく TooLarge で拒否する。
+        if ((long)maxX + 1 > int.MaxValue || (long)maxZ + 1 > int.MaxValue)
+            return Fail(CaptureReason.TooLarge, "範囲が座標の上限を超えます");
         if (minY < 0 || maxY >= Chunk.Height)
             return Fail(CaptureReason.OutOfHeight, "範囲が高さの外にあります");
 
@@ -32,15 +35,15 @@ public static class StructureCapture
 
         var cells = new List<StructureCell>();
         for (var y = minY; y <= maxY; y++)
-        for (var z = minZ; z <= maxZ; z++)
-        for (var x = minX; x <= maxX; x++)
+        for (long z = minZ; z <= maxZ; z++)
+        for (long x = minX; x <= maxX; x++)
         {
-            var p = new WorldPos(x, y, z);
+            var p = new WorldPos((int)x, y, (int)z);
             var id = world.GetBlock(p);
             if (id == 0) continue;
             var def = world.Registry.Get(id);
             Facing? facing = def.Shape?.HasFacing == true ? world.GetFacing(p) ?? Facing.North : null;
-            cells.Add(new StructureCell(x - minX, y - minY, z - minZ, def.Name, facing));
+            cells.Add(new StructureCell((int)(x - minX), y - minY, (int)(z - minZ), def.Name, facing));
         }
 
         if (cells.Count == 0) return Fail(CaptureReason.Empty, "範囲に置かれたブロックがありません");
