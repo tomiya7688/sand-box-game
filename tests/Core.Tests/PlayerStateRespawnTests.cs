@@ -58,4 +58,36 @@ public class PlayerStateRespawnTests
 
         Assert.Equal(0, state.Health);
     }
+
+    [Fact]
+    public void ReduceHealth_ToZero_MarksPlayerAsDead()
+    {
+        var state = new PlayerState(new WorldPos(0, 0, 0));
+
+        Assert.False(state.IsDead);
+
+        state.ReduceHealth(19);
+        Assert.False(state.IsDead);
+
+        state.ReduceHealth(1);
+        Assert.Equal(0, state.Health);
+        Assert.True(state.IsDead);
+    }
+
+    [Fact]
+    public void Respawn_AfterDeath_ClearsDeadAndRestoresFullHealthAtRespawnPosition()
+    {
+        var respawnPosition = new WorldPos(8, 70, 8);
+        var state = new PlayerState(respawnPosition);
+
+        state.ReduceHealth(100);
+        state.Position = new WorldPos(-50, 12, 60);
+        Assert.True(state.IsDead);
+
+        state.Respawn();
+
+        Assert.False(state.IsDead);
+        Assert.Equal(20, state.Health);
+        Assert.Equal(respawnPosition, state.Position);
+    }
 }
