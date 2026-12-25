@@ -13,7 +13,7 @@ public static class IsolatedSaveRoots
         // 隔離モードで保存先が無いのは起動の設定の誤り。実データへ黙って落とさず、ここで止める。
         if (string.IsNullOrWhiteSpace(tempRoot))
         {
-            throw new ArgumentException("隔離モードでは保存先の一時フォルダが必要", nameof(tempRoot));
+            throw new InvalidOperationException("隔離モードでは保存先の一時フォルダが必要です（隔離モードの起動設定を確認してください）。");
         }
         return new SaveRoots(tempRoot, tempRoot, tempRoot);
     }

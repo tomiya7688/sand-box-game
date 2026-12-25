@@ -51,8 +51,11 @@ public class DevEntryIsolatedSaveTests
     [Theory]
     [InlineData(null)]
     [InlineData(" ")]
-    public void Resolve_IsolatedWithoutTempRoot_Throws(string? temp)
+    public void Resolve_IsolatedWithoutTempRoot_ThrowsInvalidOperationWithClearMessage(string? temp)
     {
-        Assert.Throws<ArgumentException>(() => IsolatedSaveRoots.Resolve(isolated: true, temp, Real));
+        var ex = Assert.Throws<InvalidOperationException>(() => IsolatedSaveRoots.Resolve(isolated: true, temp, Real));
+
+        Assert.Contains("一時フォルダ", ex.Message);
+        Assert.Contains("隔離モード", ex.Message);
     }
 }
