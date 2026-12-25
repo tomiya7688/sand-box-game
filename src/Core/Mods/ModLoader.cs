@@ -94,7 +94,7 @@ public class ModLoader
             }
             if (!modNameValid)
             {
-                _report.Warn($"{file}: mod フォルダ名 '{modName}' が不正（英小文字・数字・_・- のみ）なので構造物を読み飛ばします");
+                _report.Warn($"{file}: mod フォルダ名 '{modName}' が不正（英小文字・数字・_ のみ）なので構造物を読み飛ばします");
                 continue;
             }
             var id = modName + ":" + stem;
@@ -120,13 +120,13 @@ public class ModLoader
         }
     }
 
-    // ID の名前空間（mod フォルダ名）の規則: 空でなく、英小文字・数字・_・- だけ。
+    // ID の名前空間（mod フォルダ名）の規則: 空でなく、英小文字・数字・_ だけ（NamespacedId と同じ）。
     private static bool IsValidNamespace(string name)
     {
         if (name.Length == 0) return false;
         foreach (var c in name)
         {
-            if (!(c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_' or '-')) return false;
+            if (!(c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_')) return false;
         }
         return true;
     }
@@ -138,7 +138,7 @@ public class ModLoader
         var modName = Path.GetFileName(modDir);
         if (!IsValidNamespace(modName))
         {
-            _report.Warn($"{file}: mod フォルダ名 '{modName}' が不正（英小文字・数字・_・- のみ）: {id}");
+            _report.Warn($"{file}: mod フォルダ名 '{modName}' が不正（英小文字・数字・_ のみ）: {id}");
             return;
         }
         var ns = id.Substring(0, id.IndexOf(':'));

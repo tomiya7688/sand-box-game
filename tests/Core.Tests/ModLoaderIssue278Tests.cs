@@ -62,10 +62,24 @@ public class ModLoaderIssue278Tests : IDisposable
     [InlineData("animations", """{"id":"mod:a","duration":1,"keyframes":[{"time":0},{"time":1}]}""")]
     public void InvalidModFolderName_WarnsForEveryKind(string kind, string json)
     {
-        // "Mod" は名前空間の規則（英小文字・数字・_・- のみ）に合わないフォルダ名
+        // "Mod" は名前空間の規則（英小文字・数字・_ のみ）に合わないフォルダ名
         Put("Mod", kind, "x.json", json);
         var (report, _, _) = Load();
         Assert.Contains(report.Warnings, w => w.Contains("mod フォルダ名 'Mod' が不正"));
+    }
+
+    [Theory]
+    [InlineData("my-mod", true)]
+    [InlineData("my_mod2", false)]
+    public void ModFolderNameHyphen_WarnsOnlyOutsideNamespacedIdRule(string mod, bool warns)
+    {
+        // "my-mod:stone" は ID 自体が不正で先に弾かれるので、- のフォルダでは有効な ID を使う
+        var ns = warns ? "base" : mod;
+        Put(mod, "blocks", "x.json", $$"""{"id":"{{ns}}:stone","color":[1,2,3]}""");
+        var (report, _, _) = Load();
+        var expected = $"mod フォルダ名 '{mod}' が不正（英小文字・数字・_ のみ）";
+        if (warns) Assert.Contains(report.Warnings, w => w.Contains(expected));
+        else Assert.DoesNotContain(report.Warnings, w => w.Contains("が不正（英小文字"));
     }
 
     // ---- 2. 絵の重複警告は、採用されたときだけ出す ----
