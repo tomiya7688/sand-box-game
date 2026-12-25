@@ -94,6 +94,9 @@ public sealed class World
         return true;
     }
 
+    /// <summary>読み込み済みで、編集を拒否するチャンクなら true。</summary>
+    public bool IsReadOnly(ChunkPos pos) => GetChunk(pos)?.ReadOnly == true;
+
     /// <summary>未読込チャンクや高さ範囲外は Air(0) を返す。</summary>
     public ushort GetBlock(WorldPos p)
     {
@@ -111,7 +114,10 @@ public sealed class World
 
     public void SetBlock(WorldPos p, ushort id) => SetBlock(p, id, Facing.North);
 
-    /// <summary>向きを持つ形のブロックだけ向きを保存し、それ以外では向きを消す。</summary>
+    /// <summary>
+    /// 向きを持つ形のブロックだけ向きを保存し、それ以外では向きを消す。
+    /// ReadOnly のチャンクへの書き込みは拒否する（何も変えない）。
+    /// </summary>
     public void SetBlock(WorldPos p, ushort id, Facing facing)
     {
         if (p.Y < 0 || p.Y >= Chunk.Height)
@@ -126,6 +132,8 @@ public sealed class World
         if (id >= Registry.Count)
             throw new ArgumentOutOfRangeException(nameof(id), id, "未登録のブロック ID です。");
         var definition = Registry.Get(id);
+
+        if (chunk.ReadOnly) return;
 
         int lx = p.LocalX, lz = p.LocalZ;
         var previous = chunk.Get(lx, p.Y, lz);
@@ -194,6 +202,8 @@ public sealed class World
                 throw new InvalidOperationException($"チャンク {from.Chunk} は読み込まれていない。");
             if (GetChunk(to.Chunk) is null)
                 throw new InvalidOperationException($"チャンク {to.Chunk} は読み込まれていない。");
+            if (IsReadOnly(from.Chunk) || IsReadOnly(to.Chunk))
+                throw new InvalidOperationException($"移動 {from} -> {to} は読み取り専用のチャンクを含む。");
         }
 
         // 順に模擬する。ここまでの移動で変わった位置の「ブロックがあるか」だけを覚える。

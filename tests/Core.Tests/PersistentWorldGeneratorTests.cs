@@ -373,4 +373,41 @@ public class PersistentWorldGeneratorTests : IDisposable
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
         }
     }
+
+    [Fact]
+    public void UnreadableChunk_EditIsRefused_AndFileIsNeverWritten()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+        var pos = new ChunkPos(1, 1);
+        var path = Path.Combine(_dir, "chunk_1_1.sbch");
+        // 読めた場合は「破損」と判定される内容。読込に失敗したファイルは、後でどう見えても触らない
+        Directory.CreateDirectory(_dir);
+        var original = new byte[] { 1, 2, 3 };
+        File.WriteAllBytes(path, original);
+
+        int calls = 0;
+        var save = new WorldSaveService(_dir, null, p =>
+        {
+            if (calls++ == 0) throw new IOException("injected transient failure");
+            return File.ReadAllBytes(p);
+        });
+        var world = new World(reg);
+        world.AddChunk(new PersistentWorldGenerator(save, reg, new MarkerGenerator(dirt)).Generate(pos, 1));
+        var target = new WorldPos(16, 10, 16);
+
+        Assert.False(SinglePlacement.CanPlace(world, target));
+        var fill = FillOperation.Fill(world, target, target, FillMode.Replace, stone);
+        Assert.Equal(0, fill.ChangedCount);
+        world.SetBlock(target, stone);
+
+        Assert.Equal(0, world.GetBlock(target));
+        Assert.False(world.GetChunk(pos)!.SaveDirty);
+        Assert.Empty(new ChunkManager(world, new MarkerGenerator(dirt), 1).SaveDirtyChunks(save, reg));
+        var ex = Assert.Throws<IOException>(() => save.SaveChunk(world.GetChunk(pos)!, reg));
+        Assert.Contains("読み取り専用", ex.Message);
+        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
+    }
 }

@@ -89,6 +89,8 @@ public static class FillOperation
         for (var cz = minChunk.CZ; cz <= maxChunk.CZ; cz++)
             if (world.GetChunk(new ChunkPos(cx, cz)) is null)
                 return Fail(FillReason.ChunkNotLoaded, $"範囲内のチャンク ({cx}, {cz}) が読み込まれていません");
+            else if (world.IsReadOnly(new ChunkPos(cx, cz)))
+                return Fail(FillReason.ChunkNotLoaded, $"範囲内のチャンク ({cx}, {cz}) はファイルを読めなかったため読み取り専用です");
 
         return null;
     }

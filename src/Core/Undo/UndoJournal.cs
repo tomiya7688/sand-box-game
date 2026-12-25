@@ -208,7 +208,7 @@ public sealed class UndoJournal
         var own = unit.Changes.Where(c => !stored.Moved.Contains(c.Pos)).ToList();
 
         var unloaded = own
-            .Where(c => world.GetChunk(c.Pos.Chunk) is null)
+            .Where(c => world.GetChunk(c.Pos.Chunk) is not { ReadOnly: false })
             .Select(c => c.Pos)
             .ToList();
         if (unloaded.Count > 0) return new UndoOutcome(UndoStatus.ChunkNotLoaded, unloaded);

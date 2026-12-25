@@ -60,6 +60,7 @@ public sealed class PersistentWorldGenerator : IWorldGenerator
     public Chunk Generate(ChunkPos pos, long seed)
     {
         LoadResult result;
+        var unreadable = false;
         try
         {
             result = _save.LoadChunk(pos, _registry);
@@ -68,7 +69,8 @@ public sealed class PersistentWorldGenerator : IWorldGenerator
         {
             // 一時的なロックなどで読めなかっただけなので、破損扱いにしない（ファイルは触らない）。
             // 警告を 1 件残して、破損時と同じくフォールバックで返す（SaveDirty は false のまま）
-            AddWarning($"チャンク {pos} のファイルを読めなかったため、メモリ上で再生成した（ファイルは変更しない）。");
+            AddWarning($"チャンク {pos} のファイルを読めなかったため、メモリ上で再生成した（読み取り専用。編集は拒否し、ファイルは変更しない）。");
+            unreadable = true;
             result = new LoadResult(null, Array.Empty<string>(), false);
         }
         foreach (var w in result.Warnings) AddWarning(w);
@@ -80,6 +82,7 @@ public sealed class PersistentWorldGenerator : IWorldGenerator
         // 生成は決定論的なので、生成しただけのチャンクは保存しない（R37）。
         // 破損時も同様で、プレイヤーが編集するまでファイルは置き換わらない
         generated.SaveDirty = false;
+        generated.ReadOnly = unreadable;
         return generated;
     }
 }
