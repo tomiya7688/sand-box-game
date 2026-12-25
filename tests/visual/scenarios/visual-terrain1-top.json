@@ -49,7 +49,61 @@
       "wait": 5.0
     },
     {
-      "snap": "01-top",
+      "snap": "01-shore",
+      "within_seconds": 15,
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              29,
+              59,
+              -30
+            ],
+            "block": "base:water"
+          }
+        },
+        {
+          "block_at": {
+            "pos": [
+              29,
+              0,
+              -30
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "move": [
+        640,
+        360
+      ]
+    },
+    {
+      "snap": "02-plains",
+      "within_seconds": 15,
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              29,
+              0,
+              -30
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "move": [
+        900,
+        300
+      ]
+    },
+    {
+      "snap": "03-ores",
       "within_seconds": 15,
       "expect": [
         {
