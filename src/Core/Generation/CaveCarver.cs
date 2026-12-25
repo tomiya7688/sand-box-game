@@ -30,7 +30,7 @@ public static class CaveCarver
     /// surfaceHeightMin3x3 は周囲 3×3 列の地表高さの最小値。
     /// 掘る前のブロックが一覧に入っているかは CanCarve で別に確かめる。
     /// </summary>
-    public static bool IsCarved(int seed, int x, int y, int z, int surfaceHeightMin3x3, bool entranceColumn)
+    public static bool IsCarved(long seed, int x, int y, int z, int surfaceHeightMin3x3, bool entranceColumn)
     {
         // y=0 は MinY 未満なので、ここで常に掘らない（§3）。
         if (y < MinY) return false;
@@ -46,7 +46,7 @@ public static class CaveCarver
         => carveList.Contains(preCarveKind);
 
     /// <summary>格子点（4 ブロックごと）の値を、世界座標の位置で三線形補間した密度（0〜1 付近）。</summary>
-    private static double Density(int seed, int x, int y, int z)
+    private static double Density(long seed, int x, int y, int z)
     {
         var x0 = FloorDiv(x, SampleSpacing) * SampleSpacing;
         var y0 = FloorDiv(y, SampleSpacing) * SampleSpacing;
@@ -68,7 +68,7 @@ public static class CaveCarver
     }
 
     /// <summary>格子点の値。2 オクターブを 1 : 1/2 で重ね、0〜1 に正規化する。</summary>
-    private static double Sample(int seed, double px, double py, double pz)
+    private static double Sample(long seed, double px, double py, double pz)
     {
         var o1 = Octave(seed, 1, px, py, pz, CellXZ, CellY);
         var o2 = Octave(seed, 2, px, py, pz, CellXZ / 2, CellY / 2);
@@ -76,7 +76,7 @@ public static class CaveCarver
     }
 
     /// <summary>1 オクターブの値ノイズ。格子の節の値をハッシュで出し、三線形補間する。</summary>
-    private static double Octave(int seed, int octave, double wx, double wy, double wz, int cellXZ, int cellY)
+    private static double Octave(long seed, int octave, double wx, double wy, double wz, int cellXZ, int cellY)
     {
         var ux = wx / cellXZ;
         var uy = wy / cellY;
@@ -101,11 +101,13 @@ public static class CaveCarver
     }
 
     /// <summary>シードと系列と格子の節から、0 以上 1 未満の値を出す。共有の乱数は使わない。</summary>
-    private static double Hash01(int seed, int octave, int i, int j, int k)
+    private static double Hash01(long seed, int octave, int i, int j, int k)
     {
         unchecked
         {
             var h = Mix(0x9E3779B97F4A7C15UL ^ (uint)seed);
+            // int に収まるシードは従来と同じ値にする。収まらないシードは上位 32 ビットも混ぜる。
+            if (seed != (int)seed) h = Mix(h ^ (uint)(seed >> 32));
             h = Mix(h ^ (uint)octave);
             h = Mix(h ^ (uint)i);
             h = Mix(h ^ (uint)j);
