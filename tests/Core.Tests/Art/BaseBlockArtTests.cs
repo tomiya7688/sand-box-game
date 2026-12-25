@@ -302,4 +302,70 @@ public class BaseBlockArtTests
             }
         }
     }
+
+    // 石の上面は灰 4 色（Crack, Shade, Mid, Light）だけ。設計案 B（stone-texture-design.md）の値。
+    private static readonly ArtColor[] StonePalette =
+    {
+        new(0x62, 0x62, 0x62), new(0x76, 0x76, 0x76), new(0x82, 0x82, 0x82), new(0x92, 0x92, 0x92),
+    };
+
+    // ひびの固定座標（案 B の 23 px）。
+    private static readonly (int X, int Y)[] StoneCrackPixels =
+    {
+        (4, 7), (5, 7), (6, 8), (7, 8), (8, 9), (9, 9), (10, 10),
+        (19, 16), (20, 16), (21, 17), (21, 18), (22, 19), (23, 19), (24, 20), (25, 20), (23, 15), (22, 16),
+        (9, 23), (10, 23), (11, 24), (12, 24), (13, 24), (14, 25),
+    };
+
+    [Fact]
+    public void Stone_Top_UsesExactlyTheFourGreyColours()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("stone");
+        HashSet<ArtColor> used = new();
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                ArtColor c = Pixel(canvas, x, y);
+                Assert.Contains(c, StonePalette);
+                used.Add(c);
+            }
+        }
+
+        Assert.Equal(4, used.Count);
+    }
+
+    // 石の平均輝度は、現在の石の色 128 に近い範囲（設計の見積もりは約 130）。
+    [Fact]
+    public void Stone_Top_MeanLuminanceIsNearOneThirty()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("stone");
+        double sum = 0;
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                sum += Luma(Pixel(canvas, x, y));
+            }
+        }
+
+        Assert.InRange(sum / (32 * 32), 125, 135);
+    }
+
+    // ひびの色（最も暗い灰）は、固定座標の 23 px だけに出る。
+    [Fact]
+    public void Stone_Top_CrackColourOnlyAtFixedPixels()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("stone");
+        HashSet<(int X, int Y)> expected = new(StoneCrackPixels);
+        Assert.Equal(23, expected.Count);
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                bool isCrack = Pixel(canvas, x, y) == StonePalette[0];
+                Assert.Equal(expected.Contains((x, y)), isCrack);
+            }
+        }
+    }
 }
