@@ -1,0 +1,21 @@
+{
+  "id": "base:sapling",
+  "initial": "growing",
+  "states": {
+    "growing": {
+      "transitions": [
+        { "when": { "all": [
+          { "timer": 200 },
+          { "neighbor": { "dir": "down", "block": "base:grass" } },
+          { "chance": { "num": 1, "den": 4 } }
+        ] }, "to": "trunk" }
+      ]
+    },
+    "trunk": {
+      "on_enter": [
+        { "replace": { "block": "base:oak_log" } }
+      ],
+      "transitions": []
+    }
+  }
+}

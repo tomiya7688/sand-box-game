@@ -1,0 +1,6 @@
+{
+  "id": "base:sapling",
+  "opaque": false,
+  "color": [80, 150, 60],
+  "behavior": "base:sapling"
+}
