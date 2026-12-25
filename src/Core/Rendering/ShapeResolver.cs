@@ -20,7 +20,7 @@ public static class ShapeResolver
         var parts = new List<Box> { Rotate(shape.Center, turns) };
         foreach (var arm in shape.Arms)
         {
-            if (arm.When is null) { parts.Add(Rotate(arm.Part, turns)); continue; }
+            if (arm.When is null) { AddDistinct(parts, Rotate(arm.Part, turns)); continue; }
             var n = DirectionMath.Offset(pos, RotateDir(arm.When.Dir, turns));
             var nId = hidden is not null && hidden.Contains(n) ? (ushort)0 : world.GetBlock(n);
             var nShape = registry.Get(nId).Shape;
@@ -31,7 +31,7 @@ public static class ShapeResolver
                 int nf = (int)(world.GetFacing(n) ?? Facing.North);
                 if ((nf - turns + 4) % 4 != (int)want) continue;
             }
-            parts.Add(Rotate(arm.Part, turns));
+            AddDistinct(parts, Rotate(arm.Part, turns));
         }
         return parts;
     }
@@ -44,8 +44,14 @@ public static class ShapeResolver
     {
         var parts = new List<Box> { shape.Center };
         foreach (var arm in shape.Arms)
-            if (arm.When is null) parts.Add(arm.Part);
+            if (arm.When is null) AddDistinct(parts, arm.Part);
         return parts;
+    }
+
+    /// <summary>同じ箱は 1 つだけ入れる（腕の重複・中心と同じ腕で二重に描かないため。Issue #72 項目 1）。</summary>
+    private static void AddDistinct(List<Box> parts, Box b)
+    {
+        if (!parts.Contains(b)) parts.Add(b);
     }
 
     /// <summary>水平の向きを時計回りに turns 回進める（上下は不変）。</summary>
