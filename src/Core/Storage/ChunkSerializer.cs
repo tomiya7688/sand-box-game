@@ -58,13 +58,13 @@ public class ChunkSerializer
                 throw new ArgumentOutOfRangeException(nameof(chunk), "ReceivedSignal は 0..255 の範囲で指定してください。");
         }
 
-        // 向きは、向きを持つ形のブロックの分だけ書く
+        // 向きは、向きを持たないブロックの分も書く。ここで絞ると黙って消える（読込側が警告を出して捨てる。#142）
         var facings = new List<KeyValuePair<int, Facing>>();
         foreach (var kv in chunk.Facings)
         {
             if ((uint)kv.Key >= BlockCount) throw new ArgumentOutOfRangeException(nameof(chunk), "向きの添字が範囲外です。");
             if (!Enum.IsDefined(kv.Value)) throw new ArgumentOutOfRangeException(nameof(chunk), "向きが範囲外です。");
-            if (registry.Get(chunk.Get(kv.Key % Chunk.SizeXZ, kv.Key / (Chunk.SizeXZ * Chunk.SizeXZ), kv.Key / Chunk.SizeXZ % Chunk.SizeXZ)).Shape?.HasFacing == true) facings.Add(kv);
+            facings.Add(kv);
         }
 
         using var ms = new MemoryStream();
