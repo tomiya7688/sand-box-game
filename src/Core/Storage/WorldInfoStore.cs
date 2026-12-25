@@ -74,6 +74,18 @@ public static class WorldInfoStore
     }
 
     /// <summary>
+    /// チャンク保存の結果を見てから world.json を書く（#167）。今回の保存で失敗したチャンク、
+    /// または再試行を止めたまま残っているチャンクがあれば書かず、前の world.json を残す。
+    /// そうしないと world.json だけが新しい TickCount を持ち、保存できていないチャンクと食い違う。
+    /// </summary>
+    public static WorldInfoSaveResult SaveAfterChunks(string path, WorldInfo info, AutosaveResult chunks, int gaveUpCount)
+    {
+        if (chunks.Failed.Count > 0 || gaveUpCount > 0)
+            return new WorldInfoSaveResult(false, "チャンクの保存に失敗したため、world.json を書かない（前の world.json を残す）。");
+        return Save(path, info);
+    }
+
+    /// <summary>
     /// world.json を読み込む。「無い」と「あるが読めない」を区別して返す。
     /// 読めない場合は元のファイルを <c>world.json.corrupt-yyyyMMddHHmmss</c> へ名前変更して退避する（削除はしない）。
     /// 例外は外へ投げない。now はテスト用で、省略時は現在のローカル時刻。
