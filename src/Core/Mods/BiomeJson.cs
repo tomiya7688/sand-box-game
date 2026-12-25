@@ -34,6 +34,11 @@ internal static class BiomeJson
             if (!TryNumber(root, "temperature", -1, 1, out var temperature, out error)) return null;
             if (!TryNumber(root, "humidity", -1, 1, out var humidity, out error)) return null;
             if (!TryInt(root, "base_height", out var baseHeight, out error)) return null;
+            if (baseHeight < 1 || baseHeight > 254)
+            {
+                notes?.Add($"base_height は 1 以上 254 以下である必要があります: {baseHeight}（既定値 64 を使います）");
+                baseHeight = 64;
+            }
             var amplitude = 0;
             if (Present(root, "amplitude") && !TryInt(root, "amplitude", out amplitude, out error)) return null;
             if (!TryId(root, "top", out var top, out error)) return null;

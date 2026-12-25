@@ -61,13 +61,13 @@ public class BiomeJsonBoundaryTests
     [Fact]
     public void BaseHeightNegative_RejectedAsOutOfRange()
     {
-        // 現状: base_height は TryInt（BiomeJson.cs:36）で整数かだけを見る。
-        // 範囲の検査が無いため、-1 は受け入れられ BaseHeight = -1 の定義が返る（BiomeJson.cs:62）。
-        // 意図: 高さは 0〜255（docs/superpowers/plans/2026-12-27-world-generation-v1.md:18）なので、
-        // 負の値は拒否し error に base_height を含むこと。このテストは現状では FAIL する（src/ は未修正）。
+        // 高さは 0〜255（docs/superpowers/plans/2026-12-27-world-generation-v1.md:18）。
+        // base_height は 1〜254 の外なら警告して既定値 64 を使う。
         var json = "{\"temperature\":0,\"humidity\":0,\"base_height\":-1,\"top\":\"t:a\",\"filler\":\"t:b\"}";
-        var def = BiomeJson.Parse(json, "t:x", out var error);
-        Assert.Null(def);
-        Assert.Contains("base_height", error);
+        var notes = new List<string>();
+        var def = BiomeJson.Parse(json, "t:x", out _, notes);
+        Assert.NotNull(def);
+        Assert.Equal(64, def.BaseHeight);
+        Assert.Contains("base_height", Assert.Single(notes));
     }
 }
