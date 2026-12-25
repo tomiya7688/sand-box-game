@@ -122,6 +122,20 @@ public class AutosaveRunnerTests : IDisposable
     }
 
     [Fact]
+    public void ExitSave_WhenAChunkFails_ReportsTheFailureAsResultMessage()
+    {
+        var (reg, world, _, bad) = TwoChunks();
+        var result = new AutosaveRunner().Run(world, new WorldSaveService(_dir), reg, int.MaxValue, retryGaveUp: true);
+
+        // 終了時の失敗は握りつぶさず、結果の文として返す。終了後は再試行されないので、その旨を書く
+        Assert.Equal(new[] { bad.Pos }, result.Failed.ToArray());
+        Assert.NotNull(result.Message);
+        Assert.Contains("終了時", result.Message);
+        Assert.Contains(bad.Pos.ToString(), result.Message);
+        Assert.DoesNotContain("次回再試行", result.Message);
+    }
+
+    [Fact]
     public void GaveUpStatusText_ShowsCountAndDiskHint()
     {
         var text = AutosaveRunner.GaveUpStatusText(2);
