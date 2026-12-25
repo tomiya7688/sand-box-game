@@ -147,7 +147,7 @@ public partial class Main : Node3D
             if (def.Behavior is { } bh && behaviors.TryGet(bh, out var bd)) _behaviorByBlock[(ushort)id] = bd;
         }
 
-        var saveDir = ProjectSettings.GlobalizePath("user://world");
+        var saveDir = System.IO.Path.Combine(Config.SaveRootDir ?? ProjectSettings.GlobalizePath("user://"), "world");
         _save = new WorldSaveService(saveDir);
         // 終了時の保存に失敗したら閉じずに残して画面に出す（_Notification で終了する）
         GetTree().AutoAcceptQuit = false;
