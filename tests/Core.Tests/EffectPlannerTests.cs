@@ -312,6 +312,29 @@ public class EffectPlannerTests
     }
 
     [Fact]
+    public void Retract_NullClear_PullOne_PullsFrontBlock()
+    {
+        var r = new Rig();
+        r.Piston(P, Facing.East);
+        r.World.SetBlock(new WorldPos(7, 5, 5), r.Stone);
+        var plan = Plan(r, P, Retract(clear: null, pull: 1, ticks: 6));
+        var move = Assert.IsType<MoveEdit>(Assert.Single(plan!));
+        Assert.Equal(new PlannedMove(new WorldPos(7, 5, 5), new WorldPos(6, 5, 5), r.Stone, 6), Assert.Single(move.Moves));
+    }
+
+    [Fact]
+    public void Retract_NullClear_PullOne_FrontOccupied_IsEmptySuccess()
+    {
+        var r = new Rig();
+        r.Piston(P, Facing.East);
+        r.World.SetBlock(new WorldPos(6, 5, 5), r.Head, Facing.East);
+        r.World.SetBlock(new WorldPos(7, 5, 5), r.Stone);
+        var plan = Plan(r, P, Retract(clear: null, pull: 1));
+        Assert.NotNull(plan);
+        Assert.Empty(plan!);
+    }
+
+    [Fact]
     public void MultipleEffects_PlannedSequentially()
     {
         var r = new Rig();
