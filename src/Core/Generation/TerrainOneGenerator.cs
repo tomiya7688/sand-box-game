@@ -6,10 +6,14 @@ public sealed record TerrainOre(ushort Block, int MinY, int MaxY, int Attempts, 
 /// <summary>terrain-1 の生成に使うブロック ID と数値（spec §4・§5.5）。呼び出し側が渡す（後で mod の JSON から作る）。
 /// ShoreBand: 地表が SeaLevel + ShoreBand 以下の列は、表面を砂にする。
 /// Ores は順に置き、先の鉱石が石を取る。呼び出し側は順序を固定して渡す。</summary>
+/// <summary>洞窟の設定（design 2026-12-29 §2）。CarveList は掘ってよい掘る前のブロック ID（石・土・草を呼び出し側が渡す）。</summary>
+public sealed record CaveSettings(IReadOnlyCollection<ushort> CarveList);
+
+/// <summary>Caves が null のときは洞窟の処理を通らない（既定は無効）。</summary>
 public sealed record TerrainOneSettings(
     ushort Stone, ushort Dirt, ushort Grass, ushort Water, ushort Sand,
     int BaseHeight, int Amplitude, int NoiseCell, int SeaLevel, int FillerDepth, int ShoreBand,
-    IReadOnlyList<TerrainOre> Ores);
+    IReadOnlyList<TerrainOre> Ores, CaveSettings? Caves = null);
 
 /// <summary>terrain-1: 平原 1 種の地形（docs/superpowers/specs/2026-12-26-world-generation-design.md §4・§5）。
 /// 地表: 2D 値ノイズ（基準の高さ ± 振幅）。
@@ -38,6 +42,8 @@ public sealed class TerrainOneGenerator : IWorldGenerator
             throw new ArgumentException("地形生成のブロック ID が未設定（空気）です", nameof(settings));
         if (settings.NoiseCell < 1 || settings.Ores.Any(o => o.Size < 1 || o.Size > MaxOreSize || o.MinY > o.MaxY || o.Attempts < 0))
             throw new ArgumentException("地形生成の数値が範囲外です", nameof(settings));
+        if (settings.Caves is { } caves && caves.CarveList.Contains((ushort)0))
+            throw new ArgumentException("洞窟の掘ってよいブロック ID が空気です", nameof(settings));
         _s = settings;
     }
 
@@ -62,8 +68,43 @@ public sealed class TerrainOneGenerator : IWorldGenerator
             for (int y = h + 1; y < _s.SeaLevel; y++) chunk.Set(x, y, z, _s.Water);
         }
 
+        // 洞窟は水の後・鉱石の前（design §1）。鉱石は石だけを置き換えるので、空洞に浮かない
+        if (_s.Caves is not null) CarveCaves(chunk, pos, seed, _s.Caves);
+
         for (int i = 0; i < _s.Ores.Count; i++) PlaceOre(chunk, pos, seed, heights, i);
         return chunk;
+    }
+
+    /// <summary>洞窟を掘る（design §1・§3・§4）。地表高さは外周 1 列を含む 18×18 で求め、3×3 の最小値を IsCarved に渡す。
+    /// 入口はまだ無いので entranceColumn は false。掘るのは CarveList に入るブロックだけ。</summary>
+    private void CarveCaves(Chunk chunk, ChunkPos pos, long seed, CaveSettings caves)
+    {
+        var carve = caves.CarveList.ToHashSet();
+        int baseWx = pos.CX * Chunk.SizeXZ;
+        int baseWz = pos.CZ * Chunk.SizeXZ;
+
+        // ring[x + 1, z + 1] が局所 (x, z) の地表高さ（x, z は -1 から 16 まで）
+        var ring = new int[Chunk.SizeXZ + 2, Chunk.SizeXZ + 2];
+        for (int z = -1; z <= Chunk.SizeXZ; z++)
+        for (int x = -1; x <= Chunk.SizeXZ; x++)
+            ring[x + 1, z + 1] = SurfaceHeight(seed, baseWx + x, baseWz + z);
+
+        for (int z = 0; z < Chunk.SizeXZ; z++)
+        for (int x = 0; x < Chunk.SizeXZ; x++)
+        {
+            int min3 = int.MaxValue;
+            for (int dz = 0; dz <= 2; dz++)
+            for (int dx = 0; dx <= 2; dx++)
+                min3 = Math.Min(min3, ring[x + dx, z + dz]);
+
+            // 掘る範囲は MinY から 3×3 の最小高さ − SurfaceMargin まで（design §3）
+            int top = min3 - CaveCarver.SurfaceMargin;
+            for (int y = CaveCarver.MinY; y <= top; y++)
+            {
+                if (!CaveCarver.IsCarved(seed, baseWx + x, y, baseWz + z, min3, false)) continue;
+                if (carve.Contains(chunk.Get(x, y, z))) chunk.Set(x, y, z, 0);
+            }
+        }
     }
 
     /// <summary>地表の高さ。丸めは Math.Floor（負の側でも一貫した向きに丸まる）。
