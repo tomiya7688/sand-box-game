@@ -113,6 +113,8 @@ internal static class EntityJson
         { error = "spawn.light.max が無いか整数ではありません"; return null; }
         if (min < 0 || min > 15 || max < 0 || max > 15)
         { error = "spawn.light の min と max は 0〜15 である必要があります"; return null; }
+        if (min > max)
+        { error = "spawn.light の min は max 以下である必要があります"; return null; }
         return new EntityLightRange(min, max);
     }
 
