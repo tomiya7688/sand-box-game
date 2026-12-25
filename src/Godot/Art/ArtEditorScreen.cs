@@ -1,4 +1,5 @@
 using Godot;
+using SandBox.Core;
 using SandBox.Core.Art;
 
 namespace SandBox.GodotLayer;
@@ -100,7 +101,7 @@ public partial class ArtEditorScreen : CanvasLayer
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
 
         bool handled = true;
-        if (key.CtrlPressed)
+        if (ShortcutModifiers.IsPrimary(key.CtrlPressed, key.MetaPressed))
         {
             switch (key.Keycode)
             {
