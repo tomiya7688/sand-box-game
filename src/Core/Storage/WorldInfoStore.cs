@@ -335,17 +335,20 @@ public static class WorldInfoStore
     private static string? FindDuplicateKey(string json)
     {
         using var doc = JsonDocument.Parse(json);
-        // 入れ子の Generator などに孤立サロゲートのキーがあると、キー名の読出しが InvalidOperationException になる。
-        // 従来は入れ子を見なかったため読めていたので、ここでは重複とみなさず読込を続ける（#406）
-        try { return FindDuplicateKeyIn(doc.RootElement); }
-        catch (InvalidOperationException) { return null; }
+        return FindDuplicateKeyIn(doc.RootElement);
     }
 
     private static string? FindDuplicateKeyIn(JsonElement el)
     {
         if (el.ValueKind == JsonValueKind.Object)
         {
-            if (JsonKeys.TryFindDuplicate(el, out var dup)) return dup;
+            // 孤立サロゲートのキーがあると、キー名の読出しが InvalidOperationException になる。
+            // 従来は入れ子を見なかったため読めていたので、そのオブジェクトだけ重複なしとみなし、残りの走査は続ける（#406）
+            try
+            {
+                if (JsonKeys.TryFindDuplicate(el, out var dup)) return dup;
+            }
+            catch (InvalidOperationException) { }
             foreach (var p in el.EnumerateObject())
             {
                 var nested = FindDuplicateKeyIn(p.Value);

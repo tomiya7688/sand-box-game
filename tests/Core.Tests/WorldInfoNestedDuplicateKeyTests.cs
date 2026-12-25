@@ -43,4 +43,21 @@ public class WorldInfoNestedDuplicateKeyTests
         }
         finally { File.Delete(path); }
     }
+
+    [Fact]
+    public void WorldInfo_LoneSurrogateInSibling_DoesNotHideNestedDuplicate()
+    {
+        var path = TempPath();
+        string original = "{\"Seed\":1,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":0,\"X\":{\"\\uD800\":1},\"Y\":{\"a\":1,\"a\":2}}";
+        try
+        {
+            File.WriteAllText(path, original);
+            var r = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+            Assert.Null(r.Info);
+            Assert.Contains("重複", r.Error);
+            Assert.Equal(original, File.ReadAllText(path));
+        }
+        finally { File.Delete(path); }
+    }
 }
