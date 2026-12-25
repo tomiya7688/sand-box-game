@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 仮想ディスプレイ上で Godot を起動し、xdotool で実際のキーとマウスを送り、画面と状態を検査する。
 # 使い方: tools/visual-check/run.sh [台本.json] [出力先]
-# 終了コード: 0 合格 / 1 検査の失敗 / 2 道具・引数の不足 / 3 タイムアウトまたは Godot の異常終了
+# 終了コード: 0 合格 / 1 検査の失敗 / 2 道具・引数・台本の不足や誤り（xdotool の失敗、台本の JSON の誤りを含む）/ 3 タイムアウトまたは Godot の異常終了
 # 環境変数 SANDBOX_GRAPHICS=low|medium|high で撮影のグラフィック設定を選ぶ（既定は medium。CI の合否はこの既定で測る）。
 # 環境変数は DevKit の起動口（tools/DevKit/Godot/DevEntry.cs）だけが読む。ゲーム本体（src/）は読まない。
 # 読めない値は medium で撮り、Godot の警告に理由を出す。
@@ -18,6 +18,10 @@ for t in xvfb-run xdotool jq; do
 done
 [ -x "$GODOT" ] || { echo "Godot が見つからない: $GODOT（GODOT で指定）" >&2; exit 2; }
 [ -f "$SCENARIO" ] || { echo "台本が無い: $SCENARIO" >&2; exit 2; }
+jq empty "$SCENARIO" 2>/dev/null || { echo "台本が JSON として読めない: $SCENARIO" >&2; exit 2; }
+
+# xdotool の失敗は道具（または台本のキー名）の失敗。検査の失敗（1）と区別して 2 で終わる
+xd() { xdotool "$@" || { echo "xdotool が失敗した（終了 2）: $*" >&2; exit 2; }; }
 
 # 仮想ディスプレイの中で自分自身を再実行する
 if [ -z "${VC_INNER:-}" ]; then
@@ -59,7 +63,7 @@ XDG_DATA_HOME="$DATA" "$GODOT" --path "$ROOT" res://tools/DevKit/Godot/DevEntry.
 GPID=$!
 
 wait_file "$OUT/ready" 90 || { echo "起動がタイムアウトした（godot.log を見る）" >&2; exit 3; }
-xdotool mousemove 640 360
+xd mousemove 640 360
 WID="$(xdotool search --onlyvisible --class Godot 2>/dev/null | head -1 || true)"
 [ -n "$WID" ] && xdotool windowfocus "$WID" 2>/dev/null || true
 sleep 0.5
@@ -71,23 +75,25 @@ for ((i = 0; i < N; i++)); do
   case "$kind" in
     key)
       k="$(jq -r '.key' <<<"$step")"; hold="$(jq -r '.hold_seconds // 0' <<<"$step")"
-      if [ "$hold" = 0 ]; then xdotool key "$k"; else xdotool keydown "$k"; sleep "$hold"; xdotool keyup "$k"; fi ;;
+      if [ "$hold" = 0 ]; then xd key "$k"; else xd keydown "$k"; sleep "$hold"; xd keyup "$k"; fi ;;
     click)
-      b="$(jq -r '.click' <<<"$step")"; xdotool click "$([ "$b" = left ] && echo 1 || echo 3)" ;;
+      b="$(jq -r '.click' <<<"$step")"; xd click "$([ "$b" = left ] && echo 1 || echo 3)" ;;
     wait) sleep "$(jq -r '.wait' <<<"$step")" ;;
-    move) xdotool mousemove "$(jq -r '.move[0]' <<<"$step")" "$(jq -r '.move[1]' <<<"$step")" ;;
+    move) xd mousemove "$(jq -r '.move[0]' <<<"$step")" "$(jq -r '.move[1]' <<<"$step")" ;;
     drag)
       # from → to を直線で動かす。"via" があれば順に経由する（範囲外へ出て戻る操作など）
-      read -r fx fy < <(jq -r '.drag.from | "\(.[0]) \(.[1])"' <<<"$step")
-      xdotool mousemove "$fx" "$fy"; sleep 0.1
-      xdotool mousedown 1; sleep 0.1
+      from="$(jq -r '.drag.from | "\(.[0]) \(.[1])"' <<<"$step")" || { echo "drag.from が読めない（台本の誤り）" >&2; exit 2; }
+      read -r fx fy <<<"$from"
+      xd mousemove "$fx" "$fy"; sleep 0.1
+      xd mousedown 1; sleep 0.1
+      vias="$(jq -r '(.drag.via // [])[] | "\(.[0]) \(.[1])"' <<<"$step")" || { echo "drag.via が読めない（台本の誤り）" >&2; exit 2; }
       while read -r vx vy; do
         [ -z "$vx" ] && continue
-        xdotool mousemove "$vx" "$vy"; sleep 0.1
-      done < <(jq -r '(.drag.via // [])[] | "\(.[0]) \(.[1])"' <<<"$step")
-      xdotool mousemove "$(jq -r '.drag.to[0]' <<<"$step")" "$(jq -r '.drag.to[1]' <<<"$step")"; sleep 0.1
-      xdotool mouseup 1 ;;
-    type) xdotool type --delay 80 -- "$(jq -r '.type' <<<"$step")" ;;
+        xd mousemove "$vx" "$vy"; sleep 0.1
+      done <<<"$vias"
+      xd mousemove "$(jq -r '.drag.to[0]' <<<"$step")" "$(jq -r '.drag.to[1]' <<<"$step")"; sleep 0.1
+      xd mouseup 1 ;;
+    type) xd type --delay 80 -- "$(jq -r '.type' <<<"$step")" ;;
     snap)
       echo "$i" > "$OUT/cmd/$i"
       wait_file "$OUT/done/$i" 60 || { echo "snap $i がタイムアウトした" >&2; exit 3; } ;;
@@ -103,10 +109,11 @@ if [ ! -f "$OUT/result.json" ]; then echo "result.json が無い（godot.log を
 jq -r '"結果: " + (if .passed then "合格" else "不合格" end) + " (" + .scenario + ")"' "$OUT/result.json"
 # 台本の "expect_files"（SANDBOX_ART_DIR からの相対パス）が全て在るか検査する
 files_ok=1
+expect_files="$(jq -r '(.expect_files // [])[]' "$SCENARIO")" || { echo "台本の expect_files が読めない（台本の誤り）" >&2; exit 2; }
 while read -r f; do
   [ -z "$f" ] && continue
   if [ -s "$ART_DIR/$f" ]; then echo "ファイルあり: $f"; else echo "ファイルが無い: $f" >&2; files_ok=0; fi
-done < <(jq -r '(.expect_files // [])[]' "$SCENARIO")
+done <<<"$expect_files"
 # 台本の "expect_png_size"（file, width, height）: PNG のヘッダーから幅と高さを読んで比べる
 png_size() { # ファイル → "幅 高さ"（PNG でなければ失敗）
   local f="$1" sig w h
@@ -117,6 +124,7 @@ png_size() { # ファイル → "幅 高さ"（PNG でなければ失敗）
   echo "$w $h"
 }
 size_ok=1
+expect_sizes="$(jq -r '(.expect_png_size // [])[] | "\(.file)\t\(.width)\t\(.height)"' "$SCENARIO")" || { echo "台本の expect_png_size が読めない（台本の誤り）" >&2; exit 2; }
 while IFS=$'\t' read -r sf sw sh; do
   [ -z "$sf" ] && continue
   got="$(png_size "$ART_DIR/$sf" 2>/dev/null || true)"
@@ -125,6 +133,6 @@ while IFS=$'\t' read -r sf sw sh; do
     actual="${got// /x}"; actual="${actual:-不明}"
     echo "PNG の大きさが違う: $sf（期待 ${sw}x${sh}、実際 $actual）" >&2; size_ok=0
   fi
-done < <(jq -r '(.expect_png_size // [])[] | "\(.file)\t\(.width)\t\(.height)"' "$SCENARIO")
+done <<<"$expect_sizes"
 [ "$files_ok" -eq 1 ] && [ "$size_ok" -eq 1 ] || exit 1
 [ "$rc" -eq 0 ] && exit 0 || exit 1
