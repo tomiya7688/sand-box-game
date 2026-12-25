@@ -114,6 +114,7 @@ public partial class StructureGhostNode : Node3D
         foreach (var (part, s) in _parts)
         {
             if (s.SolidSurface >= 0) part.SetSurfaceOverrideMaterial(s.SolidSurface, ok ? OkMaterial() : _ngMaterial);
+            if (s.TranslucentSurface >= 0) part.SetSurfaceOverrideMaterial(s.TranslucentSurface, ok ? OkMaterial() : _ngMaterial);
             // 水は頂点色が波のデータなので色に使えない。置けないときは全体を赤にする。
             if (s.WaterSurface >= 0) part.SetSurfaceOverrideMaterial(s.WaterSurface, ok ? _waterMaterial : _ngMaterial);
         }

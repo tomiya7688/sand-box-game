@@ -6,8 +6,8 @@ namespace SandBox.Core;
 /// <summary>ブロック定義 JSON の読込と検証。</summary>
 internal static class BlockJson
 {
-    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid", "name" };
-    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid", "name" };
+    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent" };
+    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent" };
 
     /// <summary>
     /// 成功なら定義を返す。失敗なら null を返し、理由を error に入れる。
@@ -116,6 +116,13 @@ internal static class BlockJson
                 { error = "movable が真偽値ではありません"; return null; }
                 movable = mvEl.GetBoolean();
             }
+            bool? translucent = null;
+            if (root.TryGetProperty("translucent", out var tlEl) && tlEl.ValueKind != JsonValueKind.Null)
+            {
+                if (tlEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                { error = "translucent が真偽値ではありません"; return null; }
+                translucent = tlEl.GetBoolean();
+            }
             // 表示名（name）は任意。無ければ null（画面では ID を出す）。文字列以外は拒否する。
             string? displayName = null;
             if (root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind != JsonValueKind.Null)
@@ -124,7 +131,7 @@ internal static class BlockJson
                 { error = "name が文字列ではありません"; return null; }
                 displayName = nameEl.GetString();
             }
-            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces, displayName);
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces, displayName, translucent);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)

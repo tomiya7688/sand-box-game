@@ -1,6 +1,7 @@
 {
   "id": "base:glass_pane",
   "opaque": false,
+  "translucent": true,
   "color": [190, 225, 235],
   "shape": {
     "group": "pane",
