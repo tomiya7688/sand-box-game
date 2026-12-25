@@ -305,12 +305,32 @@ public static class WorldInfoStore
         try
         {
             var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
-            // 名前は corrupt-yyyyMMddHHmmss（重複時は -n）なので、序数順の最後が最新。列挙の順に頼らない
-            return Directory.EnumerateFiles(dir, Path.GetFileName(path) + ".corrupt-*")
-                .OrderBy(f => f, StringComparer.Ordinal).LastOrDefault();
+            // 名前は corrupt-yyyyMMddHHmmss（重複時は -n）。時刻の桁は固定なので序数で比べ、同じ秒なら n を数値で比べる（-10 は -2 より後）
+            var prefix = Path.GetFileName(path) + ".corrupt-";
+            return Directory.EnumerateFiles(dir, prefix + "*")
+                .Select(f => (Full: f, Key: CorruptBackupKey(Path.GetFileName(f), prefix)))
+                .OrderBy(x => x.Key.Stamp, StringComparer.Ordinal)
+                .ThenBy(x => x.Key.Suffix)
+                .ThenBy(x => x.Full, StringComparer.Ordinal)
+                .Select(x => x.Full)
+                .LastOrDefault();
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// 退避名（prefix + yyyyMMddHHmmss + 任意の "-n"）を時刻と n に分ける。-n の無いものは 1 として数える（CorruptFileBackup の書式に合わせる）。
+    /// 数値として読めない接尾辞は 0 とし、番号付きの退避より古い扱いにする。
+    /// </summary>
+    private static (string Stamp, int Suffix) CorruptBackupKey(string name, string prefix)
+    {
+        var rest = name.Length > prefix.Length ? name[prefix.Length..] : string.Empty;
+        var stamp = rest.Length > 14 ? rest[..14] : rest;
+        var tail = rest.Length > 14 ? rest[14..] : string.Empty;
+        if (tail.Length == 0) return (stamp, 1);
+        if (tail[0] == '-' && int.TryParse(tail[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return (stamp, n);
+        return (stamp, 0);
     }
 
     /// <summary>座標の絶対値の上限。これを超える座標は読めないものとして扱う。</summary>
