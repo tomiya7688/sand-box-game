@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SandBox.Core;
 using SandBox.Core.Art;
@@ -202,10 +203,10 @@ public partial class Main : Node3D
         _player = GetNode<PlayerController>("Player");
         _player.Position = playerStart;
         // places_block を持つアイテムが置くブロックを、数字キー 1 で切り替えられるようにする
-        var placeable = new List<ushort>();
-        for (int i = 0; i < _items.Count; i++)
-            if (_items.Get((ushort)i).PlacesBlock is { } placed && !placeable.Contains(placed)) placeable.Add(placed);
+        var placeable = ItemBarSlots.FromItems(Enumerable.Range(0, _items.Count).Select(i => _items.Get((ushort)i).PlacesBlock));
         _player.Setup(_world, _registry, _engine, placeable);
+        // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
+        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
         _player.SetPlacementHint(text => _hud?.SetHintLine(text));
