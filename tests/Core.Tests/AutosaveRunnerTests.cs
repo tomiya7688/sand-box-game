@@ -143,11 +143,32 @@ public class AutosaveRunnerTests : IDisposable
         var result = new AutosaveRunner().Run(world, new WorldSaveService(_dir), reg, int.MaxValue, retryGaveUp: true);
 
         // world.json の失敗の文は、チャンクの失敗の文に続けて結果に入る（Main はこの文を画面に出す）
-        var message = AutosaveRunner.AppendWorldInfoFailure(result.Message);
-        Assert.StartsWith(result.Message!, message);
-        Assert.Contains(AutosaveRunner.WorldInfoExitFailureText, message);
-        Assert.Contains("world.json", message);
-        Assert.Contains("もう一度閉じると終了する", message);
+        var message = AutosaveRunner.ResultMessage(result.Message, retryGaveUp: true, worldInfoFailed: true);
+        Assert.Equal(result.Message + AutosaveRunner.WorldInfoExitFailureText, message);
+        Assert.Contains("ワールド情報（world.json）の保存に失敗した。もう一度閉じると終了する。", message);
+    }
+
+    [Fact]
+    public void ResultMessage_AddsWorldInfoFailureOnlyOnExit()
+    {
+        Assert.Equal(AutosaveRunner.WorldInfoExitFailureText, AutosaveRunner.ResultMessage(null, true, true));
+        Assert.Null(AutosaveRunner.ResultMessage(null, false, true));
+        Assert.Null(AutosaveRunner.ResultMessage(null, true, false));
+        Assert.Equal("x", AutosaveRunner.ResultMessage("x", false, true));
+    }
+
+    // Main.cs は Godot に依存して Core のテストから実行できないため、配線はソースの文で確かめる
+    [Fact]
+    public void Main_ReturnsTheResultMessageBuiltWithTheWorldInfoResult()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var source = File.ReadAllText(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"));
+
+        Assert.Contains("var worldInfoFailed = SaveWorldInfo(result);", source);
+        Assert.Contains("var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);", source);
+        Assert.Contains("return final;", source);
     }
 
     [Fact]
