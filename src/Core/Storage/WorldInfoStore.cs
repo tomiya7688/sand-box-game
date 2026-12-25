@@ -305,7 +305,9 @@ public static class WorldInfoStore
         try
         {
             var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
-            return Directory.EnumerateFiles(dir, Path.GetFileName(path) + ".corrupt-*").FirstOrDefault();
+            // 名前は corrupt-yyyyMMddHHmmss（重複時は -n）なので、序数順の最後が最新。列挙の順に頼らない
+            return Directory.EnumerateFiles(dir, Path.GetFileName(path) + ".corrupt-*")
+                .OrderBy(f => f, StringComparer.Ordinal).LastOrDefault();
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
