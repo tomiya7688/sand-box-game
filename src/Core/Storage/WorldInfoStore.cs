@@ -28,6 +28,10 @@ public sealed record WorldInfoLoadResult(
     /// 読込時の警告（ログ用）。Missing のときは既定値で続行することを 1 件返す。他の状態では空。
     /// </summary>
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
+
+    /// <summary>このセッションで world.json を書いてよいか。</summary>
+    /// <remarks>読めない world.json があったセッションは書かない。生成器の名前が無いファイルで置き換えないため。</remarks>
+    public bool AllowsWrite => Status != WorldInfoLoadStatus.Unreadable;
 }
 
 /// <summary>
