@@ -28,6 +28,9 @@ public static class MaterialCount
         if (volume > FillLimits.MaxVolume)
             return Fail(MaterialReason.TooLarge,
                 $"範囲が大きすぎます（{volume} セル。上限は {FillLimits.MaxVolume} セル）");
+        // 終端の次の値が int を超える範囲は、FillOperation と同じく TooLarge で拒否する。
+        if ((long)maxX + 1 > int.MaxValue || (long)maxZ + 1 > int.MaxValue)
+            return Fail(MaterialReason.TooLarge, "範囲が座標の上限を超えます");
         if (minY < 0 || maxY >= Chunk.Height)
             return Fail(MaterialReason.OutOfHeight, "範囲が高さの外にあります");
 
@@ -40,10 +43,10 @@ public static class MaterialCount
 
         var counts = new Dictionary<ushort, int>();
         for (var y = minY; y <= maxY; y++)
-        for (var z = minZ; z <= maxZ; z++)
-        for (var x = minX; x <= maxX; x++)
+        for (long z = minZ; z <= maxZ; z++)
+        for (long x = minX; x <= maxX; x++)
         {
-            var id = world.GetBlock(new WorldPos(x, y, z));
+            var id = world.GetBlock(new WorldPos((int)x, y, (int)z));
             if (id == 0) continue;
             counts[id] = counts.TryGetValue(id, out var n) ? n + 1 : 1;
         }
