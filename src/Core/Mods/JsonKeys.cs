@@ -15,4 +15,19 @@ internal static class JsonKeys
         unknown = "";
         return false;
     }
+
+    /// <summary>
+    /// 同じキーが 2 つ以上ある最初のキーを dup に入れて true を返す。
+    /// System.Text.Json は重複を後勝ちで読んで片方を黙って捨てるため、読込の前にここで拒否する。
+    /// </summary>
+    public static bool TryFindDuplicate(JsonElement obj, out string dup)
+    {
+        var seen = new HashSet<string>();
+        foreach (var p in obj.EnumerateObject())
+        {
+            if (!seen.Add(p.Name)) { dup = p.Name; return true; }
+        }
+        dup = "";
+        return false;
+    }
 }

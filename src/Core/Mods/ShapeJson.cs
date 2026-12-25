@@ -98,6 +98,9 @@ internal static class ShapeJson
         if (el.ValueKind != JsonValueKind.Object) { error = $"{label} がオブジェクトではありません"; return false; }
         if (JsonKeys.TryFindUnknown(el, allowed, out var unknown))
         { error = $"{label} に未知のキーがあります: {unknown}"; return false; }
+        // 重複した min / max は後勝ちで片方が消えるので拒否する（BlockJson の color と同じ扱い）
+        if (JsonKeys.TryFindDuplicate(el, out var dup))
+        { error = $"{label} の {dup} キーが重複しています（{dup} は 1 つだけ書いてください）"; return false; }
         if (!TryVec(el, "min", label, out var min, out error)) return false;
         if (!TryVec(el, "max", label, out var max, out error)) return false;
         if (!(min.X < max.X && min.Y < max.Y && min.Z < max.Z))
