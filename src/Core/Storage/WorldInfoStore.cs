@@ -128,6 +128,13 @@ public static class WorldInfoStore
         try
         {
             var text = File.ReadAllText(path);
+            // 同じキーが重複していたら、後勝ちで Seed などを黙って変えず読めない扱いにする（Issue #102）。
+            // 元のファイルには触れない（退避も上書きもしない）
+            var duplicate = FindDuplicateKey(text);
+            if (duplicate != null)
+            {
+                return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, $"world.json のキー {duplicate} が重複している。");
+            }
             // 必要な項目が欠けていたら、既定値（0）で埋めて Ok にせず読めない扱いにする
             var missing = FindMissingField(text);
             if (missing != null)
@@ -238,6 +245,14 @@ public static class WorldInfoStore
 
     /// <summary>WorldInfo の必須項目（<see cref="WorldInfo"/> の各プロパティ名）。</summary>
     private static readonly string[] RequiredFields = { "Seed", "PlayerX", "PlayerY", "PlayerZ", "TickCount" };
+
+    /// <summary>ルートのオブジェクトに同じキーが 2 つ以上あれば、そのキー名を返す。無ければ null（Issue #102）。</summary>
+    private static string? FindDuplicateKey(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+        return JsonKeys.TryFindDuplicate(doc.RootElement, out var dup) ? dup : null;
+    }
 
     /// <summary>
     /// JSON オブジェクトに無い必須項目の名前を返す。全部そろっていれば null。
