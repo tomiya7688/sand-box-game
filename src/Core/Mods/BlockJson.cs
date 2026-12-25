@@ -98,6 +98,9 @@ internal static class BlockJson
                 if (liquid) { error = "liquid と textures は同時に指定できません"; return null; }
                 if (JsonKeys.TryFindUnknown(tsEl, new[] { "top", "side", "bottom" }, out var unknownFace))
                 { error = $"未知のキーです: {unknownFace}"; return null; }
+                // textures の重複キーも読込を止めず、後の値を使うことを警告する（トップレベルと同じ扱い）
+                if (JsonKeys.TryFindDuplicate(tsEl, out var dupFace))
+                    notes?.Add($"キーが重複しています: textures.{dupFace}（後の値を使います）");
                 string?[] values = { null, null, null };
                 string[] faceNames = { "top", "side", "bottom" };
                 for (int f = 0; f < faceNames.Length; f++)
