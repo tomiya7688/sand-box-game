@@ -53,8 +53,10 @@ public class MainFloorWiringTests
         int start = source.IndexOf("private void EditBlock(bool place)", StringComparison.Ordinal);
         Assert.True(start >= 0, "EditBlock が見つからない");
         var body = source[start..];
-        int end = body.IndexOf("/// <summary>1 回の配置操作", StringComparison.Ordinal);
-        if (end > 0) body = body[..end];
+        // Code() は // 以降を読み捨てるので、終わりは次の宣言ではなくメソッドの閉じ括弧（インデント 4 の "}"）で決める
+        int close = body.IndexOf("\n    }\n", StringComparison.Ordinal);
+        Assert.True(close > 0, "EditBlock の終わり（閉じ括弧）が見つからない");
+        body = body[..(close + "\n    }".Length)];
 
         int locked = body.IndexOf("_world.IsFloorLocked(target)", StringComparison.Ordinal);
         int record = body.IndexOf("RecordUnit(\"ブロックを壊す\"", StringComparison.Ordinal);
