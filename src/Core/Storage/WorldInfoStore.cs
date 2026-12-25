@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace SandBox.Core;
@@ -98,7 +100,14 @@ public static class WorldInfoStore
             }
             else
             {
-                var info = JsonSerializer.Deserialize<WorldInfo>(text);
+                // Seed が数値のときは long に正規化する（1e3 → 1000）。整数でなければ、元の値を失わないよう
+                // 元のファイルには触れず（退避も上書きもせず）読めないものとして扱う（Issue #148）
+                var normalized = NormalizeSeed(text, out var seedError);
+                if (seedError != null)
+                {
+                    return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, seedError);
+                }
+                var info = JsonSerializer.Deserialize<WorldInfo>(normalized);
                 if (info != null)
                 {
                     // 値が範囲外（負の tick、極端な座標）なら、黙って受け入れず読めないものとして扱う
@@ -146,6 +155,36 @@ public static class WorldInfoStore
             return "座標の絶対値が 30000000 を超える。";
         }
         return null;
+    }
+
+    /// <summary>
+    /// "Seed" が数値で、整数の値（指数表記や「2.0」のような整数値の小数を含む）なら、long として読める JSON に書き直して返す。
+    /// 整数値でない・long の範囲外なら seedError に理由を入れ、JSON は元のまま返す。
+    /// Seed が文字列などの数値でない場合や、すでに整数の書式なら、何もせず元の JSON を返す（型の不一致は後段の Deserialize に任せる）。
+    /// </summary>
+    private static string NormalizeSeed(string json, out string? seedError)
+    {
+        seedError = null;
+        string raw;
+        using (var doc = JsonDocument.Parse(json))
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return json;
+            if (!doc.RootElement.TryGetProperty("Seed", out var seed) || seed.ValueKind != JsonValueKind.Number) return json;
+            if (seed.TryGetInt64(out _)) return json;
+            raw = seed.GetRawText();
+        }
+
+        var d = double.Parse(raw, NumberStyles.Float, CultureInfo.InvariantCulture);
+        // long の範囲は [-2^63, 2^63)。2^63 は double で正確に表せる
+        if (!double.IsFinite(d) || Math.Floor(d) != d || d < -9223372036854775808.0 || d >= 9223372036854775808.0)
+        {
+            seedError = $"world.json の Seed が整数でない、または範囲外。（{raw}）";
+            return json;
+        }
+
+        var root = JsonNode.Parse(json)!.AsObject();
+        root["Seed"] = (long)d;
+        return root.ToJsonString();
     }
 
     /// <summary>WorldInfo の必須項目（<see cref="WorldInfo"/> の各プロパティ名）。</summary>
