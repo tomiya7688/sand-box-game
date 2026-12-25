@@ -746,6 +746,11 @@ public class ModLoader
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             WarnIfNamespaceDiffers(file, modDir, def.Id);
+            if (def.Behavior is { } bh && !_behaviors.TryGet(bh, out _))
+            {
+                _report.Warn($"{file}: behavior が存在しない行動定義を指しています: {bh}");
+                def = def with { Behavior = null };
+            }
             if (!Entities.TryAdd(def)) _report.Warn($"{file}: エンティティ ID が重複しています: {def.Id}");
         }
     }
