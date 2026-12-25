@@ -568,10 +568,7 @@ public partial class Main : Node3D
     private string? SaveAll(int maxChunks, bool retryGaveUp = false)
     {
         var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
-        // retryGaveUp は終了時の全件保存にだけ使う。終了後は再試行されないので、その旨を書く。
-        foreach (var pos in result.Failed) GD.PushWarning(retryGaveUp
-            ? $"チャンク {pos} の保存に失敗した。終了後は再試行されないため、この変更は失われる可能性がある。"
-            : $"チャンク {pos} の保存に失敗した。次回再試行する。");
+        foreach (var w in result.Warnings) GD.PushWarning(w);
         foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
         UpdateGaveUpLabel();
         string? message = result.Message;

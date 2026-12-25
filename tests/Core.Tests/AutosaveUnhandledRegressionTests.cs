@@ -27,8 +27,11 @@ public class AutosaveUnhandledRegressionTests : IDisposable
         // 書き込みの途中で、リストに無い型の例外を投げさせる
         var save = new WorldSaveService(_dir, _ => throw new InvalidOperationException("テスト用: 想定外の例外"));
 
-        var ex = Record.Exception(() => new AutosaveRunner().Run(world, save, reg, int.MaxValue));
+        AutosaveResult? result = null;
+        var ex = Record.Exception(() => result = new AutosaveRunner().Run(world, save, reg, int.MaxValue));
 
         Assert.Null(ex);
+        var warning = Assert.Single(result!.Warnings);
+        Assert.Contains("テスト用: 想定外の例外", warning);
     }
 }

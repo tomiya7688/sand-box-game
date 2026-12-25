@@ -7,8 +7,10 @@ namespace SandBox.Core;
 /// 定期保存1回分の結果。
 /// Failed は今回失敗したチャンク、GaveUp は今回の失敗で再試行を止めたチャンク（連続失敗が上限に達した）。
 /// Message は画面（HUD）に出す文。失敗が無ければ null。
+/// Warnings はログに出す警告（失敗したチャンクごとに1件、例外の型と内容を含む）。
 /// </summary>
-public sealed record AutosaveResult(IReadOnlyList<ChunkPos> Failed, IReadOnlyList<ChunkPos> GaveUp, string? Message);
+public sealed record AutosaveResult(IReadOnlyList<ChunkPos> Failed, IReadOnlyList<ChunkPos> GaveUp, string? Message,
+    IReadOnlyList<string> Warnings);
 
 /// <summary>
 /// 定期保存の1回分を行い、失敗を画面に出す文を組み立てる。Godot に依存しない。
@@ -67,6 +69,7 @@ public sealed class AutosaveRunner
 
         var failed = new List<ChunkPos>();
         var gaveUpNow = new List<ChunkPos>();
+        var warnings = new List<string>();
         foreach (var c in targets)
         {
             try
@@ -75,10 +78,12 @@ public sealed class AutosaveRunner
                 _streak.Remove(c.Pos);
                 _gaveUp.Remove(c.Pos);
             }
-            catch (Exception)
+            catch (Exception e)
             {
                 // 保存の失敗はどの型でも1回の失敗として数える（定期保存の巡回を止めない。#172）
                 failed.Add(c.Pos);
+                var next = retryGaveUp ? "終了後は再試行されないため、この変更は失われる可能性がある。" : "次回再試行する。";
+                warnings.Add($"チャンク {c.Pos} の保存に失敗した。{next}理由: {e.GetType().Name}: {e.Message}");
                 int n = _streak.GetValueOrDefault(c.Pos) + 1;
                 _streak[c.Pos] = n;
                 // 上限に達した初回だけ「今回諦めた」に入れる（既に諦めていれば通知を重ねない）
@@ -87,7 +92,7 @@ public sealed class AutosaveRunner
         }
 
         var message = GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? (retryGaveUp ? ExitFailureMessage(failed) : FailureMessage(failed));
-        return new AutosaveResult(failed, gaveUpNow, message);
+        return new AutosaveResult(failed, gaveUpNow, message, warnings);
     }
 
     /// <summary>諦めたチャンクの件数を画面に残す文。件数が 0 のときは呼ばない。</summary>
