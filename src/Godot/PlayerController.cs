@@ -307,6 +307,7 @@ public partial class PlayerController : Camera3D
     }
 
     /// <summary>枠 index 0 から順に割り当てる数字キー。キー 2・3 は構造物モードの操作に使うので除く（Issue #170: 枠 index に抜けが無いように並べる）。</summary>
+    // 数字キーで届くのは 8 件だけ。残りの設置枠は中クリックで選ぶ（Issue #170）。
     private static readonly Key[] SlotKeys = { Key.Key1, Key.Key4, Key.Key5, Key.Key6, Key.Key7, Key.Key8, Key.Key9, Key.Key0 };
 
     /// <summary>数字キーの枠 index。キー 2・3 などの対象外のキーは null。</summary>
