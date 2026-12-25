@@ -1,0 +1,134 @@
+namespace SandBox.Core;
+
+/// <summary>鉱石 1 種の定義（spec §4 ores）。石だけを置き換える。</summary>
+public sealed record TerrainOre(ushort Block, int MinY, int MaxY, int Attempts, int Size);
+
+/// <summary>terrain-1 の生成に使うブロック ID と数値（spec §4・§5.5）。呼び出し側が渡す（後で mod の JSON から作る）。
+/// ShoreBand: 地表が SeaLevel + ShoreBand 以下の列は、表面を砂にする。
+/// Ores は順に置き、先の鉱石が石を取る。呼び出し側は順序を固定して渡す。</summary>
+public sealed record TerrainOneSettings(
+    ushort Stone, ushort Dirt, ushort Grass, ushort Water, ushort Sand,
+    int BaseHeight, int Amplitude, int NoiseCell, int SeaLevel, int FillerDepth, int ShoreBand,
+    IReadOnlyList<TerrainOre> Ores);
+
+/// <summary>terrain-1: 平原 1 種の地形（docs/superpowers/specs/2026-12-26-world-generation-design.md §4・§5）。
+/// 地表: 2D 値ノイズ（基準の高さ ± 振幅）。
+/// 層: 表面（草。水辺の帯より低ければ砂）・その下に土・それ未満は石。水面より低い列は、水面まで水を詰める。
+/// 鉱石: 石の中だけに小さな塊を置く。
+/// y=0 は必ず石（掘らない）。洞窟はまだ無いので、地表の列の中は空気にしない。
+/// 乱数は System.Random を使わず、シードと座標からハッシュで作る。どのチャンクを先に生成しても同じ結果になる。</summary>
+public sealed class TerrainOneGenerator : IWorldGenerator
+{
+    /// <summary>塊は起点から Size-1 歩以内なので、これ以下なら周囲 3×3 チャンクの起点だけで足りる。</summary>
+    private const int MaxOreSize = Chunk.SizeXZ;
+
+    /// <summary>塊の歩き方に使う 6 方向。</summary>
+    private static readonly (int dx, int dy, int dz)[] Dirs =
+    {
+        (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1),
+    };
+
+    private readonly TerrainOneSettings _s;
+
+    public TerrainOneGenerator(TerrainOneSettings settings)
+    {
+        // ID 0 は空気。未設定のまま黙って穴だらけの地形を作らない
+        if (settings.Stone == 0 || settings.Dirt == 0 || settings.Grass == 0 || settings.Water == 0 || settings.Sand == 0
+            || settings.Ores.Any(o => o.Block == 0))
+            throw new ArgumentException("地形生成のブロック ID が未設定（空気）です", nameof(settings));
+        if (settings.NoiseCell < 1 || settings.Ores.Any(o => o.Size < 1 || o.Size > MaxOreSize || o.MinY > o.MaxY || o.Attempts < 0))
+            throw new ArgumentException("地形生成の数値が範囲外です", nameof(settings));
+        _s = settings;
+    }
+
+    public Chunk Generate(ChunkPos pos, long seed)
+    {
+        var chunk = new Chunk(pos);
+        int baseWx = pos.CX * Chunk.SizeXZ;
+        int baseWz = pos.CZ * Chunk.SizeXZ;
+
+        var heights = new int[Chunk.SizeXZ, Chunk.SizeXZ];
+        for (int z = 0; z < Chunk.SizeXZ; z++)
+        for (int x = 0; x < Chunk.SizeXZ; x++)
+        {
+            // ワールド座標で求めるため、チャンク境界をまたいで高さが連続する
+            int h = SurfaceHeight(seed, baseWx + x, baseWz + z);
+            heights[x, z] = h;
+
+            int dirtFrom = Math.Max(1, h - _s.FillerDepth);
+            for (int y = 0; y < dirtFrom; y++) chunk.Set(x, y, z, _s.Stone);
+            for (int y = dirtFrom; y < h; y++) chunk.Set(x, y, z, _s.Dirt);
+            chunk.Set(x, h, z, h <= _s.SeaLevel + _s.ShoreBand ? _s.Sand : _s.Grass);
+            for (int y = h + 1; y < _s.SeaLevel; y++) chunk.Set(x, y, z, _s.Water);
+        }
+
+        for (int i = 0; i < _s.Ores.Count; i++) PlaceOre(chunk, pos, seed, heights, i);
+        return chunk;
+    }
+
+    /// <summary>地表の高さ。丸めは Math.Floor（負の側でも一貫した向きに丸まる）。
+    /// チャンクの高さの外に出ないように clamp する。</summary>
+    private int SurfaceHeight(long seed, int wx, int wz)
+    {
+        double n = NoiseTerrainGenerator.ValueNoise(seed, wx, wz, _s.NoiseCell, 1);
+        int h = (int)Math.Floor(_s.BaseHeight + _s.Amplitude * n);
+        return Math.Clamp(h, 1, Chunk.Height - 2);
+    }
+
+    /// <summary>鉱石の塊を置く。塊の起点は周囲 3×3 チャンクから取り、
+    /// 起点と歩き方はシードと起点のチャンク・鉱石の番号・試行番号だけで決まる。この chunk に入る石のブロックだけを書き換える。</summary>
+    private void PlaceOre(Chunk chunk, ChunkPos pos, long seed, int[,] heights, int oreIndex)
+    {
+        var ore = _s.Ores[oreIndex];
+        int baseWx = pos.CX * Chunk.SizeXZ;
+        int baseWz = pos.CZ * Chunk.SizeXZ;
+        Span<(int x, int y, int z)> blob = stackalloc (int, int, int)[ore.Size];
+
+        for (int ocz = pos.CZ - 1; ocz <= pos.CZ + 1; ocz++)
+        for (int ocx = pos.CX - 1; ocx <= pos.CX + 1; ocx++)
+        for (int k = 0; k < ore.Attempts; k++)
+        {
+            ulong h = Hash(seed, ocx, ocz, k, salt: 0x1F3A + (ulong)oreIndex);
+            int ox = ocx * Chunk.SizeXZ + (int)(h & 15);
+            int oz = ocz * Chunk.SizeXZ + (int)((h >> 4) & 15);
+            int oy = ore.MinY + (int)((h >> 8) % (ulong)(ore.MaxY - ore.MinY + 1));
+
+            // 起点から Size-1 歩以内の random walk で塊を作る
+            blob[0] = (ox, oy, oz);
+            int cx = ox, cy = oy, cz = oz;
+            for (int i = 1; i < ore.Size; i++)
+            {
+                ulong hs = Mix(h ^ ((ulong)i * 0xD1B54A32D192ED03UL));
+                var d = Dirs[(int)(hs % (ulong)Dirs.Length)];
+                cx += d.dx; cy += d.dy; cz += d.dz;
+                blob[i] = (cx, cy, cz);
+            }
+
+            for (int i = 0; i < ore.Size; i++)
+            {
+                var (wx, wy, wz) = blob[i];
+                if (wy < Math.Max(1, ore.MinY) || wy > ore.MaxY) continue;
+                int lx = wx - baseWx, lz = wz - baseWz;
+                if (lx < 0 || lx >= Chunk.SizeXZ || lz < 0 || lz >= Chunk.SizeXZ) continue;
+                // 石の中だけ（土・砂・草・水・y=0 には入れない）
+                int dirtFrom = Math.Max(1, heights[lx, lz] - _s.FillerDepth);
+                if (wy >= dirtFrom) continue;
+                if (chunk.Get(lx, wy, lz) == _s.Stone) chunk.Set(lx, wy, lz, ore.Block);
+            }
+        }
+    }
+
+    /// <summary>シード・チャンク座標・試行番号・種類ごとの 64 ビットのハッシュ。プロセスをまたいで不変。</summary>
+    private static ulong Hash(long seed, int a, int b, int c, ulong salt)
+    {
+        unchecked
+        {
+            ulong h = Mix((ulong)seed + 0x9E3779B97F4A7C15UL * salt);
+            h = Mix(h ^ ((ulong)(uint)a | ((ulong)(uint)b << 32)));
+            h = Mix(h ^ (ulong)(uint)c);
+            return h;
+        }
+    }
+
+    private static ulong Mix(ulong z) => NoiseTerrainGenerator.Mix(z);
+}
