@@ -28,6 +28,7 @@ public partial class PlayerController : Camera3D
     private StructureStore? _store;
     private Action<string> _showMessage = _ => { };
     private Action<string?> _showHint = _ => { };
+    private Action<string?> _showSelection = _ => { };
     /// <summary>構造物モード中の 2 行目に出す材料数。範囲を確定した時点の値で、次の角 A かモード切替で消す。</summary>
     private string? _materialLine;
 
@@ -61,6 +62,9 @@ public partial class PlayerController : Camera3D
 
     /// <summary>通常モードで「置く向き」を常時表示する先を受け取る。null を渡すと隠す。</summary>
     public void SetPlacementHint(Action<string?> showHint) => _showHint = showHint;
+
+    /// <summary>設置するブロックの表示名を受け取る先。null を渡すと隠す。</summary>
+    public void SetSelectionHint(Action<string?> showSelection) => _showSelection = showSelection;
 
     public override void _Ready()
     {
@@ -114,6 +118,13 @@ public partial class PlayerController : Camera3D
             _yaw -= motion.Relative.X * MouseSensitivity;
             _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * MouseSensitivity, -1.5f, 1.5f);
             Rotation = new Vector3(_pitch, _yaw, 0);
+        }
+        else if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
+            && Input.MouseMode == Input.MouseModeEnum.Visible)
+        {
+            // Esc で解放したあとの左クリックは、ブロックを壊さずに取り込み直すだけ（#287）
+            _mouse.Click();
+            ApplyMouseMode();
         }
         else if (@event is InputEventMouseButton { Pressed: true } button && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
@@ -325,7 +336,10 @@ public partial class PlayerController : Camera3D
         if (_registry is null || PlaceableSlots.AtSlot(_placeable, slot) is not { } id) return;
         _selectedId = id;
         _hasSelection = true;
-        GD.Print($"設置ブロック: {_registry.Get(_selectedId).Name}");
+        var def = _registry.Get(_selectedId);
+        var shown = BlockDisplayName.Choose(def.DisplayName, def.Name);
+        _showSelection($"選択: {shown}");
+        GD.Print($"設置ブロック: {shown}");
     }
 
     /// <summary>中クリック（Pick Block）: 視線の先のブロックが設置の枠にあれば、その枠を選ぶ。無ければ何もしない。</summary>
@@ -339,6 +353,9 @@ public partial class PlayerController : Camera3D
 
     /// <summary>設置するブロックの名前（"base:stone" など）。</summary>
     public string SelectedBlockName => _registry is null || !_hasSelection ? "" : _registry.Get(_selectedId).Name;
+
+    /// <summary>選んでいる設置ブロックの枠 index（0〜8）。未選択、またはバーに無いブロックなら null。アイテムバーの強調に使う。</summary>
+    public int? SelectedSlotIndex => ItemBarSlots.SelectedIndex(_placeable, _hasSelection ? (ushort?)_selectedId : null);
 
     /// <summary>視線の先のブロックの名前。何にも当たらなければ null。</summary>
     public string? LookBlockName()
