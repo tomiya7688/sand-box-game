@@ -32,4 +32,62 @@ public class UndoBugHuntTests
         Assert.Equal(0, world.GetBlock(p));
         Assert.Equal(0, world.GetBlock(q));
     }
+
+    // 取り消した単位より後（単位の外）の移動の記録は残す。消すと、別の石を置いた石として取り消してしまう。
+    [Fact]
+    public void Undo_KeepsMoveRecordsMadeAfterTheUndoneUnit()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var world = new World(reg);
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        var journal = new UndoJournal();
+        world.Journal = journal;
+
+        var p0 = new WorldPos(0, 10, 0);
+        var p1 = new WorldPos(1, 10, 0);
+        var p2 = new WorldPos(2, 10, 0);
+        var q = new WorldPos(1, 11, 0);
+        var r = new WorldPos(1, 12, 0);
+
+        journal.RunUnit(world, "A", () => world.SetBlock(p1, stone));
+        world.SetBlock(p0, stone);
+        // p1 は石のままなので、B の差分には入らない。
+        journal.RunUnit(world, "B", () => world.MoveBlocks(new List<(WorldPos, WorldPos)> { (p1, p2), (p0, p1) }));
+        world.SetBlock(r, stone);
+        world.MoveBlocks(new List<(WorldPos, WorldPos)> { (p1, q), (r, p1) });
+
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+
+        // p1 にあるのは r から来た別の石。
+        var outcome = journal.Undo(world);
+        Assert.Equal(UndoStatus.Blocked, outcome.Status);
+        Assert.Equal(new[] { p1 }, outcome.Cells);
+        Assert.Equal(stone, world.GetBlock(p1));
+    }
+
+    // 上限を超えて元へ戻した単位の移動は、無かったことにする。残すと、前の単位の取り消しが止まる。
+    [Fact]
+    public void Undo_AfterRejectedMoveIsRolledBack_StillUndoesPlacement()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var world = new World(reg);
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        var journal = new UndoJournal(maxCells: 1);
+        world.Journal = journal;
+
+        var p = new WorldPos(0, 10, 0);
+        var q = new WorldPos(1, 10, 0);
+
+        journal.RunUnit(world, "置く", () => world.SetBlock(p, stone));
+        var result = journal.RunUnit(world, "動かす",
+            () => { world.MoveBlocks(new List<(WorldPos, WorldPos)> { (p, q) }); });
+        Assert.Equal(UndoEndResult.Rejected, result);
+        Assert.Equal(stone, world.GetBlock(p));
+        Assert.Equal(0, world.GetBlock(q));
+
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        Assert.Equal(0, world.GetBlock(p));
+    }
 }

@@ -198,6 +198,7 @@ public sealed class UndoJournal
         {
             foreach (var c in cells)
                 world.RestoreCell(c);
+            RestoreMovedBefore(_openMovedBefore, _clock);
         }
         return result;
     }
@@ -301,12 +302,19 @@ public sealed class UndoJournal
 
         RemoveUnit(_units.Count - 1);
         // この単位の移動は無かったことになるので、移動の記録を単位の前へ戻す。
-        foreach (var (pos, before) in stored.MovedBefore)
+        RestoreMovedBefore(stored.MovedBefore, stored.EndSeq);
+        return new UndoOutcome(UndoStatus.Undone, Array.Empty<WorldPos>());
+    }
+
+    // 無かったことにした単位の移動の記録を、単位の前の値へ戻す。単位の終わり（endSeq）より後の移動は今も有効なので残す。
+    private void RestoreMovedBefore(Dictionary<WorldPos, long?> movedBefore, long endSeq)
+    {
+        foreach (var (pos, before) in movedBefore)
         {
+            if (MovedAfter(pos, endSeq)) continue;
             if (before is { } t && _cellRefs.ContainsKey(pos)) _movedAt[pos] = t;
             else _movedAt.Remove(pos);
         }
-        return new UndoOutcome(UndoStatus.Undone, Array.Empty<WorldPos>());
     }
 
     private bool MovedAfter(WorldPos pos, long endSeq) =>
