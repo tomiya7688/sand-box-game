@@ -13,6 +13,8 @@ public sealed class ChunkManager
     private ChunkPos? _saveCursor;
     // 生成に失敗して空にした位置。このセッションでは生成をやり直さない（#230）
     private readonly HashSet<ChunkPos> _generateFailed = new();
+    // 保存の失敗を通知済みの位置（#371）
+    private readonly HashSet<ChunkPos> _saveFailureReported = new();
 
     /// <summary>
     /// save を渡すと、解放する前に SaveDirty のチャンクを保存する（R36）。
@@ -60,7 +62,8 @@ public sealed class ChunkManager
     public event Action<string>? OnSaveWarning;
 
     /// <summary>
-    /// チャンクの保存が例外で失敗するたびに呼ばれる（#371）。戻り値の位置一覧だけでは原因が分からないため、
+    /// チャンクの保存が例外で失敗したときに呼ばれる（#371）。解放前の保存は毎フレーム再試行されるため、
+    /// 同じ位置の通知は最初の1回だけで、保存に成功するまで重ねない。戻り値の位置一覧だけでは原因が分からないため、
     /// 位置と例外を渡す。呼び出し側が原因を画面かログへ出す。
     /// </summary>
     public event Action<ChunkPos, Exception>? OnSaveFailed;
@@ -100,10 +103,11 @@ public sealed class ChunkManager
                 // どの例外でも、そのチャンクだけ失敗として扱う（解放と他の保存を止めない。SaveDirty は残る。#277）
                 IReadOnlyList<string> warnings;
                 try { warnings = _save.SaveChunk(c, _registry); }
-                catch (Exception e) { failed.Add(c.Pos); OnSaveFailed?.Invoke(c.Pos, e); continue; }
+                catch (Exception e) { failed.Add(c.Pos); ReportSaveFailure(c.Pos, e); continue; }
                 foreach (var w in warnings) OnSaveWarning?.Invoke(w);
                 // 保存できたら、次の読込はファイルから行えるので生成器を呼んでよい
                 _generateFailed.Remove(c.Pos);
+                _saveFailureReported.Remove(c.Pos);
             }
             OnUnloading?.Invoke(c);
             _world.RemoveChunk(c.Pos);
@@ -139,11 +143,17 @@ public sealed class ChunkManager
             // どの例外でも、そのチャンクだけ失敗として次へ進む（SaveDirty は残る。#277）
             IReadOnlyList<string> warnings;
             try { warnings = save.SaveChunk(c, registry); }
-            catch (Exception e) { failed.Add(c.Pos); OnSaveFailed?.Invoke(c.Pos, e); continue; }
+            catch (Exception e) { failed.Add(c.Pos); ReportSaveFailure(c.Pos, e); continue; }
             _generateFailed.Remove(c.Pos);
+            _saveFailureReported.Remove(c.Pos);
             foreach (var w in warnings) OnSaveWarning?.Invoke(w);
         }
         return failed;
+    }
+
+    private void ReportSaveFailure(ChunkPos pos, Exception e)
+    {
+        if (_saveFailureReported.Add(pos)) OnSaveFailed?.Invoke(pos, e);
     }
 
     private Chunk GenerateOrEmpty(ChunkPos pos)

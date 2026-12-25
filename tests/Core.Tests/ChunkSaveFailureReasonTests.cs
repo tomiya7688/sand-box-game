@@ -75,4 +75,35 @@ public class ChunkSaveFailureReasonTests : IDisposable
         Assert.Equal(new ChunkPos(0, 0), one.Pos);
         Assert.IsType<InvalidOperationException>(one.Error);
     }
+
+    [Fact]
+    public void Failure_IsReportedOncePerPosition_UntilSaveSucceeds()
+    {
+        bool fail = true;
+        var save = new WorldSaveService(_dir, s =>
+        {
+            if (fail && ((FileStream)s).Name.Contains("chunk_0_0")) throw new InvalidOperationException("injected-371");
+        });
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: save, registry: _reg);
+        mgr.Update(new ChunkPos(0, 0), 100);
+        _world.SetBlock(new WorldPos(3, 20, 4), _stone);
+
+        int reported = 0;
+        mgr.OnSaveFailed += (_, _) => reported++;
+
+        // 解放前の保存は毎フレーム再試行されるが、通知は 1 回だけ。定期保存でも重ねない
+        for (int i = 0; i < 5; i++) Assert.Contains(new ChunkPos(0, 0), mgr.Update(new ChunkPos(10, 0), 0));
+        Assert.Contains(new ChunkPos(0, 0), mgr.SaveDirtyChunks(save, _reg));
+        Assert.Equal(1, reported);
+
+        // 一度保存できたら忘れ、次の失敗はまた通知する
+        fail = false;
+        Assert.Empty(mgr.SaveDirtyChunks(save, _reg));
+        _world.SetBlock(new WorldPos(3, 21, 4), _stone);
+        fail = true;
+        mgr.SaveDirtyChunks(save, _reg);
+        mgr.SaveDirtyChunks(save, _reg);
+        Assert.Equal(2, reported);
+    }
 }
