@@ -87,6 +87,42 @@ public class WorldInfoTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData("2.0", 2L)]
+    [InlineData("1e3", 1000L)]
+    public void WorldInfo_IntegralDecimalOrExponentTickCount_IsNormalized(string tickJson, long expected)
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, "{\"Seed\":42,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":" + tickJson + "}");
+            var r = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Ok, r.Status);
+            Assert.Equal(expected, r.Info!.TickCount);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void WorldInfo_NonIntegralTickCount_IsUnreadable_NotRounded()
+    {
+        var path = TempPath();
+        string? backup = null;
+        try
+        {
+            File.WriteAllText(path, "{\"Seed\":42,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":2.5}");
+            var r = WorldInfoStore.Load(path);
+            backup = r.BackupPath;
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+            Assert.Null(r.Info);
+        }
+        finally
+        {
+            File.Delete(path);
+            if (backup != null) File.Delete(backup);
+        }
+    }
+
     [Fact]
     public void WorldInfo_NegativeTickCount_IsUnreadable()
     {
