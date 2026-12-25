@@ -31,14 +31,14 @@
 | 水の流れ | 未実装 #299 | 全作品 |
 | 溶岩の流れ | 未実装 #299 | Minecraft、Terraria |
 | 火の広がり | 未実装 #298 | Minecraft、Terraria |
-| ハーフブロック | 未実装 #86 | 全作品 |
+| ハーフブロック | 実装済 | 全作品（mods/base/blocks/slab.json） |
 | はしご | 未実装 #363 | 全作品 |
 | チェスト（中身） | 未実装 #69 | 全作品 |
 | 松明・光源 | 未実装 #70 | 全作品 |
 | ベッド | 未実装 #314 | Minecraft、DQB2 |
 | 設定画面 | 未実装 #307 | 全作品（docs/superpowers/specs/2026-12-25-settings-compare.md） |
 | ポーズ画面（メニュー） | 未実装 #311 | 全作品 |
-| 自動保存 | 未実装 #312 | 全作品（src と tests に該当の実装が見つからなかった） |
+| 自動保存 | 実装済 | 全作品（src/Core/Storage/AutosaveRunner.cs、tests/Core.Tests/ChunkSaveFailureWorldInfoTests.cs） |
 | 自然な地形の生成 | 未実装 #282 | 全作品 |
 | 水中の移動 | 未実装 #243 | 全作品 |
 | 飛ぶ以外の移動（歩く・跳ぶ・重力） | 未実装 #283 | 全作品 |
