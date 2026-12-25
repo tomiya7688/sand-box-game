@@ -14,6 +14,7 @@ public static class ScenarioJson
     private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
         "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance", "region_variation",
         "frame_diff_ratio", "point_foam_brightness", "point_color_distance", "point_blue_red_delta" };
+    private static readonly string[] ViewAllowed = { "player", "yaw_degrees", "pitch_degrees" };
     private static readonly string[] BlockAtAllowed = { "pos", "block" };
     private static readonly string[] StateAtAllowed = { "pos", "state" };
 
@@ -233,12 +234,26 @@ public static class ScenarioJson
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "ステップがオブジェクトではありません");
 
-        var kinds = new[] { "key", "click", "wait", "snap", "move", "drag", "type" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
+        var kinds = new[] { "key", "click", "wait", "snap", "move", "drag", "type", "view" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
         if (kinds.Length != 1)
-            throw Fail(path, "ステップの種類（key / click / wait / snap / move / drag / type）は 1 つだけ指定してください");
+            throw Fail(path, "ステップの種類（key / click / wait / snap / move / drag / type / view）は 1 つだけ指定してください");
 
         switch (kinds[0])
         {
+            case "view":
+            {
+                CheckKeys(el, new[] { "view" }, path);
+                var vp = JsonPath.Prop(path, "view");
+                var inner = el.GetProperty("view");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(vp, "view がオブジェクトではありません");
+                CheckKeys(inner, ViewAllowed, vp);
+                WorldPoint? player = inner.TryGetProperty("player", out var playerEl)
+                    ? ParseWorldPoint(playerEl, JsonPath.Prop(vp, "player")) : null;
+                var yaw = Number(inner, "yaw_degrees", vp, double.MinValue, double.MaxValue, double.NaN);
+                var pitch = Number(inner, "pitch_degrees", vp, -89, 89, double.NaN);
+                if (double.IsNaN(yaw) || double.IsNaN(pitch)) throw Fail(vp, "yaw_degrees と pitch_degrees の両方が必要です");
+                return new ViewStep(player, yaw, pitch);
+            }
             case "key":
             {
                 CheckKeys(el, new[] { "key", "hold_seconds" }, path);

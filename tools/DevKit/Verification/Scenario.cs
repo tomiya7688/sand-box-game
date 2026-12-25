@@ -38,6 +38,10 @@ public sealed record TypeStep(string Text) : ScenarioStep;
 /// <summary>指定秒だけ待つ。</summary>
 public sealed record WaitStep(double Seconds) : ScenarioStep;
 
+/// <summary>視点を変える。Player が null なら位置は変えない。YawDegrees と PitchDegrees は setup と同じ意味（度）。
+/// 位置を変えたときは、移した先のチャンクが読まれてメッシュが落ち着くまで次の手へ進まない。</summary>
+public sealed record ViewStep(WorldPoint? Player, double YawDegrees, double PitchDegrees) : ScenarioStep;
+
 /// <summary>画面を保存し、Expect の検査を行う。WithinSeconds の間は検査の成立を待つ。WaterTime があれば水の波の時刻をその値に固定する。</summary>
 public sealed record SnapStep(string Name, IReadOnlyList<Expectation> Expect, double WithinSeconds, double? WaterTime = null) : ScenarioStep;
 

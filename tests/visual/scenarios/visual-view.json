@@ -1,0 +1,18 @@
+{
+  "name": "visual-view",
+  "setup": {
+    "player": [8.5, 11.5, 14.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -20,
+    "floor": "none",
+    "blocks": [{ "block": "base:clay", "pos": [6, 8, 6] },{ "block": "base:clay", "pos": [7, 8, 6] },{ "block": "base:clay", "pos": [8, 8, 6] },{ "block": "base:clay", "pos": [9, 8, 6] },{ "block": "base:clay", "pos": [10, 8, 6] }]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-view-near", "within_seconds": 8, "expect": [
+        { "block_at": { "pos": [8, 8, 6], "block": "base:clay" } } ] },
+    { "view": { "player": [8.5, 13.5, 22.5], "yaw_degrees": 0, "pitch_degrees": -30 } },
+    { "snap": "02-view-far", "within_seconds": 8, "expect": [
+        { "block_at": { "pos": [8, 8, 6], "block": "base:clay" } } ] }
+  ]
+}
