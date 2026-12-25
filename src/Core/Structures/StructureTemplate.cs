@@ -76,6 +76,11 @@ public sealed class StructureTemplate
                 error = $"セルが箱の外にあります（{cell.X},{cell.Y},{cell.Z}）。";
                 return false;
             }
+            if (cell.Facing is { } facing && (int)facing > (int)Facing.West)
+            {
+                error = $"向きが範囲外のセルがあります（{cell.X},{cell.Y},{cell.Z}）。";
+                return false;
+            }
             if (!seen.Add((cell.X, cell.Y, cell.Z)))
             {
                 error = $"同じ座標のセルが重複しています（{cell.X},{cell.Y},{cell.Z}）。";
