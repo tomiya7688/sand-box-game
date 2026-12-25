@@ -19,8 +19,8 @@ public partial class Main : Node3D
     [Export] public int MaxRebuildPerFrame { get; set; } = 4;
     [Export] public int MaxGeneratePerFrame { get; set; } = 4;
 
-    /// <summary>定期保存の間隔（秒）。</summary>
-    private const double SaveIntervalSeconds = 30.0;
+    /// <summary>定期保存の間隔（秒）。設定値。0 以下・非有限は既定値（30 秒）に戻す（AutosaveSettings）。</summary>
+    [Export] public double SaveIntervalSeconds { get; set; } = AutosaveSettings.DefaultIntervalSeconds;
     /// <summary>定期保存1回で保存するチャンク数の上限（残りは次回へ持ち越す）。終了時は上限なし。</summary>
     private const int MaxChunksPerPeriodicSave = 16;
 
@@ -311,7 +311,7 @@ public partial class Main : Node3D
     {
         _ticks.Advance(delta);
         _saveTimer += delta;
-        if (_saveTimer >= SaveIntervalSeconds)
+        if (_saveTimer >= AutosaveSettings.NormalizeIntervalSeconds(SaveIntervalSeconds))
         {
             _saveTimer = 0;
             SaveAll(MaxChunksPerPeriodicSave);
