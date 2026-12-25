@@ -75,6 +75,7 @@ public sealed class ChunkManager
     /// </summary>
     public IReadOnlyList<ChunkPos> Update(ChunkPos center, int maxGeneratePerFrame)
     {
+        ForgetUnloadedSaveFailures();
         // 半径内の未読込チャンクを、中心に近い順に予算の範囲で生成する
         var missing = new List<ChunkPos>();
         for (int dz = -LoadRadius; dz <= LoadRadius; dz++)
@@ -124,6 +125,7 @@ public sealed class ChunkManager
     public IReadOnlyList<ChunkPos> SaveDirtyChunks(WorldSaveService save, BlockRegistry registry, int maxChunks = int.MaxValue)
     {
         var failed = new List<ChunkPos>();
+        ForgetUnloadedSaveFailures();
         // 走査中の変更を避けるため、対象を先に集める。並びは座標順に固定し、前回の保存が最後に扱った
         // チャンクの次から巡回する（先頭だけを毎回保存すると、常に dirty なチャンクが後ろを飢えさせる。#327）
         var dirty = _world.LoadedChunks.Where(c => c.SaveDirty)
@@ -154,6 +156,12 @@ public sealed class ChunkManager
     private void ReportSaveFailure(ChunkPos pos, Exception e)
     {
         if (_saveFailureReported.Add(pos)) OnSaveFailed?.Invoke(pos, e);
+    }
+
+    // World から外れた位置の通知記録を捨てる。残すと、同じ位置を読み直して次に起きた本物の失敗が通知されない（#371）
+    private void ForgetUnloadedSaveFailures()
+    {
+        _saveFailureReported.RemoveWhere(p => _world.GetChunk(p) is null);
     }
 
     private Chunk GenerateOrEmpty(ChunkPos pos)

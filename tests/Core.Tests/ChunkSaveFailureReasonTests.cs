@@ -106,4 +106,31 @@ public class ChunkSaveFailureReasonTests : IDisposable
         mgr.SaveDirtyChunks(save, _reg);
         Assert.Equal(2, reported);
     }
+
+    [Fact]
+    public void RemovedChunk_ClearsItsSaveFailureRecord_NewFailureIsReported()
+    {
+        var save = new WorldSaveService(_dir, s =>
+        {
+            if (((FileStream)s).Name.Contains("chunk_0_0")) throw new InvalidOperationException("injected-371");
+        });
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: save, registry: _reg);
+        mgr.Update(new ChunkPos(0, 0), 100);
+        _world.SetBlock(new WorldPos(3, 20, 4), _stone);
+
+        int reported = 0;
+        mgr.OnSaveFailed += (_, _) => reported++;
+        Assert.Contains(new ChunkPos(0, 0), mgr.SaveDirtyChunks(save, _reg));
+        Assert.Equal(1, reported);
+
+        // 失敗中のチャンクを ChunkManager の解放を経由せずに World から外す
+        Assert.True(_world.RemoveChunk(new ChunkPos(0, 0)));
+
+        // 同じ位置を読み直して編集し、再び保存が失敗したら、それは新しい失敗なので通知される
+        mgr.Update(new ChunkPos(0, 0), 100);
+        _world.SetBlock(new WorldPos(3, 20, 4), _stone);
+        Assert.Contains(new ChunkPos(0, 0), mgr.SaveDirtyChunks(save, _reg));
+        Assert.Equal(2, reported);
+    }
 }
