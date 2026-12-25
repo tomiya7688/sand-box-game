@@ -58,6 +58,104 @@ public class FillOperationTests
         Assert.Equal(0, r.ChangedCount);
     }
 
+    /// <summary>向きの検証用に、座標から決まる向き（East / West / South の循環。North は既定値と区別できないので使わない）。</summary>
+    private static Facing FacingAt(int x, int z)
+    {
+        var k = (x + z) % 3;
+        return k == 0 ? Facing.East : k == 1 ? Facing.West : Facing.South;
+    }
+
+    [Fact]
+    public void Replace_KeepsEachCellsFacing_ForDirectionalBlocks()
+    {
+        // 向きを持つ階段で箱を埋めたあと、トラップドアで置き換える。置き換えたセルは元の向きのまま残るべき。
+        var (w, b) = Setup();
+        var stairs = b.IdOf("base:stairs");
+        var trapdoor = b.IdOf("base:trapdoor");
+        for (var z = 2; z <= 4; z++)
+        for (var x = 2; x <= 4; x++)
+            w.SetBlock(new WorldPos(x, 5, z), stairs, FacingAt(x, z));
+
+        var r = FillOperation.Fill(w, new WorldPos(2, 5, 2), new WorldPos(4, 5, 4), FillMode.Replace, trapdoor);
+
+        Assert.Equal(FillReason.Ok, r.Reason);
+        Assert.Equal(9, r.ChangedCount);
+        for (var z = 2; z <= 4; z++)
+        for (var x = 2; x <= 4; x++)
+        {
+            var p = new WorldPos(x, 5, z);
+            Assert.Equal(trapdoor, w.GetBlock(p));
+            Assert.Equal(FacingAt(x, z), w.GetFacing(p));
+        }
+    }
+
+    [Fact]
+    public void Hollow_KeepsEachCellsFacing_ForDirectionalBlocks()
+    {
+        // 3x3x3 の箱の外周（面に触れるセル）だけをトラップドアで置き換える。外周のセルは元の向きのまま残るべき。
+        var (w, b) = Setup();
+        var stairs = b.IdOf("base:stairs");
+        var trapdoor = b.IdOf("base:trapdoor");
+        for (var y = 5; y <= 7; y++)
+        for (var z = 2; z <= 4; z++)
+        for (var x = 2; x <= 4; x++)
+            w.SetBlock(new WorldPos(x, y, z), stairs, FacingAt(x, z));
+
+        var r = FillOperation.Fill(w, new WorldPos(2, 5, 2), new WorldPos(4, 7, 4), FillMode.Hollow, trapdoor);
+
+        Assert.Equal(FillReason.Ok, r.Reason);
+        Assert.Equal(26, r.ChangedCount); // 3x3x3 の外周は 27 - 内側の 1
+        for (var y = 5; y <= 7; y++)
+        for (var z = 2; z <= 4; z++)
+        for (var x = 2; x <= 4; x++)
+        {
+            var onFace = x == 2 || x == 4 || y == 5 || y == 7 || z == 2 || z == 4;
+            var p = new WorldPos(x, y, z);
+            if (onFace)
+            {
+                Assert.Equal(trapdoor, w.GetBlock(p));
+                Assert.Equal(FacingAt(x, z), w.GetFacing(p));
+            }
+            else
+            {
+                Assert.Equal(stairs, w.GetBlock(p));
+            }
+        }
+    }
+
+    [Fact]
+    public void Outline_KeepsEachCellsFacing_ForDirectionalBlocks()
+    {
+        // 3x3x3 の箱の辺（2 軸以上で端に触れるセル）だけをトラップドアで置き換える。辺のセルは元の向きのまま残るべき。
+        var (w, b) = Setup();
+        var stairs = b.IdOf("base:stairs");
+        var trapdoor = b.IdOf("base:trapdoor");
+        for (var y = 5; y <= 7; y++)
+        for (var z = 2; z <= 4; z++)
+        for (var x = 2; x <= 4; x++)
+            w.SetBlock(new WorldPos(x, y, z), stairs, FacingAt(x, z));
+
+        var r = FillOperation.Fill(w, new WorldPos(2, 5, 2), new WorldPos(4, 7, 4), FillMode.Outline, trapdoor);
+
+        Assert.Equal(FillReason.Ok, r.Reason);
+        for (var y = 5; y <= 7; y++)
+        for (var z = 2; z <= 4; z++)
+        for (var x = 2; x <= 4; x++)
+        {
+            var edges = (x == 2 || x == 4 ? 1 : 0) + (y == 5 || y == 7 ? 1 : 0) + (z == 2 || z == 4 ? 1 : 0);
+            var p = new WorldPos(x, y, z);
+            if (edges >= 2)
+            {
+                Assert.Equal(trapdoor, w.GetBlock(p));
+                Assert.Equal(FacingAt(x, z), w.GetFacing(p));
+            }
+            else
+            {
+                Assert.Equal(stairs, w.GetBlock(p));
+            }
+        }
+    }
+
     private static (World World, BlockRegistry Blocks) Setup(params (int, int)[] chunks)
     {
         var (blocks, behaviors, _) = StructureTestKit.LoadRealMods();
