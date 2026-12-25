@@ -33,10 +33,14 @@ public sealed class AutosaveRunner
         _maxConsecutiveFailures = maxConsecutiveFailures;
     }
 
+    /// <summary>再試行を止めているチャンクの数。0 になるまで画面の表示を消さない。</summary>
+    public int GaveUpCount => _gaveUp.Count;
+
     /// <summary>
     /// 1回の保存を行う。maxChunks で1回の保存数を制限できる（残りは次回へ持ち越す）。
+    /// retryGaveUp が true のとき（終了時の全件保存）は、再試行を止めたチャンクも試し、上限を無視する。
     /// </summary>
-    public AutosaveResult Run(World world, WorldSaveService save, BlockRegistry registry, int maxChunks)
+    public AutosaveResult Run(World world, WorldSaveService save, BlockRegistry registry, int maxChunks, bool retryGaveUp = false)
     {
         var dirty = world.LoadedChunks.Where(c => c.SaveDirty).ToList();
 
@@ -45,7 +49,7 @@ public sealed class AutosaveRunner
         foreach (var pos in _streak.Keys.Where(p => !dirtyPos.Contains(p)).ToList()) _streak.Remove(pos);
         _gaveUp.RemoveWhere(p => !dirtyPos.Contains(p));
 
-        var targets = dirty.Where(c => !_gaveUp.Contains(c.Pos)).Take(maxChunks).ToList();
+        var targets = dirty.Where(c => retryGaveUp || !_gaveUp.Contains(c.Pos)).Take(maxChunks).ToList();
 
         var failed = new List<ChunkPos>();
         var gaveUpNow = new List<ChunkPos>();
@@ -55,17 +59,15 @@ public sealed class AutosaveRunner
             {
                 save.SaveChunk(c, registry);
                 _streak.Remove(c.Pos);
+                _gaveUp.Remove(c.Pos);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 failed.Add(c.Pos);
                 int n = _streak.GetValueOrDefault(c.Pos) + 1;
                 _streak[c.Pos] = n;
-                if (n >= _maxConsecutiveFailures)
-                {
-                    _gaveUp.Add(c.Pos);
-                    gaveUpNow.Add(c.Pos);
-                }
+                // 上限に達した初回だけ「今回諦めた」に入れる（既に諦めていれば通知を重ねない）
+                if (n >= _maxConsecutiveFailures && _gaveUp.Add(c.Pos)) gaveUpNow.Add(c.Pos);
             }
         }
 

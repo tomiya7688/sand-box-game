@@ -98,6 +98,30 @@ public class AutosaveRunnerTests : IDisposable
     }
 
     [Fact]
+    public void ExitSave_RetriesGaveUpChunks_AndClearsThemWhenSaved()
+    {
+        var (reg, world, _, bad) = TwoChunks();
+        var save = new WorldSaveService(_dir);
+        var runner = new AutosaveRunner();
+        for (int i = 0; i < 5; i++) runner.Run(world, save, reg, int.MaxValue);
+        Assert.Equal(1, runner.GaveUpCount);
+
+        // 終了時の保存は上限を無視して試す。失敗しても新たに諦めた扱いにはしない
+        var exitFail = runner.Run(world, save, reg, int.MaxValue, retryGaveUp: true);
+        Assert.Equal(new[] { bad.Pos }, exitFail.Failed.ToArray());
+        Assert.Empty(exitFail.GaveUp);
+        Assert.Equal(1, runner.GaveUpCount);
+
+        // 直って保存できたら、諦めの記録も消える
+        bad.SetBehaviorState(0, 0, 0, new BlockBehaviorState("ok", 0, false, 0));
+        bad.SaveDirty = true;
+        var exitOk = runner.Run(world, save, reg, int.MaxValue, retryGaveUp: true);
+        Assert.Empty(exitOk.Failed);
+        Assert.False(bad.SaveDirty);
+        Assert.Equal(0, runner.GaveUpCount);
+    }
+
+    [Fact]
     public void AllSaved_HasNoMessage()
     {
         var (reg, world, _, bad) = TwoChunks();

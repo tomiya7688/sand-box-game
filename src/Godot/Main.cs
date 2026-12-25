@@ -487,7 +487,7 @@ public partial class Main : Node3D
         {
             _exitSaved = true;
             _artSession?.Close();
-            SaveAll(int.MaxValue);
+            SaveAll(int.MaxValue, retryGaveUp: true);
         }
     }
 
@@ -505,9 +505,9 @@ public partial class Main : Node3D
     }
 
     /// <summary>ダーティなチャンクとワールド情報を保存する。失敗してもゲームは続行し、ログに残す。</summary>
-    private void SaveAll(int maxChunks)
+    private void SaveAll(int maxChunks, bool retryGaveUp = false)
     {
-        var result = _autosave.Run(_world, _save, _registry, maxChunks);
+        var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
         foreach (var pos in result.Failed) GD.PushWarning($"チャンク {pos} の保存に失敗した。次回再試行する。");
         foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
         // 保存の失敗は画面にも出す（ログだけでは気づけないため）
