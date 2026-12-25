@@ -4,22 +4,98 @@ using Xunit;
 namespace SandBox.Core.Tests;
 
 // Issue #142: 保存して読み直すと、状態がメッセージ無しに消えないことを確かめる。
-public class SaveRoundTripLossTests
+public class SaveRoundTripLossTests : IDisposable
 {
-    [Fact]
-    public void FacingOnBlockWithoutFacing_IsNotDroppedWithoutMessage()
+    // c53f81d の親コミットの ChunkSerializer.Serialize の出力（(1,2,3) に test:stone を置き、East を持たせたチャンク）。
+    private const string PreCommitBytes =
+        "U0JDSAMAAAAAAAAAAAIAAAAIYmFzZTphaXIKdGVzdDpzdG9uZR+LCAAAAAAAAAPtzjENAAAIA7Dh3zQelhCeVkETgCvzHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEoLDF7IqQgAAgA=";
+
+    private const string DroppedWarning = "チャンク {0} の向きを持たないブロックにある向きを 1 件捨てて保存しました。";
+
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "sbg-loss-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
     {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+    }
+
+    private static (BlockRegistry Reg, Chunk Chunk) Setup(bool hasFacing)
+    {
+        var shape = new BlockShape("g", true, new Box(new Vec3(0, 0, 0), new Vec3(1, 1, 1)), Array.Empty<ShapeArm>());
         var reg = new BlockRegistry();
-        var stone = reg.Register(new BlockDefinition("test:stone", true, new Color32(1, 1, 1)));
+        var def = new BlockDefinition("test:stone", true, new Color32(1, 1, 1));
+        var id = reg.Register(hasFacing ? def with { Shape = shape } : def);
         var chunk = new Chunk(new ChunkPos(0, 0));
-        chunk.Set(1, 2, 3, stone);
+        chunk.Set(1, 2, 3, id);
         chunk.SetFacing(1, 2, 3, Facing.East);
+        return (reg, chunk);
+    }
+
+    private sealed class EmptyGenerator : IWorldGenerator
+    {
+        public Chunk Generate(ChunkPos pos, long seed) => new(pos);
+    }
+
+    private static string Warning(Chunk chunk) => string.Format(DroppedWarning, chunk.Pos);
+
+    [Fact]
+    public void FacingOnFacingBlock_IsKept()
+    {
+        var (reg, chunk) = Setup(hasFacing: true);
         var serializer = new ChunkSerializer();
+        var warnings = new List<string>();
 
-        var result = serializer.Deserialize(serializer.Serialize(chunk, reg), chunk.Pos, reg);
+        var result = serializer.Deserialize(serializer.Serialize(chunk, reg, warnings), chunk.Pos, reg);
 
-        Assert.False(result.Corrupt);
-        // 保存できないなら、警告が要る
-        Assert.True(result.Chunk!.GetFacing(1, 2, 3) == Facing.East || result.Warnings.Count > 0);
+        Assert.Empty(warnings);
+        Assert.Equal(Facing.East, result.Chunk!.GetFacing(1, 2, 3));
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void FacingOnBlockWithoutFacing_WarnsAtSaveAndKeepsBytes()
+    {
+        var (reg, chunk) = Setup(hasFacing: false);
+        var warnings = new List<string>();
+
+        var bytes = new ChunkSerializer().Serialize(chunk, reg, warnings);
+
+        Assert.Equal(new[] { Warning(chunk) }, warnings);
+        Assert.Equal(Convert.FromBase64String(PreCommitBytes), bytes);
+    }
+
+    [Fact]
+    public void Autosave_ReportsDroppedFacingAsWarning()
+    {
+        var (reg, chunk) = Setup(hasFacing: false);
+        var world = new World(reg);
+        world.AddChunk(chunk);
+        chunk.SaveDirty = true;
+
+        var result = new AutosaveRunner().Run(world, new WorldSaveService(_dir), reg, int.MaxValue);
+
+        Assert.Empty(result.Failed);
+        Assert.Null(result.Message);
+        Assert.Equal(new[] { Warning(chunk) }, result.Warnings);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChunkManager_ReportsDroppedFacingAsWarning(bool unload)
+    {
+        var (reg, chunk) = Setup(hasFacing: false);
+        var world = new World(reg);
+        world.AddChunk(chunk);
+        chunk.SaveDirty = true;
+        var save = new WorldSaveService(_dir);
+        var manager = new ChunkManager(world, new EmptyGenerator(), seed: 1, loadRadius: 0, save: save, registry: reg);
+        var warnings = new List<string>();
+        manager.OnSaveWarning += warnings.Add;
+
+        var failed = unload ? manager.Update(new ChunkPos(5, 5), 0) : manager.SaveDirtyChunks(save, reg);
+
+        Assert.Empty(failed);
+        Assert.Equal(new[] { Warning(chunk) }, warnings);
     }
 }
