@@ -31,13 +31,16 @@ public sealed record WorldInfoLoadResult(
 
     /// <summary>このセッションで world.json を書いてよいか。</summary>
     /// <remarks>
-    /// 読めない world.json があったセッションと、退避ファイルがあって world.json が無いセッションは書かない。
+    /// 読めない world.json があったセッションと、world.json が無いのに退避ファイルや保存済みチャンクがあるセッションは書かない。
     /// 生成器の名前が無いファイルで置き換えないため。
     /// </remarks>
-    public bool AllowsWrite => Status != WorldInfoLoadStatus.Unreadable && !Quarantined;
+    public bool AllowsWrite => Status != WorldInfoLoadStatus.Unreadable && !Quarantined && !NameLost;
 
     /// <summary>Missing のとき、以前に退避した world.json が残っていれば（または調べられなければ）true。</summary>
     public bool Quarantined { get; init; }
+
+    /// <summary>Missing のとき、退避ファイルは無いが保存済みチャンクがあれば（生成器の名前が分からなければ）true。</summary>
+    public bool NameLost { get; init; }
 }
 
 /// <summary>
@@ -105,12 +108,22 @@ public static class WorldInfoStore
     {
         if (!File.Exists(path))
         {
-            if (HasQuarantinedFile(path))
+            if (FindQuarantinedFile(path) is { } quarantined)
             {
                 return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null)
                 {
                     Quarantined = true,
-                    Warnings = new[] { "world.json は以前に退避されたまま無いため、このセッションはワールド情報を保存しない。退避ファイルを直して world.json に戻すと復元できる。" },
+                    Warnings = new[] { $"world.json は以前に退避されたまま無いため、このセッションは flat で起動し、ワールド情報を保存しない。以前の地形の情報は退避ファイル {quarantined} にある。直して world.json に戻すと復元できる。" },
+                };
+            }
+            var saveDir = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (saveDir != null && !NewWorld.IsNew(saveDir))
+            {
+                // 名前の無い world.json を書くと、以後ずっと flat に固定される
+                return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null)
+                {
+                    NameLost = true,
+                    Warnings = new[] { "world.json が無いのに保存済みチャンクがあるため、このセッションは flat で起動し、ワールド情報を保存しない。元の world.json を戻すと復元できる。" },
                 };
             }
             return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null)
@@ -176,17 +189,22 @@ public static class WorldInfoStore
         return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, CorruptFileBackup.TryMove(path, now ?? DateTime.Now), error);
     }
 
-    /// <summary>path の退避ファイル（path.corrupt-*）があれば true。調べられない場合も true（書かない側に倒す）。</summary>
-    private static bool HasQuarantinedFile(string path)
+    /// <summary>
+    /// path の退避ファイル（path.corrupt-*）のうち名前順で最後のものを返す。無ければ null。
+    /// 調べられない場合は検索パターンを返す（書かない側に倒す）。
+    /// </summary>
+    private static string? FindQuarantinedFile(string path)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        var pattern = Path.GetFileName(path) + ".corrupt-*";
         try
         {
             return dir != null && Directory.Exists(dir)
-                && Directory.EnumerateFiles(dir, Path.GetFileName(path) + ".corrupt-*").Any();
+                ? Directory.EnumerateFiles(dir, pattern).Max(StringComparer.Ordinal)
+                : null;
         }
-        catch (IOException) { return true; }
-        catch (UnauthorizedAccessException) { return true; }
+        catch (IOException) { return path + ".corrupt-*"; }
+        catch (UnauthorizedAccessException) { return path + ".corrupt-*"; }
     }
 
     /// <summary>座標の絶対値の上限。これを超える座標は読めないものとして扱う。</summary>

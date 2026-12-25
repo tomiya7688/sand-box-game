@@ -141,6 +141,7 @@ public partial class Main : Node3D
                 startTick = info.TickCount;
                 break;
             case WorldInfoLoadStatus.Missing:
+                // TODO: 退避後などの flat 起動は、今はログだけ。プレイヤーの画面に出るメッセージがまだ必要
                 foreach (var w in load.Warnings) GD.PushWarning(w);
                 // 生成器を選べるのは新しいワールドだけ。保存済みチャンクがあれば flat のまま（継ぎ目を作らない）
                 _worldGenerator = RequestedGenerator(saveDir);
