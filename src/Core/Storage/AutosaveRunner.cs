@@ -26,6 +26,8 @@ public sealed class AutosaveRunner
     private readonly Dictionary<ChunkPos, int> _streak = new();
     // 再試行を止めたチャンク。ダーティなまま残るが、定期保存では試さない
     private readonly HashSet<ChunkPos> _gaveUp = new();
+    // 前回の保存が最後に扱ったチャンク（次回はその次から巡回する。#327）
+    private ChunkPos? _cursor;
 
     public AutosaveRunner(int maxConsecutiveFailures = DefaultMaxConsecutiveFailures)
     {
@@ -49,7 +51,19 @@ public sealed class AutosaveRunner
         foreach (var pos in _streak.Keys.Where(p => !dirtyPos.Contains(p)).ToList()) _streak.Remove(pos);
         _gaveUp.RemoveWhere(p => !dirtyPos.Contains(p));
 
-        var targets = dirty.Where(c => retryGaveUp || !_gaveUp.Contains(c.Pos)).Take(maxChunks).ToList();
+        // 並びは座標順に固定し、前回の保存が最後に扱ったチャンクの次から巡回する（先頭だけだと後ろが飢える。#327）
+        var eligible = dirty.Where(c => retryGaveUp || !_gaveUp.Contains(c.Pos))
+            .OrderBy(c => c.Pos.CZ).ThenBy(c => c.Pos.CX).ToList();
+        int start = 0;
+        if (_cursor is ChunkPos last)
+        {
+            int next = eligible.FindIndex(c => c.Pos.CZ > last.CZ || (c.Pos.CZ == last.CZ && c.Pos.CX > last.CX));
+            start = next < 0 ? 0 : next;
+        }
+        var targets = new List<Chunk>();
+        for (int i = 0; i < eligible.Count && targets.Count < maxChunks; i++)
+            targets.Add(eligible[(start + i) % eligible.Count]);
+        if (targets.Count > 0) _cursor = targets[^1].Pos;
 
         var failed = new List<ChunkPos>();
         var gaveUpNow = new List<ChunkPos>();
