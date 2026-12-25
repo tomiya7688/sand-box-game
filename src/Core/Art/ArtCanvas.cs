@@ -11,9 +11,8 @@ public enum LayerMove
 // レイヤーは下から上の順に並び、編集は選択中のレイヤーだけに当たる。
 public sealed class ArtCanvas
 {
-    // 選べる辺の最小・最大・既定。
+    // 選べる辺の最小・既定。
     public const int MinSize = 16;
-    public const int MaxSize = 64;
     public const int DefaultSize = 32;
 
     private static readonly int[] AllowedSizeValues = [16, 32, 64];
