@@ -1,13 +1,15 @@
 using Godot;
+using SandBox.Core;
 
 namespace SandBox.GodotLayer;
 
-/// <summary>画面の左上に短いメッセージを出す HUD。</summary>
+/// <summary>画面の左上に短いメッセージを出す HUD。左下には操作の一覧を常時出す。</summary>
 public partial class GraphicsHud : CanvasLayer
 {
     private Label? _label;
     private Label? _hintLabel;
     private Control? _crosshair;
+    private Label? _controlsLabel;
     private double _remaining;
 
     public override void _Ready()
@@ -23,6 +25,14 @@ public partial class GraphicsHud : CanvasLayer
         _crosshair.Draw += DrawCrosshair;
         _crosshair.Resized += _crosshair.QueueRedraw;
         AddChild(_crosshair);
+
+        // 操作の一覧（#286）。文字は ControlsHelp（Core）から読む。左下に、下端を基準に上へ伸ばす。
+        _controlsLabel = new Label { Text = string.Join("\n", ControlsHelp.Lines()) };
+        _controlsLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
+        _controlsLabel.GrowVertical = Control.GrowDirection.Begin;
+        _controlsLabel.OffsetLeft = 8;
+        _controlsLabel.OffsetBottom = -8;
+        AddChild(_controlsLabel);
     }
 
     /// <summary>中央に十字を描く。中心から少し離した 4 本の線で、中心は空けておく。</summary>
