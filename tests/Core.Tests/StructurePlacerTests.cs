@@ -324,6 +324,23 @@ public class StructurePlacerTests
         Assert.Equal(initial, w.GetChunk(new ChunkPos(0, 0))!.GetBehaviorState(Origin.LocalX, Origin.Y, Origin.LocalZ)!.Value.CurrentState);
     }
 
+    // 座標の加算が int を溢れる origin は、折り返して別の場所に書かず TooLarge で拒否される（#74）。
+    [Theory]
+    [InlineData(int.MaxValue - 1, 10, 4)]
+    [InlineData(4, 10, int.MaxValue - 1)]
+    public void Place_OffsetOverflowingInt_IsTooLarge_WritesNothing(int x, int y, int z)
+    {
+        var (w, _, _) = Setup();
+        var origin = new WorldPos(x, y, z);
+
+        Assert.Equal(PlaceReason.TooLarge, StructurePlacer.Check(w, Hut(), 0, origin).Reason);
+
+        var r = StructurePlacer.Place(w, Hut(), 0, origin);
+        Assert.Equal(PlaceReason.TooLarge, r.Reason);
+        Assert.Equal(0, r.PlacedCount);
+        Assert.False(AnyDirty(w));
+    }
+
     [Fact]
     public void PlaceResult_Describe_BlockedMentionsPositionAndBlock()
     {
