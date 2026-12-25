@@ -1,1 +1,1 @@
-{ "id": "base:lava", "opaque": false, "color": [230, 96, 24], "liquid": false }
+{ "id": "base:lava", "opaque": true, "color": [230, 96, 24], "liquid": false }
