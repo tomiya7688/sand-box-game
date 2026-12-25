@@ -164,7 +164,7 @@ Issue 番号（#70、#249、#283、#298）の内容は NOT VERIFIED。要の仕�
 
 ### 5.5 `terrain-1` の値
 
-生成器は、ブロック ID と数値を呼び出し側から `TerrainOneSettings` で受け取る。`Main.cs` への接続と JSON の読み込みは未実装。
+生成器は、ブロック ID と数値を呼び出し側から `TerrainOneSettings` で受け取る。`Main.cs` は接続済みで、`user://new-world.json` の `{"Generator": "terrain-1"}` がある新しいワールドだけで使う（既定は flat）。JSON の読み込み・復旧待ち・指紋は未実装。
 
 | 鉱石 | min_y | max_y | attempts | size |
 |---|---|---|---|---|
