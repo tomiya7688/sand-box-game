@@ -149,7 +149,9 @@ public static class WorldInfoStore
         try
         {
             var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
-            return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "chunk_*.sbch").Any();
+            // 壊れて退避したチャンクだけが残っていても、既存のワールドとみなす（設計 §5.1）
+            return Directory.Exists(dir) && (Directory.EnumerateFiles(dir, "chunk_*.sbch").Any()
+                || Directory.EnumerateFiles(dir, "chunk_*.sbch.corrupt-*").Any());
         }
         catch (IOException) { return true; }
         catch (UnauthorizedAccessException) { return true; }
