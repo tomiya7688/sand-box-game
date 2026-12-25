@@ -174,6 +174,7 @@ public class ChunkSerializer
             var warnings = new List<string>();
             var warnedNames = new HashSet<string>();
             var idByIndex = new ushort[count];
+            var unknownByIndex = new bool[count];
             for (int k = 0; k < count; k++)
             {
                 var name = r.ReadString();
@@ -181,6 +182,7 @@ public class ChunkSerializer
                 else
                 {
                     idByIndex[k] = 0;
+                    unknownByIndex[k] = true;
                     if (warnedNames.Add(name))
                         warnings.Add($"チャンク {pos} の未登録のブロック名を Air として読み込みました: {name}");
                 }
@@ -190,6 +192,8 @@ public class ChunkSerializer
             using var gz = new GZipStream(ms, CompressionMode.Decompress, leaveOpen: true);
             var raw = new byte[BlockCount * 2];
             gz.ReadExactly(raw);
+            // 未登録の名前で空気になったセル（添字 = 座標の並びと同じ）
+            var unknownCell = new bool[BlockCount];
             int i = 0;
             for (int y = 0; y < Chunk.Height; y++)
             for (int z = 0; z < Chunk.SizeXZ; z++)
@@ -198,6 +202,7 @@ public class ChunkSerializer
                 int idx = raw[i] | (raw[i + 1] << 8);
                 if (idx >= count) return Corrupt();
                 chunk.Set(x, y, z, idByIndex[idx]);
+                if (unknownByIndex[idx]) unknownCell[(y * Chunk.SizeXZ + z) * Chunk.SizeXZ + x] = true;
             }
 
             // バージョン 2 以降のみ動きの状態の節がある（バージョン 1 には無い）
@@ -206,6 +211,7 @@ public class ChunkSerializer
                 using var gr = new BinaryReader(gz, Encoding.UTF8, leaveOpen: true);
                 int stateCount = gr.ReadInt32();
                 if (stateCount < 0 || stateCount > BlockCount) return Corrupt();
+                int droppedUnknownStates = 0;
                 for (int k = 0; k < stateCount; k++)
                 {
                     int index = gr.ReadInt32();
@@ -221,8 +227,12 @@ public class ChunkSerializer
                     int signal = gr.ReadByte();
                     // 同じインデックスの重複は破損とみなす
                     if (chunk.BehaviorStates.ContainsKey(index)) return Corrupt();
+                    // 未登録の名前で空気になったセルの状態は残さない（再保存でも書かない）
+                    if (unknownCell[index]) { droppedUnknownStates++; continue; }
                     chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, pending, signal);
                 }
+                if (droppedUnknownStates > 0)
+                    warnings.Add($"チャンク {pos} の未登録のブロックの位置にある動きの状態を {droppedUnknownStates} 件捨てて読み込みました。");
 
                 // バージョン 3 のみ向きの節がある
                 if (version >= 3)
@@ -231,6 +241,7 @@ public class ChunkSerializer
                     if (facingCount < 0 || facingCount > BlockCount) return Corrupt();
                     // 向きを持たない位置の向きは捨てる（データは変えない）。捨てた件数は警告 1 件にまとめる。
                     int droppedFacings = 0;
+                    int droppedUnknownFacings = 0;
                     var seenFacingIndices = new HashSet<int>();
                     for (int k = 0; k < facingCount; k++)
                     {
@@ -240,6 +251,8 @@ public class ChunkSerializer
                         if (f > (byte)Facing.West) return Corrupt();
                         // 重複は、捨てる行でも破損とみなす
                         if (!seenFacingIndices.Add(index)) return Corrupt();
+                        // 未登録の名前で空気になったセルの向きは、向きを持たない形とは別の理由で捨てる
+                        if (unknownCell[index]) { droppedUnknownFacings++; continue; }
                         int fx = index % Chunk.SizeXZ;
                         int fz = index / Chunk.SizeXZ % Chunk.SizeXZ;
                         int fy = index / (Chunk.SizeXZ * Chunk.SizeXZ);
@@ -252,6 +265,8 @@ public class ChunkSerializer
                     }
                     if (droppedFacings > 0)
                         warnings.Add($"チャンク {pos} の向きを持たないブロックにある向きを {droppedFacings} 件捨てて読み込みました。");
+                    if (droppedUnknownFacings > 0)
+                        warnings.Add($"チャンク {pos} の未登録のブロックの位置にある向きを {droppedUnknownFacings} 件捨てて読み込みました。");
                 }
             }
 
