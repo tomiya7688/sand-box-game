@@ -175,7 +175,8 @@ public class ModLoader
                         && g.GetString() is { Length: > 0 } name)
                         groups.Add(name);
                 }
-                catch (JsonException) { }
+                // 孤立サロゲートを含む文字列は GetString が InvalidOperationException を投げる（#139）。警告は LoadBlocks が出す。
+                catch (Exception ex) when (ex is JsonException or InvalidOperationException) { }
             }
         }
         return groups;
