@@ -17,11 +17,24 @@ public class ChunkSerializer
         var indexById = new Dictionary<ushort, ushort>();
         var names = new List<string>();
         var indices = new ushort[BlockCount];
+        // 読込時に未登録の名前だった（Air として残っている）セルは、元の名前をそのまま書く（#110）
+        var indexByUnknownName = new Dictionary<string, ushort>();
         int i = 0;
         for (int y = 0; y < Chunk.Height; y++)
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)
         {
+            if (chunk.UnknownNames.TryGetValue(i, out var unknownName))
+            {
+                if (!indexByUnknownName.TryGetValue(unknownName, out var uidx))
+                {
+                    uidx = (ushort)names.Count;
+                    indexByUnknownName[unknownName] = uidx;
+                    names.Add(unknownName);
+                }
+                indices[i++] = uidx;
+                continue;
+            }
             var id = chunk.Get(x, y, z);
             if (!indexById.TryGetValue(id, out var idx))
             {
@@ -174,7 +187,7 @@ public class ChunkSerializer
             var warnings = new List<string>();
             var warnedNames = new HashSet<string>();
             var idByIndex = new ushort[count];
-            var unknownByIndex = new bool[count];
+            var unknownByIndex = new string?[count];
             for (int k = 0; k < count; k++)
             {
                 var name = r.ReadString();
@@ -182,7 +195,7 @@ public class ChunkSerializer
                 else
                 {
                     idByIndex[k] = 0;
-                    unknownByIndex[k] = true;
+                    unknownByIndex[k] = name;
                     if (warnedNames.Add(name))
                         warnings.Add($"チャンク {pos} の未登録のブロック名を Air として読み込みました: {name}");
                 }
@@ -202,7 +215,11 @@ public class ChunkSerializer
                 int idx = raw[i] | (raw[i + 1] << 8);
                 if (idx >= count) return Corrupt();
                 chunk.Set(x, y, z, idByIndex[idx]);
-                if (unknownByIndex[idx]) unknownCell[(y * Chunk.SizeXZ + z) * Chunk.SizeXZ + x] = true;
+                if (unknownByIndex[idx] is { } unknownName)
+                {
+                    unknownCell[(y * Chunk.SizeXZ + z) * Chunk.SizeXZ + x] = true;
+                    chunk.UnknownNames[(y * Chunk.SizeXZ + z) * Chunk.SizeXZ + x] = unknownName;
+                }
             }
 
             // バージョン 2 以降のみ動きの状態の節がある（バージョン 1 には無い）
