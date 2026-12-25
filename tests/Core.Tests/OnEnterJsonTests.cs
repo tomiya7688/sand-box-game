@@ -67,7 +67,7 @@ public class OnEnterJsonTests : IDisposable
         var behaviors = new BehaviorRegistry();
         new ModLoader(new BlockRegistry(), new ItemRegistry(), report, behaviors).LoadMods(_tmp);
         Assert.Empty(report.Warnings);
-        Assert.Equal(0, behaviors.Get("m:x").States["s"].OnEnter.Count);
+        Assert.Empty(behaviors.Get("m:x").States["s"].OnEnter);
     }
 
     [Theory]

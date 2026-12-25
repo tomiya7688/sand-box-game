@@ -101,8 +101,8 @@ public class ChunkMesherWaterTests
         AssertWaterLists(w);
         // 2 ブロックの上面 2 + 外側の側面 6（各ブロック 3 面）= 8 面 = 32 頂点
         Assert.Equal(32, w.Vertices.Count);
-        Assert.Empty(WaterVerticesWithNormal(w, new Vec3(1, 0, 0)).Where(v => v.X == 6));
-        Assert.Empty(WaterVerticesWithNormal(w, new Vec3(-1, 0, 0)).Where(v => v.X == 6));
+        Assert.DoesNotContain(WaterVerticesWithNormal(w, new Vec3(1, 0, 0)), v => v.X == 6);
+        Assert.DoesNotContain(WaterVerticesWithNormal(w, new Vec3(-1, 0, 0)), v => v.X == 6);
     }
 
     [Fact]
@@ -327,7 +327,7 @@ public class ChunkMesherWaterTests
         var (reg, world, chunk, _, _, glass) = Setup();
         chunk.Set(5, 5, 5, glass);
         var mesh = Build(world, reg);
-        Assert.Equal(0, mesh.Water.Vertices.Count);
-        Assert.Equal(0, mesh.Water.Indices.Count);
+        Assert.Empty(mesh.Water.Vertices);
+        Assert.Empty(mesh.Water.Indices);
     }
 }
