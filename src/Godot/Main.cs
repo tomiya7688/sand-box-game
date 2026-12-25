@@ -126,6 +126,8 @@ public partial class Main : Node3D
 
         var saveDir = ProjectSettings.GlobalizePath("user://world");
         _save = new WorldSaveService(saveDir);
+        // 終了時の保存に失敗したら閉じずに残して画面に出す（_Notification で終了する）
+        GetTree().AutoAcceptQuit = false;
         _worldInfoPath = System.IO.Path.Combine(saveDir, "world.json");
         _saveIntervalSeconds = AutosaveSettings.LoadIntervalSeconds(System.IO.Path.Combine(saveDir, "autosave.json"));
 
@@ -491,12 +493,13 @@ public partial class Main : Node3D
     public override void _Notification(int what)
     {
         // ウィンドウを閉じる要求で1回だけ全件保存する
-        if (what == NotificationWMCloseRequest && !_exitSaved)
-        {
-            _exitSaved = true;
-            _artSession?.Close();
-            SaveAll(int.MaxValue, retryGaveUp: true);
-        }
+        if (what != NotificationWMCloseRequest) return;
+        // 2回目の要求（保存に失敗して残した後）は、そのまま終了する
+        if (_exitSaved) { GetTree().Quit(); return; }
+        _exitSaved = true;
+        _artSession?.Close();
+        // 保存に失敗したら閉じない。画面に理由を出し、もう一度閉じると終了する
+        if (SaveAll(int.MaxValue, retryGaveUp: true) is null) GetTree().Quit();
     }
 
     /// <summary>
@@ -522,7 +525,8 @@ public partial class Main : Node3D
     }
 
     /// <summary>ダーティなチャンクとワールド情報を保存する。失敗してもゲームは続行し、ログに残す。</summary>
-    private void SaveAll(int maxChunks, bool retryGaveUp = false)
+    /// <summary>保存の失敗を画面に出す文を返す（失敗が無ければ null）。</summary>
+    private string? SaveAll(int maxChunks, bool retryGaveUp = false)
     {
         var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
         // retryGaveUp は終了時の全件保存にだけ使う。終了後は再試行されないので、その旨を書く。
@@ -533,7 +537,7 @@ public partial class Main : Node3D
         // 保存の失敗は画面にも出す（ログだけでは気づけないため）
         if (result.Message != null) _hud?.ShowMessage(result.Message, 5.0);
         UpdateGaveUpLabel();
-        if (!_worldInfoWritable) return;
+        if (!_worldInfoWritable) return result.Message;
         try
         {
             var p = _player.GlobalPosition;
@@ -544,5 +548,6 @@ public partial class Main : Node3D
         }
         catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
         catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+        return result.Message;
     }
 }

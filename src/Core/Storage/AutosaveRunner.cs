@@ -71,7 +71,7 @@ public sealed class AutosaveRunner
             }
         }
 
-        var message = GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? FailureMessage(failed);
+        var message = GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? (retryGaveUp ? ExitFailureMessage(failed) : FailureMessage(failed));
         return new AutosaveResult(failed, gaveUpNow, message);
     }
 
@@ -87,6 +87,14 @@ public sealed class AutosaveRunner
             ? $"チャンク {gaveUp[0]}"
             : $"チャンク {gaveUp[0]} など {gaveUp.Count} 件";
         return $"{head} の保存を {limit} 回続けて失敗したので、保存を諦めた。ディスクの空きを確認してほしい。";
+    }
+
+    // 終了時の保存の失敗。終了後は再試行されないので、その旨を書く。失敗が無ければ null
+    private static string? ExitFailureMessage(IReadOnlyList<ChunkPos> failed)
+    {
+        if (failed.Count == 0) return null;
+        if (failed.Count == 1) return $"終了時の保存に失敗した（チャンク {failed[0]}）。終了後は再試行されないので、この変更は失われる可能性がある。";
+        return $"終了時の保存に失敗した（チャンク {failed[0]} など {failed.Count} 件）。終了後は再試行されないので、この変更は失われる可能性がある。";
     }
 
     // 失敗が1件なら位置を、複数なら先頭と件数を書く。失敗が無ければ null
