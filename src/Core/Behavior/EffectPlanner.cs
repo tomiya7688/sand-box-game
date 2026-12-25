@@ -44,6 +44,8 @@ public sealed class EffectPlanner
                     PlanRetract(origin, facing, retract, overlay, edits);
                     break;
                 case ReplaceEffect replace:
+                    // 底の固定マスは置き換えられないので、置換が通らない。後続の収穫も起こさないよう計画ごと失敗させる（#435）
+                    if (IsLockedFloor(origin, overlay)) return null;
                     // 読込時に存在しないブロックは捨てているので、ここで見つからなければ何もしない（fill と同じ扱い）
                     if (_world.Registry.TryIdOf(replace.Block, out var targetId))
                     {
