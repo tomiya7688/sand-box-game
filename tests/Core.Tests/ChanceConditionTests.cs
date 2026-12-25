@@ -158,6 +158,14 @@ public class ChanceConditionTests : IDisposable
         Assert.NotEqual(Evaluate(Half), Evaluate(Half, startTick: 5000));
     }
 
+    [Fact]
+    public void Engine_SeedParameter_HasNoDefaultValue()
+    {
+        var ctor = Assert.Single(typeof(BehaviorEngine).GetConstructors());
+        var seed = Assert.Single(ctor.GetParameters(), p => p.Name == "seed");
+        Assert.False(seed.HasDefaultValue);
+    }
+
     [Theory]
     [InlineData("1.5")]
     [InlineData("-0.1")]

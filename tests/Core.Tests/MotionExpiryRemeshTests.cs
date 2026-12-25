@@ -19,7 +19,7 @@ public class MotionExpiryRemeshTests
         for (int cx = -1; cx <= 1; cx++)
             for (int cz = -1; cz <= 1; cz++)
                 world.AddChunk(new Chunk(new ChunkPos(cx, cz)));
-        var engine = new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition>(), new ActiveBehaviorSet());
+        var engine = new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition>(), new ActiveBehaviorSet(), seed: 0);
 
         var to = new WorldPos(lx, 5, lz);
         var from = new WorldPos(lx, 6, lz);

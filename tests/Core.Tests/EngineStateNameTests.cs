@@ -38,7 +38,7 @@ public class EngineStateNameTests
                 var id = registry.Register(new BlockDefinition(def.Id + "_block", true, Gray, def.Id));
                 _behaviors[id] = def;
             }
-            Engine = new BehaviorEngine(World, _behaviors, Active);
+            Engine = new BehaviorEngine(World, _behaviors, Active, seed: 0);
         }
 
         public ushort IdOf(string behaviorId) => World.Registry.IdOf(behaviorId + "_block");

@@ -44,7 +44,7 @@ public class DelayBlockTests
             }
             var active = new ActiveBehaviorSet();
             World.BindBehaviors(map, active);
-            Engine = new BehaviorEngine(World, map, active);
+            Engine = new BehaviorEngine(World, map, active, seed: 0);
         }
 
         public void Place(string block, WorldPos p, Facing facing = Facing.North) =>

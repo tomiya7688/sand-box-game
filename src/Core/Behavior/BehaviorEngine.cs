@@ -44,7 +44,7 @@ public sealed class BehaviorEngine
         World world,
         IReadOnlyDictionary<ushort, BehaviorDefinition> behaviorByBlock,
         ActiveBehaviorSet active,
-        long seed = 0)
+        long seed)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));

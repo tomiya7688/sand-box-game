@@ -43,7 +43,7 @@ public class PistonSamplesTests
             }
             var active = new ActiveBehaviorSet();
             world.BindBehaviors(map, active);
-            return new BehaviorEngine(world, map, active);
+            return new BehaviorEngine(world, map, active, seed: 0);
         }
 
         public void Place(string block, WorldPos p, Facing facing = Facing.North) =>

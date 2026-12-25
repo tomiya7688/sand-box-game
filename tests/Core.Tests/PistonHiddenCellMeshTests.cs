@@ -55,7 +55,7 @@ public class PistonHiddenCellMeshTests
             [pistonId] = piston,
             [lampAId] = DelayedLamp("test:lamp_a", waitA),
             [lampBId] = DelayedLamp("test:lamp_b", waitA + 1),
-        }, active);
+        }, active, seed: 0);
 
         var s0 = new WorldPos(8, 9, 7);
         var s1 = new WorldPos(8, 9, 6);

@@ -47,7 +47,7 @@ public class BehaviorWiringTests
             StoneId = registry.Register(new BlockDefinition("test:stone", true, Gray));
             var map = new Dictionary<ushort, BehaviorDefinition> { [DoorId] = Door(), [LampId] = Lamp() };
             World.BindBehaviors(map, Active);
-            Engine = new BehaviorEngine(World, map, Active);
+            Engine = new BehaviorEngine(World, map, Active, seed: 0);
             Scheduler = new TickScheduler(World, registry, 20, 0, Engine);
         }
 
