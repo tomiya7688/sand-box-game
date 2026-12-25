@@ -693,9 +693,9 @@ public class ModLoader
         {
             if (!Directory.Exists(dir)) return Array.Empty<string>();
             // 拡張子は大文字小文字を区別しない（Linux の "*.json" は .JSON に一致しないため、全件列挙して絞る）。
-            // "._" で始まるファイルは macOS の AppleDouble（リソースフォーク）なので読まない。
+            // "." で始まる隠しファイルは読まない（"._" は macOS の AppleDouble、".DS_Store.json" などもこれに含む）。警告も出さない。
             var files = Directory.GetFiles(dir)
-                .Where(f => !Path.GetFileName(f).StartsWith("._", StringComparison.Ordinal))
+                .Where(f => !Path.GetFileName(f).StartsWith('.'))
                 .Where(f => string.Equals(Path.GetExtension(f), ".json", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
             Array.Sort(files, StringComparer.Ordinal);
