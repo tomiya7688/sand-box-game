@@ -147,7 +147,7 @@ public partial class PlayerController : Camera3D
         {
             UndoLast();
         }
-        else if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
+        else if (@event is InputEventKey { Keycode: Key.Escape } esc && EscapeKeyFilter.ShouldHandle(esc.Pressed, esc.Echo))
         {
             _mouse.Escape();
             ApplyMouseMode();
