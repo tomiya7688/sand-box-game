@@ -74,6 +74,9 @@ public partial class Main : Node3D
     /// <summary>アートエディタのキャンバス。F4 で閉じても保持し、開き直すと続きから描ける。</summary>
     private ArtEditorSession? _artSession;
     private ArtEditorScreen _artScreen = null!;
+    /// <summary>未保存の絵があると閉じる前に一度警告した。もう一度閉じると保存せずに終了する（Issue #189）。</summary>
+    private bool _artUnsavedWarned;
+    private Label? _artUnsavedLabel;
 
     /// <summary>起動設定。AddChild の前に設定する。既定は通常起動と同じ。</summary>
     public GameConfig Config { get; set; } = new();
@@ -234,6 +237,9 @@ public partial class Main : Node3D
         {
             _artScreen.Open();
             _player.SetEditing(true);
+            // 開き直したら、閉じる前の未保存の警告は消す（警告は次の閉じる要求で改めて出す）
+            _artUnsavedWarned = false;
+            if (_artUnsavedLabel is not null) _artUnsavedLabel.Visible = false;
         }
     }
 
@@ -259,6 +265,8 @@ public partial class Main : Node3D
         AddChild(gaveUpLayer);
         _gaveUpLabel = new Label { Position = new Vector2(8, 56), Visible = false };
         gaveUpLayer.AddChild(_gaveUpLabel);
+        _artUnsavedLabel = new Label { Position = new Vector2(8, 80), Visible = false };
+        gaveUpLayer.AddChild(_artUnsavedLabel);
         if (IsIsolated())
         {
             _graphicsWritable = false;
@@ -499,8 +507,19 @@ public partial class Main : Node3D
         if (what != NotificationWMCloseRequest) return;
         // 2回目の要求（保存に失敗して残した後）は、そのまま終了する
         if (_exitSaved) { GetTree().Quit(); return; }
-        _exitSaved = true;
         _artSession?.Close();
+        // 保存していない絵は、閉じる前に一度だけ警告して残す。もう一度閉じると破棄して終了する（Issue #189）
+        if (_artSession is { HasUnsavedChanges: true } && !_artUnsavedWarned)
+        {
+            _artUnsavedWarned = true;
+            if (_artUnsavedLabel is not null)
+            {
+                _artUnsavedLabel.Text = "保存していない絵があります。もう一度閉じると、保存せずに終了します";
+                _artUnsavedLabel.Visible = true;
+            }
+            return;
+        }
+        _exitSaved = true;
         // 保存に失敗したら閉じない。画面に理由を出し、もう一度閉じると終了する
         if (SaveAll(int.MaxValue, retryGaveUp: true) is null) GetTree().Quit();
     }
