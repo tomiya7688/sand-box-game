@@ -69,6 +69,7 @@ public class ItemJsonEdgeTests : IDisposable
         Assert.True(items.TryIdOf("x:stick", out var id));
         Assert.Equal(stoneId, items.Get(id).PlacesBlock);
         Assert.Contains(report.Warnings, w => w.Contains("b.json") && w.Contains("アイテム ID が重複しています: x:stick"));
-        Assert.DoesNotContain(report.Warnings, w => w.Contains("a.json") && w.Contains("重複"));
+        // a.json が残した側なので、a.json 自身の行に重複の警告は出ない（b.json の警告には残した方として a.json が名指しされる）。
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("a.json:") && w.Contains("重複"));
     }
 }

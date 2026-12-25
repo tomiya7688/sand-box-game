@@ -19,6 +19,9 @@ public class ModLoader
     private readonly HashSet<string> _warnedDuplicateArt = new(StringComparer.Ordinal);
     // 行動定義の ID → 読んだファイルのパス（参照の警告の先頭に付けるため。全ファイルの読込後に検査するので必要）
     private readonly Dictionary<string, string> _behaviorFiles = new(StringComparer.Ordinal);
+    // 登録に成功した ID → その定義を書いたファイルのパス（ID 重複の警告で、残した方のファイルを名指しするため）。
+    private readonly Dictionary<string, string> _blockFiles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _itemFiles = new(StringComparer.Ordinal);
     // 登録に成功した形のあるブロック（ファイル名と定義）。全 mod の登録後に、腕の when.neighbor_group を検査する。
     private readonly List<(string File, BlockDefinition Def)> _shapedBlocks = new();
 
@@ -306,7 +309,7 @@ public class ModLoader
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             WarnIfNamespaceDiffers(file, modDir, def.Name);
             if (def.Name == "base:air") { _report.Warn($"{file}: base:air は自動登録済みのため無視します"); continue; }
-            if (_blocks.TryIdOf(def.Name, out _)) { _report.Warn($"{file}: ブロック ID が重複しています: {def.Name}"); continue; }
+            if (_blocks.TryIdOf(def.Name, out _)) { _report.Warn($"{file}: ブロック ID が重複しています: {def.Name}{DuplicateKeptNote(_blockFiles, def.Name)}"); continue; }
             if (def.Behavior is { } bh && !_behaviors.TryGet(bh, out _))
             {
                 _report.Warn($"{file}: behavior が存在しない行動定義を指しています: {bh}");
@@ -347,6 +350,7 @@ public class ModLoader
             try
             {
                 _blocks.Register(def);
+                _blockFiles[def.Name] = file;
                 if (def.Shape is not null) _shapedBlocks.Add((file, def));
                 var adopted = new List<string>();
                 if (artName is not null && artPath is not null) { _artTexturePaths[artName] = artPath; adopted.Add(artName); }
@@ -715,7 +719,7 @@ public class ModLoader
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (raw is null) { _report.Warn($"{file}: {error}"); continue; }
             WarnIfNamespaceDiffers(file, modDir, raw.Value.Id);
-            if (_items.TryIdOf(raw.Value.Id, out _)) { _report.Warn($"{file}: アイテム ID が重複しています: {raw.Value.Id}"); continue; }
+            if (_items.TryIdOf(raw.Value.Id, out _)) { _report.Warn($"{file}: アイテム ID が重複しています: {raw.Value.Id}{DuplicateKeptNote(_itemFiles, raw.Value.Id)}"); continue; }
 
             ushort? places = null;
             if (raw.Value.PlacesBlock is { } name)
@@ -731,10 +735,14 @@ public class ModLoader
                 }
                 else places = blockId;
             }
-            try { _items.Register(new ItemDefinition(raw.Value.Id, places)); }
+            try { _items.Register(new ItemDefinition(raw.Value.Id, places)); _itemFiles[raw.Value.Id] = file; }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
     }
+
+    // ID 重複の警告に付ける「残した方のファイル」の説明。記録がないもの（自動登録など）は付けない。
+    private static string DuplicateKeptNote(Dictionary<string, string> filesById, string id)
+        => filesById.TryGetValue(id, out var kept) ? $"（{kept} の定義を使い、このファイルは読み飛ばします）" : "";
 
     private void LoadEntities(string modDir, string dir)
     {
