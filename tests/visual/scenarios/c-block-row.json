@@ -1,0 +1,206 @@
+{
+  "name": "c-block-row",
+  "setup": {
+    "player": [
+      8.5,
+      11.5,
+      14.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": 18,
+    "floor": "none",
+    "blocks": [
+      {
+        "block": "base:stone",
+        "pos": [
+          4,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:fence",
+        "pos": [
+          4,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          5,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:stairs",
+        "pos": [
+          5,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          6,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:glass_pane",
+        "pos": [
+          6,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          7,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:brick",
+        "pos": [
+          7,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          8,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:cobblestone",
+        "pos": [
+          8,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          9,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:gravel",
+        "pos": [
+          9,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          10,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:ice",
+        "pos": [
+          10,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          11,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:snow",
+        "pos": [
+          11,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          12,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:wool",
+        "pos": [
+          12,
+          9,
+          6
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          13,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:terracotta",
+        "pos": [
+          13,
+          9,
+          6
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "snap": "01-block-row",
+      "within_seconds": 8,
+      "expect": [
+        {
+          "image_mean_color": {
+            "r": [
+              0,
+              255
+            ],
+            "g": [
+              0,
+              255
+            ],
+            "b": [
+              0,
+              255
+            ],
+            "saturation": [
+              0.0,
+              1.0
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
