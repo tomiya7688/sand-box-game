@@ -230,17 +230,40 @@ public static class WorldInfoStore
             raw = seed.GetRawText();
         }
 
-        var d = double.Parse(raw, NumberStyles.Float, CultureInfo.InvariantCulture);
-        // long の範囲は [-2^63, 2^63)。2^63 は double で正確に表せる
-        if (!double.IsFinite(d) || Math.Floor(d) != d || d < -9223372036854775808.0 || d >= 9223372036854775808.0)
+        if (!TryParseExactLong(raw, out var value))
         {
             seedError = $"world.json の {field} が整数でない、または範囲外。（{raw}）";
             return json;
         }
 
         var root = JsonNode.Parse(json)!.AsObject();
-        root[field] = (long)d;
+        root[field] = value;
         return root.ToJsonString();
+    }
+
+    /// <summary>
+    /// JSON の数値の原文を、丸めずに long として読む。整数でない、または long の範囲外なら false。
+    /// double を通すと 2^53 超や -2^63 未満が黙って別の値になるので、桁の文字列のまま扱う。
+    /// </summary>
+    private static bool TryParseExactLong(string raw, out long value)
+    {
+        value = 0;
+        var e = raw.IndexOfAny(new[] { 'e', 'E' });
+        var mantissa = e < 0 ? raw : raw[..e];
+        var sign = mantissa.StartsWith('-') ? "-" : "";
+        mantissa = mantissa[sign.Length..];
+        var dot = mantissa.IndexOf('.');
+        var allDigits = mantissa.Replace(".", "").TrimStart('0');
+        if (allDigits.Length == 0) return true; // 0、0.0、0e5 など
+        var exponent = 0;
+        if (e >= 0 && !int.TryParse(raw[(e + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
+            return false;
+        var digits = allDigits.TrimEnd('0');
+        // 値 = digits * 10^scale
+        long scale = (long)exponent - (dot < 0 ? 0 : mantissa.Length - dot - 1) + (allDigits.Length - digits.Length);
+        if (scale < 0 || digits.Length + scale > 19) return false;
+        return long.TryParse(sign + digits + new string('0', (int)scale),
+            NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
     }
 
     /// <summary>WorldInfo の必須項目（<see cref="WorldInfo"/> の各プロパティ名）。</summary>
