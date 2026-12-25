@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -53,6 +54,7 @@ public static class WorldInfoStore
 {
     /// <summary>
     /// 一時ファイル経由で原子的に保存する。PlayerX/Y/Z が有限でなければ、何も書かずに失敗を返す。
+    /// 既存のファイルにある未知のキーは残す。残せない（既存のファイルを読み取れない）場合は、書かずに失敗を返す（#405）。
     /// 入出力の失敗は従来どおり例外を投げる（元のファイルには触れない）。
     /// </summary>
     public static WorldInfoSaveResult Save(string path, WorldInfo info)
@@ -74,7 +76,15 @@ public static class WorldInfoStore
         var tmp = path + ".tmp";
         try
         {
-            File.WriteAllText(tmp, JsonSerializer.Serialize(ToFile(info)));
+            var json = JsonSerializer.Serialize(ToFile(info));
+            if (File.Exists(path))
+            {
+                var merged = KeepUnknownKeys(File.ReadAllText(path), json);
+                if (merged == null)
+                    return new WorldInfoSaveResult(false, "既存のファイルの未知のキーを残せないため world.json を保存しない。ファイルを修正する。");
+                json = merged;
+            }
+            File.WriteAllText(tmp, json);
             File.Move(tmp, path, overwrite: true);
         }
         // 読んだ "Generator" の中の孤立サロゲートは書き直せず JsonException になる。定期保存でゲームを落とさず、失敗を返す（#378）
@@ -88,6 +98,38 @@ public static class WorldInfoStore
             throw;
         }
         return new WorldInfoSaveResult(true, "");
+    }
+
+    /// <summary>
+    /// existing のルートにある未知のキーを、値の原文のまま json に足して返す。
+    /// existing が JSON オブジェクトでない、または読めないキー名（孤立サロゲート）がある場合は null。
+    /// </summary>
+    private static string? KeepUnknownKeys(string existing, string json)
+    {
+        try
+        {
+            using var old = JsonDocument.Parse(existing);
+            if (old.RootElement.ValueKind != JsonValueKind.Object) return null;
+            var known = typeof(WorldInfoFile).GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+            var unknown = old.RootElement.EnumerateObject().Where(p => !known.Contains(p.Name)).ToList();
+            if (unknown.Count == 0) return json;
+
+            using var current = JsonDocument.Parse(json);
+            using var buffer = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                writer.WriteStartObject();
+                foreach (var p in current.RootElement.EnumerateObject().Concat(unknown))
+                {
+                    writer.WritePropertyName(p.Name);
+                    writer.WriteRawValue(p.Value.GetRawText());
+                }
+                writer.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(buffer.ToArray());
+        }
+        catch (JsonException) { return null; }
+        catch (InvalidOperationException) { return null; }
     }
 
     /// <summary>
