@@ -9,6 +9,8 @@ public sealed class ChunkManager
     private int _loadRadius;
     private readonly WorldSaveService? _save;
     private readonly BlockRegistry _registry;
+    // 前回の SaveDirtyChunks が最後に扱ったチャンク（次回はその次から巡回する。#327）
+    private ChunkPos? _saveCursor;
 
     /// <summary>
     /// save を渡すと、解放する前に SaveDirty のチャンクを保存する（R36）。
@@ -98,13 +100,20 @@ public sealed class ChunkManager
     public IReadOnlyList<ChunkPos> SaveDirtyChunks(WorldSaveService save, BlockRegistry registry, int maxChunks = int.MaxValue)
     {
         var failed = new List<ChunkPos>();
-        // 走査中の変更を避けるため、対象を先に集める
-        var targets = new List<Chunk>();
-        foreach (var c in _world.LoadedChunks)
+        // 走査中の変更を避けるため、対象を先に集める。並びは座標順に固定し、前回の保存が最後に扱った
+        // チャンクの次から巡回する（先頭だけを毎回保存すると、常に dirty なチャンクが後ろを飢えさせる。#327）
+        var dirty = _world.LoadedChunks.Where(c => c.SaveDirty)
+            .OrderBy(c => c.Pos.CZ).ThenBy(c => c.Pos.CX).ToList();
+        int start = 0;
+        if (_saveCursor is ChunkPos last)
         {
-            if (targets.Count >= maxChunks) break;
-            if (c.SaveDirty) targets.Add(c);
+            int next = dirty.FindIndex(c => c.Pos.CZ > last.CZ || (c.Pos.CZ == last.CZ && c.Pos.CX > last.CX));
+            start = next < 0 ? 0 : next;
         }
+        var targets = new List<Chunk>();
+        for (int i = 0; i < dirty.Count && targets.Count < maxChunks; i++)
+            targets.Add(dirty[(start + i) % dirty.Count]);
+        if (targets.Count > 0) _saveCursor = targets[^1].Pos;
         foreach (var c in targets)
         {
             try { save.SaveChunk(c, registry); }
