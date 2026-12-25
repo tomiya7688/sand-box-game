@@ -50,4 +50,12 @@ public class MinimumBlockSetTests
         var (_, blocks) = Load();
         Assert.True(blocks.TryIdOf(id, out _), $"{id} が登録されていません");
     }
+
+    [Fact]
+    public void LavaIsNotTreatedAsWater()
+    {
+        var (_, blocks) = Load();
+        Assert.True(blocks.TryIdOf("base:lava", out var id));
+        Assert.False(blocks.Get(id).Liquid, "溶岩が液体（水として描画される）になっています");
+    }
 }
