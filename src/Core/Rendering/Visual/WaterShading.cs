@@ -7,13 +7,13 @@ namespace SandBox.Core;
 public static class WaterShading
 {
     /// <summary>深さの減衰の速さ。depthFactor = 1 − exp(−DepthFalloff × depth01)。</summary>
-    public const double DepthFalloff = 3.0;
+    public const double DepthFalloff = 2.0;
 
     /// <summary>水面（深さ 0）の不透明度。</summary>
     public const double AlphaShallow = 0.55;
 
     /// <summary>深い所（深さ 1）の不透明度。</summary>
-    public const double AlphaDeep = 0.88;
+    public const double AlphaDeep = 0.80;
 
     /// <summary>空の反射（フレネル）の指数。f = pow(1 − dot(N, V), FresnelPower)。</summary>
     public const double FresnelPower = 3.0;
@@ -37,7 +37,7 @@ public static class WaterShading
     public const double FoamPulseAmplitude = 0.4;
 
     /// <summary>
-    /// 深さの割合 = 1 − exp(−DepthFalloff × depth01)。depth01 = 0 で 0、1 で約 0.950213。
+    /// 深さの割合 = 1 − exp(−DepthFalloff × depth01)。depth01 = 0 で 0、1 で約 0.864665。
     /// </summary>
     public static double DepthFactor(double depth01)
     {

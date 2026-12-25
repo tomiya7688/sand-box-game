@@ -12,9 +12,9 @@ public class WaterShadingTests
     [Fact]
     public void Constants_MatchSpec()
     {
-        Assert.Equal(3.0, WaterShading.DepthFalloff);
+        Assert.Equal(2.0, WaterShading.DepthFalloff);
         Assert.Equal(0.55, WaterShading.AlphaShallow);
-        Assert.Equal(0.88, WaterShading.AlphaDeep);
+        Assert.Equal(0.80, WaterShading.AlphaDeep);
         Assert.Equal(3.0, WaterShading.FresnelPower);
         Assert.Equal(0.6, WaterShading.FresnelMax);
         Assert.Equal(0.2, WaterShading.FoamStart);
@@ -28,11 +28,11 @@ public class WaterShadingTests
         Assert.Equal(0.0, WaterShading.DepthFactor(0), 9);
     }
 
-    // 1 − exp(−3 × 1) ≒ 0.950213
+    // 1 − exp(−2 × 1) ≒ 0.864665
     [Fact]
-    public void DepthFactor_IsAboutNinetyFivePercentAtFullDepth()
+    public void DepthFactor_IsAboutEightySixPercentAtFullDepth()
     {
-        Assert.Equal(0.950213, WaterShading.DepthFactor(1.0), 6);
+        Assert.Equal(0.864665, WaterShading.DepthFactor(1.0), 6);
     }
 
     [Fact]
@@ -41,11 +41,11 @@ public class WaterShadingTests
         Assert.Equal(0.55, WaterShading.Alpha(0), 9);
     }
 
-    // lerp(0.55, 0.88, 0.950213) ≒ 0.863570
+    // lerp(0.55, 0.80, 0.864665) ≒ 0.766166
     [Fact]
     public void Alpha_AtFullDepthMatchesSpec()
     {
-        Assert.Equal(0.863570, WaterShading.Alpha(1.0), 5);
+        Assert.Equal(0.766166, WaterShading.Alpha(1.0), 5);
     }
 
     [Fact]
@@ -70,15 +70,15 @@ public class WaterShadingTests
         Assert.Equal(196, b, 9);
     }
 
-    // 深さ 1 は depthFactor 0.950213 での lerp。深い色 (24,80,112) で R ≒ 29.38、G ≒ 86.17、B ≒ 116.18
+    // 深さ 1 は depthFactor 0.864665 での lerp。深い色 (24,80,112) で R ≒ 38.62、G ≒ 96.78、B ≒ 123.37
     // （実装者の brief の記述 36.1 と 129.6 は式と一致しないため、式の値で確かめる）
     [Fact]
     public void Color_AtFullDepthIsLerpedTowardDeepColor()
     {
         var (r, g, b) = WaterShading.Color(1.0);
-        Assert.Equal(29.38, r, 1);
-        Assert.Equal(86.17, g, 1);
-        Assert.Equal(116.18, b, 1);
+        Assert.Equal(38.62, r, 1);
+        Assert.Equal(96.78, g, 1);
+        Assert.Equal(123.37, b, 1);
     }
 
     [Fact]
