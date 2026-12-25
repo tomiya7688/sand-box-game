@@ -67,6 +67,6 @@ public class InventoryReferenceTests : IDisposable
     public void InventoryEffect_NonClickTransition_Warns()
     {
         var (report, _) = Load("{\"timer\":1}", "{\"give\":{\"item\":\"z:log\",\"count\":1}}");
-        Assert.Single(report.Warnings, w => w.Contains("player_interact"));
+        Assert.Single(report.Warnings, w => w.Contains("右クリックのあったティック"));
     }
 }
