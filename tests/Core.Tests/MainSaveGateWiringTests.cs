@@ -17,7 +17,7 @@ public class MainSaveGateWiringTests
     }
 
     // コメント（// 行末まで、/* */ 範囲）を除いて、コードだけを見る。文字列リテラル内の // や /* は残す
-    private static string Code(string raw)
+    internal static string Code(string raw)
     {
         var sb = new System.Text.StringBuilder(raw.Length);
         int i = 0;
