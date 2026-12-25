@@ -313,4 +313,26 @@ public class UndoRecordTests
         // 期待: 取り消しの後、a の石は残らない（空気に戻る）。
         Assert.Equal(0, world.GetBlock(a));
     }
+
+    [Fact]
+    public void Undo_RestoresMovedSourceAndAirDestination_WhenDestinationIsOverwrittenInSameUnit()
+    {
+        var (world, stone, journal) = Make();
+        var q = new WorldPos(1, 10, 1);   // 単位の前から石が在る（動かす元）
+        var p = new WorldPos(2, 10, 1);   // 単位の前は空気（動かす先）
+
+        world.SetBlock(q, stone);         // 単位の外で置く（記録しない）
+
+        journal.BeginUnit("移動と置き換え");
+        world.MoveBlocks(new List<(WorldPos From, WorldPos To)> { (q, p) });
+        world.SetBlock(p, 0);
+        Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+
+        var outcome = journal.Undo(world);
+
+        // 期待: 単位の前の状態（Q = 石、P = 空気）に戻る。
+        Assert.Equal(UndoStatus.Undone, outcome.Status);
+        Assert.Equal(stone, world.GetBlock(q));
+        Assert.Equal(0, world.GetBlock(p));
+    }
 }

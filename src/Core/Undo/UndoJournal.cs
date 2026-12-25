@@ -216,6 +216,27 @@ public sealed class UndoJournal
     }
 
     /// <summary>
+    /// World.MoveBlocks の動きの元について呼ばれる。動かす前の値（id・向き・状態）を単位の差分に入れ、
+    /// 取り消しで元の値へ戻せるようにする（元は動いた後に空になるので、除外はしない）。
+    /// </summary>
+    public void NoteMovedSource(WorldPos pos, ushort id, Facing? facing, BlockBehaviorState? state)
+    {
+        Record(pos, id, facing, 0, null, state);
+        if (_cellRefs.ContainsKey(pos)) _movedAt[pos] = ++_clock;
+    }
+
+    /// <summary>
+    /// World.MoveBlocks の動きの先について呼ばれる。動く前の値（before）と動いた後の値を差分に入れ、
+    /// 先の座標は除外する（同じ単位で置き直されても、動いた後の値を「動く前」として覚えない）。
+    /// </summary>
+    public void NoteMovedDestination(WorldPos pos, ushort beforeId, Facing? beforeFacing, BlockBehaviorState? beforeState,
+        ushort id, Facing? facing)
+    {
+        Record(pos, beforeId, beforeFacing, id, facing, beforeState);
+        NoteMoved(pos);
+    }
+
+    /// <summary>
     /// World.SetBlock から呼ばれる。単位が開いていなければ何もしない。
     /// 変わらない書き込みは記録しない。同じ単位で元に戻った座標は、差分から消す。
     /// </summary>

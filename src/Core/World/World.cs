@@ -243,6 +243,10 @@ public sealed class World
             var id = src.Get(sx, from.Y, sz);
             var facing = src.GetFacing(sx, from.Y, sz);
             var state = src.GetBehaviorState(sx, from.Y, sz);
+            // 動く前の先の値も、単位の差分に入れるために覚える（動いた後の値を「動く前」にしない）。
+            var dstBeforeId = dst.Get(dx, to.Y, dz);
+            var dstBeforeFacing = dst.GetFacing(dx, to.Y, dz);
+            var dstBeforeState = dst.GetBehaviorState(dx, to.Y, dz);
 
             src.Set(sx, from.Y, sz, 0);
             src.ClearFacing(sx, from.Y, sz);
@@ -260,8 +264,8 @@ public sealed class World
 
             src.MeshDirty = true; src.SaveDirty = true;
             dst.MeshDirty = true; dst.SaveDirty = true;
-            Journal?.NoteMoved(from);
-            Journal?.NoteMoved(to);
+            Journal?.NoteMovedSource(from, id, facing, state);
+            Journal?.NoteMovedDestination(to, dstBeforeId, dstBeforeFacing, dstBeforeState, id, facing);
             MarkCellMeshDirty(from);
             MarkCellMeshDirty(to);
         }
