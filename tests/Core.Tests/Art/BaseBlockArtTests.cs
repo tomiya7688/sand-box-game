@@ -13,12 +13,14 @@ public class BaseBlockArtTests
 
     private static readonly ArtColor[] GrassPalette = { GrassLight, GrassMid, GrassMidDark, GrassDark };
 
-    // 上面の草だけは各成分を 0.80 倍して四捨五入する（側面と根元は変えない）。
-    private static readonly ArtColor[] TopGrassPalette = GrassPalette.Select(Scale080).ToArray();
+    // 上面の草だけは各成分を 0.735 倍して四捨五入する（側面と根元は変えない）。
+    private static readonly ArtColor[] TopGrassPalette = GrassPalette.Select(ScaleTop).ToArray();
 
-    private static byte Round080(byte v) => (byte)Math.Round(v * 0.80, MidpointRounding.AwayFromZero);
+    private const double TopScale = 0.735;
 
-    private static ArtColor Scale080(ArtColor c) => new(Round080(c.R), Round080(c.G), Round080(c.B));
+    private static byte RoundTop(byte v) => (byte)Math.Round(v * TopScale, MidpointRounding.AwayFromZero);
+
+    private static ArtColor ScaleTop(ArtColor c) => new(RoundTop(c.R), RoundTop(c.G), RoundTop(c.B));
 
     // Rec.601 の輝度。
     private static double Luma(ArtColor c) => 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
@@ -113,17 +115,17 @@ public class BaseBlockArtTests
         Assert.Equal(4, used.Count);
     }
 
-    // 上面の草の 4 色は、元の草の色の各成分を 0.80 倍して四捨五入したもの（例: 明 #659338 → (81,118,45)）。
+    // 上面の草の 4 色は、元の草の色の各成分を 0.735 倍して四捨五入したもの（例: 明 #659338 → (74,108,41)）。
     [Fact]
     public void GrassTop_FourColorsAreEightyPercentOfGrassPalette()
     {
-        Assert.Equal(new ArtColor(81, 118, 45), TopGrassPalette[0]);
-        Assert.Equal(new ArtColor(60, 107, 39), TopGrassPalette[1]);
-        Assert.Equal(new ArtColor(45, 90, 33), TopGrassPalette[2]);
-        Assert.Equal(new ArtColor(33, 74, 26), TopGrassPalette[3]);
+        Assert.Equal(new ArtColor(74, 108, 41), TopGrassPalette[0]);
+        Assert.Equal(new ArtColor(55, 98, 36), TopGrassPalette[1]);
+        Assert.Equal(new ArtColor(41, 83, 30), TopGrassPalette[2]);
+        Assert.Equal(new ArtColor(30, 68, 24), TopGrassPalette[3]);
     }
 
-    // 上面の平均輝度は、元の草の色の平均輝度の 0.80 倍（丸めの差は 1 以内）。
+    // 上面の平均輝度は、元の草の色の平均輝度の 0.735 倍（丸めの差は 1 以内）。
     [Fact]
     public void GrassTop_MeanLuminanceIsEightyPercentOfOriginal()
     {
@@ -142,7 +144,7 @@ public class BaseBlockArtTests
             }
         }
 
-        double expected = 0.80 * original / (32 * 32);
+        double expected = TopScale * original / (32 * 32);
         Assert.InRange(actual / (32 * 32), expected - 1.0, expected + 1.0);
     }
 

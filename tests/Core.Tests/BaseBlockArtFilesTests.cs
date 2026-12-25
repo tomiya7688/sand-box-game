@@ -55,7 +55,7 @@ public class BaseBlockArtFilesTests
         Assert.Equal(32, root.GetProperty("height").GetInt32());
     }
 
-    // 上面の草の平均輝度（コミットされた PNG を読んだ値）は、元の草の色の平均輝度の 0.80 倍。
+    // 上面の草の平均輝度（コミットされた PNG を読んだ値）は、元の草の色の平均輝度の 0.735 倍。
     // 元の 4 色（GrassLight, GrassMid, GrassMidDark, GrassDark）の輝度の平均を、画素の並びから直接求める。
     [Fact]
     public void CommittedGrassTopPng_MeanLuminanceIsEightyPercentOfOriginal()
@@ -68,9 +68,9 @@ public class BaseBlockArtFilesTests
             new(0x65, 0x93, 0x38), new(0x4B, 0x86, 0x31), new(0x38, 0x71, 0x29), new(0x29, 0x5C, 0x21),
         };
         ArtColor[] scaled = original.Select(c => new ArtColor(
-            (byte)Math.Round(c.R * 0.80, MidpointRounding.AwayFromZero),
-            (byte)Math.Round(c.G * 0.80, MidpointRounding.AwayFromZero),
-            (byte)Math.Round(c.B * 0.80, MidpointRounding.AwayFromZero))).ToArray();
+            (byte)Math.Round(c.R * 0.735, MidpointRounding.AwayFromZero),
+            (byte)Math.Round(c.G * 0.735, MidpointRounding.AwayFromZero),
+            (byte)Math.Round(c.B * 0.735, MidpointRounding.AwayFromZero))).ToArray();
 
         double actual = 0;
         double expected = 0;
@@ -83,7 +83,7 @@ public class BaseBlockArtFilesTests
                 Assert.True(index >= 0, $"({x},{y}) {c}");
                 actual += 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
                 ArtColor o = original[index];
-                expected += 0.8 * (0.299 * o.R + 0.587 * o.G + 0.114 * o.B);
+                expected += 0.735 * (0.299 * o.R + 0.587 * o.G + 0.114 * o.B);
             }
         }
 
