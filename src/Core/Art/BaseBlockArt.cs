@@ -26,7 +26,7 @@ public static class BaseBlockArt
     private static readonly ArtColor GrassRoot = new(0x25, 0x53, 0x1F);
 
     // 上面の草の明るさ。上面の各成分にこの係数を掛けて四捨五入する（側面と根元は変えない）。
-    private const double GrassTopScale = 0.90;
+    private const double GrassTopScale = 0.80;
 
     // 土のパレット（4 色）。
     private static readonly ArtColor[] DirtPalette =
