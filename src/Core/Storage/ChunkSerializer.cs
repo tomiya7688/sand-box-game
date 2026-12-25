@@ -194,6 +194,9 @@ public class ChunkSerializer
             gz.ReadExactly(raw);
             // 未登録の名前で空気になったセル（添字 = 座標の並びと同じ）
             var unknownCell = new bool[BlockCount];
+            // 未登録の名前で空気になったセルが 1 つでもあれば、そのチャンクは読み取り専用にする。
+            // 保存すると元のデータが空気で書き換わり、退避もされないため（Issue #110）
+            bool hasUnknownCell = false;
             int i = 0;
             for (int y = 0; y < Chunk.Height; y++)
             for (int z = 0; z < Chunk.SizeXZ; z++)
@@ -202,7 +205,11 @@ public class ChunkSerializer
                 int idx = raw[i] | (raw[i + 1] << 8);
                 if (idx >= count) return Corrupt();
                 chunk.Set(x, y, z, idByIndex[idx]);
-                if (unknownByIndex[idx]) unknownCell[(y * Chunk.SizeXZ + z) * Chunk.SizeXZ + x] = true;
+                if (unknownByIndex[idx])
+                {
+                    unknownCell[(y * Chunk.SizeXZ + z) * Chunk.SizeXZ + x] = true;
+                    hasUnknownCell = true;
+                }
             }
 
             // バージョン 2 以降のみ動きの状態の節がある（バージョン 1 には無い）
@@ -296,6 +303,8 @@ public class ChunkSerializer
 
             // 読込直後は保存済みの状態。再メッシュは必要
             chunk.SaveDirty = false;
+            // 空気になったセルがあるチャンクは保存を拒否する（ファイルの元のデータを守る。Issue #110）
+            chunk.ReadOnly = hasUnknownCell;
             return new LoadResult(chunk, warnings, false);
         }
         // 壊れたファイルが起こす例外だけを破損にする。それ以外（プログラムの誤り、メモリ不足）は外へ投げる（#264）
