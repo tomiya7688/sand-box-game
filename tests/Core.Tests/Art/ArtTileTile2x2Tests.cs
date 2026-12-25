@@ -64,6 +64,59 @@ public class ArtTileTile2x2Tests
         Assert.Throws<ArgumentException>(() => ArtTile.Tile2x2(tooShort, 2, 2));
     }
 
+    // 画素の位置（x, y）を R と G に書いた、幅と高さが違う絵を作る。
+    // 出力のどの画素がどの元画素から来たかを、R と G の値だけで確かめられる。
+    private static byte[] PositionEncoded(int width, int height)
+    {
+        var rgba = new byte[width * height * 4];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                int i = (y * width + x) * 4;
+                rgba[i] = (byte)x;
+                rgba[i + 1] = (byte)y;
+                rgba[i + 2] = 77;
+                rgba[i + 3] = 255;
+            }
+        }
+        return rgba;
+    }
+
+    [Theory]
+    [InlineData(16, 8)]
+    [InlineData(8, 16)]
+    public void Tile2x2_of_a_non_square_image_doubles_both_sides_and_places_each_quadrant_from_its_source(int width, int height)
+    {
+        byte[] source = PositionEncoded(width, height);
+
+        byte[] result = ArtTile.Tile2x2(source, width, height);
+
+        int outWidth = width * 2;
+        int outHeight = height * 2;
+        Assert.Equal(outWidth * outHeight * 4, result.Length);
+
+        // 左上・右上・左下・右下の順に、元の絵の (0,0)(1,0)(0,1)(1,1) の位置に置かれる。
+        int[] quadrantX = { 0, 1, 0, 1 };
+        int[] quadrantY = { 0, 0, 1, 1 };
+        for (int q = 0; q < 4; q++)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int ox = quadrantX[q] * width + x;
+                    int oy = quadrantY[q] * height + y;
+                    int dst = (oy * outWidth + ox) * 4;
+                    Assert.Equal((byte)x, result[dst]);
+                    Assert.Equal((byte)y, result[dst + 1]);
+                    Assert.Equal((byte)77, result[dst + 2]);
+                    Assert.Equal((byte)255, result[dst + 3]);
+                }
+            }
+        }
+    }
+
     [Fact]
     public void Tile2x2_throws_when_width_or_height_is_below_one()
     {
