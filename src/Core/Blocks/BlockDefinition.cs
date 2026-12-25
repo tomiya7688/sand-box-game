@@ -7,9 +7,9 @@ public readonly record struct Color32(byte R, byte G, byte B);
 public record BlockDefinition(string Name, bool IsOpaque, Color32 Color, string? Behavior = null, BlockShape? Shape = null, string? Texture = null, bool Movable = true, bool Liquid = false, BlockFaceTextures? Faces = null, string? DisplayName = null, bool? Translucent = null)
 {
     /// <summary>
-    /// アルファで混ぜて描く（向こうが透けて見える）なら真。指定が無ければ、不透明でも液体でもない形なしの立方体が真（#158）。
+    /// アルファで混ぜて描く（向こうが透けて見える）なら真。指定が無ければ偽（今まで通り切り抜きで描く。#158）。
     /// </summary>
-    public bool IsTranslucent => Translucent ?? (!IsOpaque && Shape is null && !Liquid);
+    public bool IsTranslucent => Translucent ?? false;
 
     /// <summary>Texture が絵（"art:" の後ろの名前が有効）なら真。</summary>
     public bool IsArtTexture => TextureAtlasLayout.IsArt(Texture);
