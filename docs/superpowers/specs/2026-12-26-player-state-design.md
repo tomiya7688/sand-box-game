@@ -108,7 +108,11 @@
 | `EffectLimits.MaxTicks` | 20 | push / retract の `ticks`（変更なし） |
 | `EffectLimits.MaxTimerTicks` | 72000 | 条件 `timer` の上限（新設。`MaxTicks` とは別の定数で、同じ値にしない） |
 
-### テストの更新（実装時に行う。この設計では編集しない）
+- `MaxTimerTicks`（72000）は条件 `timer` だけに使う。push / retract の `ticks` などほかの tick は `MaxTicks`（20）のまま。
+- 72001 の `timer` は拒否する（読込時に警告）。72000 は受け付ける。
+- `PlayerX/Y/Z` の書き方は未決: 指示は「保存のたびに上書き」、上の Ruling は「0.5 マスを超えて動いたときだけ」。どちらにするかを決めてから実装する。
+
+### テストの更新
 
 - `tests/Core.Tests/DelayBlockTests.cs`（134 行目付近）は、変更後に 72001 を期待するように直す。
 
