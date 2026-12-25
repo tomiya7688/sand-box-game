@@ -25,6 +25,9 @@ public sealed class PlayerState
     /// <summary>最大体力。</summary>
     public int MaxHealth => MaxHealthValue;
 
+    /// <summary>体力が 0 のとき死亡とみなす。リスポーンまで true。</summary>
+    public bool IsDead => Health == 0;
+
     /// <summary>現在位置。</summary>
     public WorldPos Position { get; set; }
 
