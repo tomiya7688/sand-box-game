@@ -127,6 +127,49 @@ public class StorageTests
     }
 
     [Fact]
+    public void SaveChunk_SecondSaveOfSameChunk_WhileFirstIsWriting_DoesNotBreakFirstSave()
+    {
+        // 順序: 先発の保存が一時ファイルへ書いている途中（書込フックの中）で、同じチャンクの後発の保存が走る。
+        // 後発は一時ファイルを開けず失敗し、その catch が先発の一時ファイルを消す。先発は正常に終わるべき。
+        var dir = Path.Combine(Path.GetTempPath(), "sbtest-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var reg = new BlockRegistry();
+            var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+            var pos = new ChunkPos(4, 5);
+
+            var first = new Chunk(pos);
+            first.Set(1, 1, 1, stone);
+            var second = new Chunk(pos);
+            second.Set(2, 2, 2, stone);
+
+            Exception? secondError = null;
+            var nested = false;
+            var save = new WorldSaveService(dir, _ =>
+            {
+                if (nested) return;
+                nested = true;
+                try { new WorldSaveService(dir).SaveChunk(second, reg); }
+                catch (Exception e) { secondError = e; }
+            });
+
+            save.SaveChunk(first, reg);
+
+            Assert.True(nested);
+            // 一時ファイルを共有しないので、後発の保存も成功する（失敗しない）
+            Assert.Null(secondError);
+            var loaded = new WorldSaveService(dir).LoadChunk(pos, reg);
+            Assert.False(loaded.Corrupt);
+            Assert.Equal(stone, loaded.Chunk!.Get(1, 1, 1));
+            Assert.Empty(Directory.GetFiles(dir, "*.tmp"));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void SaveChunk_CorruptFile_BackupWriteFails_KeepsCanonicalFileUntouched()
     {
         var dir = Path.Combine(Path.GetTempPath(), "sbbackup_" + Guid.NewGuid().ToString("N"));
@@ -228,7 +271,8 @@ public class StorageTests
                 if (failNextMove)
                 {
                     failNextMove = false;
-                    File.Delete(canonical + ".tmp");
+                    // 一時ファイル名は保存ごとに一意なので、パターンで探して消す
+                    foreach (var f in Directory.GetFiles(dir, "chunk_7_8.sbch.*.tmp")) File.Delete(f);
                 }
             }, File.ReadAllBytes, () => now);
 

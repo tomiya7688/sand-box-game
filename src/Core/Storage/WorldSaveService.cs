@@ -56,7 +56,8 @@ public class WorldSaveService
             }
         }
         Directory.CreateDirectory(_rootDir);
-        var tmp = path + ".tmp";
+        // 一時ファイル名は保存ごとに一意にする（同じチャンクの同時保存が同じ一時ファイルを共有しないため）
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var bytes = _serializer.Serialize(chunk, registry);
         // 退避の順序: 元のバイト列の退避を、正式な名前を上書きする移動より前に確実に書き終える。
         // 退避が書けなければ正式なファイルには触れず、保存を中止する。
