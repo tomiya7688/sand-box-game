@@ -33,10 +33,13 @@ public partial class DevEntry : Node
             var preset = VisualCheckGraphics.Resolve(System.Environment.GetEnvironmentVariable(VisualCheckGraphics.EnvName), out var presetWarning);
             if (presetWarning is not null) GD.PushWarning(presetWarning);
             config = config with { Isolated = true, IsolatedPreset = preset, OnReady = main => SetupVisualCheck(main, args) };
-            // 台本は平らな地面を前提にするので、新しいワールドでも terrain-1 にしない
-            config = WantsNoFloor(args)
-                ? config with { WorldGeneratorFactory = _ => new EmptyWorldGenerator() }
-                : config with { WorldGeneratorFactory = registry => new FlatTerrainGenerator(registry, 8) };
+            // 台本の setup.floor で地形を選ぶ。既定は平らな地面（台本が前提にするので、terrain-1 にはしない）
+            config = ReadSetup(args) switch
+            {
+                { NoFloor: true } => config with { WorldGeneratorFactory = _ => new EmptyWorldGenerator() },
+                { TerrainOne: true } => config with { WorldGeneratorFactory = CreateTerrainOne },
+                _ => config with { WorldGeneratorFactory = registry => new FlatTerrainGenerator(registry, 8) },
+            };
         }
 
         var mainScene = GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<Main>();
@@ -44,17 +47,42 @@ public partial class DevEntry : Node
         AddChild(mainScene);
     }
 
-    /// <summary>台本が地面なし（setup.floor = none）を求めているか。読めない台本は false（後段でエラーにする）。</summary>
-    private static bool WantsNoFloor(VisualCheckArgs args)
+    /// <summary>台本の初期状態を読む。読めない台本は null（後段の SetupVisualCheck がエラーにする）。</summary>
+    private static ScenarioSetup? ReadSetup(VisualCheckArgs args)
     {
         try
         {
-            var s = ScenarioJson.Parse(System.IO.File.ReadAllText(args.ScenarioPath), out _);
-            return s is not null && s.Setup.NoFloor;
+            return ScenarioJson.Parse(System.IO.File.ReadAllText(args.ScenarioPath), out _)?.Setup;
         }
         catch (System.Exception e) when (e is System.IO.IOException or System.UnauthorizedAccessException)
         {
-            return false;
+            return null;
+        }
+    }
+
+    /// <summary>terrain-1 の生成器を作る（seed は Main.DefaultSeed と同じ 12345）。mod は使い捨てのレジストリで読み、ブロック ID は引数の registry で引く。</summary>
+    private static IWorldGenerator CreateTerrainOne(BlockRegistry registry)
+    {
+        const long TerrainOneSeed = 12345;
+        var report = new LoadReport();
+        var loader = new ModLoader(new BlockRegistry(), new ItemRegistry(), report,
+            new BehaviorRegistry(), new AnimationRegistry(), new StructureLibrary());
+        var modsDir = System.Environment.GetEnvironmentVariable("SANDBOX_MODS_DIR");
+        loader.LoadMods(modsDir is { Length: > 0 } ? modsDir : ProjectSettings.GlobalizePath("res://mods"));
+        foreach (var w in report.Warnings) GD.PushWarning(w);
+
+        var warnings = new System.Collections.Generic.List<string>();
+        try
+        {
+            var start = TerrainOneStart.Create(registry, loader.Biomes, loader.WorldGen, loader.Ores, TerrainOneSeed, null, warnings);
+            foreach (var w in warnings) GD.PushWarning(w);
+            return start.Generator;
+        }
+        catch (System.InvalidOperationException e)
+        {
+            foreach (var w in warnings) GD.PushWarning(w);
+            GD.PushError(e.Message);
+            return new EmptyWorldGenerator();
         }
     }
 

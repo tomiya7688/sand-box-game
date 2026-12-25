@@ -761,4 +761,43 @@ public class ScenarioJsonTests
         Assert.Contains("water_time", error);
         Assert.Contains("0〜1000", error);
     }
+
+    [Fact]
+    public void Parse_FloorTerrainOne_SetsTerrainOne()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"setup\":{\"floor\":\"terrain-1\"},\"steps\":[{\"snap\":\"a\",\"expect\":[{\"look_block\":null}]}]}", out var error);
+
+        Assert.Equal("", error);
+        Assert.True(s!.Setup.TerrainOne);
+        Assert.False(s.Setup.NoFloor);
+    }
+
+    [Fact]
+    public void Parse_FloorUnknown_Fails()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"setup\":{\"floor\":\"x\"},\"steps\":[{\"snap\":\"a\",\"expect\":[{\"look_block\":null}]}]}", out var error);
+
+        Assert.Null(s);
+        Assert.Contains("setup.floor", error);
+    }
+
+    [Fact]
+    public void Parse_FloorNone_SetsOnlyNoFloor()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"setup\":{\"floor\":\"none\"},\"steps\":[{\"snap\":\"a\",\"expect\":[{\"look_block\":null}]}]}", out var error);
+
+        Assert.Equal("", error);
+        Assert.True(s!.Setup.NoFloor);
+        Assert.False(s.Setup.TerrainOne);
+    }
+
+    [Fact]
+    public void Parse_FloorOmitted_SetsNeither()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"steps\":[{\"snap\":\"a\",\"expect\":[{\"look_block\":null}]}]}", out var error);
+
+        Assert.Equal("", error);
+        Assert.False(s!.Setup.NoFloor);
+        Assert.False(s.Setup.TerrainOne);
+    }
 }
