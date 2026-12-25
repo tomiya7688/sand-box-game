@@ -27,5 +27,8 @@ public sealed record NotCondition(Condition Inner) : Condition;
 /// <summary>隣のブロック（と状態）が一致する。Block か State の少なくとも一方を持つ。</summary>
 public sealed record NeighborCondition(NeighborDir Dir, string? Block, string? State) : Condition;
 
+/// <summary>操作したプレイヤーが Item を Count 個以上持っている。操作者がいなければ、この条件を含む遷移は飛ばす。</summary>
+public sealed record HasItemCondition(string Item, int Count) : Condition;
+
 /// <summary>常に偽（存在しない参照を持つ条件の置き換え用）。</summary>
 public sealed record NeverCondition : Condition;

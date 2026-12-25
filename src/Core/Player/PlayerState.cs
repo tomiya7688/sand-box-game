@@ -31,7 +31,7 @@ public sealed class PlayerState
     /// </summary>
     public Dictionary<string, int> Inventory { get; } = new();
 
-    /// <summary>itemId を count 個加える。count は 1 以上。</summary>
+    /// <summary>itemId を count 個加える。count は 1 以上。合計は int の上限で止める。</summary>
     public void Add(string itemId, int count)
     {
         if (count < 1)
@@ -39,7 +39,7 @@ public sealed class PlayerState
             throw new ArgumentOutOfRangeException(nameof(count), count, "個数は 1 以上でなければならない。");
         }
 
-        Inventory[itemId] = Count(itemId) + count;
+        Inventory[itemId] = (int)Math.Min((long)Count(itemId) + count, int.MaxValue);
     }
 
     /// <summary>itemId の個数。持っていなければ 0。</summary>

@@ -87,8 +87,10 @@ public class ModLoader
         foreach (var mod in mods) LoadBlocks(mods, mod, Path.Combine(mod, "blocks"), knownGroups);
         WarnUnregisteredNeighborGroups();
         ResolveBehaviorBlocks();
-        WarnUnreachableStates();
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
+        // has / take / give のアイテムは、全 mod のアイテムを読んでから解決する。無効にした遷移は到達判定でもたどらない
+        ResolveBehaviorItems();
+        WarnUnreachableStates();
         foreach (var mod in mods) LoadBiomes(mod, Path.Combine(mod, "biomes"));
         foreach (var mod in mods) LoadEntities(mod, Path.Combine(mod, "entities"));
         // 構造物は全 mod のブロックが登録された後に読む（パレットのブロック名を解決するため）
@@ -495,6 +497,66 @@ public class ModLoader
             if (fixedStates is not null) _behaviors.Replace(def with { States = fixedStates });
         }
     }
+
+    // has（条件）か take / give（遷移先の on_enter）が存在しないアイテムを指す遷移は、条件ごと NeverCondition にする。
+    // 作用だけ消すと材料なしで give できてしまい、葉の置き換えは not の中で常に真になるため。
+    // 持ち物を使うのに右クリックを必須にしていない遷移は、操作者がいないと起きないので警告する。
+    private void ResolveBehaviorItems()
+    {
+        foreach (var def in _behaviors.All.ToList())
+        {
+            Dictionary<string, StateDefinition>? fixedStates = null;
+            foreach (var (name, state) in def.States)
+            {
+                List<Transition>? fixedTransitions = null;
+                for (var i = 0; i < state.Transitions.Count; i++)
+                {
+                    var t = state.Transitions[i];
+                    var where = $"states.{name}.transitions[{i}]";
+                    var items = ConditionItems(t.When).Concat(def.States[t.To].OnEnter.Select(e => e switch
+                    {
+                        TakeEffect take => take.Item,
+                        GiveEffect give => give.Item,
+                        _ => null,
+                    }).OfType<string>()).Distinct().ToList();
+                    if (items.Count == 0) continue;
+                    var unknown = items.Where(x => !_items.TryIdOf(x, out _)).ToList();
+                    if (unknown.Count > 0)
+                    {
+                        _report.Warn($"行動定義 {def.Id}: {where}: 存在しないアイテムを指すため、この遷移は起きません: {string.Join("、", unknown)}");
+                        fixedTransitions ??= new List<Transition>(state.Transitions);
+                        fixedTransitions[i] = t with { When = new NeverCondition() };
+                    }
+                    else if (!RequiresInteract(t.When))
+                    {
+                        _report.Warn($"行動定義 {def.Id}: {where}: has / take / give は player_interact を必須にした遷移でだけ働きます");
+                    }
+                }
+                if (fixedTransitions is null) continue;
+                fixedStates ??= new Dictionary<string, StateDefinition>(def.States);
+                fixedStates[name] = state with { Transitions = fixedTransitions };
+            }
+            if (fixedStates is not null) _behaviors.Replace(def with { States = fixedStates });
+        }
+    }
+
+    private static IEnumerable<string> ConditionItems(Condition c) => c switch
+    {
+        HasItemCondition has => new[] { has.Item },
+        AllCondition all => all.Items.SelectMany(ConditionItems),
+        AnyCondition any => any.Items.SelectMany(ConditionItems),
+        NotCondition not => ConditionItems(not.Inner),
+        _ => Enumerable.Empty<string>(),
+    };
+
+    // 右クリックなしでは真にならない条件か。
+    private static bool RequiresInteract(Condition c) => c switch
+    {
+        PlayerInteractCondition => true,
+        AllCondition all => all.Items.Any(RequiresInteract),
+        AnyCondition any => any.Items.All(RequiresInteract),
+        _ => false,
+    };
 
     // 条件を再帰的に歩き、葉に fix を適用する。変わらなければ元の参照を返す。
     // fix の第 2 引数 negated は、葉が not の中に奇数回入っているかどうか（true なら意味が反転する）。

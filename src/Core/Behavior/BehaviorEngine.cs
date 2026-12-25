@@ -31,6 +31,9 @@ public sealed class BehaviorEngine
     // 定義ごとに、neighbor 条件が使う dir（重複なし）
     private readonly Dictionary<BehaviorDefinition, NeighborDir[]> _neighborDirs = new();
 
+    // 右クリックした操作者。そのブロックの次の処理で使って捨てる。保存しない
+    private readonly Dictionary<WorldPos, PlayerState> _actors = new();
+
     /// <summary>ブロックの見た目の移動記録。エンジンが所有し、保存しない。</summary>
     public MotionTracker Motions { get; } = new();
 
@@ -71,14 +74,18 @@ public sealed class BehaviorEngine
     /// <summary>
     /// プレイヤーの右クリックを記録する。次の Tick の player_interact で使われる。
     /// 動きを持たないブロックや未読込チャンクでは何もしない。
+    /// actor は持ち物を使う遷移（has / take / give）の対象で、先に押した人が残る。
+    /// actor が無いと、それらの遷移は飛ばされる。
     /// </summary>
-    public void Interact(WorldPos pos)
+    public void Interact(WorldPos pos, PlayerState? actor = null)
     {
         // 有効集合にない位置は無視する（InteractPending をどこにも立てない）
         if (!_active.Contains(pos)) return;
         if (!TryResolve(pos, out var chunk, out var def)) return;
         var current = CurrentOrInitial(chunk, pos, def);
         if (current.InteractPending) return;
+        if (actor is null) _actors.Remove(pos);
+        else _actors[pos] = actor;
         chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, current with { InteractPending = true });
     }
 
@@ -106,6 +113,9 @@ public sealed class BehaviorEngine
         var positions = _active.Positions.ToArray();
         Array.Sort(positions, WorldPosOrder.Instance);
 
+        // 集合から外れた位置（チャンクの解放など）の操作者は捨てる
+        foreach (var p in _actors.Keys.Where(p => !_active.Contains(p)).ToArray()) _actors.Remove(p);
+
         // このティックに作用が触れた位置（移動元・移動先・設置先）。残りのティックでは処理を飛ばす
         var touched = new HashSet<WorldPos>();
 
@@ -130,12 +140,15 @@ public sealed class BehaviorEngine
                 // 未読込チャンクの除去はエンジンのここで行う（ChunkManager 側は変更しない）。
                 // 再読込時の再登録はチャンク読込側の責務。
                 _active.Remove(pos);
+                _actors.Remove(pos);
                 continue;
             }
 
             var before = CurrentOrInitial(chunk, pos, def);
+            _actors.Remove(pos, out var actor);
+            if (!before.InteractPending) actor = null;
             var after = Step(def, pos, before, received.GetValueOrDefault(pos),
-                neighbors.GetValueOrDefault(pos) ?? NoNeighbors, touched);
+                neighbors.GetValueOrDefault(pos) ?? NoNeighbors, actor, touched);
             if (after != before)
                 chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, after);
         }
@@ -177,7 +190,7 @@ public sealed class BehaviorEngine
     /// <summary>1 ブロック分の状態を 1 ティック進めた結果を返す。</summary>
     private BlockBehaviorState Step(
         BehaviorDefinition def, WorldPos pos, BlockBehaviorState s, int receivedSignal,
-        IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, HashSet<WorldPos> touched)
+        IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, PlayerState? actor, HashSet<WorldPos> touched)
     {
         var state = def.States[s.CurrentState];
 
@@ -191,16 +204,19 @@ public sealed class BehaviorEngine
         // (3) 遷移を上から評価し、最初に満たされたものへ 1 回だけ遷移する
         foreach (var t in state.Transitions)
         {
-            if (!Evaluate(t.When, next, neighbors, pos))
+            var onEnter = def.States[t.To].OnEnter;
+            // 持ち物を使う遷移は、操作者がいなければ not の中でも評価せずに飛ばす
+            if (actor is null && (UsesInventory(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect)))
+                continue;
+            if (!Evaluate(t.When, next, neighbors, pos, actor))
                 continue;
 
             // 遷移先に入ったときの作用を計画する。失敗なら何も変えずにこの遷移を飛ばし、次の遷移を評価する
-            var onEnter = def.States[t.To].OnEnter;
             if (onEnter.Count > 0)
             {
-                var plan = _planner.TryPlan(pos, onEnter);
+                var plan = _planner.TryPlan(pos, onEnter, actor);
                 if (plan is null) continue;
-                ApplyPlan(plan, touched);
+                ApplyPlan(plan, actor, touched);
             }
 
             next = next with { CurrentState = t.To, TicksInState = 0 };
@@ -212,7 +228,7 @@ public sealed class BehaviorEngine
     }
 
     /// <summary>計画された編集を世界に適用し、触れた位置と移動記録を残す。</summary>
-    private void ApplyPlan(IReadOnlyList<PlannedEdit> plan, HashSet<WorldPos> touched)
+    private void ApplyPlan(IReadOnlyList<PlannedEdit> plan, PlayerState? actor, HashSet<WorldPos> touched)
     {
         foreach (var edit in plan)
         {
@@ -225,28 +241,47 @@ public sealed class BehaviorEngine
                         Motions.Add(new MotionRecord(m.From, m.To, m.BlockId, TickCount, m.Ticks));
                         touched.Add(m.From);
                         touched.Add(m.To);
+                        // まだ使われていないクリックはブロックと一緒に動くので、操作者も移す
+                        if (_actors.Remove(m.From, out var moved)) _actors[m.To] = moved;
+                        else _actors.Remove(m.To);
                     }
                     break;
                 case PlaceEdit place:
                     _world.SetBlock(place.Pos, place.BlockId, place.Facing);
                     touched.Add(place.Pos);
+                    _actors.Remove(place.Pos);
+                    break;
+                case ItemEdit item:
+                    // 計画は actor がいるときだけ ItemEdit を作る
+                    if (item.Delta > 0) actor!.Add(item.Item, item.Delta);
+                    else actor!.TryTake(item.Item, -item.Delta);
                     break;
             }
         }
     }
 
-    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, WorldPos pos) => c switch
+    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, WorldPos pos, PlayerState? actor) => c switch
     {
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
         ChanceCondition ch => ChanceHash(_seed, pos, _worldTick, _chanceSalts[ch]) < ch.Probability * 4294967296.0,
-        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos)),
-        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos)),
-        NotCondition n => !Evaluate(n.Inner, s, neighbors, pos),
+        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos, actor)),
+        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos, actor)),
+        NotCondition n => !Evaluate(n.Inner, s, neighbors, pos, actor),
+        HasItemCondition has => actor!.Count(has.Item) >= has.Count,
         NeverCondition => false,
         NeighborCondition nb => MatchNeighbor(nb, neighbors),
         _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
+    };
+
+    private static bool UsesInventory(Condition c) => c switch
+    {
+        HasItemCondition => true,
+        AllCondition all => all.Items.Any(UsesInventory),
+        AnyCondition any => any.Items.Any(UsesInventory),
+        NotCondition n => UsesInventory(n.Inner),
+        _ => false,
     };
 
     /// <summary>
@@ -409,6 +444,12 @@ public sealed class BehaviorEngine
                 CheckRange(r.Pull, 0, 1, "Pull", $"{defId}: 状態 {stateName} の retract の pull");
                 CheckRange(r.Ticks, 1, EffectLimits.MaxTicks, "Ticks", $"{defId}: 状態 {stateName} の retract の ticks");
                 break;
+            case TakeEffect t:
+                CheckRange(t.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の take の count");
+                break;
+            case GiveEffect g:
+                CheckRange(g.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の give の count");
+                break;
         }
     }
 
@@ -433,6 +474,9 @@ public sealed class BehaviorEngine
                 break;
             case NotCondition n:
                 CheckCondition(n.Inner, defId, stateName);
+                break;
+            case HasItemCondition h:
+                CheckRange(h.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の has の count");
                 break;
             case ChanceCondition ch when !(ch.Probability >= 0.0 && ch.Probability <= 1.0):
                 throw new ArgumentOutOfRangeException(nameof(c), ch.Probability, $"{defId}: 状態 {stateName} の chance は 0.0〜1.0 の範囲で指定する。");

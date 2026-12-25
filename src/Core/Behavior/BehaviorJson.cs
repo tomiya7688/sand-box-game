@@ -8,7 +8,8 @@ internal static class BehaviorJson
     private const int MaxDepth = 16;
     private static readonly string[] Allowed = { "id", "initial", "states" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
-    private static readonly string[] EffectKeys = { "push", "retract" };
+    private static readonly string[] EffectKeys = { "push", "retract", "take", "give" };
+    private static readonly string[] ItemCountAllowed = { "item", "count" };
     private static readonly string[] PushAllowed = { "dir", "limit", "fill", "ticks" };
     private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
     private static readonly string[] TransitionAllowed = { "to", "when" };
@@ -244,16 +245,42 @@ internal static class BehaviorJson
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
 
         // 任意キーの null は省略と同じ扱い（Issue #60）。null のキーは「無い」として数える。
-        NoteIfNull(el, "push", path, notes);
-        NoteIfNull(el, "retract", path, notes);
-        var hasPush = el.TryGetProperty("push", out var pushEl) && pushEl.ValueKind != JsonValueKind.Null;
-        var hasRetract = el.TryGetProperty("retract", out var retractEl) && retractEl.ValueKind != JsonValueKind.Null;
-        if (hasPush && hasRetract)
-        { error = JsonPath.Error(path, "push と retract はどちらか 1 つだけ指定してください"); return null; }
-        if (hasPush) return ParsePush(pushEl, JsonPath.Prop(path, "push"), notes, out error);
-        if (hasRetract) return ParseRetract(retractEl, JsonPath.Prop(path, "retract"), notes, out error);
-        error = JsonPath.Error(path, "push か retract が必要です");
-        return null;
+        string? key = null;
+        foreach (var k in EffectKeys)
+        {
+            NoteIfNull(el, k, path, notes);
+            if (!el.TryGetProperty(k, out var kv) || kv.ValueKind == JsonValueKind.Null) continue;
+            if (key is not null) { error = JsonPath.Error(path, $"{key} と {k} はどちらか 1 つだけ指定してください"); return null; }
+            key = k;
+        }
+        if (key is null) { error = JsonPath.Error(path, "push、retract、take、give のどれかが必要です"); return null; }
+        var v = el.GetProperty(key);
+        var keyPath = JsonPath.Prop(path, key);
+        switch (key)
+        {
+            case "push": return ParsePush(v, keyPath, notes, out error);
+            case "retract": return ParseRetract(v, keyPath, notes, out error);
+            default:
+                if (!TryItemCount(v, keyPath, key, out var item, out var count, out error)) return null;
+                return key == "take" ? new TakeEffect(item, count) : new GiveEffect(item, count);
+        }
+    }
+
+    // has / take / give の中身 {"item": ID, "count": 1〜9999}。どちらも必須。
+    private static bool TryItemCount(JsonElement v, string path, string what, out string item, out int count, out string error)
+    {
+        item = "";
+        count = 0;
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, $"{what} がオブジェクトではありません"); return false; }
+        if (JsonKeys.TryFindUnknown(v, ItemCountAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return false; }
+        var itemPath = JsonPath.Prop(path, "item");
+        if (!v.TryGetProperty("item", out var itemEl) || itemEl.ValueKind != JsonValueKind.String)
+        { error = JsonPath.Error(itemPath, "item が無いか文字列ではありません"); return false; }
+        item = itemEl.GetString()!;
+        if (!NamespacedId.TryParse(item, out _)) { error = JsonPath.Error(itemPath, $"不正な ID です: {item}"); return false; }
+        return TryRangedInt(v, path, "count", 1, EffectLimits.MaxItemCount, out count, out error);
     }
 
     private static PushEffect? ParsePush(JsonElement v, string path, List<string>? notes, out string error)
@@ -326,7 +353,7 @@ internal static class BehaviorJson
         return true;
     }
 
-    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor", "chance" };
+    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor", "chance", "has" };
     private static readonly string[] NeighborAllowed = { "dir", "block", "state" };
 
     private static Condition? ParseCondition(JsonElement el, string path, int depth, List<string>? notes, out string error)
@@ -378,6 +405,9 @@ internal static class BehaviorJson
                 var inner = ParseCondition(v, keyPath, depth + 1, notes, out error);
                 return inner is null ? null : new NotCondition(inner);
             }
+            case "has":
+                return TryItemCount(v, keyPath, key, out var hasItem, out var hasCount, out error)
+                    ? new HasItemCondition(hasItem, hasCount) : null;
             case "neighbor":
                 return ParseNeighbor(v, keyPath, notes, out error);
             default:
