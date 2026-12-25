@@ -41,6 +41,24 @@ public class BaseIssue368BlocksTests
         Assert.True(blocks.TryIdOf(id, out _), $"{id} が登録されていません");
     }
 
+    [Theory]
+    [InlineData("base:silver_ore", 150, 150, 156)]
+    [InlineData("base:silver_block", 192, 198, 206)]
+    [InlineData("base:platinum_ore", 112, 108, 104)]
+    [InlineData("base:platinum_block", 226, 226, 220)]
+    [InlineData("base:iron_block", 186, 182, 176)]
+    [InlineData("base:cotton", 248, 246, 240)]
+    [InlineData("base:cloth", 214, 206, 190)]
+    [InlineData("base:silk", 240, 232, 214)]
+    public void Issue368Block_HasJsonColor_AndIsOpaque(string id, byte r, byte g, byte b)
+    {
+        var (_, blocks) = Load();
+
+        var def = blocks.Get(blocks.IdOf(id));
+        Assert.True(def.IsOpaque);
+        Assert.Equal(new Color32(r, g, b), def.Color);
+    }
+
     [Fact]
     public void Issue368Blocks_LoadWithoutWarnings()
     {
