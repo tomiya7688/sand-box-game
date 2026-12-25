@@ -47,6 +47,13 @@ public static class WorldInfoStore
             return new WorldInfoSaveResult(false, "プレイヤー位置が有限の値でないため、world.json を保存しない。");
         }
 
+        // 読込と同じ範囲検査。範囲外を書くと、次回の Load で破損扱いになり退避されてしまうので、書かずに失敗を返す
+        var invalid = FindInvalidValue(info);
+        if (invalid != null)
+        {
+            return new WorldInfoSaveResult(false, $"範囲外の値のため world.json を保存しない。（{invalid}）");
+        }
+
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var tmp = path + ".tmp";
@@ -96,7 +103,7 @@ public static class WorldInfoStore
                     // 値が範囲外（負の tick、極端な座標）なら、黙って受け入れず読めないものとして扱う
                     var invalid = FindInvalidValue(info);
                     if (invalid == null) return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info);
-                    error = invalid;
+                    error = $"world.json の値が範囲外。（{invalid}）";
                 }
                 else
                 {
@@ -121,12 +128,12 @@ public static class WorldInfoStore
     /// </summary>
     private static string? FindInvalidValue(WorldInfo info)
     {
-        if (info.TickCount < 0) return "world.json の TickCount が負の値だった。";
+        if (info.TickCount < 0) return "TickCount が負の値。";
         if (Math.Abs(info.PlayerX) > MaxAbsCoordinate
             || Math.Abs(info.PlayerY) > MaxAbsCoordinate
             || Math.Abs(info.PlayerZ) > MaxAbsCoordinate)
         {
-            return "world.json の座標が範囲外（絶対値が 30000000 を超える）だった。";
+            return "座標の絶対値が 30000000 を超える。";
         }
         return null;
     }

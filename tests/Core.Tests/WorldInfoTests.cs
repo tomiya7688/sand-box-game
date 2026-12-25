@@ -127,6 +127,59 @@ public class WorldInfoTests
         }
     }
 
+    [Theory]
+    [InlineData(30000001, 0, 0)]
+    [InlineData(-30000001, 0, 0)]
+    [InlineData(0, 30000001, 0)]
+    [InlineData(0, 0, -30000001)]
+    public void WorldInfo_SaveExtremeCoordinate_IsRejected_AndWritesNothing(double x, double y, double z)
+    {
+        var path = TempPath();
+        try
+        {
+            var result = WorldInfoStore.Save(path, new WorldInfo(42, x, y, z, 100));
+            Assert.False(result.Ok);
+            Assert.False(string.IsNullOrEmpty(result.Error));
+            Assert.False(File.Exists(path));
+            Assert.False(File.Exists(path + ".tmp"));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void WorldInfo_SaveNegativeTickCount_IsRejected_AndKeepsExistingFile()
+    {
+        var path = TempPath();
+        try
+        {
+            WorldInfoStore.Save(path, new WorldInfo(42, 1, 2, 3, 100));
+            var before = File.ReadAllBytes(path);
+
+            var result = WorldInfoStore.Save(path, new WorldInfo(42, 1, 2, 3, -1));
+            Assert.False(result.Ok);
+            Assert.False(string.IsNullOrEmpty(result.Error));
+            Assert.Equal(before, File.ReadAllBytes(path));
+            Assert.False(File.Exists(path + ".tmp"));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void WorldInfo_SaveBoundaryValues_AreAccepted_AndRoundTrip()
+    {
+        // 境界（|座標| = 30000000、TickCount = 0）は読込と同じく許容されるので、保存も通る
+        var path = TempPath();
+        try
+        {
+            var info = new WorldInfo(42, 30000000, -30000000, 0, 0);
+            Assert.True(WorldInfoStore.Save(path, info).Ok);
+            var loaded = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
+            Assert.Equal(info, loaded.Info);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void WorldInfo_MissingFile_ReturnsMissing()
     {
