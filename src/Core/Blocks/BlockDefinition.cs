@@ -19,13 +19,15 @@ public record BlockDefinition(string Name, bool IsOpaque, Color32 Color, string?
     public bool IsArtFor(BlockFace face) => TextureAtlasLayout.IsArt(TextureFor(face));
 
     /// <summary>
-    /// 全面の絵の名前（"art:" を除いた名前）を、Top → Side → Bottom → Texture の順に重複なしで返す。
+    /// 全面の絵の名前（"art:" を除いた名前）を、Top → Side → Bottom → Texture の順に重複なしで返す（3 面が揃えば Texture は除く）。
     /// 絵でない texture（模様名や無効な名前）は含まない。
     /// </summary>
     public IEnumerable<string> ArtNamesUsed()
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var candidates = new[] { Faces?.Top, Faces?.Side, Faces?.Bottom, Texture };
+        // 3 面が揃っていれば Texture は描画に使われないので数えない（TextureFor と同じ判定）。
+        bool facesFull = Faces is { Top: not null, Side: not null, Bottom: not null };
+        var candidates = new[] { Faces?.Top, Faces?.Side, Faces?.Bottom, facesFull ? null : Texture };
         foreach (var texture in candidates)
         {
             if (!TextureAtlasLayout.IsArt(texture)) continue;

@@ -46,8 +46,9 @@ public class BlockDefinitionFacesTests
     [Fact]
     public void ArtNamesUsed_DistinctInOrder()
     {
+        // 3 面が揃っているので texture（art:z）は描画に使われず、絵の名前に数えない（#171）。
         var def = Def(texture: "art:z", faces: new BlockFaceTextures("art:a", "art:b", "art:a"));
-        Assert.Equal(new[] { "a", "b", "z" }, def.ArtNamesUsed().ToArray());
+        Assert.Equal(new[] { "a", "b" }, def.ArtNamesUsed().ToArray());
     }
 
     [Fact]

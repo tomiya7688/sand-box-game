@@ -210,10 +210,15 @@ public class ModLoader
                 _report.Warn($"{file}: behavior が存在しない行動定義を指しています: {bh}");
                 def = def with { Behavior = null };
             }
-            string? artName = null;
-            string? artPath = null;
+            // 面は texture より先に解決する（texture を使うかは有効な面の数で決まる）。採用した絵のパスは Register が成功してから入れる。
+            var facePaths = new Dictionary<string, string>(StringComparer.Ordinal);
             // 同名の絵の重複警告は、登録できて実際にその絵を採用したときだけ出す（拒否された定義の警告を出さないため）。
             var dupWarnings = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (def.Faces is not null) def = def with { Faces = ResolveFaces(file, def, mods, facePaths, dupWarnings) };
+            // 有効な面の絵が 3 面とも揃っていれば texture は描画に使われない（BlockFace は 3 つだけ）。使わない texture は絵の升を数えないよう捨てる。
+            if (def.Faces is { Top: not null, Side: not null, Bottom: not null }) def = def with { Texture = null };
+            string? artName = null;
+            string? artPath = null;
             if (def.Texture is { } tx && TextureAtlasLayout.IsArt(tx))
             {
                 artName = tx.Substring(TextureAtlasLayout.ArtPrefix.Length);
@@ -237,9 +242,6 @@ public class ModLoader
                 _report.Warn($"{file}: texture が未知のパターンです: {pattern}");
                 def = def with { Texture = null };
             }
-            // 面ごとの絵は texture とは別に判定する。採用した絵のパスは Register が成功してから入れる。
-            var facePaths = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (def.Faces is not null) def = def with { Faces = ResolveFaces(file, def, mods, facePaths, dupWarnings) };
             try
             {
                 _blocks.Register(def);
@@ -283,10 +285,16 @@ public class ModLoader
             }
         }
 
-        // 絵の升は定義の texture（判定済み）と残った面の新しい名前を合わせて数える。超えるなら面を全部捨てる。
+        // 絵の升は使う texture と残った面の新しい名前を合わせて数える。超えるなら面を全部捨てる。
+        // texture を数えるのは、有効でない面があり（3 面揃えば使わない）、絵が見つかって升に入るときだけ。
         var names = new HashSet<string>(StringComparer.Ordinal);
-        if (def.Texture is { } tex && TextureAtlasLayout.IsArt(tex))
-            names.Add(tex.Substring(TextureAtlasLayout.ArtPrefix.Length));
+        if (values.Any(v => v is null) && def.Texture is { } tex && TextureAtlasLayout.IsArt(tex))
+        {
+            var texName = tex.Substring(TextureAtlasLayout.ArtPrefix.Length);
+            if (FindArtTexture(mods, texName, dupWarnings) is not null
+                && (_blocks.ArtTextureNames.Contains(texName) || _blocks.ArtTextureNames.Count < TextureAtlasLayout.ArtCapacity))
+                names.Add(texName);
+        }
         foreach (var v in values)
             if (TextureAtlasLayout.IsArt(v)) names.Add(v!.Substring(TextureAtlasLayout.ArtPrefix.Length));
         var newCount = names.Count(n => !_blocks.ArtTextureNames.Contains(n));

@@ -117,6 +117,51 @@ public class ModLoaderFacesTests : IDisposable
     }
 
     [Fact]
+    public void Faces_FullSetPlusTexture_TextureNotCounted_BlockLoads()
+    {
+        // 絵 8 個（升の残り 3）。面 3 つ（新しい絵 p1〜p3）と、面に使われない texture（ghost）を持つ block は入る。
+        for (int i = 1; i <= 8; i++)
+        {
+            PutPng("sample", $"n{i}");
+            Put("sample", "blocks", $"a{i:00}.json", $$"""{ "id": "sample:n{{i}}", "opaque": true, "color": [1, 2, 3], "texture": "art:n{{i}}" }""");
+        }
+        PutPng("sample", "ghost");
+        PutPng("sample", "p1");
+        PutPng("sample", "p2");
+        PutPng("sample", "p3");
+        Put("sample", "blocks", "z.json", """{ "id": "sample:z", "opaque": true, "color": [1, 2, 3], "texture": "art:ghost", "textures": { "top": "art:p1", "side": "art:p2", "bottom": "art:p3" } }""");
+        var (_, report, blocks) = Load();
+        Assert.Empty(report.Warnings);
+        Assert.True(blocks.TryIdOf("sample:z", out var id));
+        var faces = blocks.Get(id).Faces;
+        Assert.NotNull(faces);
+        Assert.Equal("art:p1", faces!.Top);
+        Assert.Equal("art:p2", faces.Side);
+        Assert.Equal("art:p3", faces.Bottom);
+        Assert.Equal(11, blocks.ArtTextureNames.Count);
+        Assert.DoesNotContain("ghost", blocks.ArtTextureNames);
+    }
+
+    [Fact]
+    public void Faces_OneFaceMissingPlusTexture_TextureKeptAndUsed()
+    {
+        // 面の 1 つが無効なら、その面は texture で描くので texture は捨てない。
+        PutPng("sample", "base");
+        PutPng("sample", "p1");
+        PutPng("sample", "p3");
+        Put("sample", "blocks", "z.json", """{ "id": "sample:z", "opaque": true, "color": [1, 2, 3], "texture": "art:base", "textures": { "top": "art:p1", "side": "art:p2", "bottom": "art:p3" } }""");
+        var (loader, report, blocks) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("textures.side", w);
+        Assert.True(blocks.TryIdOf("sample:z", out var id));
+        var def = blocks.Get(id);
+        Assert.Equal("art:base", def.Texture);
+        Assert.Null(def.Faces!.Side);
+        Assert.Contains("base", blocks.ArtTextureNames);
+        Assert.Equal(Path.Combine(_root, "sample", "textures", "base.png"), loader.ArtTexturePaths["base"]);
+    }
+
+    [Fact]
     public void Faces_AllFacesFail_FacesIsNull()
     {
         Put("sample", "blocks", "a.json", Block("sample:a", """{"top":"art:x1","side":"art:x2","bottom":"art:x3"}"""));
