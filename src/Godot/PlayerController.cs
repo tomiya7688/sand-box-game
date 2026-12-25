@@ -262,6 +262,7 @@ public partial class PlayerController : Camera3D
     private PlaceResult? _ghostResult;
     private string? _ghostRefusal;
     private double _ghostClock;
+    private string? _ghostLoggedError;
 
     /// <summary>
     /// 構造物モードで、置く位置にテンプレートの半透明の表示を出す。通常モードでは隠す。Q（予告）がオフのときも隠す。
@@ -286,21 +287,52 @@ public partial class PlayerController : Camera3D
 
         var turns = _selection.QuarterTurns;
         var shapeChanged = !ReferenceEquals(entry.Template, _ghostTemplate) || turns != _ghostTurns;
-        if (shapeChanged)
+        // Build・SetShape・Check を守る。_Process から毎フレーム呼ばれるため、例外を外へ出すと Godot が落ちる。失敗時は予告を隠し、理由だけ出す
+        IReadOnlyList<MeshData>? shape = null;
+        var shapeSet = false;
+        try
         {
+            if (shapeChanged)
+            {
+                shape = StructureGhost.Build(entry.Template, turns, _registry!);
+                _ghost.SetShape(shape);
+                shapeSet = true;
+            }
+
+            if (shapeChanged || target != _ghostTarget || _ghostClock >= 0.2)
+            {
+                _ghostClock = 0;
+                _ghostTarget = target;
+                _ghostResult = StructurePlacer.Check(_world!, entry.Template, turns, target);
+                _ghostLoggedError = null;
+            }
+        }
+        catch (Exception e)
+        {
+            // 失敗が続く間は毎回ここへ来るため、理由が変わったときだけ記録する
+            if (e.Message != _ghostLoggedError)
+            {
+                _ghostLoggedError = e.Message;
+                GD.PushError($"構造物の予告を作れなかった: {e.Message}");
+            }
+            _ghostResult = null;
+        }
+
+        if (shapeSet)
+        {
+            // 作れた後で覚える。失敗したら次のフレームで作り直し、古い形を出さない
             _ghostTemplate = entry.Template;
             _ghostTurns = turns;
-            _ghost.SetShape(StructureGhost.Build(entry.Template, turns, _registry!));
         }
 
-        if (shapeChanged || target != _ghostTarget || _ghostClock >= 0.2)
+        if (_ghostResult is not { } shown)
         {
-            _ghostClock = 0;
-            _ghostTarget = target;
-            _ghostResult = StructurePlacer.Check(_world!, entry.Template, turns, target);
+            _ghost.HideGhost();
+            _ghostRefusal = "構造物の予告を作れません";
+            return;
         }
 
-        var result = _ghostResult!;
+        var result = shown;
         _ghostRefusal = result.IsOk ? null : result.Describe();
         _ghost.Show(target, result.IsOk, result.FirstPos);
     }
