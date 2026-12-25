@@ -21,11 +21,14 @@ uniform float foam_mix;
 uniform float foam_pulse_base;
 uniform float foam_pulse_amplitude;
 uniform float water_roughness;
+uniform float water_specular;
+uniform float ripple_mix;
 
 uniform vec4 water_shallow : source_color;
 uniform vec4 water_deep : source_color;
 uniform vec4 foam_color : source_color;
-uniform vec4 sky_horizon : source_color;
+uniform vec4 reflection_color : source_color;
+uniform vec4 ripple_color : source_color;
 
 varying vec2 world_xz;
 varying float is_top;
@@ -81,7 +84,14 @@ void fragment() {
 
 	// 空の反射（フレネル）。SSR は使わない
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), fresnel_power);
-	base = mix(base, sky_horizon.rgb, fresnel * fresnel_max);
+	base = mix(base, reflection_color.rgb, fresnel * fresnel_max);
+
+	// さざ波の光の筋。ずらして流す 2 枚のノイズの和が中央値に近い所を線にする（上面だけ）
+	float n = value_noise(world_xz * 1.6 + vec2(t * 0.45, t * 0.2))
+			+ value_noise(world_xz * 2.7 - vec2(t * 0.25, t * 0.4));
+	float ripple = (1.0 - smoothstep(0.0, 0.16, abs(n - 1.0))) * ripple_mix * is_top;
+	base = mix(base, ripple_color.rgb, ripple);
+	alpha = max(alpha, ripple);
 
 	// 岸の泡。波の位相と高周波ノイズで揺らす
 	float foam = smoothstep(foam_start, foam_end, shore01);
@@ -91,6 +101,6 @@ void fragment() {
 
 	ALBEDO = mix(base, foam_color.rgb, foam * foam_mix);
 	ALPHA = max(alpha, foam);
-	SPECULAR = 0.5;
+	SPECULAR = water_specular;
 	ROUGHNESS = water_roughness;
 }

@@ -11,6 +11,19 @@ public static class WaterMaterialFactory
 {
     private const string ShaderPath = "res://src/Godot/Visual/Shaders/water.gdshader";
 
+    // 見た目だけの調整値。仕様書 4.d の値（Core の WaterShading・VisualPalette）は変えず、
+    // 描画ではこちらを使う（浅瀬は底が透けるエメラルド、深みは濃い青）。
+    private const float AlphaShallow = 0.08f;
+    private const float AlphaDeep = 0.96f;
+    private const float FresnelPower = 5.0f;
+    private const float FresnelMax = 0.25f;
+    private const float Specular = 0.1f;
+    private const float RippleMix = 0.35f;
+    private static readonly Color Shallow = new(0.0f, 0.90f, 1.0f);
+    private static readonly Color Deep = new(0.0f, 0.06f, 0.24f);
+    private static readonly Color Reflection = new(0.55f, 0.78f, 0.95f);
+    private static readonly Color Ripple = new(0.80f, 0.98f, 1.00f);
+
     /// <summary>直近に作った水の材質。時刻の固定（SetTimeOverride）の対象。</summary>
     private static ShaderMaterial? _material;
 
@@ -25,10 +38,10 @@ public static class WaterMaterialFactory
 
         // 色・透明度・泡・反射の定数
         material.SetShaderParameter("depth_falloff", (float)WaterShading.DepthFalloff);
-        material.SetShaderParameter("alpha_shallow", (float)WaterShading.AlphaShallow);
-        material.SetShaderParameter("alpha_deep", (float)WaterShading.AlphaDeep);
-        material.SetShaderParameter("fresnel_power", (float)WaterShading.FresnelPower);
-        material.SetShaderParameter("fresnel_max", (float)WaterShading.FresnelMax);
+        material.SetShaderParameter("alpha_shallow", AlphaShallow);
+        material.SetShaderParameter("alpha_deep", AlphaDeep);
+        material.SetShaderParameter("fresnel_power", FresnelPower);
+        material.SetShaderParameter("fresnel_max", FresnelMax);
         material.SetShaderParameter("foam_start", (float)WaterShading.FoamStart);
         material.SetShaderParameter("foam_end", (float)WaterShading.FoamEnd);
         material.SetShaderParameter("foam_mix", (float)WaterShading.FoamMix);
@@ -36,10 +49,13 @@ public static class WaterMaterialFactory
         material.SetShaderParameter("foam_pulse_amplitude", (float)WaterShading.FoamPulseAmplitude);
         material.SetShaderParameter("water_roughness", VisualPalette.WaterRoughness);
 
-        material.SetShaderParameter("water_shallow", ToColor(VisualPalette.WaterShallow));
-        material.SetShaderParameter("water_deep", ToColor(VisualPalette.WaterDeep));
+        material.SetShaderParameter("water_shallow", Shallow);
+        material.SetShaderParameter("water_deep", Deep);
         material.SetShaderParameter("foam_color", ToColor(VisualPalette.Foam));
-        material.SetShaderParameter("sky_horizon", ToColor(VisualPalette.SkyHorizon));
+        material.SetShaderParameter("reflection_color", Reflection);
+        material.SetShaderParameter("water_specular", Specular);
+        material.SetShaderParameter("ripple_color", Ripple);
+        material.SetShaderParameter("ripple_mix", RippleMix);
 
         material.SetShaderParameter("time_override", _timeOverride);
         _material = material;
