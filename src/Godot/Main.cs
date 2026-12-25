@@ -137,6 +137,8 @@ public partial class Main : Node3D
         // 読めない場合は退避済みのファイルを残し、起動時には書かずに既定値をメモリ上だけで使う（R39）
         var load = WorldInfoStore.Load(_worldInfoPath);
         _worldInfoLoadStatus = load.Status;
+        _save.SaveRefusedReason = load.ChunkSaveRefusedReason;
+        if (load.ChunkSaveRefusedReason != null) GD.PushWarning($"{load.ChunkSaveRefusedReason}理由: {load.Error}");
         var playerStart = new Vector3(8, SurfaceY + 4, 8);
         long startTick = 0;
         _seed = DefaultSeed;
@@ -164,8 +166,7 @@ public partial class Main : Node3D
                 break;
             case WorldInfoLoadStatus.Unreadable:
                 // 退避の有無にかかわらず、このセッションではワールド情報を保存しない（退避後に書くと元の Seed を既定値で上書きする。#160）
-                // 未対応の場合: チャンクはあるが world.json が無い（Missing）ときは、既定の Seed で新規作成するため、
-                // 既存チャンクを生成した元の Seed は失われる（#160 の範囲外。別 Issue で扱う）
+                // チャンクのファイルがあるのに world.json が無い場合もここに来る。チャンクの保存も止める（#396）
                 if (load.BackupPath != null)
                 {
                     GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。このセッションではワールド情報を保存しない。理由: {load.Error}");
@@ -277,6 +278,7 @@ public partial class Main : Node3D
         AddChild(gaveUpLayer);
         _gaveUpLabel = new Label { Position = new Vector2(8, 56), Visible = false };
         gaveUpLayer.AddChild(_gaveUpLabel);
+        UpdateGaveUpLabel();
         _artUnsavedLabel = new Label { Position = new Vector2(8, 80), Visible = false };
         gaveUpLayer.AddChild(_artUnsavedLabel);
         if (IsIsolated())
@@ -555,10 +557,16 @@ public partial class Main : Node3D
         _unloadSaveFailed.IntersectWith(current);
     }
 
-    /// <summary>諦めた保存の件数を画面に出す。0 のときは隠す。</summary>
+    /// <summary>保存を止めている理由、または諦めた保存の件数を画面に出す。どちらも無ければ隠す。</summary>
     private void UpdateGaveUpLabel()
     {
         if (_gaveUpLabel is null) return;
+        if (_save.SaveRefusedReason is { } reason)
+        {
+            _gaveUpLabel.Text = reason;
+            _gaveUpLabel.Visible = true;
+            return;
+        }
         int n = _autosave.GaveUpCount;
         _gaveUpLabel.Visible = n > 0;
         if (n > 0) _gaveUpLabel.Text = AutosaveRunner.GaveUpStatusText(n);

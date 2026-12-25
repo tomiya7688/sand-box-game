@@ -48,6 +48,13 @@ public sealed class AutosaveRunner
     {
         var dirty = world.LoadedChunks.Where(c => c.SaveDirty).ToList();
 
+        // 保存を止めている間は試さない（連続失敗に数えない）。理由だけを返す（#396）
+        if (save.SaveRefusedReason is { } reason)
+        {
+            var text = dirty.Count == 0 ? null : retryGaveUp ? reason + "もう一度閉じると、保存せずに終了する。" : reason;
+            return new AutosaveResult(Array.Empty<ChunkPos>(), Array.Empty<ChunkPos>(), text, Array.Empty<string>());
+        }
+
         // 解放や保存で既にダーティでなくなったチャンクの記録は忘れる
         var dirtyPos = new HashSet<ChunkPos>(dirty.Select(c => c.Pos));
         foreach (var pos in _streak.Keys.Where(p => !dirtyPos.Contains(p)).ToList()) _streak.Remove(pos);
