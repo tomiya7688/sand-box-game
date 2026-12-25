@@ -1,0 +1,7 @@
+{
+  "id": "base:wheat_seed_stage_2",
+  "opaque": false,
+  "color": [160, 180, 70],
+  "behavior": "base:wheat_seed_stage_2",
+  "shape": { "group": "crop", "center": { "min": [0, 0, 0], "max": [1, 0.5, 1] } }
+}

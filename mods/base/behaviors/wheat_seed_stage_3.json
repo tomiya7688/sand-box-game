@@ -1,0 +1,18 @@
+{
+  "id": "base:wheat_seed_stage_3",
+  "initial": "ripe",
+  "states": {
+    "ripe": {
+      "transitions": [
+        { "when": { "player_interact": true }, "to": "harvested" }
+      ]
+    },
+    "harvested": {
+      "transitions": [],
+      "on_enter": [
+        { "give": { "item": "base:wheat", "count": 1 } },
+        { "replace": { "block": "base:wheat_seed_stage_1" } }
+      ]
+    }
+  }
+}

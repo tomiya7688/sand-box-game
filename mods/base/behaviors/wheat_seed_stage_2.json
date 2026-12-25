@@ -1,0 +1,17 @@
+{
+  "id": "base:wheat_seed_stage_2",
+  "initial": "growing",
+  "states": {
+    "growing": {
+      "transitions": [
+        { "when": { "timer": 60 }, "to": "grown" }
+      ]
+    },
+    "grown": {
+      "transitions": [],
+      "on_enter": [
+        { "replace": { "block": "base:wheat_seed_stage_3" } }
+      ]
+    }
+  }
+}
