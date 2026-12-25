@@ -62,6 +62,9 @@ public static class GraphicsSettingsStore
                 return Unreadable(path, now);
 
             var warnings = new List<string>();
+            // 重複キーは後の値を使うことを警告する（BlockJson と同じ規則）
+            if (JsonKeys.TryFindDuplicate(root, out var dupKey))
+                warnings.Add($"キーが重複しています: {dupKey}（後の値を使います）");
 
             if (!root.TryGetProperty("version", out var ver)
                 || ver.ValueKind != JsonValueKind.Number
