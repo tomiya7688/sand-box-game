@@ -102,7 +102,14 @@ public static class WorldInfoStore
                 {
                     // 値が範囲外（負の tick、極端な座標）なら、黙って受け入れず読めないものとして扱う
                     var invalid = FindInvalidValue(info);
-                    if (invalid == null) return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info);
+                    if (invalid == null)
+                    {
+                        // 未知の生成器名は警告のみ。flat で起動するが、info（world.json の値）は変えない
+                        var warnings = info.Generator is { } g && !WorldGeneratorNames.IsKnown(g)
+                            ? new[] { $"world.json の Generator「{g}」は未知の生成器のため flat で起動する。world.json の値は書き換えない。" }
+                            : Array.Empty<string>();
+                        return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info) { Warnings = warnings };
+                    }
                     error = $"world.json の値が範囲外。（{invalid}）";
                 }
                 else
