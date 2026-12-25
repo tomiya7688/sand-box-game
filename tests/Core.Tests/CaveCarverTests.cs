@@ -101,6 +101,32 @@ public class CaveCarverTests
     }
 
     [Fact]
+    public void CarvedFraction_IsBetween3And15Percent_ForThreeSeeds()
+    {
+        // §5: 3 つのシードで、掘れる範囲（MinY ≤ y ≤ 地表 − SurfaceMargin）の 3〜15% が空洞になる。
+        const int surface = 60;
+        const int minY = 5;
+        const int ceiling = surface - 5;
+        int[] specSeeds = { 1, 42, 123456 };
+
+        foreach (var seed in specSeeds)
+        {
+            long total = 0;
+            long carved = 0;
+            for (var x = -48; x < 48; x += 2)
+            for (var z = -48; z < 48; z += 2)
+            for (var y = minY; y <= ceiling; y++)
+            {
+                total++;
+                if (CaveCarver.IsCarved(seed, x, y, z, surface, false)) carved++;
+            }
+
+            var fraction = (double)carved / total;
+            Assert.InRange(fraction, 0.03, 0.15);
+        }
+    }
+
+    [Fact]
     public void UnlistedKind_IsNeverCarved_EvenWhereDensityIsHigh()
     {
         const int surface = 60;

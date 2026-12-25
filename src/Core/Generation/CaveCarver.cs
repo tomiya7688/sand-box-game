@@ -14,7 +14,7 @@ public static class CaveCarver
     private const int CellY = 12;
 
     /// <summary>この値を超えるセルを空気にする。</summary>
-    private const double Threshold = 0.45;
+    private const double Threshold = 0.675;
 
     /// <summary>掘る最低の高さ。y=0 もこれより下なので、常に掘らない。</summary>
     private const int MinY = 5;
