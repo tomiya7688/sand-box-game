@@ -76,4 +76,29 @@ public class VoxelRaycastTests
         var (world, _) = Make((5, 5, 5));
         Assert.Null(VoxelRaycast.Cast(world, new Vec3(0.5f, 5.5f, 5.5f), new Vec3(0, 0, 0), 20, id => id != 0));
     }
+
+    // 何も固体がない世界で無限の距離を渡すと、DDA が止まらない（#152 系の回帰）。
+    // ハングしたら失敗になるよう、別スレッドで実行して期限内に終わるかを見る。
+    private static RayHit? CastWithin(World world, Vec3 origin, Vec3 direction, float maxDistance, int timeoutMs = 5000)
+    {
+        RayHit? result = null;
+        var task = System.Threading.Tasks.Task.Run(() =>
+            result = VoxelRaycast.Cast(world, origin, direction, maxDistance, id => id != 0));
+        Assert.True(task.Wait(timeoutMs), "レイキャストが期限内に終わらなかった（無限ループの疑い）");
+        return result;
+    }
+
+    [Fact]
+    public void Cast_ReturnsNull_WhenMaxDistanceIsInfinite_AndNothingIsSolid()
+    {
+        var (world, _) = Make();
+        Assert.Null(CastWithin(world, new Vec3(0.5f, 5.5f, 5.5f), new Vec3(1, 0, 0), float.PositiveInfinity));
+    }
+
+    [Fact]
+    public void Cast_ReturnsNull_WhenOriginIsNaN_AndNothingIsSolid()
+    {
+        var (world, _) = Make();
+        Assert.Null(CastWithin(world, new Vec3(float.NaN, 5.5f, 5.5f), new Vec3(1, 0, 0), 20));
+    }
 }
