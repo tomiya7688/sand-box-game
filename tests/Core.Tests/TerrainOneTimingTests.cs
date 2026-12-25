@@ -1,3 +1,4 @@
+// terrain-1 の実測: Debug ビルドの dotnet test で 256 チャンク平均 0.693 ms（Release と Godot 実機は未測定）。
 using System.Diagnostics;
 using System.IO;
 using SandBox.Core;

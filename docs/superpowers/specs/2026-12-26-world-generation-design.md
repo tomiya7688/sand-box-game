@@ -81,7 +81,7 @@ Issue 番号（#70、#249、#283、#298）の内容は NOT VERIFIED。要の仕�
 - `Math.Sin` などは使わない。OS・CPU をまたぐ同一性は NOT VERIFIED。
 - チャンクをまたぐ木と鉱石: 自分と周囲 8 チャンクの「起点」を同じハッシュで計算し、自分に入る部分だけ書く。起点の判定は高さ・バイオーム・洞窟の関数で行う。テンプレートは水平 16 以下に制限する。
 - 仕事量は固定: 256 列、高さ 256 まで、起点は 9 チャンク分×定義ごとの上限回数。再帰や掘り進みは使わない。洞窟ノイズは 4 ブロック間隔で取り補間する。
-- 目標: 1 チャンク 3 ms 以内。実測: `terrain-1`（seed 12345、実データ mods/base、`tests/Core.Tests/TerrainOneTimingTests.cs`）で 256 チャンクの平均 0.693 ms（Debug ビルドの `dotnet test` での値。Release と Godot 上の実測は未実施）。1 フレームの生成時間はプリセットごとに次のとおり。
+- 目標: 1 チャンク 3 ms 以内。terrain-1 の実測: Debug ビルドの dotnet test で 256 チャンク平均 0.693 ms（Release と Godot 実機は未測定）。測定: `tests/Core.Tests/TerrainOneTimingTests.cs`（seed 12345、実データ mods/base）。1 フレームの生成時間はプリセットごとに次のとおり。
 
 | プリセット | 1 フレームの生成数 | 目標どおりの場合の生成時間 | 60 fps の 1 フレーム（16.7 ms、この前提は NOT VERIFIED）との比 |
 |---|---|---|---|

@@ -39,7 +39,7 @@
 | 設定画面 | 未実装 #307 | 全作品（docs/superpowers/specs/2026-12-25-settings-compare.md） |
 | ポーズ画面（メニュー） | 未実装 #311 | 全作品 |
 | 自動保存 | 実装済 | 全作品（src/Core/Storage/AutosaveRunner.cs、tests/Core.Tests/ChunkSaveFailureWorldInfoTests.cs） |
-| 自然な地形の生成 | 実装済 | 全作品（src/Core/Generation/TerrainOneGenerator.cs、tests/Core.Tests/TerrainOneTimingTests.cs、台本 tests/visual/scenarios/visual-terrain1.json） |
+| 自然な地形の生成 | 実装済 | 全作品（src/Core/Generation/TerrainOneGenerator.cs、tests/Core.Tests/TerrainOneTimingTests.cs、tests/Core.Tests/TerrainOneGeneratorTests.cs、台本 tests/visual/scenarios/visual-terrain1.json） |
 | 水中の移動 | 未実装 #243 | 全作品 |
 | 飛ぶ以外の移動（歩く・跳ぶ・重力） | 未実装 #283 | 全作品 |
 | 木と葉の成長（苗木） | 未実装 #315 | Minecraft、Terraria |
