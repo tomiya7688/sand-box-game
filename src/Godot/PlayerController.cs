@@ -55,6 +55,8 @@ public partial class PlayerController : Camera3D
     {
         Input.MouseMode = Input.MouseModeEnum.Captured;
         CreatePreviewBox();
+        _ghost = new StructureGhostNode();
+        AddChild(_ghost);
     }
 
     private bool _editing;
@@ -73,6 +75,8 @@ public partial class PlayerController : Camera3D
         {
             _showHint(null);
             if (_previewBox is not null) _previewBox.Visible = false;
+            _ghost?.HideGhost();
+            _ghostRefusal = null;
             _mouseModeBeforeEditing = Input.MouseMode;
             SetProcessUnhandledInput(false);
             SetProcess(false);
@@ -156,6 +160,7 @@ public partial class PlayerController : Camera3D
         if (dir != Vector3.Zero)
             GlobalPosition += dir.Normalized() * Speed * (float)delta;
 
+        UpdateStructureGhost(delta);
         UpdatePlacementHint();
         UpdatePlacementPreview();
     }
@@ -218,11 +223,67 @@ public partial class PlayerController : Camera3D
     /// <summary>置けるか。予告の色と設置の判定は、どちらも Core の SinglePlacement.CanPlace を使う。</summary>
     private bool CanPlaceAt(WorldPos target) => _world is not null && SinglePlacement.CanPlace(_world, target);
 
-    /// <summary>通常モードのとき、選択中のブロックが向きを持つなら、今の視線で置く向きを表示する。構造物モード中は置く向きの代わりに、確定した範囲の材料数を表示する（R が構造物の回転なので置く向きは出さない）。</summary>
+    /// <summary>構造物を置く前の半透明の表示。TopLevel で絶対座標に置く。</summary>
+    private StructureGhostNode? _ghost;
+    private StructureTemplate? _ghostTemplate;
+    private int _ghostTurns;
+    private WorldPos? _ghostTarget;
+    private PlaceResult? _ghostResult;
+    private string? _ghostRefusal;
+    private double _ghostClock;
+
+    /// <summary>
+    /// 構造物モードで、置く位置にテンプレートの半透明の表示を出す。通常モードでは隠す。Q（予告）がオフのときも隠す。
+    /// 判定（Check）は、位置・選択・回転が変わったときと 0.2 秒ごとだけ行う（毎フレームの走査を避ける）。
+    /// 置けないときは理由（PlaceResult の Describe）を _ghostRefusal に入れ、ヒント行に出す。
+    /// </summary>
+    private void UpdateStructureGhost(double delta)
+    {
+        if (_ghost is null) return;
+        _ghostClock += delta;
+
+        var entry = _selection.Active && _preview.Enabled && _world is not null && _library is not null
+            ? _selection.Selected(_library.Entries)
+            : null;
+        if (entry is null || PlaceTarget() is not { } target)
+        {
+            _ghost.HideGhost();
+            _ghostRefusal = null;
+            _ghostTarget = null;
+            return;
+        }
+
+        var turns = _selection.QuarterTurns;
+        var shapeChanged = !ReferenceEquals(entry.Template, _ghostTemplate) || turns != _ghostTurns;
+        if (shapeChanged)
+        {
+            _ghostTemplate = entry.Template;
+            _ghostTurns = turns;
+            _ghost.SetShape(StructureGhost.Build(entry.Template, turns, _registry!));
+        }
+
+        if (shapeChanged || target != _ghostTarget || _ghostClock >= 0.2)
+        {
+            _ghostClock = 0;
+            _ghostTarget = target;
+            _ghostResult = StructurePlacer.Check(_world!, entry.Template, turns, target);
+        }
+
+        var result = _ghostResult!;
+        _ghostRefusal = result.IsOk ? null : result.Describe();
+        _ghost.Show(target, result.IsOk, result.FirstPos);
+    }
+
+    /// <summary>通常モードのとき、選択中のブロックが向きを持つなら、今の視線で置く向きを表示する。構造物モード中は置く向きの代わりに、置けない理由と確定した範囲の材料数を表示する（R が構造物の回転なので置く向きは出さない）。</summary>
     private void UpdatePlacementHint()
     {
         if (_registry is null) { _showHint(null); return; }
-        if (_selection.Active) { _showHint(_materialLine); return; }
+        if (_selection.Active)
+        {
+            // 置けない理由は今すぐ直す情報なので上、材料数は範囲を確定した時点の情報なので下に並べる
+            _showHint(_ghostRefusal is not null && _materialLine is not null ? $"{_ghostRefusal}\n{_materialLine}" : _ghostRefusal ?? _materialLine);
+            return;
+        }
         var d = -GlobalTransform.Basis.Z;
         bool hasFacing = _registry.Get(_selectedId).Shape?.HasFacing == true;
         _showHint(FacingMath.PlacementText(hasFacing, d.X, d.Z));

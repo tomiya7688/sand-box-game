@@ -3,8 +3,36 @@ namespace SandBox.Core;
 /// <summary>構造物を「全部置くか、何も置かないか」で World に置く。</summary>
 public static class StructurePlacer
 {
+    /// <summary>
+    /// template を quarterTurns 回して、回転後の最小の角を origin に合わせて置けるかを調べる。World は一切書き換えない。
+    /// 置けるとき Ok（PlacedCount は 0。書いていないため）、置けないとき理由と最初の失敗セルを返す。
+    /// Place と同じ判定を通るので、Check が Ok なら Place は書く。
+    /// </summary>
+    public static PlaceResult Check(World world, StructureTemplate template, int quarterTurns, WorldPos origin)
+    {
+        var (rejection, _) = Evaluate(world, template, quarterTurns, origin);
+        return rejection ?? new PlaceResult(PlaceReason.Ok, 0, null, null, 0);
+    }
+
     /// <summary>template を quarterTurns 回して、回転後の最小の角を origin に合わせて置く。</summary>
     public static PlaceResult Place(World world, StructureTemplate template, int quarterTurns, WorldPos origin)
+    {
+        var (rejection, plan) = Evaluate(world, template, quarterTurns, origin);
+        if (rejection is not null) return rejection;
+
+        var registry = world.Registry;
+        var cells = plan!.Rotated.Cells;
+        var positions = plan.Positions;
+        for (var i = 0; i < cells.Count; i++)
+        {
+            registry.TryIdOf(cells[i].Block, out var id);
+            world.SetBlock(positions[i], id, cells[i].Facing ?? Facing.North);
+        }
+        return new PlaceResult(PlaceReason.Ok, cells.Count, null, null, 0);
+    }
+
+    // 回転・範囲・検査までを行う。拒否なら理由を、通ったら書く内容（回転後のテンプレートと各セルの座標）を返す。書き込みはしない。
+    private static (PlaceResult? Rejection, Plan? Plan) Evaluate(World world, StructureTemplate template, int quarterTurns, WorldPos origin)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(template);
@@ -16,13 +44,13 @@ public static class StructurePlacer
         var size = rotated.Size;
         if (size.X > StructureLimits.MaxX || size.Y > StructureLimits.MaxY || size.Z > StructureLimits.MaxZ
             || rotated.Cells.Count > StructureLimits.MaxCells)
-            return new PlaceResult(PlaceReason.TooLarge, 0, null, null, 1);
+            return (new PlaceResult(PlaceReason.TooLarge, 0, null, null, 1), null);
 
         var registry = world.Registry;
         var cells = rotated.Cells;
         // 座標の加算の前に溢れを検査する。溢れるセルがあれば、折り返して別の場所に書かないよう拒否する（何も書かない）。
         if (cells.Any(c => !FitsInInt(origin.X, c.X) || !FitsInInt(origin.Y, c.Y) || !FitsInInt(origin.Z, c.Z)))
-            return new PlaceResult(PlaceReason.TooLarge, 0, null, null, 1);
+            return (new PlaceResult(PlaceReason.TooLarge, 0, null, null, 1), null);
 
         var positions = new WorldPos[cells.Count];
         for (var i = 0; i < cells.Count; i++)
@@ -35,15 +63,13 @@ public static class StructurePlacer
             ?? Scan(cells, positions, p => IsBlocked(world, rotated, p, out _), p => BlockNameAt(world, p), PlaceReason.Blocked)
             ?? ScanUnknown(cells, positions, registry)
             ?? (invalidFacing.Count == 0 ? null : FacingRejection(template, quarterTurns, origin, invalidFacing));
-        if (rejection is not null) return rejection;
+        if (rejection is not null) return (rejection, null);
 
-        for (var i = 0; i < cells.Count; i++)
-        {
-            registry.TryIdOf(cells[i].Block, out var id);
-            world.SetBlock(positions[i], id, cells[i].Facing ?? Facing.North);
-        }
-        return new PlaceResult(PlaceReason.Ok, cells.Count, null, null, 0);
+        return (null, new Plan(rotated, positions));
     }
+
+    // Evaluate が通した後の、書く内容。
+    private sealed record Plan(StructureTemplate Rotated, WorldPos[] Positions);
 
     private static bool FitsInInt(int origin, int offset)
     {
