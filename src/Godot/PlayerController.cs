@@ -74,6 +74,7 @@ public partial class PlayerController : Camera3D
         if (editing)
         {
             _showHint(null);
+            _materialLine = null;
             if (_previewBox is not null) _previewBox.Visible = false;
             _ghost?.HideGhost();
             _ghostRefusal = null;
