@@ -84,4 +84,26 @@ public class ArtEditorSessionDiscardTests
 
         Assert.False(session.ConfirmDiscard(ArtDiscardAction.Close));
     }
+
+    // 作りたての空のキャンバスは、辺や直前の絵に関係なく未保存ではない。1 画描いたら未保存になる。
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    [InlineData(64)]
+    public void NewCanvas_IsNotUnsaved_UntilDrawn(int size)
+    {
+        ArtEditorSession session = new(new ArtCanvas(size == 32 ? 16 : 32));
+        Paint(session, 1, 1);
+
+        session.NewCanvas(size);
+
+        Assert.False(session.HasUnsavedChanges);
+        Assert.True(session.ConfirmDiscard(ArtDiscardAction.New));
+        Assert.True(session.ConfirmDiscard(ArtDiscardAction.Close));
+
+        Paint(session, 1, 1);
+
+        Assert.True(session.HasUnsavedChanges);
+        Assert.False(session.ConfirmDiscard(ArtDiscardAction.Close));
+    }
 }

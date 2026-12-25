@@ -87,7 +87,7 @@ public class ArtEditorSessionUnsavedTests
     }
 
     [Fact]
-    public void NewCanvas_WhenPaintedAndSaved_IsUnsaved()
+    public void NewCanvas_WhenPaintedAndSaved_IsClean()
     {
         ArtEditorSession session = NewSession();
         PaintOne(session, 1, 1);
@@ -95,6 +95,6 @@ public class ArtEditorSessionUnsavedTests
 
         session.NewCanvas(16);
 
-        Assert.True(session.HasUnsavedChanges);
+        Assert.False(session.HasUnsavedChanges);
     }
 }

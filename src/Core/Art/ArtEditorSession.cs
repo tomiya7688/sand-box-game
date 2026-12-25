@@ -202,6 +202,8 @@ public sealed class ArtEditorSession
     {
         ReleasePointer();
         ReplaceCanvas(new ArtCanvas(size));
+        // 作りたての空の絵は失うものが無いので、未保存とみなさない（Issue #189）
+        MarkSaved();
     }
 
     // エディタを閉じる前に呼ぶ。
