@@ -64,4 +64,24 @@ public class EntityLoadTests : IDisposable
         Assert.Contains("light", w);
         Assert.Empty(loader.Entities.All);
     }
+
+    [Fact]
+    public void LoadMods_MissingId_WarnsAndSkips()
+    {
+        Put("sample", "entities", "slime.json", """{ "health": 10, "speed": 1.5 }""");
+        var (loader, report) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("id", w);
+        Assert.Empty(loader.Entities.All);
+    }
+
+    [Fact]
+    public void LoadMods_MissingSpeed_WarnsAndSkips()
+    {
+        Put("sample", "entities", "slime.json", """{ "id": "sample:slime", "health": 10 }""");
+        var (loader, report) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("speed", w);
+        Assert.Empty(loader.Entities.All);
+    }
 }
