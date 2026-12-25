@@ -28,4 +28,34 @@ public class PlayerStateRespawnTests
         Assert.Equal(20, state.Health);
         Assert.Equal(respawnPosition, state.Position);
     }
+
+    [Fact]
+    public void ReduceHealth_WithNegativeAmount_LeavesHealthUnchanged()
+    {
+        var state = new PlayerState(new WorldPos(0, 0, 0));
+
+        state.ReduceHealth(-5);
+
+        Assert.Equal(20, state.Health);
+    }
+
+    [Fact]
+    public void ReduceHealth_WithIntMinValue_LeavesHealthUnchanged()
+    {
+        var state = new PlayerState(new WorldPos(0, 0, 0));
+
+        state.ReduceHealth(int.MinValue);
+
+        Assert.Equal(20, state.Health);
+    }
+
+    [Fact]
+    public void ReduceHealth_LargerThanHealth_ClampsAtZero()
+    {
+        var state = new PlayerState(new WorldPos(0, 0, 0));
+
+        state.ReduceHealth(100);
+
+        Assert.Equal(0, state.Health);
+    }
 }

@@ -28,10 +28,19 @@ public sealed class PlayerState
     /// <summary>現在位置。</summary>
     public WorldPos Position { get; set; }
 
-    /// <summary>体力を amount だけ減らす。0 未満にはならない（死亡判定はしない）。</summary>
+    /// <summary>
+    /// 体力を amount だけ減らす。0 未満にはならない（死亡判定はしない）。
+    /// amount が 0 以下のときは何もしない（このメソッドで回復はできない）。
+    /// </summary>
     public void ReduceHealth(int amount)
     {
-        Health = Math.Max(0, Health - amount);
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        // 引き算の前に比較し、int.MinValue などでの溢れを避ける。
+        Health = amount >= Health ? 0 : Health - amount;
     }
 
     /// <summary>体力を初期値に戻し、位置をリスポーン地点へ移す。</summary>
