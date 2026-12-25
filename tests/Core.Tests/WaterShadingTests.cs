@@ -9,8 +9,9 @@ namespace Core.Tests;
 /// </summary>
 public class WaterShadingTests
 {
+    // 現在の調整値（0.80 / 2.0）。仕様からの変更理由は commit 0d66779。
     [Fact]
-    public void Constants_MatchSpec()
+    public void Constants_MatchCurrentTuning()
     {
         Assert.Equal(2.0, WaterShading.DepthFalloff);
         Assert.Equal(0.55, WaterShading.AlphaShallow);
