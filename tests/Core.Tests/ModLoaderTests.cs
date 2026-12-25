@@ -1,4 +1,5 @@
 using SandBox.Core;
+using SandBox.Core.Art;
 
 namespace Core.Tests;
 
@@ -229,6 +230,30 @@ public class ModLoaderTests : IDisposable
         new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
         Assert.False(blocks.TryIdOf("x:over", out _));
         Assert.Single(report.Warnings);
+    }
+
+    [Fact]
+    public void SameArtInThreeMods_WarningNamesEveryMod_FirstWins()
+    {
+        // 同名の絵が 3 つの mod にある。警告は先勝ち（mod_a）と、捨てる側（mod_b, mod_c）の全部の名前を書く
+        var png = PngEncoder.Encode(new ArtCanvas(16));
+        foreach (var mod in new[] { "mod_a", "mod_b", "mod_c" })
+        {
+            var tex = Path.Combine(_tmp, mod, "textures");
+            Directory.CreateDirectory(tex);
+            File.WriteAllBytes(Path.Combine(tex, "mine.png"), png);
+            var blockDir = Path.Combine(_tmp, mod, "blocks");
+            Directory.CreateDirectory(blockDir);
+            File.WriteAllText(Path.Combine(blockDir, "a.json"), $"{{\"id\":\"{mod}:b\",\"color\":[1,2,3],\"texture\":\"art:mine\"}}");
+        }
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
+        Assert.Equal(new[] { "mine" }, blocks.ArtTextureNames);
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("mod_a", warning);
+        Assert.Contains("mod_b", warning);
+        Assert.Contains("mod_c", warning);
     }
 
     [Fact]
