@@ -1,0 +1,98 @@
+{
+  "name": "visual-terrain1-side",
+  "setup": {
+    "player": [
+      29.5,
+      92,
+      -10.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": 0,
+    "floor": "terrain-1",
+    "blocks": [
+      {
+        "block": "base:stone",
+        "pos": [
+          26,
+          90,
+          -33
+        ]
+      },
+      {
+        "block": "base:iron_ore",
+        "pos": [
+          27,
+          90,
+          -33
+        ]
+      },
+      {
+        "block": "base:copper_ore",
+        "pos": [
+          28,
+          90,
+          -33
+        ]
+      },
+      {
+        "block": "base:gold_ore",
+        "pos": [
+          29,
+          90,
+          -33
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 5.0
+    },
+    {
+      "snap": "01-side",
+      "within_seconds": 15,
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              26,
+              90,
+              -33
+            ],
+            "block": "base:stone"
+          }
+        },
+        {
+          "block_at": {
+            "pos": [
+              27,
+              90,
+              -33
+            ],
+            "block": "base:iron_ore"
+          }
+        },
+        {
+          "block_at": {
+            "pos": [
+              28,
+              90,
+              -33
+            ],
+            "block": "base:copper_ore"
+          }
+        },
+        {
+          "block_at": {
+            "pos": [
+              29,
+              90,
+              -33
+            ],
+            "block": "base:gold_ore"
+          }
+        }
+      ]
+    }
+  ]
+}
