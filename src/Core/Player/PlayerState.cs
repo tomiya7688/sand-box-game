@@ -20,7 +20,7 @@ public sealed class PlayerState
         {
             foreach (var (itemId, count) in inventory)
             {
-                if (count == 0)
+                if (count <= 0)
                 {
                     continue;
                 }
