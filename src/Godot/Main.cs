@@ -19,8 +19,8 @@ public partial class Main : Node3D
     [Export] public int MaxRebuildPerFrame { get; set; } = 4;
     [Export] public int MaxGeneratePerFrame { get; set; } = 4;
 
-    /// <summary>定期保存の間隔（秒）。</summary>
-    private const double SaveIntervalSeconds = 30.0;
+    /// <summary>定期保存の間隔（秒）。user://world/autosave.json の設定を起動時に読む（無ければ 30 秒）。</summary>
+    private double _saveIntervalSeconds = AutosaveSettings.DefaultIntervalSeconds;
     /// <summary>定期保存1回で保存するチャンク数の上限（残りは次回へ持ち越す）。終了時は上限なし。</summary>
     private const int MaxChunksPerPeriodicSave = 16;
 
@@ -49,6 +49,7 @@ public partial class Main : Node3D
     /// <summary>Slide を設定した _animatedNodes の位置（記録が消えたら 0 に戻す）。</summary>
     private readonly HashSet<WorldPos> _slidAnimated = new();
     private WorldSaveService _save = null!;
+    private readonly AutosaveRunner _autosave = new();
     private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
     /// <summary>
@@ -69,6 +70,8 @@ public partial class Main : Node3D
     /// <summary>graphics.json へ書いてよいか。確認用の起動、または読めない設定を退避できなかった場合は false。</summary>
     private bool _graphicsWritable = true;
     private GraphicsHud? _hud;
+    /// <summary>諦めた保存の件数を出し続ける行。件数が 0 になるまで消さない。</summary>
+    private Label? _gaveUpLabel;
     private Godot.Environment _environment = null!;
     /// <summary>アートエディタのキャンバス。F4 で閉じても保持し、開き直すと続きから描ける。</summary>
     private ArtEditorSession? _artSession;
@@ -124,6 +127,7 @@ public partial class Main : Node3D
         var saveDir = ProjectSettings.GlobalizePath("user://world");
         _save = new WorldSaveService(saveDir);
         _worldInfoPath = System.IO.Path.Combine(saveDir, "world.json");
+        _saveIntervalSeconds = AutosaveSettings.LoadIntervalSeconds(System.IO.Path.Combine(saveDir, "autosave.json"));
 
         // 保存済みワールド情報があれば復元する。無ければ新規作成して直ちに保存する。
         // 読めない場合は退避済みのファイルを残し、起動時には書かずに既定値をメモリ上だけで使う（R39）
@@ -245,6 +249,11 @@ public partial class Main : Node3D
         // 確認用の起動でも HUD を作る（置く向きなどの表示を画像に写すため）。設定の読み書きだけ行わない
         _hud = new GraphicsHud();
         AddChild(_hud);
+        // 諦めた保存の件数は一時表示（ShowMessage）と違い、0 になるまで出し続ける
+        var gaveUpLayer = new CanvasLayer();
+        AddChild(gaveUpLayer);
+        _gaveUpLabel = new Label { Position = new Vector2(8, 56), Visible = false };
+        gaveUpLayer.AddChild(_gaveUpLabel);
         if (IsIsolated())
         {
             _graphicsWritable = false;
@@ -311,7 +320,7 @@ public partial class Main : Node3D
     {
         _ticks.Advance(delta);
         _saveTimer += delta;
-        if (_saveTimer >= SaveIntervalSeconds)
+        if (_saveTimer >= _saveIntervalSeconds)
         {
             _saveTimer = 0;
             SaveAll(MaxChunksPerPeriodicSave);
@@ -486,7 +495,7 @@ public partial class Main : Node3D
         {
             _exitSaved = true;
             _artSession?.Close();
-            SaveAll(int.MaxValue);
+            SaveAll(int.MaxValue, retryGaveUp: true);
         }
     }
 
@@ -503,11 +512,24 @@ public partial class Main : Node3D
         _unloadSaveFailed.IntersectWith(current);
     }
 
-    /// <summary>ダーティなチャンクとワールド情報を保存する。失敗してもゲームは続行し、ログに残す。</summary>
-    private void SaveAll(int maxChunks)
+    /// <summary>諦めた保存の件数を画面に出す。0 のときは隠す。</summary>
+    private void UpdateGaveUpLabel()
     {
-        var failed = _manager.SaveDirtyChunks(_save, _registry, maxChunks);
-        foreach (var pos in failed) GD.PushWarning($"チャンク {pos} の保存に失敗した。次回再試行する。");
+        if (_gaveUpLabel is null) return;
+        int n = _autosave.GaveUpCount;
+        _gaveUpLabel.Visible = n > 0;
+        if (n > 0) _gaveUpLabel.Text = AutosaveRunner.GaveUpStatusText(n);
+    }
+
+    /// <summary>ダーティなチャンクとワールド情報を保存する。失敗してもゲームは続行し、ログに残す。</summary>
+    private void SaveAll(int maxChunks, bool retryGaveUp = false)
+    {
+        var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
+        foreach (var pos in result.Failed) GD.PushWarning($"チャンク {pos} の保存に失敗した。次回再試行する。");
+        foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
+        // 保存の失敗は画面にも出す（ログだけでは気づけないため）
+        if (result.Message != null) _hud?.ShowMessage(result.Message, 5.0);
+        UpdateGaveUpLabel();
         if (!_worldInfoWritable) return;
         try
         {

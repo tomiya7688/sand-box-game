@@ -1,0 +1,99 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace SandBox.Core;
+
+/// <summary>
+/// 定期保存1回分の結果。
+/// Failed は今回失敗したチャンク、GaveUp は今回の失敗で再試行を止めたチャンク（連続失敗が上限に達した）。
+/// Message は画面（HUD）に出す文。失敗が無ければ null。
+/// </summary>
+public sealed record AutosaveResult(IReadOnlyList<ChunkPos> Failed, IReadOnlyList<ChunkPos> GaveUp, string? Message);
+
+/// <summary>
+/// 定期保存の1回分を行い、失敗を画面に出す文を組み立てる。Godot に依存しない。
+/// ダーティなチャンクを1つずつ保存し、失敗したチャンクは SaveDirty を残したまま次へ進む。
+/// チャンクごとに連続失敗を数え、上限（既定 5 回）に達したら、それ以後の定期保存では試さない。
+/// 保存に成功すると、そのチャンクの回数はリセットされる。
+/// </summary>
+public sealed class AutosaveRunner
+{
+    /// <summary>連続失敗の上限（この回数に達したチャンクは再試行を止める）。</summary>
+    public const int DefaultMaxConsecutiveFailures = 5;
+
+    private readonly int _maxConsecutiveFailures;
+    // チャンクごとの連続失敗回数（保存に成功したら消す）
+    private readonly Dictionary<ChunkPos, int> _streak = new();
+    // 再試行を止めたチャンク。ダーティなまま残るが、定期保存では試さない
+    private readonly HashSet<ChunkPos> _gaveUp = new();
+
+    public AutosaveRunner(int maxConsecutiveFailures = DefaultMaxConsecutiveFailures)
+    {
+        if (maxConsecutiveFailures < 1) throw new ArgumentOutOfRangeException(nameof(maxConsecutiveFailures));
+        _maxConsecutiveFailures = maxConsecutiveFailures;
+    }
+
+    /// <summary>再試行を止めているチャンクの数。0 になるまで画面の表示を消さない。</summary>
+    public int GaveUpCount => _gaveUp.Count;
+
+    /// <summary>
+    /// 1回の保存を行う。maxChunks で1回の保存数を制限できる（残りは次回へ持ち越す）。
+    /// retryGaveUp が true のとき（終了時の全件保存）は、再試行を止めたチャンクも試し、上限を無視する。
+    /// </summary>
+    public AutosaveResult Run(World world, WorldSaveService save, BlockRegistry registry, int maxChunks, bool retryGaveUp = false)
+    {
+        var dirty = world.LoadedChunks.Where(c => c.SaveDirty).ToList();
+
+        // 解放や保存で既にダーティでなくなったチャンクの記録は忘れる
+        var dirtyPos = new HashSet<ChunkPos>(dirty.Select(c => c.Pos));
+        foreach (var pos in _streak.Keys.Where(p => !dirtyPos.Contains(p)).ToList()) _streak.Remove(pos);
+        _gaveUp.RemoveWhere(p => !dirtyPos.Contains(p));
+
+        var targets = dirty.Where(c => retryGaveUp || !_gaveUp.Contains(c.Pos)).Take(maxChunks).ToList();
+
+        var failed = new List<ChunkPos>();
+        var gaveUpNow = new List<ChunkPos>();
+        foreach (var c in targets)
+        {
+            try
+            {
+                save.SaveChunk(c, registry);
+                _streak.Remove(c.Pos);
+                _gaveUp.Remove(c.Pos);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                failed.Add(c.Pos);
+                int n = _streak.GetValueOrDefault(c.Pos) + 1;
+                _streak[c.Pos] = n;
+                // 上限に達した初回だけ「今回諦めた」に入れる（既に諦めていれば通知を重ねない）
+                if (n >= _maxConsecutiveFailures && _gaveUp.Add(c.Pos)) gaveUpNow.Add(c.Pos);
+            }
+        }
+
+        var message = GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? FailureMessage(failed);
+        return new AutosaveResult(failed, gaveUpNow, message);
+    }
+
+    /// <summary>諦めたチャンクの件数を画面に残す文。件数が 0 のときは呼ばない。</summary>
+    public static string GaveUpStatusText(int count) =>
+        $"保存を諦めたチャンク {count} 件。ディスクの空きを確認してほしい。";
+
+    // 今回、再試行を止めたチャンクがあるときの通知。位置と上限の回数を書く
+    private static string? GiveUpMessage(IReadOnlyList<ChunkPos> gaveUp, int limit)
+    {
+        if (gaveUp.Count == 0) return null;
+        var head = gaveUp.Count == 1
+            ? $"チャンク {gaveUp[0]}"
+            : $"チャンク {gaveUp[0]} など {gaveUp.Count} 件";
+        return $"{head} の保存を {limit} 回続けて失敗したので、保存を諦めた。ディスクの空きを確認してほしい。";
+    }
+
+    // 失敗が1件なら位置を、複数なら先頭と件数を書く。失敗が無ければ null
+    private static string? FailureMessage(IReadOnlyList<ChunkPos> failed)
+    {
+        if (failed.Count == 0) return null;
+        if (failed.Count == 1) return $"チャンク {failed[0]} の保存に失敗した。次回再試行する。";
+        return $"チャンク {failed[0]} など {failed.Count} 件の保存に失敗した。次回再試行する。";
+    }
+}
