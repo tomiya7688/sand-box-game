@@ -13,7 +13,7 @@ public class AnimationDefinitionTests : IDisposable
 
     private void Write(string kind, string file, string json)
     {
-        var dir = Path.Combine(_tmp, "m", kind);
+        var dir = Path.Combine(_tmp, "t", kind);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, file), json);
     }

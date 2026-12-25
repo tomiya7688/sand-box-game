@@ -13,7 +13,7 @@ public class AnimationEaseJsonTests : IDisposable
 
     private void Write(string json)
     {
-        var dir = Path.Combine(_tmp, "m", "animations");
+        var dir = Path.Combine(_tmp, "t", "animations");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "x.json"), json);
     }

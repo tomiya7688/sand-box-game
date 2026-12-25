@@ -69,7 +69,7 @@ public class EffectReferenceTests : IDisposable
     public void ExistingFillAndClear_NoWarning()
     {
         // ブロックは名前順で後ろの mod にある
-        Write("a", "behaviors", "d.json",
+        Write("m", "behaviors", "d.json",
             Behavior("{\"push\":{\"dir\":\"front\",\"limit\":12,\"fill\":\"z:piston_head\",\"ticks\":2}},"
                    + "{\"retract\":{\"dir\":\"east\",\"clear\":\"z:piston_head\",\"pull\":1,\"ticks\":3}}"));
         Write("z", "blocks", "head.json", "{ \"id\": \"z:piston_head\", \"color\": [1,2,3] }");

@@ -16,7 +16,7 @@ public class NotUnknownNeighborWarningTests : IDisposable
 
     private LoadReport Load(string when)
     {
-        var dir = Path.Combine(_tmp, "m", "behaviors");
+        var dir = Path.Combine(_tmp, "t", "behaviors");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "x.json"),
             "{\"id\":\"t:x\",\"initial\":\"a\",\"states\":{\"a\":{\"transitions\":[{\"to\":\"a\",\"when\":" + when + "}]}}}");
