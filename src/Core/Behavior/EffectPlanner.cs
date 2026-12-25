@@ -86,13 +86,18 @@ public sealed class EffectPlanner
     private void PlanRetract(WorldPos origin, Facing facing, RetractEffect retract,
         Dictionary<WorldPos, ushort> overlay, List<PlannedEdit> edits)
     {
-        if (retract.Clear == null || !_world.Registry.TryIdOf(retract.Clear, out var clearId)) return;
+        ushort clearId = 0;
+        if (retract.Clear != null && !_world.Registry.TryIdOf(retract.Clear, out clearId)) return;
         var dir = DirectionMath.Resolve(retract.Dir, facing);
         var c1 = DirectionMath.Offset(origin, dir);
+        // clear を省いたときは何も消さず、c1 が空気の場合だけ先を引ける。
         if (!IsLoaded(c1) || Read(c1, overlay) != clearId) return;
 
-        edits.Add(new PlaceEdit(c1, 0, Facing.North));
-        overlay[c1] = 0;
+        if (retract.Clear != null)
+        {
+            edits.Add(new PlaceEdit(c1, 0, Facing.North));
+            overlay[c1] = 0;
+        }
 
         if (retract.Pull != 1) return;
         var c2 = DirectionMath.Offset(c1, dir);
