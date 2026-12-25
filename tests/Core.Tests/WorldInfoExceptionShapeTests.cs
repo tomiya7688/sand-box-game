@@ -17,10 +17,12 @@ public class WorldInfoExceptionShapeTests
         try
         {
             File.WriteAllText(path, original);
+            byte[] before = File.ReadAllBytes(path);
             var r = WorldInfoStore.Load(path);
             Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
             Assert.Null(r.Info);
             Assert.NotNull(r.Error);
+            Assert.Equal(before, File.ReadAllBytes(path));
         }
         finally { File.Delete(path); }
     }
@@ -33,10 +35,12 @@ public class WorldInfoExceptionShapeTests
         try
         {
             File.WriteAllText(path, original);
+            byte[] before = File.ReadAllBytes(path);
             var r = WorldInfoStore.Load(path);
             Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
             Assert.Null(r.Info);
             Assert.NotNull(r.Error);
+            Assert.Equal(before, File.ReadAllBytes(path));
         }
         finally { File.Delete(path); }
     }
