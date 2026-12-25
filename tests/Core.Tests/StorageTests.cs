@@ -278,9 +278,9 @@ public class StorageTests
     }
 
     [Fact]
-    public void InteractPendingByte0x02_LoadsAsTrue_AndResavesAs0x01()
+    public void InteractPendingByte0x02_IsCorrupt()
     {
-        // 読込では 0 以外を true とみなす。再保存では 0x01 に正規化される
+        // 0 と 1 以外は破損として拒否する（Issue #73 項目 3）。true 扱いで 0x01 に書き換えない
         var reg = new BlockRegistry();
         var ser = new ChunkSerializer();
         var bytes = BuildVersion2(new ChunkPos(0, 0), w =>
@@ -289,12 +289,7 @@ public class StorageTests
             w.Write(4); w.Write((byte)0x02); w.Write((byte)3);
         });
         var loaded = ser.Deserialize(bytes, new ChunkPos(0, 0), reg);
-        Assert.False(loaded.Corrupt);
-        Assert.True(loaded.Chunk!.GetBehaviorState(0, 0, 0)!.Value.InteractPending);
-
-        var expected = new Chunk(new ChunkPos(0, 0));
-        expected.SetBehaviorState(0, 0, 0, new BlockBehaviorState("opening", 4, true, 3));
-        Assert.Equal(ser.Serialize(expected, reg), ser.Serialize(loaded.Chunk, reg));
+        Assert.True(loaded.Corrupt);
     }
 
     [Fact]
