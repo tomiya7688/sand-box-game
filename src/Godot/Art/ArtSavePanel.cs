@@ -154,6 +154,13 @@ public partial class ArtSavePanel : VBoxContainer
             return;
         }
 
+        // 読込めると分かってから、未保存の絵を捨ててよいか確かめる（Issue #189）
+        if (!_session.ConfirmDiscard(ArtDiscardAction.Load))
+        {
+            ShowMessage("保存していない絵があります。もう一度 Load を押すと、破棄して読込みます");
+            return;
+        }
+
         // ReplaceCanvas が開いているストロークを先に閉じる（R-10）。
         _session.ReplaceCanvas(canvas);
         // 読込んだ内容は保存済みの基準。未保存の警告は出さない（Issue #189）
