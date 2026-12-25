@@ -285,6 +285,7 @@ public class MoveBlocksTests
         Assert.Equal(f.Mover, r1.Chunk!.Get(0, 5, 5));
         Assert.Equal(f.Faced, r1.Chunk.Get(0, 5, 6));
         Assert.Equal(Facing.East, r1.Chunk.GetFacing(0, 5, 6));
-        Assert.Equal(st, r1.Chunk.GetBehaviorState(0, 5, 5));
+        // Issue #441: 保留の操作は読み込みで消す（操作者は保存しないため）
+        Assert.Equal(st with { InteractPending = false }, r1.Chunk.GetBehaviorState(0, 5, 5));
     }
 }
