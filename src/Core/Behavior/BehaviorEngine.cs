@@ -148,11 +148,17 @@ public sealed class BehaviorEngine
             }
 
             var before = CurrentOrInitial(chunk, pos, def);
+            var blockBefore = chunk.Get(pos.LocalX, pos.Y, pos.LocalZ);
             _actors.Remove(pos, out var actor);
             if (!before.InteractPending) actor = null;
             var after = Step(def, pos, before, received.GetValueOrDefault(pos),
                 neighbors.GetValueOrDefault(pos) ?? NoNeighbors, actor, touched);
-            if (after != before)
+            if (chunk.Get(pos.LocalX, pos.Y, pos.LocalZ) != blockBefore)
+            {
+                // この位置のブロックが作用（replace）で置き換わった。古いブロックの状態は新しいブロックに持ち越さない。
+                chunk.ClearBehaviorState(pos.LocalX, pos.Y, pos.LocalZ);
+            }
+            else if (after != before)
                 chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, after);
         }
     }

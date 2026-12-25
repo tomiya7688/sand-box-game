@@ -9,6 +9,9 @@ public sealed record PushEffect(NeighborDir Dir, int Limit, string? Fill, int Ti
 /// <summary>向きの隣のブロックを引き戻す作用。Pull は 0 か 1。</summary>
 public sealed record RetractEffect(NeighborDir Dir, string? Clear, int Pull, int Ticks) : StateEffect;
 
+/// <summary>このブロックの置かれたマスを、Block（ブロック名）のブロックに置き換える。ID への解決は実行時。</summary>
+public sealed record ReplaceEffect(string Block) : StateEffect;
+
 /// <summary>操作したプレイヤーの持ち物から Item を Count 個取り出す。足りなければ遷移ごと取りやめる。</summary>
 public sealed record TakeEffect(string Item, int Count) : StateEffect;
 
