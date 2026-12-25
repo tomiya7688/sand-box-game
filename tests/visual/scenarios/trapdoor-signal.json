@@ -1,0 +1,30 @@
+{
+  "name": "trapdoor-signal-open-and-close",
+  "setup": {
+    "player": [8.5, 10.0, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -10,
+    "blocks": [
+      { "block": "base:trapdoor", "pos": [8, 9, 5], "facing": "north" },
+      { "block": "base:lever", "pos": [8, 9, 6] }
+    ]
+  },
+  "steps": [
+    { "snap": "01-start", "expect": [
+        { "block_at": { "pos": [8, 9, 5], "block": "base:trapdoor" } },
+        { "state_at": { "pos": [8, 9, 5], "state": "closed" } },
+        { "state_at": { "pos": [8, 9, 6], "state": "off" } } ] },
+    { "click": "right" },
+    { "snap": "02-signal-opening", "within_seconds": 2, "expect": [
+        { "state_at": { "pos": [8, 9, 6], "state": "on" } },
+        { "state_at": { "pos": [8, 9, 5], "state": "opening" } } ] },
+    { "snap": "03-open", "within_seconds": 8, "expect": [
+        { "state_at": { "pos": [8, 9, 5], "state": "open" } } ] },
+    { "click": "right" },
+    { "snap": "04-signal-removed-closing", "within_seconds": 2, "expect": [
+        { "state_at": { "pos": [8, 9, 6], "state": "off" } },
+        { "state_at": { "pos": [8, 9, 5], "state": "closing" } } ] },
+    { "snap": "05-closed", "within_seconds": 8, "expect": [
+        { "state_at": { "pos": [8, 9, 5], "state": "closed" } } ] }
+  ]
+}
