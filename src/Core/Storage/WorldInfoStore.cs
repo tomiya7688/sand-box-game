@@ -329,12 +329,38 @@ public static class WorldInfoStore
     /// <summary>WorldInfo の必須項目（<see cref="WorldInfo"/> の各プロパティ名）。</summary>
     private static readonly string[] RequiredFields = { "Seed", "PlayerX", "PlayerY", "PlayerZ", "TickCount" };
 
-    /// <summary>ルートのオブジェクトに同じキーが 2 つ以上あれば、そのキー名を返す。無ければ null（Issue #102）。</summary>
+    /// <summary>
+    /// ルートと入れ子のオブジェクトのどこかに同じキーが 2 つ以上あれば、そのキー名を返す。無ければ null（Issue #102、#406）。
+    /// </summary>
     private static string? FindDuplicateKey(string json)
     {
         using var doc = JsonDocument.Parse(json);
-        if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
-        return JsonKeys.TryFindDuplicate(doc.RootElement, out var dup) ? dup : null;
+        // 入れ子の Generator などに孤立サロゲートのキーがあると、キー名の読出しが InvalidOperationException になる。
+        // 従来は入れ子を見なかったため読めていたので、ここでは重複とみなさず読込を続ける（#406）
+        try { return FindDuplicateKeyIn(doc.RootElement); }
+        catch (InvalidOperationException) { return null; }
+    }
+
+    private static string? FindDuplicateKeyIn(JsonElement el)
+    {
+        if (el.ValueKind == JsonValueKind.Object)
+        {
+            if (JsonKeys.TryFindDuplicate(el, out var dup)) return dup;
+            foreach (var p in el.EnumerateObject())
+            {
+                var nested = FindDuplicateKeyIn(p.Value);
+                if (nested != null) return nested;
+            }
+        }
+        else if (el.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in el.EnumerateArray())
+            {
+                var nested = FindDuplicateKeyIn(item);
+                if (nested != null) return nested;
+            }
+        }
+        return null;
     }
 
     /// <summary>
