@@ -140,18 +140,27 @@ public sealed class UndoJournal
     /// 1 回の操作を単位で囲んで実行する。body が例外を投げても単位は必ず閉じる（try/finally）。
     /// 例外は呼び出し元へそのまま伝える。途中まで書かれたセルは、閉じた単位として取り消せる。
     /// </summary>
-    public T RunUnit<T>(string description, Func<T> body)
+    public T RunUnit<T>(string description, Func<T> body) => RunUnit(description, body, out _);
+
+    /// <summary>
+    /// RunUnit と同じ。EndUnit の結果を result で返す（world 版と同じ。上限を超えた単位は Rejected）。
+    /// </summary>
+    public T RunUnit<T>(string description, Func<T> body, out UndoEndResult result)
     {
         ArgumentNullException.ThrowIfNull(body);
         BeginUnit(description);
+        T value;
         try
         {
-            return body();
+            value = body();
         }
-        finally
+        catch
         {
             EndUnit();
+            throw;
         }
+        result = EndUnit();
+        return value;
     }
 
     /// <summary>RunUnit の値を返さない版。</summary>

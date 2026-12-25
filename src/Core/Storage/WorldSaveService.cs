@@ -90,6 +90,7 @@ public class WorldSaveService
                 backupPath = WriteBackup(path, old, _now());
                 if (backupPath == null)
                     throw new IOException($"破損したチャンク {chunk.Pos} の退避に失敗したため、上書きを中止した。正式なファイルは変更していない。");
+                warnings.Add($"破損したチャンク {chunk.Pos} の元のファイルを {backupPath} に退避してから上書きした。");
             }
             // 退避が済んでから、新しいファイルを正式な名前へ移す（置き換え）
             try

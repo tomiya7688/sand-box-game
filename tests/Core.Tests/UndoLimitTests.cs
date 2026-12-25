@@ -29,12 +29,11 @@ public class UndoLimitTests
                 world.SetBlock(new WorldPos(i, 10, 0), stone);
         });
 
-        // 記録するか、変更の前に拒否する。どちらでもなければ、変更だけ残って Ctrl+Z の対象外になる。
-        bool recorded = journal.UnitCount == 1;
-        bool refusedWithoutChange = journal.UnitCount == 0
-            && Enumerable.Range(0, 6).All(i => world.GetBlock(new WorldPos(i, 10, 0)) == 0);
-        Assert.True(recorded || refusedWithoutChange,
-            "上限を超えた操作が、変更を残したまま履歴に入らずに終わっている。");
+        // world 版は上限超えの単位を入れず、書いたセルを元の値へ戻す（UndoJournal.EndUnitOrRollBack）。
+        // 履歴に入らず、変更も残らないことを厳密に確かめる。
+        Assert.Equal(0, journal.UnitCount);
+        for (int i = 0; i < 6; i++)
+            Assert.Equal(0, world.GetBlock(new WorldPos(i, 10, 0)));
     }
 
     [Fact]
@@ -85,5 +84,22 @@ public class UndoLimitTests
         Assert.Equal(7, placed);
         Assert.Equal(UndoEndResult.Kept, kept);
         Assert.Equal(UndoEndResult.Rejected, rejected);
+    }
+
+    // 文字列版 RunUnit も、上限超えの結果を呼び出し元に返す（world 版と同じ）。捨てると、変更が残って取り消せなくなる。
+    [Fact]
+    public void RunUnit_StringVersion_ReturnsRejected_WhenOverCellLimit()
+    {
+        var (world, stone, journal) = Make(maxCells: 1);
+
+        journal.RunUnit("2 セル（文字列版）", () =>
+        {
+            world.SetBlock(new WorldPos(0, 10, 0), stone);
+            world.SetBlock(new WorldPos(1, 10, 0), stone);
+            return 3;
+        }, out var result);
+
+        Assert.Equal(UndoEndResult.Rejected, result);
+        Assert.Equal(0, journal.UnitCount);
     }
 }
