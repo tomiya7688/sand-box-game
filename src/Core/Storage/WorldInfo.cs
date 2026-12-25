@@ -7,11 +7,13 @@ namespace SandBox.Core;
 /// ワールド全体の保存情報。チャンク以外で再開に必要な最小限の値。
 /// Generator は任意項目（省略時は null）。未知の名前は起動時に警告し、flat で起動する（world.json は書き換えない）。
 /// Inventory（プレイヤーのアイテム ID → 個数）も任意項目。省略時は null で、読む側は空のインベントリとして扱う。
+/// GeneratorFingerprint（生成定義の指紋。設計 §5.2）も任意項目。古いビルドで保存すると欄は消える。
 /// </summary>
 public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double PlayerZ, long TickCount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [property: JsonConverter(typeof(GeneratorNameConverter))] string? Generator = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? Inventory = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? Inventory = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GeneratorFingerprint = null)
 {
     /// <summary>
     /// 読んだ "Generator" が文字列でなかったときの JSON 原文（例: <c>123</c>、<c>null</c>）。保存時はこの原文をそのまま書く。

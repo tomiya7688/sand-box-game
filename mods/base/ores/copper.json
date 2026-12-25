@@ -1,0 +1,7 @@
+{
+  "block": "base:copper_ore",
+  "min_y": 20,
+  "max_y": 55,
+  "attempts": 10,
+  "size": 6
+}

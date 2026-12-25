@@ -1,0 +1,8 @@
+{
+  "stone": "base:stone",
+  "water": "base:water",
+  "water_bed": "base:sand",
+  "sea_level": 60,
+  "noise_cell": 32,
+  "shore_band": 0
+}

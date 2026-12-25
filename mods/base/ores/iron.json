@@ -1,0 +1,7 @@
+{
+  "block": "base:iron_ore",
+  "min_y": 5,
+  "max_y": 50,
+  "attempts": 8,
+  "size": 6
+}

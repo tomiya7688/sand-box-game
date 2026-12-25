@@ -371,7 +371,8 @@ public static class WorldInfoStore
     /// <summary>保存する形。Generator は元の JSON 値（文字列・数値など）をそのまま書く。</summary>
     private sealed record WorldInfoFile(long Seed, double PlayerX, double PlayerY, double PlayerZ, long TickCount,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Generator,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? Inventory);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? Inventory,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GeneratorFingerprint);
 
     /// <summary>WorldInfo を保存する形に変える。原文があれば原文を、無ければ名前を文字列として書く。</summary>
     private static WorldInfoFile ToFile(WorldInfo info)
@@ -386,6 +387,6 @@ public static class WorldInfoStore
         {
             generator = JsonSerializer.SerializeToElement(info.Generator);
         }
-        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory);
+        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory, info.GeneratorFingerprint);
     }
 }

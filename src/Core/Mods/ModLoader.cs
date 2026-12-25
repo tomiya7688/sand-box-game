@@ -24,6 +24,10 @@ public class ModLoader
 
     /// <summary>読み込んだバイオーム（mods/&lt;ns&gt;/biomes）。地形生成はまだ使わない。</summary>
     public BiomeRegistry Biomes => _biomes;
+    /// <summary>読み込んだ worldgen 定義（mods/&lt;ns&gt;/worldgen）。terrain-1 が使う。</summary>
+    public WorldGenRegistry WorldGen { get; } = new();
+    /// <summary>読み込んだ鉱石定義（mods/&lt;ns&gt;/ores）。terrain-1 が使う。</summary>
+    public OreRegistry Ores { get; } = new();
     /// <summary>読み込んだエンティティ定義。出現や移動はまだ行わない（読込と検証だけ）。</summary>
     public EntityRegistry Entities { get; } = new();
 
@@ -93,6 +97,8 @@ public class ModLoader
         ResolveBehaviorItems();
         WarnUnreachableStates();
         foreach (var mod in mods) LoadBiomes(mod, Path.Combine(mod, "biomes"));
+        foreach (var mod in mods) LoadWorldGen(mod, Path.Combine(mod, "worldgen"));
+        foreach (var mod in mods) LoadOres(mod, Path.Combine(mod, "ores"));
         foreach (var mod in mods) LoadEntities(mod, Path.Combine(mod, "entities"));
         // 構造物は全 mod のブロックが登録された後に読む（パレットのブロック名を解決するため）
         foreach (var mod in mods) LoadStructures(mod, Path.Combine(mod, "structures"));
@@ -126,6 +132,51 @@ public class ModLoader
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             try { _biomes.Register(def); }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
+        }
+    }
+
+    // mods/<ns>/worldgen/<stem>.json → "<ns>:<stem>"（LoadBiomes と同じ扱い）
+    private void LoadWorldGen(string modDir, string dir)
+    {
+        LoadDefinitions(modDir, dir, "worldgen", WorldGenJson.Parse, WorldGen.Register);
+    }
+
+    // mods/<ns>/ores/<stem>.json → "<ns>:<stem>"。ブロックの存在は地形生成で照合する
+    private void LoadOres(string modDir, string dir)
+    {
+        LoadDefinitions(modDir, dir, "鉱石", OreJson.Parse, Ores.Register);
+    }
+
+    private delegate T? DefinitionParser<T>(string json, string id, out string error, List<string> notes) where T : class;
+
+    private void LoadDefinitions<T>(string modDir, string dir, string kind, DefinitionParser<T> parse, Action<T> register) where T : class
+    {
+        var modName = Path.GetFileName(modDir);
+        if (!IsValidNamespace(modName))
+        {
+            foreach (var file in JsonFiles(dir))
+                _report.Warn($"{file}: mod フォルダ名 '{modName}' が不正（英小文字・数字・_ のみ）なので{kind}を読み飛ばします");
+            return;
+        }
+        foreach (var file in JsonFiles(dir))
+        {
+            var id = modName + ":" + Path.GetFileNameWithoutExtension(file);
+            if (!NamespacedId.TryParse(id, out _))
+            {
+                _report.Warn($"{file}: {kind}の名前が不正なので読み飛ばします: {id}");
+                continue;
+            }
+            var text = ReadFile(file);
+            if (text is null) continue;
+            T? def;
+            string error;
+            var notes = new List<string>();
+            try { def = parse(text, id, out error, notes); }
+            catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
+            foreach (var n in notes) _report.Warn($"{file}: {n}");
+            if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            try { register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
     }

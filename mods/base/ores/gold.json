@@ -1,0 +1,7 @@
+{
+  "block": "base:gold_ore",
+  "min_y": 5,
+  "max_y": 30,
+  "attempts": 2,
+  "size": 4
+}
