@@ -35,7 +35,7 @@ public static class FillOperation
         {
             if (!InShape(mode, (int)x, y, (int)z, box)) continue;
             var p = new WorldPos((int)x, y, (int)z);
-            if (world.GetBlock(p) != blockId) changes.Add((p, world.GetFacing(p) ?? Facing.North));
+            if (world.GetBlock(p) != blockId && !world.IsFloorLocked(p)) changes.Add((p, world.GetFacing(p) ?? Facing.North));
         }
 
         foreach (var (p, facing) in changes) world.SetBlock(p, blockId, facing);
@@ -63,7 +63,7 @@ public static class FillOperation
             for (long x = box.MinX; x <= box.MaxX; x++)
             {
                 var p = new WorldPos((int)x, y, (int)z);
-                if (world.GetBlock(p) == fromBlockId)
+                if (world.GetBlock(p) == fromBlockId && !world.IsFloorLocked(p))
                     changes.Add((p, world.GetFacing(p) ?? Facing.North));
             }
         }

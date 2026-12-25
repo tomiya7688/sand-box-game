@@ -12,6 +12,15 @@ public sealed class World
     /// <summary>元に戻す記録。null なら記録しない。単位が開いている間の SetBlock だけが記録される。</summary>
     public UndoJournal? Journal { get; set; }
 
+    /// <summary>
+    /// 底（y=0）の保護。有効なら、空気でない y=0 のマスは SetBlock と MoveBlocks から動かせない。既定は無効。
+    /// 取り消し（RestoreCell）だけはこの保護を飛ばす。
+    /// </summary>
+    public bool ProtectFloor { get; set; }
+
+    /// <summary>底の保護が有効で、p が y=0 の空気でないマスなら true。</summary>
+    public bool IsFloorLocked(WorldPos p) => ProtectFloor && p.Y == 0 && GetBlock(p) != 0;
+
     private IReadOnlyDictionary<ushort, BehaviorDefinition>? _behaviorByBlock;
     private ActiveBehaviorSet? _active;
 
@@ -123,9 +132,11 @@ public sealed class World
 
     /// <summary>
     /// 向きを持つ形のブロックだけ向きを保存し、それ以外では向きを消す。
-    /// ReadOnly のチャンクへの書き込みは拒否する（何も変えない）。
+    /// ReadOnly のチャンクと、底の保護が有効な固定マスへの書き込みは拒否する（何も変えない）。
     /// </summary>
-    public void SetBlock(WorldPos p, ushort id, Facing facing)
+    public void SetBlock(WorldPos p, ushort id, Facing facing) => SetBlockCore(p, id, facing, floorGuard: true);
+
+    private void SetBlockCore(WorldPos p, ushort id, Facing facing, bool floorGuard)
     {
         if (p.Y < 0 || p.Y >= Chunk.Height)
             throw new ArgumentOutOfRangeException(nameof(p), "Y は 0〜255 の範囲で指定する。");
@@ -141,6 +152,7 @@ public sealed class World
         var definition = Registry.Get(id);
 
         if (chunk.ReadOnly) return;
+        if (floorGuard && IsFloorLocked(p)) return;
 
         int lx = p.LocalX, lz = p.LocalZ;
         var previous = chunk.Get(lx, p.Y, lz);
@@ -160,10 +172,11 @@ public sealed class World
 
     /// <summary>
     /// 取り消し用。記録した変更前の値に戻し、動きの状態と経過 tick も戻す（SetBlock は初期状態を作るため）。
+    /// 底の保護は飛ばす（保護が有効になった後に置かれた石も、取り消しで消せるように）。
     /// </summary>
     internal void RestoreCell(CellChange c)
     {
-        SetBlock(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North);
+        SetBlockCore(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North, floorGuard: false);
         if (c.BeforeState is { } state)
             GetChunk(c.Pos.Chunk)!.SetBehaviorState(c.Pos.LocalX, c.Pos.Y, c.Pos.LocalZ, state);
     }
@@ -222,6 +235,8 @@ public sealed class World
                 throw new InvalidOperationException($"チャンク {to.Chunk} は読み込まれていない。");
             if (IsReadOnly(from.Chunk) || IsReadOnly(to.Chunk))
                 throw new InvalidOperationException($"移動 {from} -> {to} は読み取り専用のチャンクを含む。");
+            if (IsFloorLocked(from))
+                throw new InvalidOperationException($"移動元 {from} は底の固定マスで動かせない。");
         }
 
         // 順に模擬する。ここまでの移動で変わった位置の「ブロックがあるか」だけを覚える。
