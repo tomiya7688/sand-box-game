@@ -761,4 +761,29 @@ public class ScenarioJsonTests
         Assert.Contains("water_time", error);
         Assert.Contains("0〜1000", error);
     }
+
+    [Theory]
+    [InlineData("{\"name\":\"a\",\"name\":\"b\",\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"snap\":\"s\",\"snap\":\"t\",\"expect\":[{\"look_block\":null}]}]}")]
+    [InlineData("{\"name\":\"n\",\"setup\":{\"yaw_degrees\":1,\"yaw_degrees\":2},\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":\"base:door\",\"look_block\":null}]}]}")]
+    [InlineData("{\"name\":\"n\",\"expect_png_size\":[{\"file\":\"a.png\",\"width\":8,\"width\":9,\"height\":8}],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}")]
+    public void Parse_DuplicateKey_IsRejected(string json)
+    {
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.Null(s);
+        Assert.Contains("重複", error);
+    }
+
+    [Theory]
+    [InlineData("{\"image_mean_color\":{}}")]
+    [InlineData("{\"image_mean_color\":{\"r\":null}}")]
+    public void Parse_ImageMeanColorWithoutAnyCondition_Fails(string expect)
+    {
+        var s = ScenarioJson.Parse(SnapWith(expect), out var error);
+
+        Assert.Null(s);
+        Assert.Contains("image_mean_color", error);
+    }
 }

@@ -89,8 +89,7 @@ public static class ScenarioJson
         {
             var p = JsonPath.Index("expect_png_size", i);
             if (item.ValueKind != JsonValueKind.Object) throw Fail(p, "file、width、height を持つオブジェクトです");
-            foreach (var prop in item.EnumerateObject())
-                if (prop.Name is not ("file" or "width" or "height")) throw Fail(p, $"未知のキーです: {prop.Name}");
+            CheckKeys(item, new[] { "file", "width", "height" }, p);
             if (!item.TryGetProperty("file", out var f) || f.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(f.GetString()))
                 throw Fail(p, "file は空でない文字列です");
             var file = f.GetString()!;
@@ -373,6 +372,9 @@ public static class ScenarioJson
                 var inner = el.GetProperty("image_mean_color");
                 if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "image_mean_color がオブジェクトではありません");
                 CheckKeys(inner, new[] { "r", "g", "b", "saturation" }, kp);
+                // 条件が 1 つも無いと常に合格になるので、誤りにする
+                if (!new[] { "r", "g", "b", "saturation" }.Any(k => inner.TryGetProperty(k, out _)))
+                    throw Fail(kp, "r、g、b、saturation のどれか 1 つ以上が必要です");
                 return new ImageMeanColorExpect(
                     OptionalRange(inner, "r", kp, 0, 255), OptionalRange(inner, "g", kp, 0, 255),
                     OptionalRange(inner, "b", kp, 0, 255), OptionalRange(inner, "saturation", kp, 0, 1));
@@ -496,6 +498,9 @@ public static class ScenarioJson
     {
         if (JsonKeys.TryFindUnknown(obj, allowed, out var unknown))
             throw Fail(path, $"未知のキーです: {unknown}");
+        // System.Text.Json は重複を黙って片方捨てるので、読む前に拒否する（検査が消えて合格になるのを防ぐ）
+        if (JsonKeys.TryFindDuplicate(obj, out var dup))
+            throw Fail(path, $"同じキーが重複しています: {dup}");
     }
 
     private static JsonElement RequireElement(JsonElement obj, string key, string path)
