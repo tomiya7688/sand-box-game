@@ -1,0 +1,19 @@
+{
+  "id": "base:ladder",
+  "opaque": false,
+  "color": [140, 102, 61],
+  "shape": {
+    "group": "ladder",
+    "center": { "min": [0.375, 0, 0.375], "max": [0.625, 1, 0.625] },
+    "arms": [
+      { "when": { "neighbor_group": "ladder", "dir": "north" }, "min": [0.4375, 0.375, 0], "max": [0.5625, 0.5625, 0.375] },
+      { "when": { "neighbor_group": "ladder", "dir": "north" }, "min": [0.4375, 0.75, 0], "max": [0.5625, 0.9375, 0.375] },
+      { "when": { "neighbor_group": "ladder", "dir": "south" }, "min": [0.4375, 0.375, 0.625], "max": [0.5625, 0.5625, 1] },
+      { "when": { "neighbor_group": "ladder", "dir": "south" }, "min": [0.4375, 0.75, 0.625], "max": [0.5625, 0.9375, 1] },
+      { "when": { "neighbor_group": "ladder", "dir": "east" },  "min": [0.625, 0.375, 0.4375], "max": [1, 0.5625, 0.5625] },
+      { "when": { "neighbor_group": "ladder", "dir": "east" },  "min": [0.625, 0.75, 0.4375], "max": [1, 0.9375, 0.5625] },
+      { "when": { "neighbor_group": "ladder", "dir": "west" },  "min": [0, 0.375, 0.4375], "max": [0.375, 0.5625, 0.5625] },
+      { "when": { "neighbor_group": "ladder", "dir": "west" },  "min": [0, 0.75, 0.4375], "max": [0.375, 0.9375, 0.5625] }
+    ]
+  }
+}
