@@ -97,4 +97,24 @@ public class TrapdoorBlockTests
         Assert.True(animations.TryGet("base:trapdoor_held", out _));
         Assert.True(animations.TryGet("base:trapdoor_close", out _));
     }
+
+    [Fact]
+    public void Trapdoor_OpenState_HoldsPlateAtMinus90AroundHinge()
+    {
+        var (_, blocks, behaviors, animations) = LoadAll();
+        Assert.True(behaviors.TryGet("base:trapdoor", out var trapdoor));
+
+        // open 状態の形は定義の中心の薄い板のまま（状態では形は変えず、アニメで回す）
+        var def = blocks.Get(blocks.IdOf("base:trapdoor"));
+        Assert.Equal(new Box(new Vec3(0, 0, 0), new Vec3(1, 0.25f, 1)), def.Shape!.Center);
+
+        // open 状態のアニメ（held）は、ヒンジ（pivot）を軸に -90 度回した姿勢で止まる
+        Assert.True(animations.TryGet(trapdoor.States["open"].Animation!, out var held));
+        var pose = KeyframeSampler.Sample(held, 0f);
+        Assert.Equal(new Vec3(0.5f, 0.125f, 0.125f), pose.Pivot);
+        Assert.Equal(new Vec3(-90, 0, 0), pose.Rotation);
+        Assert.Equal(new Vec3(0, 0, 0), pose.Position);
+        Assert.Equal(new Vec3(1, 1, 1), pose.Scale);
+        Assert.Equal(0f, pose.YawDegrees);
+    }
 }
