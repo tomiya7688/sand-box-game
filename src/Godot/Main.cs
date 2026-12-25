@@ -229,6 +229,8 @@ public partial class Main : Node3D
         }
         _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
         _world = new World(_registry);
+        // 世界の底（y=0）は壊せない・動かせない（#bb37b2d の Core 側の保護を、すべての世界で有効にする）
+        _world.ProtectFloor = true;
         // Undo の履歴はメモリだけに持つ（保存はしない）
         _world.Journal = new UndoJournal();
         // チャンクを 1 つも追加する前に動きを結び付ける。以後に追加されるチャンクは AddChunk 経由で登録される

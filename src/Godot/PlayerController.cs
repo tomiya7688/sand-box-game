@@ -540,6 +540,8 @@ public partial class PlayerController : Camera3D
         }
         // 未読込チャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
         if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
+        // 世界の底は壊せない。記録に残さず、理由だけを出す（保存の案内は Main が出す）
+        if (_world.IsFloorLocked(target)) { _showMessage("世界の底は壊せません"); return; }
         RecordUnit("ブロックを壊す", () => _world.SetBlock(target, 0));
     }
 
