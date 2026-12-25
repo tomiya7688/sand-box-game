@@ -89,13 +89,15 @@ public sealed class ChunkMesher
                 continue;
             }
 
-            if (!def.IsOpaque || animatedBlockIds.Contains(id)) continue;
+            if (animatedBlockIds.Contains(id)) continue;
 
             foreach (var (dx, dy, dz, corners) in Faces)
             {
                 // 未読込チャンクや高さ範囲外は World が Air を返すので、面は描かれる
                 var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
                 if (Covers(registry, animatedBlockIds, neighbor)) continue;
+                // 同じ透明ブロックどうしの境目は、正の向き側の 1 枚だけ描く
+                if (!def.IsOpaque && neighbor == id && dx + dy + dz < 0) continue;
 
                 // 面の向きで絵（texture）を選ぶ。絵の面は白 × AO（色は絵そのもの）、それ以外はブロック色 × AO
                 var face = FaceOf(dy);
