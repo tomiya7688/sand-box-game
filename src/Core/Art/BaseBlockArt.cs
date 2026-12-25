@@ -1,18 +1,37 @@
 namespace SandBox.Core.Art;
 
-// base ブロック（草・土）の 32 画素の絵を決定的に生成する。
+// base ブロック（草・土・石）の 32 画素の絵を決定的に生成する。
 // 乱数は使わず ProceduralTile.Hash だけを使うので、同じ名前は何度作っても同じ絵になる。
 // 出典の設計: docs/superpowers/specs/2026-12-15-block-look-references.md §3 A。
 public static class BaseBlockArt
 {
     // 作れる絵の名前（mods/base/textures/<name>.png / .art.json と同じ）。
-    public static readonly string[] Names = { "grass_top", "grass_side", "dirt" };
+    public static readonly string[] Names = { "grass_top", "grass_side", "dirt", "stone" };
 
     // 名前ごとのハッシュの種。
     private const int TopSeed = 101;
     private const int SideSeed = 202;
     private const int SideDepthSeed = 303;
     private const int DirtSeed = 404;
+
+    // 石の種（設計案 B: 塊の位置、塊の端のゆらぎ、2x2 の粒）。
+    private const int StoneBlotchSeed = 505;
+    private const int StoneWarpSeed = 606;
+    private const int StoneGrainSeed = 707;
+
+    // 石のパレット（灰 4 段。輝度 98, 118, 130, 146）。Crack はひびだけに使う。
+    private static readonly ArtColor StoneCrack = new(0x62, 0x62, 0x62);
+    private static readonly ArtColor StoneShade = new(0x76, 0x76, 0x76);
+    private static readonly ArtColor StoneMid = new(0x82, 0x82, 0x82);
+    private static readonly ArtColor StoneLight = new(0x92, 0x92, 0x92);
+
+    // 石のひびの固定座標（23 px）。ひびの下の縁は Light で塗る。
+    private static readonly (int X, int Y)[] StoneCracks =
+    {
+        (4, 7), (5, 7), (6, 8), (7, 8), (8, 9), (9, 9), (10, 10),
+        (19, 16), (20, 16), (21, 17), (21, 18), (22, 19), (23, 19), (24, 20), (25, 20), (23, 15), (22, 16),
+        (9, 23), (10, 23), (11, 24), (12, 24), (13, 24), (14, 25),
+    };
 
     // 草の葉先から根元までの深さの範囲（4〜6 行）。
     private const int MinGrassDepth = 4;
@@ -78,6 +97,17 @@ public static class BaseBlockArt
                 }
 
                 break;
+            case "stone":
+                for (int y = 0; y < canvas.Size; y++)
+                {
+                    for (int x = 0; x < canvas.Size; x++)
+                    {
+                        canvas.Paint(x, y, StoneBase(x, y));
+                    }
+                }
+
+                PaintStoneCracks(canvas);
+                break;
             default:
                 throw new ArgumentException($"未知の絵の名前です: {name}", nameof(name));
         }
@@ -116,5 +146,55 @@ public static class BaseBlockArt
     {
         uint pick = (ProceduralTile.Hash(seed, x, y) >> 8) % (uint)DirtPalette.Length;
         return DirtPalette[pick];
+    }
+
+    // 石の地の色。大きな塊（8x8 の明暗）を先に決め、その中で 2x2 の粒の色を選ぶ。
+    private static ArtColor StoneBase(int x, int y)
+    {
+        // 塊の境界を崩すため、座標を 0〜2 px ずらす。
+        int wx = (x + (int)(StoneNoise(StoneWarpSeed, 0, y / 2) % 3)) % 32;
+        int wy = (y + (int)(StoneNoise(StoneWarpSeed, 1, x / 2) % 3)) % 32;
+        uint blotch = StoneNoise(StoneBlotchSeed, wx / 8, wy / 8) % 16;
+        uint grain = StoneNoise(StoneGrainSeed, x / 2, y / 2) % 20;
+
+        if (blotch <= 4)
+        {
+            // 暗い塊。
+            return grain <= 9 ? StoneShade : grain <= 18 ? StoneMid : StoneLight;
+        }
+
+        if (blotch <= 10)
+        {
+            // 中間。
+            return grain <= 3 ? StoneShade : grain <= 16 ? StoneMid : StoneLight;
+        }
+
+        // 明るい塊。
+        return grain == 0 ? StoneShade : grain <= 9 ? StoneMid : StoneLight;
+    }
+
+    // 石のひび（Crack の 23 px）と、その下の縁（Light）を塗る。縁はひび以外の画素だけに塗る。
+    private static void PaintStoneCracks(ArtCanvas canvas)
+    {
+        HashSet<(int X, int Y)> cracks = new(StoneCracks);
+        foreach (var (x, y) in StoneCracks)
+        {
+            canvas.Paint(x, y, StoneCrack);
+        }
+
+        foreach (var (x, y) in StoneCracks)
+        {
+            int below = y + 1;
+            if (below < canvas.Size && !cracks.Contains((x, below)))
+            {
+                canvas.Paint(x, below, StoneLight);
+            }
+        }
+    }
+
+    // 石の乱数（ProceduralTile.Hash の上位ビット）。
+    private static uint StoneNoise(int seed, int a, int b)
+    {
+        return ProceduralTile.Hash(seed, a, b) >> 8;
     }
 }
