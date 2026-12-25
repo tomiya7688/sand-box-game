@@ -20,10 +20,22 @@ public class CaveSeedTests
         for (var y = CaveCarver.MinY; y <= 55; y++)
         for (var z = -40; z <= 40; z++)
         {
-            if (CaveCarver.IsCarved(seedA, x, y, z, 60, false) != CaveCarver.IsCarved(seedB, x, y, z, 60, false))
+            if (IsCarvedWithSeed(seedA, x, y, z) != IsCarvedWithSeed(seedB, x, y, z))
                 differences++;
         }
 
         Assert.True(differences > 0, "上位 32 ビットだけ違うシードで、掘る結果が 1 か所も変わらなかった");
+    }
+
+    /// <summary>
+    /// IsCarved の seed 引数を、その時点の引数の型（int なら切り捨て後の値、long ならそのまま）で渡す。
+    /// 旧 int の版でも新 long の版でも、同じテストがコンパイルでき、差は代入の結果として現れる。
+    /// </summary>
+    private static bool IsCarvedWithSeed(long seed, int x, int y, int z)
+    {
+        var method = typeof(CaveCarver).GetMethod(nameof(CaveCarver.IsCarved))!;
+        var seedParameterType = method.GetParameters()[0].ParameterType;
+        object seedArgument = seedParameterType == typeof(int) ? (object)(int)seed : seed;
+        return (bool)method.Invoke(null, new object[] { seedArgument, x, y, z, 60, false })!;
     }
 }
