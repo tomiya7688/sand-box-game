@@ -22,6 +22,8 @@ public partial class PlayerController : Camera3D
     /// <summary>設置するブロックが決まっているか。false のとき（base:stone 未登録など）は置かない。空気（0）を置くことは無い。</summary>
     private bool _hasSelection;
     private BehaviorEngine? _engine;
+    /// <summary>操作者（この PlayerController の持ち物）。Interact に渡し、has / take / give の対象にする。Setup で 1 つだけ受け取る。</summary>
+    private PlayerState? _actor;
     private IReadOnlyList<ushort> _placeable = System.Array.Empty<ushort>();
     private readonly StructureSelection _selection = new();
     private StructureLibrary? _library;
@@ -33,12 +35,13 @@ public partial class PlayerController : Camera3D
     private string? _materialLine;
 
     /// <summary>Main から World と Registry を受け取る。設置するブロックは base:stone を初期値にする。</summary>
-    public void Setup(World world, BlockRegistry registry, BehaviorEngine engine, IReadOnlyList<ushort> placeable)
+    public void Setup(World world, BlockRegistry registry, BehaviorEngine engine, IReadOnlyList<ushort> placeable, PlayerState actor)
     {
         _world = world;
         _registry = registry;
         _engine = engine;
         _placeable = placeable;
+        _actor = actor;
         if (registry.TryIdOf("base:stone", out var id))
         {
             _selectedId = id;
@@ -486,7 +489,7 @@ public partial class PlayerController : Camera3D
         // 動きを持つブロックへの右クリックは設置ではなく操作（Interact）にする
         if (place && _engine is not null && _world.GetBlock(h.Block) is var hitId && _registry.Get(hitId).Behavior is not null)
         {
-            _engine.Interact(h.Block);
+            _engine.Interact(h.Block, _actor);
             return;
         }
 
