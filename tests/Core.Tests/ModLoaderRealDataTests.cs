@@ -215,4 +215,20 @@ public class ModLoaderRealDataTests
         Assert.Equal(sand.Liquid, red.Liquid);
         Assert.Empty(report.Warnings);
     }
+
+    [Fact]
+    public void RealMods_Slab_IsHalfHeightLikeStairsStep()
+    {
+        var (report, blocks, _) = LoadWithLoader();
+        Assert.Empty(report.Warnings);
+        Assert.True(blocks.TryIdOf("base:slab", out var id), "base:slab が登録されていません");
+
+        // 高さは 0 から 0.5 まで。階段の段差（center の max.y = 0.5）と同じ高さであることを確かめる。
+        var slab = blocks.Get(id).Shape;
+        Assert.NotNull(slab);
+        var stairs = blocks.Get(blocks.IdOf("base:stairs")).Shape!;
+        Assert.Equal(0f, slab!.Center.Min.Y);
+        Assert.Equal(0.5f, slab.Center.Max.Y);
+        Assert.Equal(stairs.Center.Max.Y, slab.Center.Max.Y);
+    }
 }
