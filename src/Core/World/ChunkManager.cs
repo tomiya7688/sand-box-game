@@ -11,6 +11,8 @@ public sealed class ChunkManager
     private readonly BlockRegistry _registry;
     // 前回の SaveDirtyChunks が最後に扱ったチャンク（次回はその次から巡回する。#327）
     private ChunkPos? _saveCursor;
+    // 生成に失敗して空にした位置。このセッションでは生成をやり直さない（#230）
+    private readonly HashSet<ChunkPos> _generateFailed = new();
 
     /// <summary>
     /// save を渡すと、解放する前に SaveDirty のチャンクを保存する（R36）。
@@ -48,6 +50,11 @@ public sealed class ChunkManager
     public event Action<Chunk>? OnUnloading;
 
     /// <summary>
+    /// 生成器が例外を投げ、そのチャンクを空にしたときに一度だけ呼ばれる。呼び出し側が警告をログへ出す。
+    /// </summary>
+    public event Action<ChunkPos, Exception>? OnGenerateFailed;
+
+    /// <summary>
     /// 半径内のチャンクを読み込み、半径外のチャンクを解放する。
     /// 解放前の保存で例外が起きたチャンクは、データを失わないよう
     /// 読み込んだまま残し（SaveDirty も残る）、その位置を一覧で返す（空なら全て成功）。次回の Update で再試行する。
@@ -66,7 +73,7 @@ public sealed class ChunkManager
 
         int budget = Math.Max(0, maxGeneratePerFrame);
         for (int i = 0; i < missing.Count && i < budget; i++)
-            _world.AddChunk(_generator.Generate(missing[i], _seed));
+            _world.AddChunk(GenerateOrEmpty(missing[i]));
 
         // 半径外のチャンクを解放する（走査中に変更しないよう先に集める）
         var toUnload = new List<Chunk>();
@@ -82,6 +89,8 @@ public sealed class ChunkManager
                 // どの例外でも、そのチャンクだけ失敗として扱う（解放と他の保存を止めない。SaveDirty は残る。#277）
                 try { _save.SaveChunk(c, _registry); }
                 catch (Exception) { failed.Add(c.Pos); continue; }
+                // 保存できたら、次の読込はファイルから行えるので生成器を呼んでよい
+                _generateFailed.Remove(c.Pos);
             }
             OnUnloading?.Invoke(c);
             _world.RemoveChunk(c.Pos);
@@ -115,10 +124,27 @@ public sealed class ChunkManager
         foreach (var c in targets)
         {
             // どの例外でも、そのチャンクだけ失敗として次へ進む（SaveDirty は残る。#277）
-            try { save.SaveChunk(c, registry); }
+            try
+            {
+                save.SaveChunk(c, registry);
+                _generateFailed.Remove(c.Pos);
+            }
             catch (Exception) { failed.Add(c.Pos); }
         }
         return failed;
+    }
+
+    private Chunk GenerateOrEmpty(ChunkPos pos)
+    {
+        if (_generateFailed.Contains(pos)) return new Chunk(pos);
+        try { return _generator.Generate(pos, _seed); }
+        catch (Exception e)
+        {
+            // 毎フレーム同じ例外で読込全体が止まらないよう、空のチャンクにする（#230）
+            _generateFailed.Add(pos);
+            OnGenerateFailed?.Invoke(pos, e);
+            return new Chunk(pos);
+        }
     }
 
     private static long DistSq(ChunkPos a, ChunkPos b)
