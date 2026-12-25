@@ -169,6 +169,33 @@ public class StructureStoreTests : IDisposable
     }
 
     [Fact]
+    public void LoadAll_TransientReadIOException_KeepsHealthyFileInPlace()
+    {
+        var dir = NewDir();
+        var store = new StructureStore(dir);
+        store.Save("hut", Hut());
+        var path = Path.Combine(dir, "hut.json");
+        var registry = MakeRegistry();
+        var report = new LoadReport();
+
+        // 読み取りを一時的に塞ぐ（別プロセスが書き込み中のような状態）
+        using (var locked = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var first = store.LoadAll(registry, report, new DateTime(2026, 12, 12, 10, 20, 30));
+            Assert.Empty(first);
+        }
+
+        // 健全なファイルは退避されず、その場に残る。警告は 1 件だけ
+        Assert.True(File.Exists(path));
+        Assert.False(File.Exists(path + ".corrupt-20261212102030"));
+        Assert.Single(report.Warnings);
+
+        // 塞ぎが解けた後の再読込で、健全なまま読める
+        var second = store.LoadAll(registry, new LoadReport());
+        Assert.Equal(new[] { "user:hut" }, second.Select(e => e.Id).ToArray());
+    }
+
+    [Fact]
     public void LoadAll_UnknownBlock_FileKeptAndSkippedWithWarning()
     {
         var dir = NewDir();
