@@ -250,6 +250,8 @@ public class ChunkSerializer
                     gr.BaseStream.ReadExactly(nameBytes);
                     var stateName = DecodeStateName(nameBytes);
                     int ticks = gr.ReadInt32();
+                    // 負の経過 tick は破損とみなす（保存側は負の値を書かない）
+                    if (ticks < 0) return Corrupt();
                     // 0 か 1 以外は破損とみなす（Issue #73 項目 3。0x02 を true 扱いして 0x01 に書き換えない）
                     byte pendingByte = gr.ReadByte();
                     if (pendingByte > 1) return Corrupt();
