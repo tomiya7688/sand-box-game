@@ -525,8 +525,8 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// ダーティなチャンクとワールド情報を保存する。通常時の失敗はログに残して続行する。
-    /// 返り値は画面に出す失敗の文（失敗が無ければ null）。終了時（retryGaveUp）は world.json の失敗も含める。
+    /// ダーティなチャンクとワールド情報を保存する。保存の失敗はログに残し、画面にも出す（ログだけでは気づけないため）。
+    /// 返り値は画面に出した失敗の文（失敗が無ければ null）。終了時（retryGaveUp）は world.json の失敗も文に含める。
     /// </summary>
     private string? SaveAll(int maxChunks, bool retryGaveUp = false)
     {
@@ -538,14 +538,16 @@ public partial class Main : Node3D
         foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
         UpdateGaveUpLabel();
         string? message = result.Message;
-        var worldInfoFailed = SaveWorldInfo(result);
-        if (retryGaveUp && worldInfoFailed) message = (message ?? "") + WorldInfoFailureMessage;
-        // 保存の失敗は画面にも出す（ログだけでは気づけないため）
+        // world.json の保存で例外が出ても画面に残るよう、先に画面に出す
         if (message != null) _hud?.ShowMessage(message, 5.0);
+        var worldInfoFailed = SaveWorldInfo(result);
+        if (retryGaveUp && worldInfoFailed)
+        {
+            message = AutosaveRunner.AppendWorldInfoFailure(message);
+            _hud?.ShowMessage(message, 5.0);
+        }
         return message;
     }
-
-    private const string WorldInfoFailureMessage = "ワールド情報（world.json）の保存に失敗した。もう一度閉じると終了する。";
 
     /// <summary>world.json を保存する。失敗や、チャンクの失敗で書かなかった場合は true（ログには残す）。書けない状態なら何もせず false。</summary>
     private bool SaveWorldInfo(AutosaveResult result)

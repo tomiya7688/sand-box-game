@@ -137,6 +137,20 @@ public class AutosaveRunnerTests : IDisposable
     }
 
     [Fact]
+    public void ExitResult_WhenWorldInfoFails_IncludesTheWorldInfoFailureText()
+    {
+        var (reg, world, _, bad) = TwoChunks();
+        var result = new AutosaveRunner().Run(world, new WorldSaveService(_dir), reg, int.MaxValue, retryGaveUp: true);
+
+        // world.json の失敗の文は、チャンクの失敗の文に続けて結果に入る（Main はこの文を画面に出す）
+        var message = AutosaveRunner.AppendWorldInfoFailure(result.Message);
+        Assert.StartsWith(result.Message!, message);
+        Assert.Contains(AutosaveRunner.WorldInfoExitFailureText, message);
+        Assert.Contains("world.json", message);
+        Assert.Contains("もう一度閉じると終了する", message);
+    }
+
+    [Fact]
     public void GaveUpStatusText_ShowsCountAndDiskHint()
     {
         var text = AutosaveRunner.GaveUpStatusText(2);
