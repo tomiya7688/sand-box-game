@@ -49,7 +49,7 @@ public sealed class UndoJournal
     private Dictionary<WorldPos, CellChange>? _open;
     private string _openDescription = "";
 
-    // 順序を数える。BeginUnit のたびと、移動を覚える NoteMoved のたびに進む。
+    // 順序を数える。BeginUnit のたびと、移動を覚える NoteMovedSource / NoteMovedDestination のたびに進む。
     // 単位は終わりの順序（EndSeq）を持つ。単位の終わりの後に MoveBlocks で動いた座標のうち、その単位が変えたセルは、取り消しを Blocked で止める。
     private long _clock;
     private readonly Dictionary<WorldPos, long> _movedAt = new();
@@ -57,10 +57,7 @@ public sealed class UndoJournal
     // 履歴の単位が変えたセルの座標と、その単位数。移動はこの座標だけ覚えるので、_movedAt は _totalCells（<= MaxCells）を超えない（Issue #103）。
     private readonly Dictionary<WorldPos, int> _cellRefs = new();
 
-    // 開いている単位の中で MoveBlocks が動かした座標。単位の取り消しは、これらを検査も復元もしない。
-    private HashSet<WorldPos> _openMoved = new();
-
-    private readonly record struct StoredUnit(UndoRecord Record, long EndSeq, IReadOnlySet<WorldPos> Moved);
+    private readonly record struct StoredUnit(UndoRecord Record, long EndSeq);
 
     public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
     {
@@ -85,7 +82,6 @@ public sealed class UndoJournal
         _open = new Dictionary<WorldPos, CellChange>();
         _openDescription = description;
         _clock++;
-        _openMoved = new HashSet<WorldPos>();
     }
 
     /// <summary>
@@ -96,16 +92,14 @@ public sealed class UndoJournal
     {
         if (_open is null) throw new InvalidOperationException("開いている単位が無い。");
         var cells = _open.Values.ToArray();
-        var moved = _openMoved;
         string description = _openDescription;
         _open = null;
         _openDescription = "";
-        _openMoved = new HashSet<WorldPos>();
 
         if (cells.Length == 0) return UndoEndResult.Empty;
         if (cells.Length > _maxCells) return UndoEndResult.Rejected;
 
-        _units.Add(new StoredUnit(new UndoRecord(description, cells), _clock, moved));
+        _units.Add(new StoredUnit(new UndoRecord(description, cells), _clock));
         _totalCells += cells.Length;
         foreach (var c in cells)
             _cellRefs[c.Pos] = _cellRefs.GetValueOrDefault(c.Pos) + 1;
@@ -205,19 +199,9 @@ public sealed class UndoJournal
     }
 
     /// <summary>
-    /// World.MoveBlocks から、動いた元と先の座標ごとに呼ばれる（SetBlock を通らないので、ここで知らせる）。
-    /// 履歴の単位が変えたセルでない座標は、後の取り消しの判定に使わないので覚えない。
-    /// </summary>
-    public void NoteMoved(WorldPos pos)
-    {
-        // 開いている単位の中の移動は、その単位だけの除外にする（後で取り消す単位の判定には使わない）。
-        if (_open is not null) _openMoved.Add(pos);
-        if (_cellRefs.ContainsKey(pos)) _movedAt[pos] = ++_clock;
-    }
-
-    /// <summary>
     /// World.MoveBlocks の動きの元について呼ばれる。動かす前の値（id・向き・状態）を単位の差分に入れ、
     /// 取り消しで元の値へ戻せるようにする（元は動いた後に空になるので、除外はしない）。
+    /// 履歴の単位が変えたセルでない座標は、後の取り消しの判定に使わないので覚えない。
     /// </summary>
     public void NoteMovedSource(WorldPos pos, ushort id, Facing? facing, BlockBehaviorState? state)
     {
@@ -256,9 +240,6 @@ public sealed class UndoJournal
         if (_open is null) return;
         if (beforeId == afterId && beforeFacing == afterFacing) return;
 
-        // 移動のあとに同じ座標へ置いた記録は、除外の対象にしない（移動の前の状態だけを除外する）。
-        _openMoved.Remove(pos);
-
         if (_open.TryGetValue(pos, out var first))
         {
             // 最初の Before は残し、After だけを更新する。
@@ -286,8 +267,7 @@ public sealed class UndoJournal
         var stored = _units[^1];
         var unit = stored.Record;
 
-        // 単位の中で MoveBlocks が動かした座標は、この単位の取り消しの対象外（検査も復元もしない）。
-        var own = unit.Changes.Where(c => !stored.Moved.Contains(c.Pos)).ToList();
+        var own = unit.Changes;
 
         var unloaded = own
             .Where(c => world.GetChunk(c.Pos.Chunk) is not { ReadOnly: false })
@@ -295,7 +275,7 @@ public sealed class UndoJournal
             .ToList();
         if (unloaded.Count > 0) return new UndoOutcome(UndoStatus.ChunkNotLoaded, unloaded);
 
-        // 単位の終わり（EndSeq）の後に MoveBlocks で動いたセルは、値が同じでも記録が当てにならないので止める（この単位が変えたセルのうち、単位の中で動いたものは除く）。
+        // 単位の終わり（EndSeq）の後に MoveBlocks で動いたセルは、値が同じでも記録が当てにならないので止める。
         var changed = own
             .Where(c => world.GetBlock(c.Pos) != c.AfterId
                      || world.GetFacing(c.Pos) != c.AfterFacing
