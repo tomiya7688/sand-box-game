@@ -53,6 +53,26 @@ public class InventoryReferenceTests : IDisposable
         Assert.Equal(new NeverCondition(), def.States["a"].Transitions[0].When);
     }
 
+    [Fact]
+    public void InventoryCondition_UnknownItemInAny_DropsOnlyThatBranch()
+    {
+        var (report, def) = Load("{\"all\":[" + Click + ",{\"any\":[{\"has\":{\"item\":\"z:nope\",\"count\":1}},"
+            + "{\"has\":{\"item\":\"z:log\",\"count\":1}}]}]}", "");
+        Assert.Single(report.Warnings, w => w.Contains("z:nope"));
+        var all = Assert.IsType<AllCondition>(def.States["a"].Transitions[0].When);
+        var any = Assert.IsType<AnyCondition>(all.Items[1]);
+        Assert.Equal("z:log", Assert.IsType<HasItemCondition>(Assert.Single(any.Items)).Item);
+    }
+
+    [Fact]
+    public void InventoryCondition_AllAnyBranchesUnknown_DisablesTransition()
+    {
+        var (report, def) = Load("{\"any\":[{\"has\":{\"item\":\"z:nope\",\"count\":1}},"
+            + "{\"has\":{\"item\":\"z:nope2\",\"count\":1}}]}", "");
+        Assert.Single(report.Warnings, w => w.Contains("この遷移は起きません") && w.Contains("z:nope2"));
+        Assert.Equal(new NeverCondition(), def.States["a"].Transitions[0].When);
+    }
+
     [Theory]
     [InlineData("take")]
     [InlineData("give")]
