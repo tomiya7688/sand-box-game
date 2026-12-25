@@ -48,6 +48,9 @@ public static class BaseBlockArt
     // 上面の草の明るさ。上面の各成分にこの係数を掛けて四捨五入する（側面と根元は変えない）。
     private const double GrassTopScale = 0.80;
 
+    // 上面の草の HSL の明度（L）にかける係数。色相と彩度は変えず、L だけを 10% 下げる（側面と根元は変えない）。
+    private const double GrassTopLightnessScale = 0.90;
+
     // 土のパレット（4 色）。
     private static readonly ArtColor[] DirtPalette =
     {
@@ -129,17 +132,76 @@ public static class BaseBlockArt
         };
     }
 
-    // 上面の草の房。GrassTuft の色を GrassTopScale 倍する（側面の GrassTuft は変えない）。
+    // 上面の草の房。GrassTuft の色を GrassTopScale 倍し、さらに HSL の L を GrassTopLightnessScale 倍する（側面の GrassTuft は変えない）。
     private static ArtColor GrassTopTuft(int seed, int x, int y)
     {
         ArtColor c = GrassTuft(seed, x, y);
-        return new ArtColor(ScaleChannel(c.R), ScaleChannel(c.G), ScaleChannel(c.B));
+        ArtColor scaled = new(ScaleChannel(c.R), ScaleChannel(c.G), ScaleChannel(c.B));
+        return ScaleLightness(scaled, GrassTopLightnessScale);
     }
 
     // 1 成分を GrassTopScale 倍して四捨五入する。
     private static byte ScaleChannel(byte value)
     {
         return (byte)Math.Round(value * GrassTopScale, MidpointRounding.AwayFromZero);
+    }
+
+    // RGB を HSL に直し、色相と彩度を保ったまま L に係数を掛けて RGB に戻す（各成分は四捨五入）。
+    private static ArtColor ScaleLightness(ArtColor c, double scale)
+    {
+        double r = c.R / 255.0;
+        double g = c.G / 255.0;
+        double b = c.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b));
+        double min = Math.Min(r, Math.Min(g, b));
+        double delta = max - min;
+        double l = (max + min) / 2.0;
+        double s = 0;
+        double h = 0;
+        if (delta > 0)
+        {
+            s = l <= 0.5 ? delta / (max + min) : delta / (2.0 - max - min);
+            if (max == r) h = (g - b) / delta + (g < b ? 6.0 : 0.0);
+            else if (max == g) h = (b - r) / delta + 2.0;
+            else h = (r - g) / delta + 4.0;
+            h /= 6.0;
+        }
+
+        double newL = l * scale;
+        if (s == 0)
+        {
+            return GrayFromLightness(newL);
+        }
+
+        double q = newL <= 0.5 ? newL * (1.0 + s) : newL + s - newL * s;
+        double p = 2.0 * newL - q;
+        return new ArtColor(
+            ToByte(HueToChannel(p, q, h + 1.0 / 3.0)),
+            ToByte(HueToChannel(p, q, h)),
+            ToByte(HueToChannel(p, q, h - 1.0 / 3.0)));
+    }
+
+    private static ArtColor GrayFromLightness(double l)
+    {
+        byte v = ToByte(l);
+        return new ArtColor(v, v, v);
+    }
+
+    private static double HueToChannel(double p, double q, double t)
+    {
+        if (t < 0) t += 1.0;
+        if (t > 1) t -= 1.0;
+        if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+        if (t < 0.5) return q;
+        if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+        return p;
+    }
+
+    // 0〜1 の値を 0〜255 の成分に直して四捨五入する（範囲外は端に寄せる）。
+    private static byte ToByte(double unit)
+    {
+        double v = Math.Round(Math.Clamp(unit, 0.0, 1.0) * 255.0, MidpointRounding.AwayFromZero);
+        return (byte)v;
     }
 
     // 1 x 1 の粒ごとに土の 4 色から選ぶ。
