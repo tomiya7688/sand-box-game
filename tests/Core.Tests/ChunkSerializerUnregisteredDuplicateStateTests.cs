@@ -19,6 +19,7 @@ public class ChunkSerializerUnregisteredDuplicateStateTests
         var result = new ChunkSerializer().Deserialize(bytes, pos, reg);
 
         Assert.True(result.Corrupt);
+        Assert.Null(result.Chunk);
     }
 
     // 対照: 未登録のセルに動きの状態が 1 件だけなら、捨てても破損ではない（テストが常に破損になっていないことを確かめる）
