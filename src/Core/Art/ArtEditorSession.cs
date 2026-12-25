@@ -15,10 +15,25 @@ public sealed class ArtEditorSession
 {
     private ArtStroke? _stroke;
 
+    // 最後に保存（または読込）した時点の、保存形式の内容。今の絵と違えば未保存の編集がある（Issue #189）。
+    private string _savedBaseline;
+
     public ArtEditorSession(ArtCanvas? canvas = null)
     {
         Canvas = canvas ?? new ArtCanvas();
         Color = new ArtColor(0, 0, 0, 255);
+        _savedBaseline = ArtProjectJson.Save(Canvas);
+    }
+
+    // 保存していない編集があるか。取り消して保存時の内容に戻れば false になる。
+    // 開いているストロークは先に閉じてから呼ぶ（Close）。
+    public bool HasUnsavedChanges => ArtProjectJson.Save(Canvas) != _savedBaseline;
+
+    // 保存に成功した、または読込んだ直後に呼ぶ。今の絵を保存済みの基準にする。
+    public void MarkSaved()
+    {
+        ReleasePointer();
+        _savedBaseline = ArtProjectJson.Save(Canvas);
     }
 
     public ArtCanvas Canvas { get; private set; }
