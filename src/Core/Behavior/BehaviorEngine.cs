@@ -85,6 +85,8 @@ public sealed class BehaviorEngine
         // 有効集合にない位置は無視する（InteractPending をどこにも立てない）
         if (!_active.Contains(pos)) return;
         if (!TryResolve(pos, out var chunk, out var def)) return;
+        // 読み取り専用チャンクは動かさないので、右クリックも受け付けない
+        if (chunk.ReadOnly) return;
         var current = CurrentOrInitial(chunk, pos, def);
         if (current.InteractPending) return;
         if (actor is null) _actors.Remove(pos);
@@ -146,6 +148,8 @@ public sealed class BehaviorEngine
                 _actors.Remove(pos);
                 continue;
             }
+            // 読み取り専用チャンクの位置は動かさない。集合には残し、書き込み可能になれば再開する
+            if (chunk.ReadOnly) continue;
 
             var before = CurrentOrInitial(chunk, pos, def);
             var blockBefore = chunk.Get(pos.LocalX, pos.Y, pos.LocalZ);
