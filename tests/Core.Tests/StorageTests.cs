@@ -126,6 +126,39 @@ public class StorageTests
         }
     }
 
+    // 破損チャンクを退避して上書きしたとき、警告に退避先のパスを含める（利用者が元のバイト列を探せるように）。
+    [Fact]
+    public void SaveChunk_CorruptFile_WarningNamesBackupPath()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "sbwarn_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var reg = new BlockRegistry();
+            var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+            var pos = new ChunkPos(5, 6);
+            Directory.CreateDirectory(dir);
+            var canonical = Path.Combine(dir, "chunk_5_6.sbch");
+            File.WriteAllBytes(canonical, new byte[] { 0x0A, 0x0B, 0x0C });
+
+            var now = new DateTime(2026, 5, 6, 7, 8, 9);
+            var save = new WorldSaveService(dir, null, File.ReadAllBytes, () => now);
+            Assert.True(save.LoadChunk(pos, reg).Corrupt);
+
+            var chunk = new Chunk(pos);
+            chunk.Set(1, 1, 1, stone);
+            chunk.SaveDirty = true;
+            var warnings = save.SaveChunk(chunk, reg);
+
+            var backup = Assert.Single(Directory.GetFiles(dir, "chunk_5_6.sbch.corrupt-*"));
+            var warning = Assert.Single(warnings);
+            Assert.Contains(backup, warning);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
     [Fact]
     public void SaveChunk_CorruptFile_BackupWriteFails_KeepsCanonicalFileUntouched()
     {
