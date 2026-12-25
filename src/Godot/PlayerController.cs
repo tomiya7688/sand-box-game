@@ -287,11 +287,17 @@ public partial class PlayerController : Camera3D
 
         var turns = _selection.QuarterTurns;
         var shapeChanged = !ReferenceEquals(entry.Template, _ghostTemplate) || turns != _ghostTurns;
-        // _Process から毎フレーム呼ばれるため、例外を外へ出すと Godot が落ちる。失敗時は予告を隠し、理由だけ出す
+        // Build・SetShape・Check を守る。_Process から毎フレーム呼ばれるため、例外を外へ出すと Godot が落ちる。失敗時は予告を隠し、理由だけ出す
         IReadOnlyList<MeshData>? shape = null;
+        var shapeSet = false;
         try
         {
-            if (shapeChanged) shape = StructureGhost.Build(entry.Template, turns, _registry!);
+            if (shapeChanged)
+            {
+                shape = StructureGhost.Build(entry.Template, turns, _registry!);
+                _ghost.SetShape(shape);
+                shapeSet = true;
+            }
 
             if (shapeChanged || target != _ghostTarget || _ghostClock >= 0.2)
             {
@@ -312,9 +318,8 @@ public partial class PlayerController : Camera3D
             _ghostResult = null;
         }
 
-        if (shape is not null)
+        if (shapeSet)
         {
-            _ghost.SetShape(shape);
             // 作れた後で覚える。失敗したら次のフレームで作り直し、古い形を出さない
             _ghostTemplate = entry.Template;
             _ghostTurns = turns;
