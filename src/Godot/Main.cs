@@ -59,6 +59,7 @@ public partial class Main : Node3D
     /// <summary>解放前の保存に失敗して読込を続けているチャンク。同じ警告を毎フレーム出さないために使う。</summary>
     private readonly HashSet<ChunkPos> _unloadSaveFailed = new();
     private long _seed;
+    private string? _worldGenerator;
     private double _saveTimer;
     private bool _exitSaved;
     private GraphicsPresetId _graphics = GraphicsPresets.Default;
@@ -126,6 +127,9 @@ public partial class Main : Node3D
             case WorldInfoLoadStatus.Ok:
                 var info = load.Info!;
                 _seed = info.Seed;
+                // 読んだ生成器の名前は保存時にそのまま書き戻す（未知の名前でも world.json の値を消さない）
+                _worldGenerator = info.Generator;
+                foreach (var w in load.Warnings) GD.PushWarning(w);
                 playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
                 startTick = info.TickCount;
                 break;
@@ -496,7 +500,7 @@ public partial class Main : Node3D
         try
         {
             var p = _player.GlobalPosition;
-            var saved = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount));
+            var saved = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator));
             if (!saved.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {saved.Error}");
         }
         catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
