@@ -28,6 +28,8 @@ public partial class Main : Node3D
     private readonly Dictionary<ChunkPos, ChunkNode> _nodes = new();
     private BlockRegistry _registry = null!;
     private World _world = null!;
+    /// <summary>起動を中止した。_world と _player は無いので、以後は触らない（#366）。</summary>
+    private bool _startRefused;
     private ChunkManager _manager = null!;
     private PlayerController _player = null!;
     private TickScheduler _ticks = null!;
@@ -181,6 +183,7 @@ public partial class Main : Node3D
         {
             // 必須ブロックが欠けて地形を作れない。欠けた理由は上の警告に出ているので、ここでは起動を止めるだけにする（例外で落とさない）
             GD.PushError("地形を作れないため起動を中止する。本体 mod（mods/base）の読込を確認してほしい。");
+            _startRefused = true;
             GetTree().Quit();
             return;
         }
@@ -316,6 +319,7 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (_startRefused) return;
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F4 })
         {
             ToggleArtEditor();
@@ -337,6 +341,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        if (_startRefused) return;
         // 保存などで警告が無効になったら、表示も消す（Issue #189）
         if (_artUnsavedLabel is { Visible: true } && _artSession?.IsDiscardWarned(ArtDiscardAction.Close) != true)
             _artUnsavedLabel.Visible = false;
@@ -514,6 +519,8 @@ public partial class Main : Node3D
     {
         // ウィンドウを閉じる要求で1回だけ全件保存する
         if (what != NotificationWMCloseRequest) return;
+        // 起動を中止した場合は保存するものが無いので、そのまま終了する
+        if (_startRefused) { GetTree().Quit(); return; }
         // 2回目の要求（保存に失敗して残した後）は、そのまま終了する
         if (_exitSaved) { GetTree().Quit(); return; }
         _artSession?.Close();
