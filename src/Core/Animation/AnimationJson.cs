@@ -18,6 +18,9 @@ internal static class AnimationJson
         try
         {
             using var doc = JsonDocument.Parse(json);
+            // 入れ子の重複キーは後勝ちで黙って捨てられるので拒否する（ルートの重複は下で警告のみ・#132）
+            var dupError = BehaviorJson.FindDuplicateKey(json, skipRoot: true);
+            if (dupError is not null) { error = dupError; return null; }
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
