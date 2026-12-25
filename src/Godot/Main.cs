@@ -430,7 +430,8 @@ public partial class Main : Node3D
                 AddChild(node); // 原点のまま（頂点がワールド座標のため）
                 _nodes[chunk.Pos] = node;
             }
-            node.Rebuild(_world, chunk.Pos, _registry, _animatedBlockIds, _hiddenCells);
+            // メッシュ化の警告も読込の警告と同じ一覧に入れる（次のフレームの DrainWarnings で出る。Issue #72）
+            _generator.ReportWarnings(node.Rebuild(_world, chunk.Pos, _registry, _animatedBlockIds, _hiddenCells));
             chunk.MeshDirty = false;
             rebuilt++;
         }

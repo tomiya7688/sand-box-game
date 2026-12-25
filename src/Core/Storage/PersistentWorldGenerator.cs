@@ -44,6 +44,12 @@ public sealed class PersistentWorldGenerator : IWorldGenerator
         return result;
     }
 
+    /// <summary>生成器の外で出た警告（メッシュ化など）を、読込の警告と同じ一覧に入れる（Issue #72）。</summary>
+    public void ReportWarnings(IEnumerable<string> messages)
+    {
+        foreach (var m in messages) AddWarning(m);
+    }
+
     private void AddWarning(string message)
     {
         // 同じ文面が未取り出しで残っていれば捨てる
