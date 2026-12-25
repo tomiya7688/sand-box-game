@@ -1,4 +1,5 @@
 using System.Security;
+using System.Text;
 using System.Text.Json;
 
 namespace SandBox.Core;
@@ -217,8 +218,8 @@ public class ModLoader
             foreach (var file in JsonFiles(Path.Combine(mod, "blocks")))
             {
                 string text;
-                try { text = File.ReadAllText(file); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException) { continue; }
+                try { text = File.ReadAllText(file, StrictUtf8); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException or DecoderFallbackException) { continue; }
                 try
                 {
                     using var doc = JsonDocument.Parse(text);
@@ -707,12 +708,20 @@ public class ModLoader
         }
     }
 
+    // 不正な UTF-8 を U+FFFD に置き換えず例外にする。BOM 付きでも厳密なままにするため、BOM を持つ設定にする。
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+
     private string? ReadFile(string file)
     {
-        try { return File.ReadAllText(file); }
+        try { return File.ReadAllText(file, StrictUtf8); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
             _report.Warn($"{file}: 読込に失敗しました ({ex.Message})");
+            return null;
+        }
+        catch (DecoderFallbackException)
+        {
+            _report.Warn($"{file}: UTF-8 として不正なバイト列があるため読み込みません");
             return null;
         }
     }
