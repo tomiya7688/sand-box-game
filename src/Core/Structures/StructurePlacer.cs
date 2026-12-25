@@ -59,7 +59,7 @@ public static class StructurePlacer
         // 検査は項目ごとに全セルを走査し、最初に失敗した項目の理由を返す（書き込みは一切しない）。
         // 順序: OutOfHeight -> ChunkNotLoaded -> Blocked -> UnknownBlock -> InvalidFacing。
         var rejection = Scan(cells, positions, p => p.Y < 0 || p.Y >= Chunk.Height, _ => null, PlaceReason.OutOfHeight)
-            ?? Scan(cells, positions, p => world.GetChunk(p.Chunk) is null, _ => null, PlaceReason.ChunkNotLoaded)
+            ?? Scan(cells, positions, p => world.GetChunk(p.Chunk) is not { ReadOnly: false }, _ => null, PlaceReason.ChunkNotLoaded)
             ?? Scan(cells, positions, p => IsBlocked(world, rotated, p, out _), p => BlockNameAt(world, p), PlaceReason.Blocked)
             ?? ScanUnknown(cells, positions, registry)
             ?? (invalidFacing.Count == 0 ? null : FacingRejection(template, quarterTurns, origin, invalidFacing));

@@ -24,7 +24,20 @@ public sealed class Chunk
     public ChunkState State { get; set; } = ChunkState.Generated;
 
     public bool MeshDirty { get; set; }
-    public bool SaveDirty { get; set; }
+    /// <summary>ReadOnly のチャンクは保存しないので、true にはならない。</summary>
+    public bool SaveDirty
+    {
+        get => _saveDirty;
+        set => _saveDirty = value && !ReadOnly;
+    }
+
+    private bool _saveDirty;
+
+    /// <summary>
+    /// ファイルを読めず、代わりに生成地形を入れたチャンク。編集を拒否し、保存もしない
+    /// （保存すると、読めなかったプレイヤーのデータが生成地形に置き換わるため。#143）。
+    /// </summary>
+    public bool ReadOnly { get; internal set; }
 
     /// <summary>ブロックごとの動きの状態。キーはブロック配列と同じチャンク内インデックス。</summary>
     public IDictionary<int, BlockBehaviorState> BehaviorStates { get; } = new Dictionary<int, BlockBehaviorState>();

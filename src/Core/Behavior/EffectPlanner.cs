@@ -109,5 +109,5 @@ public sealed class EffectPlanner
 
     /// <summary>Y が 0〜255 でチャンクが読込済みなら true。</summary>
     private bool IsLoaded(WorldPos p)
-        => p.Y >= 0 && p.Y < Chunk.Height && _world.GetChunk(p.Chunk) != null;
+        => p.Y >= 0 && p.Y < Chunk.Height && _world.GetChunk(p.Chunk) is { ReadOnly: false };
 }

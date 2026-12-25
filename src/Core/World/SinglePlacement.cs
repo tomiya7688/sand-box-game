@@ -10,7 +10,7 @@ public static class SinglePlacement
     public static bool CanPlace(World world, WorldPos target)
     {
         if (target.Y < 0 || target.Y >= Chunk.Height) return false;
-        if (world.GetChunk(target.Chunk) is null) return false;
+        if (world.GetChunk(target.Chunk) is not { ReadOnly: false }) return false;
         return world.GetBlock(target) == PlaceableSlots.AirId;
     }
 }

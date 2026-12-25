@@ -41,6 +41,8 @@ public class WorldSaveService
     public void SaveChunk(Chunk chunk, BlockRegistry registry)
     {
         var path = PathOf(chunk.Pos);
+        if (chunk.ReadOnly)
+            throw new IOException($"チャンク {chunk.Pos} はファイルを読めなかったため読み取り専用。保存しない（ファイルは変更していない）。");
         if (_unreadableChunks.Contains(chunk.Pos))
         {
             // 読めなかったチャンクは、保存の前に読み直す。まだ読めなければ IOException のまま中止する（記録は残り、上書きしない）
