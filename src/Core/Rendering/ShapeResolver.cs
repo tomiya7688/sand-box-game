@@ -10,13 +10,19 @@ public static class ShapeResolver
     /// hidden のマスは空気として扱う（移動中のブロックの移動先。#5）。
     /// </summary>
     /// <param name="hidden">空気として扱うマスの集合（移動中のブロックの移動先。#5）。null なら隠すマスは無い。</param>
+    /// <param name="warnings">警告の出し先。自分の向きの記録が無いときは North で描き、1 件入れる（Issue #72 項目 2）。null なら入れない。</param>
     public static IReadOnlyList<Box> Resolve(World world, WorldPos pos, BlockRegistry registry,
-        IReadOnlySet<WorldPos>? hidden = null)
+        IReadOnlySet<WorldPos>? hidden = null, List<string>? warnings = null)
     {
         var shape = registry.Get(world.GetBlock(pos)).Shape;
         if (shape is null) return Array.Empty<Box>();
 
-        int turns = shape.HasFacing ? (int)(world.GetFacing(pos) ?? Facing.North) : 0;
+        int turns = 0;
+        if (shape.HasFacing)
+        {
+            if (world.GetFacing(pos) is { } ownFacing) turns = (int)ownFacing;
+            else warnings?.Add($"向きの記録が無い向き付きブロックを North で描きました: {pos}");
+        }
         var parts = new List<Box> { Rotate(shape.Center, turns) };
         foreach (var arm in shape.Arms)
         {

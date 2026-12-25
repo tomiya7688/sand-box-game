@@ -84,7 +84,7 @@ public sealed class ChunkMesher
             if (def.Shape is not null)
             {
                 if (animatedBlockIds.Contains(id)) continue;
-                foreach (var box in ShapeResolver.Resolve(world, new WorldPos(wx, y, wz), registry, hiddenCells))
+                foreach (var box in ShapeResolver.Resolve(world, new WorldPos(wx, y, wz), registry, hiddenCells, mesh.Warnings))
                     EmitBox(mesh, world, registry, animatedBlockIds, hiddenCells, box, wx, y, wz, def, artNames);
                 continue;
             }
