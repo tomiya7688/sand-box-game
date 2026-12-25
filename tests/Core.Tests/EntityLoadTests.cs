@@ -76,6 +76,18 @@ public class EntityLoadTests : IDisposable
     }
 
     [Fact]
+    public void LoadMods_BehaviorNotDefined_WarnsAndLoadsWithoutBehavior()
+    {
+        Put("sample", "entities", "slime.json", """{ "id": "sample:slime", "health": 10, "speed": 1.5, "behavior": "sample:nope" }""");
+        var (loader, report) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("behavior", w);
+        Assert.Contains("sample:nope", w);
+        var def = Assert.Single(loader.Entities.All);
+        Assert.Null(def.Behavior);
+    }
+
+    [Fact]
     public void LoadMods_MissingSpeed_WarnsAndSkips()
     {
         Put("sample", "entities", "slime.json", """{ "id": "sample:slime", "health": 10 }""");
