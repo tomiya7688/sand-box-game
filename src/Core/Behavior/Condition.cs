@@ -9,7 +9,7 @@ public sealed record TimerCondition(int Ticks) : Condition;
 /// <summary>隣接からの信号が指定値以上。</summary>
 public sealed record SignalAtLeastCondition(int Level) : Condition;
 
-/// <summary>1 ティックごとに確率 Probability（0.0〜1.0）で真になる。乱数は seed・位置・ワールドのティック番号・定義内の条件の番号のハッシュで決まる。</summary>
+/// <summary>分数 Num/Den（0 ≤ Num ≤ Den）の確率で、1 ティックごとに真になる。判定は r % Den &lt; Num で、r は世界の seed・定義 ID の FNV-1a・位置（x, y, z）・ワールドのティック数・条件の通し番号を Mix64 で混ぜた値。</summary>
 public sealed record ChanceCondition(int Num, int Den) : Condition;
 
 /// <summary>プレイヤーが右クリックした。</summary>
