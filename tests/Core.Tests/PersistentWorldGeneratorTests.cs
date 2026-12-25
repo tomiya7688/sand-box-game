@@ -250,7 +250,7 @@ public class PersistentWorldGeneratorTests : IDisposable
     }
 
     [Fact]
-    public void TransientIoError_OnLoad_ThenFileReadable_SaveRereadsBacksUpOriginalAndSavesEdit()
+    public void TransientIoError_OnLoad_ThenFileReadable_SaveRereadsAndAbortsKeepingHealthyFile()
     {
         var reg = new BlockRegistry();
         var stone = reg.Register(new BlockDefinition("base:stone", true, default));
@@ -271,16 +271,15 @@ public class PersistentWorldGeneratorTests : IDisposable
         var chunk = new PersistentWorldGenerator(flaky, reg, new MarkerGenerator(dirt)).Generate(new ChunkPos(1, 1), 1);
         chunk.Set(5, 5, 5, stone);
 
-        // 保存は読み直してから行う。元のファイルは退避先に残り、編集内容が本体に保存される
-        flaky.SaveChunk(chunk, reg);
-        var backups = Directory.GetFiles(_dir, "chunk_1_1.sbch.corrupt-*");
-        Assert.Single(backups);
-        Assert.Equal(before, File.ReadAllBytes(backups[0]));
+        // 保存は読み直してから行う。読めた時点で健全なファイルなので、上書きも退避もせず保存を中止する（#330）
+        Assert.Throws<IOException>(() => flaky.SaveChunk(chunk, reg));
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Empty(Directory.GetFiles(_dir, "*.corrupt-*"));
         var reloaded = new WorldSaveService(_dir).LoadChunk(new ChunkPos(1, 1), reg);
         Assert.False(reloaded.Corrupt);
-        // 保存されるのは読めなかった間に仮生成して編集した内容（元の 4,4,4 の石は退避先に残る）
-        Assert.Equal(stone, reloaded.Chunk!.Get(5, 5, 5));
-        Assert.Equal(0, reloaded.Chunk!.Get(4, 4, 4));
+        // 元の 4,4,4 の石は本体に残る（仮生成の編集 5,5,5 は保存されない）
+        Assert.Equal(stone, reloaded.Chunk!.Get(4, 4, 4));
+        Assert.Equal(0, reloaded.Chunk!.Get(5, 5, 5));
     }
 
     [Fact]
@@ -324,5 +323,54 @@ public class PersistentWorldGeneratorTests : IDisposable
         Assert.Equal(500, sched.TickCount);
         sched.Advance(0.05);
         Assert.Equal(501, sched.TickCount);
+    }
+
+    // #143 / #330: 読込の一時的な IOException で生成地形を返したチャンクを、後で編集して保存すると、
+    // 健全な元ファイル（保存済みの編集）が退避されて生成地形で上書きされ、編集が消えていた。
+    // 健全なファイルは上書きも退避もせず、保存を中止すること。
+    [Fact]
+    public void TransientReadFailure_ThenHealthyFile_SaveDoesNotOverwriteOrBackUpHealthyFile()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "sb143_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var reg = new BlockRegistry();
+            var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+            var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
+            var pos = new ChunkPos(1, 1);
+            var path = Path.Combine(dir, "chunk_1_1.sbch");
+
+            // 保存済みの編集（stone）が入った健全なファイル
+            var saved = new Chunk(pos);
+            saved.Set(4, 4, 4, stone);
+            new WorldSaveService(dir).SaveChunk(saved, reg);
+            var original = File.ReadAllBytes(path);
+
+            // 最初の読込だけ、ロックされていて読めない
+            var locked = true;
+            byte[] ReadFile(string p)
+            {
+                if (locked) throw new IOException("locked");
+                return File.ReadAllBytes(p);
+            }
+            var save = new WorldSaveService(dir, null, ReadFile);
+            var gen = new PersistentWorldGenerator(save, reg, new MarkerGenerator(dirt));
+            var chunk = gen.Generate(pos, 1);
+            Assert.Equal(dirt, chunk.Get(0, 0, 0)); // 読めなかったので生成地形
+
+            // ロックが外れてから、そのチャンクを編集して保存する
+            locked = false;
+            chunk.Set(0, 0, 0, stone);
+            var ex = Record.Exception(() => save.SaveChunk(chunk, reg));
+
+            // 健全なファイルは上書きせず、退避も作らず、保存を中止する
+            Assert.IsType<IOException>(ex);
+            Assert.Equal(original, File.ReadAllBytes(path));
+            Assert.Empty(Directory.GetFiles(dir, "*.corrupt-*"));
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
     }
 }
