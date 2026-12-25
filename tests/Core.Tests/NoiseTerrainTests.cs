@@ -73,6 +73,41 @@ public class NoiseTerrainTests
     }
 
     [Fact]
+    public void WithinOneChunk_GrassHeightVariesByColumn()
+    {
+        // 座標を無視して高さを決める実装では、1 チャンク内の草の高さが全列で同じになり、ここで落ちる
+        var reg = MakeRegistry(out _, out _, out var grass);
+        var gen = new NoiseTerrainGenerator(reg);
+        var chunk = gen.Generate(new ChunkPos(3, 3), 12345);
+
+        var distinct = new HashSet<int>();
+        for (int z = 0; z < Chunk.SizeXZ; z++)
+        for (int x = 0; x < Chunk.SizeXZ; x++)
+            distinct.Add(TopGrassY(chunk, x, z, grass));
+
+        Assert.True(distinct.Count >= 2, $"1 チャンク内の草の y の種類が {distinct.Count} しかない");
+    }
+
+    [Fact]
+    public void AdjacentChunks_GrassHeightIsContinuousAcrossBoundary()
+    {
+        // ChunkPos(0,0) の右端 (lx=15) と ChunkPos(1,0) の左端 (lx=0) は、ワールドで隣り合う列。
+        // 高さの差は 2 以下でなければならない（チャンク境界で段差が出ないこと）。
+        var reg = MakeRegistry(out _, out _, out var grass);
+        var gen = new NoiseTerrainGenerator(reg);
+        var left = gen.Generate(new ChunkPos(0, 0), 777);
+        var right = gen.Generate(new ChunkPos(1, 0), 777);
+
+        for (int z = 0; z < Chunk.SizeXZ; z++)
+        {
+            int yl = TopGrassY(left, Chunk.SizeXZ - 1, z, grass);
+            int yr = TopGrassY(right, 0, z, grass);
+            Assert.True(yl >= 0 && yr >= 0, $"z={z} 草が見つからない (left={yl}, right={yr})");
+            Assert.True(Math.Abs(yl - yr) <= 2, $"z={z} 境界の段差: left={yl}, right={yr}");
+        }
+    }
+
+    [Fact]
     public void MissingBaseBlock_Throws()
     {
         // base:grass を登録しない registry では、地形を作る前にコンストラクタで失敗させる
