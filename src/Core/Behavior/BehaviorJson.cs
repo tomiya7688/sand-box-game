@@ -316,7 +316,7 @@ internal static class BehaviorJson
         return true;
     }
 
-    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor" };
+    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor", "chance" };
     private static readonly string[] NeighborAllowed = { "dir", "block", "state" };
 
     private static Condition? ParseCondition(JsonElement el, string path, int depth, out string error)
@@ -350,6 +350,10 @@ internal static class BehaviorJson
                 if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var lvl) || lvl < 0 || lvl > 15)
                 { error = JsonPath.Error(keyPath, "signal_at_least は 0〜15 の整数である必要があります"); return null; }
                 return new SignalAtLeastCondition(lvl);
+            case "chance":
+                if (v.ValueKind != JsonValueKind.Number || !v.TryGetDouble(out var prob) || !(prob >= 0.0 && prob <= 1.0))
+                { error = JsonPath.Error(keyPath, "chance は 0.0 以上 1.0 以下の数である必要があります"); return null; }
+                return new ChanceCondition(prob);
             case "player_interact":
                 if (v.ValueKind != JsonValueKind.True) { error = JsonPath.Error(keyPath, "player_interact は true である必要があります"); return null; }
                 return new PlayerInteractCondition();

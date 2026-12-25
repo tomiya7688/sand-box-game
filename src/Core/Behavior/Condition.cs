@@ -9,6 +9,9 @@ public sealed record TimerCondition(int Ticks) : Condition;
 /// <summary>隣接からの信号が指定値以上。</summary>
 public sealed record SignalAtLeastCondition(int Level) : Condition;
 
+/// <summary>1 ティックごとに確率 Probability（0.0〜1.0）で真になる。乱数は seed・位置・ティック番号のハッシュで決まる。</summary>
+public sealed record ChanceCondition(double Probability) : Condition;
+
 /// <summary>プレイヤーが右クリックした。</summary>
 public sealed record PlayerInteractCondition : Condition;
 

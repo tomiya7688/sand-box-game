@@ -1,0 +1,114 @@
+using SandBox.Core;
+
+namespace Core.Tests;
+
+// chance 条件: 1 ティックごとに確率 p で真になる。乱数は System.Random を使わず、seed・位置・ティック番号のハッシュで決める。
+public class ChanceConditionTests : IDisposable
+{
+    private readonly string _tmp = Path.Combine(Path.GetTempPath(), "chance_" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tmp)) Directory.Delete(_tmp, true);
+    }
+
+    // 状態 a と b が互いに chance 0.5 で切り替わる。1 ティックに 1 回だけ条件を評価するので、状態が変わった回数 = 真になった回数。
+    private const string FlipJson =
+        "{\"id\":\"t:flip\",\"initial\":\"a\",\"states\":{" +
+        "\"a\":{\"transitions\":[{\"to\":\"b\",\"when\":{\"chance\":0.5}}]}," +
+        "\"b\":{\"transitions\":[{\"to\":\"a\",\"when\":{\"chance\":0.5}}]}}}";
+
+    private (LoadReport Report, BehaviorRegistry Registry) Load(string json)
+    {
+        var dir = Path.Combine(_tmp, "m", "behaviors");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "flip.json"), json);
+        var report = new LoadReport();
+        var reg = new BehaviorRegistry();
+        new ModLoader(new BlockRegistry(), new ItemRegistry(), report, reg).LoadMods(_tmp);
+        return (report, reg);
+    }
+
+    private BehaviorDefinition LoadFlip()
+    {
+        var (report, reg) = Load(FlipJson);
+        Assert.Empty(report.Warnings);
+        Assert.Equal(1, reg.Count);
+        return reg.Get("t:flip");
+    }
+
+    // 同じ seed・同じ定義なら、毎ティックの状態名の列（ticks 個）は同じになる
+    private static List<string> Trace(BehaviorDefinition def, long seed, int ticks)
+    {
+        var registry = new BlockRegistry();
+        var world = new World(registry);
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        var shape = new BlockShape("g", true, new Box(new Vec3(0, 0, 0), new Vec3(1, 1, 1)), Array.Empty<ShapeArm>());
+        var id = registry.Register(new BlockDefinition(def.Id + "_block", true, new Color32(128, 128, 128), def.Id, shape));
+        var active = new ActiveBehaviorSet();
+        var engine = new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition> { [id] = def }, active, seed);
+        var pos = new WorldPos(5, 5, 5);
+        world.SetBlock(pos, id, Facing.North);
+        active.Add(pos);
+
+        var states = new List<string>(ticks);
+        for (var i = 0; i < ticks; i++)
+        {
+            engine.Tick();
+            states.Add(engine.CurrentStateName(pos)!);
+        }
+        return states;
+    }
+
+    private static int CountFlips(IReadOnlyList<string> states)
+    {
+        var prev = "a";
+        var flips = 0;
+        foreach (var s in states)
+        {
+            if (s != prev) flips++;
+            prev = s;
+        }
+        return flips;
+    }
+
+    [Fact]
+    public void Chance_HalfProbability_TrueAboutHalfOf1000Ticks()
+    {
+        var states = Trace(LoadFlip(), 42, 1000);
+        var trues = CountFlips(states);
+        Assert.InRange(trues, 400, 600);
+    }
+
+    [Fact]
+    public void Chance_SameSeed_GivesSameSequenceTwice()
+    {
+        var def = LoadFlip();
+        var first = Trace(def, 42, 1000);
+        var second = Trace(def, 42, 1000);
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public void Chance_DifferentSeed_GivesDifferentSequence()
+    {
+        var def = LoadFlip();
+        Assert.NotEqual(Trace(def, 42, 1000), Trace(def, 43, 1000));
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("-0.1")]
+    [InlineData("\"0.5\"")]
+    [InlineData("true")]
+    public void Chance_OutOfRangeOrNotNumber_DropsDefinitionWithPath(string value)
+    {
+        var json =
+            "{\"id\":\"t:flip\",\"initial\":\"a\",\"states\":{" +
+            "\"a\":{\"transitions\":[{\"to\":\"a\",\"when\":{\"chance\":" + value + "}}]}}}";
+        var (report, reg) = Load(json);
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("when.chance", warning);
+        Assert.Equal(0, reg.Count);
+    }
+}

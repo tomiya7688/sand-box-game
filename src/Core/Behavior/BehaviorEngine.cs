@@ -19,6 +19,8 @@ public sealed class BehaviorEngine
     private readonly IReadOnlyDictionary<ushort, BehaviorDefinition> _behaviorByBlock;
     private readonly ActiveBehaviorSet _active;
     private readonly EffectPlanner _planner;
+    // chance 条件の乱数の種。同じ種・同じ位置・同じティックなら必ず同じ結果になる
+    private readonly long _seed;
     private static readonly IReadOnlyDictionary<NeighborDir, NeighborInfo> NoNeighbors =
         new Dictionary<NeighborDir, NeighborInfo>();
 
@@ -37,12 +39,14 @@ public sealed class BehaviorEngine
     public BehaviorEngine(
         World world,
         IReadOnlyDictionary<ushort, BehaviorDefinition> behaviorByBlock,
-        ActiveBehaviorSet active)
+        ActiveBehaviorSet active,
+        long seed = 0)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
         _planner = new EffectPlanner(_world);
+        _seed = seed;
 
         // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
         foreach (var def in _behaviorByBlock.Values)
@@ -174,7 +178,7 @@ public sealed class BehaviorEngine
         // (3) 遷移を上から評価し、最初に満たされたものへ 1 回だけ遷移する
         foreach (var t in state.Transitions)
         {
-            if (!Evaluate(t.When, next, neighbors))
+            if (!Evaluate(t.When, next, neighbors, pos))
                 continue;
 
             // 遷移先に入ったときの作用を計画する。失敗なら何も変えずにこの遷移を飛ばし、次の遷移を評価する
@@ -218,18 +222,47 @@ public sealed class BehaviorEngine
         }
     }
 
-    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors) => c switch
+    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, WorldPos pos) => c switch
     {
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
-        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors)),
-        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors)),
-        NotCondition n => !Evaluate(n.Inner, s, neighbors),
+        ChanceCondition ch => ChanceHash(_seed, pos, TickCount) < ch.Probability * 4294967296.0,
+        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos)),
+        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos)),
+        NotCondition n => !Evaluate(n.Inner, s, neighbors, pos),
         NeverCondition => false,
         NeighborCondition nb => MatchNeighbor(nb, neighbors),
         _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
     };
+
+    /// <summary>
+    /// chance 条件の判定値。種・位置・ティック番号から 32 bit の一様な値を作る（System.Random は使わない）。
+    /// 戻り値は 0 以上 2^32 未満で、Probability * 2^32 と比べて真偽を決める。
+    /// </summary>
+    internal static uint ChanceHash(long seed, WorldPos pos, long tick)
+    {
+        ulong h = Mix64((ulong)seed);
+        h = Mix64(h ^ (uint)pos.X);
+        h = Mix64(h ^ (uint)pos.Y);
+        h = Mix64(h ^ (uint)pos.Z);
+        h = Mix64(h ^ (ulong)tick);
+        return (uint)(h >> 32);
+    }
+
+    // SplitMix64 の仕上げ関数（全単射なので、入力の違いが出力に残る）
+    private static ulong Mix64(ulong z)
+    {
+        unchecked
+        {
+            z ^= z >> 30;
+            z *= 0xBF58476D1CE4E5B9UL;
+            z ^= z >> 27;
+            z *= 0x94D049BB133111EBUL;
+            z ^= z >> 31;
+            return z;
+        }
+    }
 
     /// <summary>集めておいた隣の情報と照らす。</summary>
     private bool MatchNeighbor(NeighborCondition nb, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors)
@@ -375,6 +408,8 @@ public sealed class BehaviorEngine
             case NotCondition n:
                 CheckCondition(n.Inner, defId, stateName);
                 break;
+            case ChanceCondition ch when !(ch.Probability >= 0.0 && ch.Probability <= 1.0):
+                throw new ArgumentOutOfRangeException(nameof(c), ch.Probability, $"{defId}: 状態 {stateName} の chance は 0.0〜1.0 の範囲で指定する。");
             case NeighborCondition nb when nb.Block is null && nb.State is null:
                 throw new ArgumentException($"{defId}: 状態 {stateName} の neighbor は block か state の少なくとも一方が必要。");
         }
