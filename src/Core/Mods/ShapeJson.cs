@@ -31,6 +31,9 @@ internal static class ShapeJson
         if (el.ValueKind != JsonValueKind.Object) { error = "shape がオブジェクトではありません"; return null; }
         if (JsonKeys.TryFindUnknown(el, ShapeKeys, out var unknown))
         { error = $"shape に未知のキーがあります: {unknown}"; return null; }
+        // 重複したキーは後勝ちで片方が消えるので拒否する（min・max と同じ扱い）
+        if (JsonKeys.TryFindDuplicate(el, out var dupShape))
+        { error = $"shape の {dupShape} キーが重複しています（{dupShape} は 1 つだけ書いてください）"; return null; }
 
         if (!el.TryGetProperty("group", out var gEl) || gEl.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(gEl.GetString()))
         { error = "shape.group が無いか空です"; return null; }
@@ -74,6 +77,9 @@ internal static class ShapeJson
         if (w.ValueKind != JsonValueKind.Object) { error = "when がオブジェクトではありません"; return null; }
         if (JsonKeys.TryFindUnknown(w, WhenKeys, out var unknown))
         { error = $"when に未知のキーがあります: {unknown}"; return null; }
+        // 重複したキーは後勝ちで片方が消えるので拒否する（min・max と同じ扱い）
+        if (JsonKeys.TryFindDuplicate(w, out var dupWhen))
+        { error = $"when の {dupWhen} キーが重複しています（{dupWhen} は 1 つだけ書いてください）"; return null; }
         if (!w.TryGetProperty("neighbor_group", out var ngEl) || ngEl.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(ngEl.GetString()))
         { error = "when.neighbor_group が無いか空です"; return null; }
         var ng = ngEl.GetString()!;
