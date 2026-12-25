@@ -481,4 +481,54 @@ public class PistonEngineTests
             new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition> { [1] = def }, new ActiveBehaviorSet(), seed: 0));
         Assert.Equal("Limit", ex.ParamName);
     }
+
+    [Fact]
+    public void ReadOnlyOrigin_DoesNotMoveNeighbourChunk()
+    {
+        // 起点（ピストン・信号源）は読み取り専用の C0 にあり、隣の書き込み可能な C1 の石を動かしてはいけない
+        var rig = new Rig(Piston(), Src());
+        var piston = new WorldPos(15, 5, 4);
+        var stone = new WorldPos(16, 5, 4);
+        var source = new WorldPos(15, 6, 4);
+        rig.Place(piston, "test:piston", Facing.East);
+        rig.World.SetBlock(stone, rig.Stone);
+        rig.Place(source, "test:src");
+        rig.C0.ReadOnly = true;
+        rig.C1.SaveDirty = false;
+
+        rig.Run(3);
+
+        Assert.Equal(rig.Stone, rig.World.GetBlock(stone));
+        Assert.Equal(PlaceableSlots.AirId, rig.World.GetBlock(new WorldPos(17, 5, 4)));
+        Assert.Equal("idle", rig.Name(piston));
+        Assert.False(rig.C1.SaveDirty);
+    }
+
+    [Fact]
+    public void ReadOnlyChunk_InteractAndReplaceDoNothing()
+    {
+        // 読み取り専用チャンクのブロックは、右クリックにも置換・持ち物の作用にも反応しない
+        var y = new BehaviorDefinition("test:y", "a", new Dictionary<string, StateDefinition>
+        {
+            ["a"] = new(null, null, new[] { new Transition(new PlayerInteractCondition(), "b") }),
+            ["b"] = new(null, null, Array.Empty<Transition>())
+            {
+                OnEnter = new StateEffect[] { new GiveEffect("test:gem", 1), new ReplaceEffect("test:stone") },
+            },
+        });
+        var rig = new Rig(y);
+        var pos = new WorldPos(4, 10, 4);
+        rig.Place(pos, "test:y");
+        rig.C0.ReadOnly = true;
+        var player = new PlayerState(new WorldPos(0, 0, 0));
+
+        rig.Engine.Interact(pos, player);
+        rig.Run(1);
+
+        Assert.Equal(rig.IdOf("test:y"), rig.World.GetBlock(pos));
+        Assert.Equal("a", rig.Name(pos));
+        Assert.Equal(0, player.Count("test:gem"));
+        var s = rig.World.GetChunk(pos.Chunk)!.GetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ);
+        Assert.True(s is null || !s.Value.InteractPending);
+    }
 }
