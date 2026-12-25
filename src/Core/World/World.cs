@@ -31,6 +31,9 @@ public sealed class World
 
     public void AddChunk(Chunk chunk)
     {
+        // 既存のチャンクを黙って置き換えると、保存されていない変更と動きの登録が失われる（#277）
+        if (_chunks.ContainsKey(chunk.Pos))
+            throw new InvalidOperationException($"チャンク ({chunk.Pos.CX}, {chunk.Pos.CZ}) は既に読み込まれている。");
         _chunks[chunk.Pos] = chunk;
         RegisterBehaviors(chunk);
         // 隣のチャンクの接続（塀の腕など）は、このチャンクの中身で変わりうるので再メッシュ対象にする
