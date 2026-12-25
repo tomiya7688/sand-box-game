@@ -84,7 +84,7 @@ public class AnimationEaseJsonTests : IDisposable
         var (report, anims) = Load();
         Assert.True(anims.TryGet("t:a", out var a));
         Assert.Equal(new Vec3(0.5f, 0.5f, 0.5f), a.Pivot);
-        Assert.Empty(report.Warnings);
+        Assert.Single(report.Warnings); // Issue #60: null は警告 1 件
     }
 
     [Theory]

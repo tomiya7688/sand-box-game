@@ -153,6 +153,8 @@ public static class StructureTemplateJson
         if (cellCount > StructureLimits.MaxCells)
             return Fail(StructureParseKind.Corrupt, JsonPath.Error("cells", $"セルは最大 {StructureLimits.MaxCells} 件です"));
 
+        // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
+        var warnings = new List<string>();
         var cells = new List<StructureCell>(cellCount);
         var positions = new HashSet<(int, int, int)>();
         for (var i = 0; i < cellCount; i++)
@@ -181,7 +183,8 @@ public static class StructureTemplateJson
                 return Fail(StructureParseKind.Corrupt, JsonPath.Error(bPath, $"b がパレットの範囲外です: {b}"));
 
             Facing? facing = null;
-            if (el.TryGetProperty("f", out var fEl))
+            BehaviorJson.NoteIfNull(el, "f", path, warnings);
+            if (el.TryGetProperty("f", out var fEl) && fEl.ValueKind != JsonValueKind.Null)
             {
                 if (fEl.ValueKind != JsonValueKind.String || fEl.GetString() is not { } fs || !Facings.TryGetValue(fs, out var f))
                     return Fail(StructureParseKind.Corrupt, JsonPath.Error(JsonPath.Prop(path, "f"),
@@ -191,6 +194,9 @@ public static class StructureTemplateJson
 
             cells.Add(new StructureCell(x, y, z, palette[b], facing));
         }
+
+        BehaviorJson.NoteIfNull(root, "name", "", warnings);
+        BehaviorJson.NoteIfNull(root, "replaceable", "", warnings);
 
         var name = (string?)null;
         if (root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind != JsonValueKind.Null)
@@ -222,7 +228,6 @@ public static class StructureTemplateJson
         }
 
         // 5. 正規化（向きの捨て・補完）。警告は失敗ではない。
-        var warnings = new List<string>();
         var normalized = new List<StructureCell>(cells.Count);
         foreach (var cell in cells)
         {

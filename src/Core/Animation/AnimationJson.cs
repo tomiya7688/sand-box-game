@@ -10,8 +10,9 @@ internal static class AnimationJson
 
     private static readonly string[] Allowed = { "id", "duration", "loop", "keyframes", "pivot" };
     private static readonly string[] KeyframeAllowed = { "time", "position", "rotation", "scale", "ease" };
+    private static readonly string[] OptionalKeyframeKeys = { "position", "rotation", "scale", "ease" };
 
-    public static AnimationDefinition? Parse(string json, out string error)
+    public static AnimationDefinition? Parse(string json, out string error, List<string>? notes = null)
     {
         error = "";
         try
@@ -30,6 +31,10 @@ internal static class AnimationJson
             if (!root.TryGetProperty("duration", out var durEl) || !TryFloat(durEl, out var duration) || duration <= 0f)
             { error = JsonPath.Error("duration", "duration は正の数である必要があります"); return null; }
 
+            // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
+            BehaviorJson.NoteIfNull(root, "loop", "", notes);
+            BehaviorJson.NoteIfNull(root, "pivot", "", notes);
+
             var loop = false;
             if (root.TryGetProperty("loop", out var loopEl) && loopEl.ValueKind != JsonValueKind.Null)
             {
@@ -47,7 +52,7 @@ internal static class AnimationJson
             var ki = 0;
             foreach (var k in kfEl.EnumerateArray())
             {
-                var frame = ParseKeyframe(k, JsonPath.Index("keyframes", ki++), out error);
+                var frame = ParseKeyframe(k, JsonPath.Index("keyframes", ki++), notes, out error);
                 if (frame is null) return null;
                 frames.Add(frame.Value);
             }
@@ -69,7 +74,7 @@ internal static class AnimationJson
         }
     }
 
-    private static Keyframe? ParseKeyframe(JsonElement el, string path, out string error)
+    private static Keyframe? ParseKeyframe(JsonElement el, string path, List<string>? notes, out string error)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "keyframe がオブジェクトではありません"); return null; }
@@ -78,6 +83,7 @@ internal static class AnimationJson
         if (!el.TryGetProperty("time", out var tEl) || !TryFloat(tEl, out var time))
         { error = JsonPath.Error(JsonPath.Prop(path, "time"), "keyframe の time が無いか数値ではありません"); return null; }
 
+        foreach (var key in OptionalKeyframeKeys) BehaviorJson.NoteIfNull(el, key, path, notes);
         if (!TryVec(el, path, "position", new Vec3(0, 0, 0), out var pos, out error)) return null;
         if (!TryVec(el, path, "rotation", new Vec3(0, 0, 0), out var rot, out error)) return null;
         if (!TryVec(el, path, "scale", new Vec3(1, 1, 1), out var scale, out error)) return null;

@@ -3,7 +3,6 @@
   "initial": "closed",
   "states": {
     "closed": {
-      "animation": null,
       "transitions": [
         { "when": { "neighbor": { "dir": "right", "block": "sample:hinged_door", "state": "open" } }, "to": "opening" }
       ]
