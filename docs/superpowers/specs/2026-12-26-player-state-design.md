@@ -49,6 +49,13 @@
 - src: `Condition.cs`、`StateEffect.cs`、`BehaviorJson.cs`（`ConditionKeys`、`EffectKeys`）、`BehaviorEngine.cs`、`EffectPlanner.cs`（所持品の写しに対して計画）、`ModLoader.cs`。
 - 未決: レシピを選ぶ画面、形のあるレシピ、スタック上限、設置でアイテムを減らすか、Undo で所持品を戻すか。所持品の画面は `2026-12-25-inventory-screen-design.md`。
 
+作業台（#308）の決定:
+
+- Ruling: 作業台は、遷移の順で `has` 条件が成り立つ最初のレシピを使う（最小版、選択画面なし） — エンジンの変更が要らず、選択画面はレシピが増えてから足せる — 選択画面か手持ち条件を足すときに、作業台の JSON を書き直すことになる。
+- 未決（作業台が端から端まで動くのを止めている）: 材料を手に入れる方法がこの設計に無い。#297（drop）か初期所持品が必要（#297 の内容は NOT VERIFIED）。
+- Ruling: 作業台の設計は材料の入手を待たない — 条件と効果の形は入手方法に依存しない — 最初の版は、所持品を先に入れた状態でしか試せない。
+- Ruling: 操作者を知るため、`Interact(pos)` を `Interact(pos, player)` に変える（今は `BehaviorEngine.cs` が `Interact(WorldPos pos)`、呼び出しは `PlayerController.cs`） — `has` / `take` / `give` は誰の所持品かが決まらないと評価できない — 呼び出し側とテストをもう一度直すことになる。
+
 ### 作物の収穫（#313）
 
 ```json
