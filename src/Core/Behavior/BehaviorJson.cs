@@ -355,6 +355,22 @@ internal static class BehaviorJson
 
     private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor", "chance", "has" };
     private static readonly string[] NeighborAllowed = { "dir", "block", "state" };
+    private static readonly string[] ChanceAllowed = { "num", "den" };
+
+    /// <summary>chance は {"num": N, "den": M} だけを受け付ける（1 ≤ M ≤ 1000000、0 ≤ N ≤ M）。</summary>
+    private static Condition? ParseChance(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object)
+        { error = JsonPath.Error(path, "chance は {\"num\": N, \"den\": M} である必要があります"); return null; }
+        if (JsonKeys.TryFindUnknown(v, ChanceAllowed, out var unknown))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknown}"); return null; }
+        if (!v.TryGetProperty("den", out var d) || d.ValueKind != JsonValueKind.Number || !d.TryGetInt32(out var den) || den < 1 || den > EffectLimits.MaxChanceDen)
+        { error = JsonPath.Error(JsonPath.Prop(path, "den"), $"den は 1 以上 {EffectLimits.MaxChanceDen} 以下の整数である必要があります"); return null; }
+        if (!v.TryGetProperty("num", out var n) || n.ValueKind != JsonValueKind.Number || !n.TryGetInt32(out var num) || num < 0 || num > den)
+        { error = JsonPath.Error(JsonPath.Prop(path, "num"), "num は 0 以上 den 以下の整数である必要があります"); return null; }
+        return new ChanceCondition(num, den);
+    }
 
     private static Condition? ParseCondition(JsonElement el, string path, int depth, List<string>? notes, out string error)
     {
@@ -392,9 +408,7 @@ internal static class BehaviorJson
                 { error = JsonPath.Error(keyPath, "signal_at_least は 0〜15 の整数である必要があります"); return null; }
                 return new SignalAtLeastCondition(lvl);
             case "chance":
-                if (v.ValueKind != JsonValueKind.Number || !v.TryGetDouble(out var prob) || !(prob >= 0.0 && prob <= 1.0))
-                { error = JsonPath.Error(keyPath, "chance は 0.0 以上 1.0 以下の数である必要があります"); return null; }
-                return new ChanceCondition(prob);
+                return ParseChance(v, keyPath, out error);
             case "player_interact":
                 if (v.ValueKind != JsonValueKind.True) { error = JsonPath.Error(keyPath, "player_interact は true である必要があります"); return null; }
                 return new PlayerInteractCondition();

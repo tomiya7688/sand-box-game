@@ -21,4 +21,5 @@ public static class EffectLimits
     public const int MaxPushLimit = 12;
     public const int MaxTicks = 20;
     public const int MaxItemCount = 9999;
+    public const int MaxChanceDen = 1000000;
 }

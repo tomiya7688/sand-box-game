@@ -21,6 +21,8 @@ public sealed class BehaviorEngine
     private readonly EffectPlanner _planner;
     // chance 条件の乱数の種。同じ種・同じ位置・同じティックなら必ず同じ結果になる
     private readonly long _seed;
+    // 定義ごとの modSeed（定義 ID の固定ハッシュ）
+    private readonly Dictionary<BehaviorDefinition, ulong> _modSeeds = new();
     // chance 条件ごとの塩（定義の中での通し番号）。同じ位置・同じティックでも条件ごとに別の値にする
     private readonly Dictionary<ChanceCondition, int> _chanceSalts = new(ReferenceEqualityComparer.Instance);
     // 実行中の Tick のワールドのティック数
@@ -59,6 +61,7 @@ public sealed class BehaviorEngine
         foreach (var def in _behaviorByBlock.Values)
         {
             Validate(def);
+            _modSeeds[def] = ModSeed(def.Id);
             var dirs = new HashSet<NeighborDir>();
             foreach (var st in def.States.Values)
                 foreach (var t in st.Transitions) CollectDirs(t.When, dirs);
@@ -208,7 +211,7 @@ public sealed class BehaviorEngine
             // 持ち物を使う遷移は、操作者がいなければ not の中でも評価せずに飛ばす
             if (actor is null && (UsesInventory(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect)))
                 continue;
-            if (!Evaluate(t.When, next, neighbors, pos, actor))
+            if (!Evaluate(t.When, next, neighbors, pos, actor, _modSeeds[def]))
                 continue;
 
             // 遷移先に入ったときの作用を計画する。失敗なら何も変えずにこの遷移を飛ばし、次の遷移を評価する
@@ -260,15 +263,15 @@ public sealed class BehaviorEngine
         }
     }
 
-    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, WorldPos pos, PlayerState? actor) => c switch
+    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, WorldPos pos, PlayerState? actor, ulong modSeed) => c switch
     {
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
-        ChanceCondition ch => ChanceHash(_seed, pos, _worldTick, _chanceSalts[ch]) < ch.Probability * 4294967296.0,
-        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos, actor)),
-        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos, actor)),
-        NotCondition n => !Evaluate(n.Inner, s, neighbors, pos, actor),
+        ChanceCondition ch => ChanceHash(_seed, modSeed, pos, _worldTick, _chanceSalts[ch]) % (uint)ch.Den < (uint)ch.Num,
+        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
+        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
+        NotCondition n => !Evaluate(n.Inner, s, neighbors, pos, actor, modSeed),
         HasItemCondition has => actor!.Count(has.Item) >= has.Count,
         NeverCondition => false,
         NeighborCondition nb => MatchNeighbor(nb, neighbors),
@@ -285,18 +288,28 @@ public sealed class BehaviorEngine
     };
 
     /// <summary>
-    /// chance 条件の判定値。種・位置・ティック番号・塩から 32 bit の一様な値を作る（System.Random は使わない）。
-    /// 戻り値は 0 以上 2^32 未満で、Probability * 2^32 と比べて真偽を決める。
+    /// 乱数の値 r = hash(worldSeed, modSeed, x, y, z, tick, salt)（System.Random は使わない）。
+    /// 戻り値は 0 以上 2^32 未満で、chance は r % Den &lt; Num で判定する。
     /// </summary>
-    internal static uint ChanceHash(long seed, WorldPos pos, long tick, int salt)
+    internal static uint ChanceHash(long worldSeed, ulong modSeed, WorldPos pos, long tick, int salt)
     {
-        ulong h = Mix64((ulong)seed);
+        ulong h = Mix64((ulong)worldSeed);
+        h = Mix64(h ^ modSeed);
         h = Mix64(h ^ (uint)pos.X);
         h = Mix64(h ^ (uint)pos.Y);
         h = Mix64(h ^ (uint)pos.Z);
         h = Mix64(h ^ (ulong)tick);
         h = Mix64(h ^ (uint)salt);
         return (uint)(h >> 32);
+    }
+
+    /// <summary>定義 ID の UTF-8 バイト列の FNV-1a（64 bit）。実行ごとに変わる string.GetHashCode は使わない。</summary>
+    internal static ulong ModSeed(string definitionId)
+    {
+        ulong h = 0xCBF29CE484222325UL;
+        foreach (var b in System.Text.Encoding.UTF8.GetBytes(definitionId))
+            h = unchecked((h ^ b) * 0x100000001B3UL);
+        return h;
     }
 
     // SplitMix64 の仕上げ関数（全単射なので、入力の違いが出力に残る）
@@ -478,8 +491,10 @@ public sealed class BehaviorEngine
             case HasItemCondition h:
                 CheckRange(h.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の has の count");
                 break;
-            case ChanceCondition ch when !(ch.Probability >= 0.0 && ch.Probability <= 1.0):
-                throw new ArgumentOutOfRangeException(nameof(c), ch.Probability, $"{defId}: 状態 {stateName} の chance は 0.0〜1.0 の範囲で指定する。");
+            case ChanceCondition ch:
+                CheckRange(ch.Den, 1, EffectLimits.MaxChanceDen, "Den", $"{defId}: 状態 {stateName} の chance の den");
+                CheckRange(ch.Num, 0, ch.Den, "Num", $"{defId}: 状態 {stateName} の chance の num");
+                break;
             case NeighborCondition nb when nb.Block is null && nb.State is null:
                 throw new ArgumentException($"{defId}: 状態 {stateName} の neighbor は block か state の少なくとも一方が必要。");
         }
