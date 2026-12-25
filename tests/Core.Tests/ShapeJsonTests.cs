@@ -95,4 +95,38 @@ public class ShapeJsonTests : IDisposable
         Assert.False(blocks.TryIdOf("t:x", out _));
         Assert.Single(report.Warnings);
     }
+
+    [Fact]
+    public void UnknownNeighborGroup_DropsDefinitionWithWarning()
+    {
+        // 綴りの誤り（fense）。どのブロックも group "fense" を持たないので、読込で拒否する（Issue #72）。
+        var (report, blocks) = LoadBlock(Block(@"{
+  ""group"": ""fence"",
+  ""center"": { ""min"": [0.375, 0, 0.375], ""max"": [0.625, 1, 0.625] },
+  ""arms"": [
+    { ""when"": { ""neighbor_group"": ""fense"", ""dir"": ""north"" }, ""min"": [0.4375, 0, 0], ""max"": [0.5625, 1, 0.375] }
+  ] }"));
+        Assert.False(blocks.TryIdOf("t:x", out _));
+        Assert.Single(report.Warnings);
+    }
+
+    [Fact]
+    public void NeighborGroupRegisteredByEarlierBlock_IsAccepted()
+    {
+        var dir = Path.Combine(_tmp, "t", "blocks");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "a.json"),
+            "{\"id\":\"t:pane\",\"color\":[1,2,3],\"shape\":{\"group\":\"pane\",\"center\":{\"min\":[0,0,0],\"max\":[1,1,1]}}}");
+        File.WriteAllText(Path.Combine(dir, "b.json"), Block(@"{
+  ""group"": ""fence"",
+  ""center"": { ""min"": [0.375, 0, 0.375], ""max"": [0.625, 1, 0.625] },
+  ""arms"": [
+    { ""when"": { ""neighbor_group"": ""pane"", ""dir"": ""north"" }, ""min"": [0.4375, 0, 0], ""max"": [0.5625, 1, 0.375] }
+  ] }").Replace("t:x", "t:y"));
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
+        Assert.Empty(report.Warnings);
+        Assert.True(blocks.TryIdOf("t:y", out _));
+    }
 }
