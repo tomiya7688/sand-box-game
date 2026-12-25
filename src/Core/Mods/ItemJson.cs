@@ -19,6 +19,9 @@ internal static class ItemJson
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
             { error = $"未知のキーです: {unknownKey}"; return null; }
+            // トップレベルの重複キーは読込を止めず、後の値を使うことを警告する（#132）
+            if (JsonKeys.TryFindDuplicate(root, out var dupKey))
+                notes?.Add($"キーが重複しています: {dupKey}（後の値を使います）");
 
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
             { error = "id が無いか文字列ではありません"; return null; }
