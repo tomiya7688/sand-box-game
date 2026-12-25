@@ -49,8 +49,8 @@ public sealed class UndoJournal
     private Dictionary<WorldPos, CellChange>? _open;
     private string _openDescription = "";
 
-    // 順序を数える。BeginUnit と NoteMoved のたびに進む。
-    // 単位は開始時の値を持ち、単位の終わりの後（EndSeq より後）に MoveBlocks で動いた座標は、その単位の取り消しを Blocked で止める。
+    // 順序を数える。BeginUnit のたびと、取り消せる単位か開いている単位があるときの NoteMoved のたびに進む。
+    // 単位は終わりの順序（EndSeq）を持つ。単位の終わりの後に MoveBlocks で動いた座標のうち、その単位が変えたセルは、取り消しを Blocked で止める。
     private long _clock;
     private long _openBeginSeq;
     private readonly Dictionary<WorldPos, long> _movedAt = new();
@@ -213,7 +213,7 @@ public sealed class UndoJournal
             .ToList();
         if (unloaded.Count > 0) return new UndoOutcome(UndoStatus.ChunkNotLoaded, unloaded);
 
-        // 単位の終わりの後（EndSeq より後、この単位の外）に MoveBlocks で動いた座標は、値が同じでも記録が当てにならないので止める。
+        // 単位の終わり（EndSeq）の後に MoveBlocks で動いたセルは、値が同じでも記録が当てにならないので止める（この単位が変えたセルのうち、単位の中で動いたものは除く）。
         var changed = own
             .Where(c => world.GetBlock(c.Pos) != c.AfterId
                      || world.GetFacing(c.Pos) != c.AfterFacing
