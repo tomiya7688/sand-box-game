@@ -19,11 +19,12 @@ public static class BaseBlockArt
     private const int StoneWarpSeed = 606;
     private const int StoneGrainSeed = 707;
 
-    // 石のパレット（灰 4 段。輝度 98, 118, 130, 146）。Crack はひびだけに使う。
-    private static readonly ArtColor StoneCrack = new(0x62, 0x62, 0x62);
-    private static readonly ArtColor StoneShade = new(0x76, 0x76, 0x76);
+    // 石のパレット（灰 4 段。輝度 92, 112, 130, 154）。Crack はひびだけに使う。
+    // 明暗の差を広げ（旧: 98〜146）、塊の見分けを付けた。平均輝度は 130 のまま。
+    private static readonly ArtColor StoneCrack = new(0x5C, 0x5C, 0x5C);
+    private static readonly ArtColor StoneShade = new(0x70, 0x70, 0x70);
     private static readonly ArtColor StoneMid = new(0x82, 0x82, 0x82);
-    private static readonly ArtColor StoneLight = new(0x92, 0x92, 0x92);
+    private static readonly ArtColor StoneLight = new(0x9A, 0x9A, 0x9A);
 
     // 石のひびの固定座標（23 px）。ひびの下の縁は Light で塗る。
     private static readonly (int X, int Y)[] StoneCracks =

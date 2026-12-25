@@ -303,10 +303,10 @@ public class BaseBlockArtTests
         }
     }
 
-    // 石の上面は灰 4 色（Crack, Shade, Mid, Light）だけ。設計案 B（stone-texture-design.md）の値。
+    // 石の上面は灰 4 色（Crack, Shade, Mid, Light）だけ。設計案 B の値（明暗の差を広げた版: 92, 112, 130, 154）。
     private static readonly ArtColor[] StonePalette =
     {
-        new(0x62, 0x62, 0x62), new(0x76, 0x76, 0x76), new(0x82, 0x82, 0x82), new(0x92, 0x92, 0x92),
+        new(0x5C, 0x5C, 0x5C), new(0x70, 0x70, 0x70), new(0x82, 0x82, 0x82), new(0x9A, 0x9A, 0x9A),
     };
 
     // ひびの固定座標（案 B の 23 px）。
