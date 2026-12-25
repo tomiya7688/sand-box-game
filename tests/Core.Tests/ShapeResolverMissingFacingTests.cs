@@ -32,7 +32,10 @@ public class ShapeResolverMissingFacingTests
     [Fact]
     public void OwnFacingMissing_FallsBackToNorth_AndWarns()
     {
-        var shape = new BlockShape("stairs", true, C, Array.Empty<ShapeArm>());
+        // 中心に無く、片側（北西の角）へ寄った箱。回すと 4 つの向きで別の位置になるので、
+        // North（回転なし）と回転後を区別できる。
+        var offset = new Box(new Vec3(0, 0, 0), new Vec3(0.5f, 1, 0.25f));
+        var shape = new BlockShape("stairs", true, offset, Array.Empty<ShapeArm>());
         var reg = new BlockRegistry();
         var id = reg.Register(new BlockDefinition("t:stairs", false, default, null, shape));
         var world = new World(reg);
@@ -43,7 +46,8 @@ public class ShapeResolverMissingFacingTests
 
         var parts = ShapeResolver.Resolve(world, new WorldPos(5, 5, 5), reg, null, warnings);
 
-        Assert.Equal(new[] { C }, parts); // North（回転なし）で描く
+        // North（回転なし）で描く: x 0〜0.5, z 0〜0.25 のまま
+        Assert.Equal(new[] { new Box(new Vec3(0, 0, 0), new Vec3(0.5f, 1, 0.25f)) }, parts);
         Assert.Single(warnings);
     }
 }
