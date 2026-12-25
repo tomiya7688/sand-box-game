@@ -46,6 +46,18 @@ jobs:
           grep -q ' 0 Warning(s)' build.log
           grep -q ' 0 Error(s)' build.log
 
+  local-gate-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: 機能一覧の検査（Stop フックと同じ）
+        run: python3 -I tools/feature-checklist/check.py
+      - name: 本体のビルド
+        run: dotnet build SandBoxGame.csproj --nologo -v q
+
   modcheck:
     runs-on: ubuntu-latest
     steps:

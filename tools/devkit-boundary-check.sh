@@ -21,7 +21,7 @@ hits_of() {
 # --untracked: 追跡されていない新規ファイルも検査する（git grep は既定では見ない）。
 
 # 検査 1: src/ に環境変数の読取りを残さない（開発用の設定は DevKit だけが読む）
-hits_of --untracked -n "GetEnvironmentVariable" -- src/
+hits_of --untracked -n -E "GetEnvironmentVariable|OS\.GetEnvironment" -- src/
 hits="$HITS"
 if [ -n "$hits" ]; then
   echo "違反 1: src/ に GetEnvironmentVariable がある:" >&2
@@ -39,7 +39,7 @@ if [ -n "$hits" ]; then
 fi
 
 # 検査 2b: src/ に DevKit の固有の型名を出さない（using 検査は namespace が SandBox.Core のため効かない。Ruling A1）
-hits_of --untracked -n -w -E "DevEntry|EmptyWorldGenerator|VisualCheckHarness|VisualCheckArgs|VisualCheckGraphics|VisualCheckResult|WaterParityCheck|ScenarioJson|ScenarioSetup|ScenarioStep|ScenarioFormatException|ScreenProbe|ImageMeanColorExpect|ExpectationEvaluator" -- src/
+hits_of --untracked -n -w -E "DevEntry|EmptyWorldGenerator|VisualCheckHarness|VisualCheckArgs|VisualCheckGraphics|VisualCheckResult|WaterParityCheck|ScenarioJson|ScenarioSetup|ScenarioStep|ScenarioFormatException|ScreenProbe|ImageMeanColorExpect|ExpectationEvaluator|IGameProbe|IImageProbe" -- src/
 hits="$HITS"
 if [ -n "$hits" ]; then
   echo "違反 2b: src/ に DevKit の型名がある:" >&2
@@ -59,14 +59,14 @@ fi
 # 検査 3: src/Core は DevKit を ProjectReference で参照しない（逆方向だけ許す）。
 #         src/ は DevKit の namespace（using）を使わない。
 #         InternalsVisibleTo は設計上の宣言なので、この検査の対象外。
-hits_of -n -E 'ProjectReference[^>]*DevKit' -- src/Core/
+hits_of --untracked -n -E 'ProjectReference[^>]*DevKit' -- src/Core/
 hits="$HITS"
 if [ -n "$hits" ]; then
   echo "違反 3: src/Core が DevKit を ProjectReference している:" >&2
   echo "$hits" >&2
   bad=1
 fi
-hits_of -n -E '^[[:space:]]*using[[:space:]]+SandBox\.DevKit' -- src/
+hits_of --untracked -n -E '^[[:space:]]*(global[[:space:]]+)?using[[:space:]]+(static[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*[[:space:]]*=[[:space:]]*)?SandBox\.DevKit' -- src/
 hits="$HITS"
 if [ -n "$hits" ]; then
   echo "違反 3: src/ が DevKit の using を使っている:" >&2
