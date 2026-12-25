@@ -75,7 +75,7 @@ public sealed class AutosaveRunner
                 _streak.Remove(c.Pos);
                 _gaveUp.Remove(c.Pos);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 failed.Add(c.Pos);
                 int n = _streak.GetValueOrDefault(c.Pos) + 1;

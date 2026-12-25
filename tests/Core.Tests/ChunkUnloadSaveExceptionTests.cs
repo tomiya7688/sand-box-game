@@ -5,7 +5,7 @@ using Xunit;
 namespace Core.Tests;
 
 /// <summary>
-/// #277: 保存で IOException / UnauthorizedAccessException / ArgumentException 以外の例外が出ても、
+/// #277 / #371: 保存で I/O 例外が出ても、
 /// 解放（unload）と他のチャンクの保存は止まらない。失敗したチャンクは読み込んだまま残す。
 /// 例外は writeHook（ファイルへ書く途中）から投げ、保存の本物の経路を通す。
 /// </summary>
@@ -30,14 +30,14 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
-    // 保存の途中で、通常の I/O 例外以外（シリアライズ系の想定外の例外）を投げるセーブサービス
+    // 保存の途中で、I/O 例外を投げるセーブサービス
     private WorldSaveService FailingSave() => new WorldSaveService(_dir, s =>
     {
-        if (((FileStream)s).Name.Contains("chunk_0_0")) throw new InvalidOperationException("injected");
+        if (((FileStream)s).Name.Contains("chunk_0_0")) throw new IOException("injected");
     });
 
     [Fact]
-    public void Update_UnexpectedSaveException_DoesNotStopUnload()
+    public void Update_IOSaveException_DoesNotStopUnload()
     {
         var save = FailingSave();
         var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
@@ -55,7 +55,7 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
     }
 
     [Fact]
-    public void SaveDirtyChunks_UnexpectedSaveException_ReportsFailureAndContinues()
+    public void SaveDirtyChunks_IOSaveException_ReportsFailureAndContinues()
     {
         var save = FailingSave();
         var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,

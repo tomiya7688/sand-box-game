@@ -100,29 +100,26 @@ public class FinalFixTests2 : IDisposable
         return (reg, world, good, bad);
     }
 
+    // #371: 状態名の超過は読込時に弾くので、保存で出るのはプログラムのバグ。失敗一覧に入れず伝える
     [Fact]
-    public void SaveDirtyChunks_BadChunkDoesNotStopOthers()
+    public void SaveDirtyChunks_BadChunkExceptionPropagates()
     {
-        var (reg, world, good, bad) = TwoChunks();
+        var (reg, world, _, bad) = TwoChunks();
         var save = new WorldSaveService(Path.Combine(_tmp, "save"));
         var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 1), 1, 1, save, reg);
-        var failed = mgr.SaveDirtyChunks(save, reg);
-        Assert.Equal(new[] { bad.Pos }, failed.ToArray());
+        Assert.Throws<ArgumentOutOfRangeException>(() => mgr.SaveDirtyChunks(save, reg));
         Assert.True(bad.SaveDirty);
-        Assert.False(good.SaveDirty);
     }
 
     [Fact]
-    public void Update_BadChunkIsKeptDirtyAndReported_OthersStillUnload()
+    public void Update_BadChunkExceptionPropagates_ChunkIsKept()
     {
-        var (reg, world, good, bad) = TwoChunks();
+        var (reg, world, _, bad) = TwoChunks();
         var save = new WorldSaveService(Path.Combine(_tmp, "save"));
         var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 1), 1, 0, save, reg);
-        var failed = mgr.Update(new ChunkPos(100, 100), 0);
-        Assert.Equal(new[] { bad.Pos }, failed.ToArray());
+        Assert.Throws<ArgumentOutOfRangeException>(() => mgr.Update(new ChunkPos(100, 100), 0));
         Assert.NotNull(world.GetChunk(bad.Pos));
         Assert.True(bad.SaveDirty);
-        Assert.Null(world.GetChunk(good.Pos));
     }
 
     // ---- F-I5
