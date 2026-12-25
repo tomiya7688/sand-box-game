@@ -20,6 +20,18 @@ public class TopLevelDuplicateKeyWarningTests
     }
 
     [Fact]
+    public void BlockDuplicateColorKey_WarnsAndKeepsLastValue()
+    {
+        var notes = new List<string>();
+        var def = BlockJson.Parse("{\"id\":\"t:c\",\"color\":[1,2,3],\"color\":[4,5,6]}", out var error, null, notes);
+
+        Assert.NotNull(def);
+        Assert.Equal("", error);
+        Assert.Equal(new Color32(4, 5, 6), def!.Color); // 後勝ちの値をそのまま採用する
+        Assert.Contains(notes, n => n.Contains("キーが重複しています") && n.Contains("color"));
+    }
+
+    [Fact]
     public void ItemDuplicatePlacesBlockKey_WarnsAndKeepsLastValue()
     {
         var notes = new List<string>();
