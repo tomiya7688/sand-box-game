@@ -13,12 +13,12 @@ public class BaseBlockArtTests
 
     private static readonly ArtColor[] GrassPalette = { GrassLight, GrassMid, GrassMidDark, GrassDark };
 
-    // 上面の草だけは各成分を 0.90 倍して四捨五入する（側面と根元は変えない）。
-    private static readonly ArtColor[] TopGrassPalette = GrassPalette.Select(Scale090).ToArray();
+    // 上面の草だけは各成分を 0.80 倍して四捨五入する（側面と根元は変えない）。
+    private static readonly ArtColor[] TopGrassPalette = GrassPalette.Select(Scale080).ToArray();
 
-    private static byte Round090(byte v) => (byte)Math.Round(v * 0.90, MidpointRounding.AwayFromZero);
+    private static byte Round080(byte v) => (byte)Math.Round(v * 0.80, MidpointRounding.AwayFromZero);
 
-    private static ArtColor Scale090(ArtColor c) => new(Round090(c.R), Round090(c.G), Round090(c.B));
+    private static ArtColor Scale080(ArtColor c) => new(Round080(c.R), Round080(c.G), Round080(c.B));
 
     // Rec.601 の輝度。
     private static double Luma(ArtColor c) => 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
@@ -113,19 +113,19 @@ public class BaseBlockArtTests
         Assert.Equal(4, used.Count);
     }
 
-    // 上面の草の 4 色は、元の草の色の各成分を 0.90 倍して四捨五入したもの（例: 明 #70A33E → (101,147,56)）。
+    // 上面の草の 4 色は、元の草の色の各成分を 0.80 倍して四捨五入したもの（例: 明 #70A33E → (90,130,50)）。
     [Fact]
-    public void GrassTop_FourColorsAreNinetyPercentOfGrassPalette()
+    public void GrassTop_FourColorsAreEightyPercentOfGrassPalette()
     {
-        Assert.Equal(new ArtColor(101, 147, 56), TopGrassPalette[0]);
-        Assert.Equal(new ArtColor(75, 134, 49), TopGrassPalette[1]);
-        Assert.Equal(new ArtColor(56, 113, 41), TopGrassPalette[2]);
-        Assert.Equal(new ArtColor(41, 92, 33), TopGrassPalette[3]);
+        Assert.Equal(new ArtColor(90, 130, 50), TopGrassPalette[0]);
+        Assert.Equal(new ArtColor(66, 119, 43), TopGrassPalette[1]);
+        Assert.Equal(new ArtColor(50, 101, 36), TopGrassPalette[2]);
+        Assert.Equal(new ArtColor(37, 82, 30), TopGrassPalette[3]);
     }
 
-    // 上面の平均輝度は、元の草の色の平均輝度の 0.90 倍（丸めの差は 1 以内）。
+    // 上面の平均輝度は、元の草の色の平均輝度の 0.80 倍（丸めの差は 1 以内）。
     [Fact]
-    public void GrassTop_MeanLuminanceIsNinetyPercentOfOriginal()
+    public void GrassTop_MeanLuminanceIsEightyPercentOfOriginal()
     {
         ArtCanvas canvas = BaseBlockArt.Create("grass_top");
         double actual = 0;
@@ -142,7 +142,7 @@ public class BaseBlockArtTests
             }
         }
 
-        double expected = 0.90 * original / (32 * 32);
+        double expected = 0.80 * original / (32 * 32);
         Assert.InRange(actual / (32 * 32), expected - 1.0, expected + 1.0);
     }
 
