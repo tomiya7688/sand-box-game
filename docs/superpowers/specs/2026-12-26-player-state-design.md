@@ -1,0 +1,98 @@
+# プレイヤーの数値、所持品、アイテムを使う仕組みの設計（#308 #309 #310 #313 #314）
+
+すべて案。実装なし（NOT RUN）。エンジンはブロック・アイテム・数値の ID を持たず、ID は JSON にだけ書く。
+
+## 共通の規則
+
+- 状態は `src/Core/Player/PlayerState.cs`（新設、Godot 非依存）に置く: 数値、所持品（アイテム名 → 個数）、リスポーン地点。保存は `players/local.json`（新設）。マルチではサーバーが持つ。
+- 操作者: `BehaviorEngine.Interact(pos, player)` が操作者を一時的に覚える（保存しない）。操作者がいない遷移（timer だけ等）で、プレイヤー向けの条件か効果を含むものは採らない（`not` の中でも同じ）。
+- 効果の列は全部成功するか、何も起きないか。`take` の不足などで失敗したら、その遷移を飛ばす（push の失敗と同じ扱い）。
+- 存在しない item / stat を指す遷移は、読込時に警告して無効にする（ただで `give` されないように）。アイテムは行動定義より後に読むので、解決は読込の最後に行う（`ModLoader.cs`）。
+
+## 1. プレイヤーの数値
+
+`mods/<名前空間>/stats/*.json`（新しいフォルダ）。
+
+```json
+{ "id": "base:health", "min": 0, "max": 20, "initial": 20,
+  "change": [
+    { "every": 80, "add": 1,  "when": { "stat": { "id": "base:hunger", "at_least": 18 } } },
+    { "every": 80, "add": -1, "when": { "stat": { "id": "base:hunger", "at_most": 0 } } } ],
+  "at_min": { "respawn": { "after": 60 } } }
+{ "id": "base:hunger", "min": 0, "max": 20, "initial": 20,
+  "change": [ { "every": 1200, "add": -1 } ] }
+```
+
+- 回復と減少は同じ `change`。`every` は `TickScheduler.TickCount` で数えるので、20 の上限を受けない。
+- 値は min〜max に丸める。`at_min.respawn` は、`after` ティック後にリスポーン地点へ移し、全数値を initial に戻す。所持品は残す。
+- 条件 `stat`（`at_least` / `at_most`）と効果 `{"stat": {"id": "...", "add": n}}` を足す。
+- src: `Core/Mods/StatJson.cs`（新設）、`ModLoader.cs`、`Core/Player/`、`TickScheduler.cs`、`Godot/GraphicsHud.cs`（表示）。
+- 未決: ダメージ源。今のプレイヤーは飛行カメラで、衝突、落下、接触の契機が無い。`stat` 効果は操作かアイテム使用でしか起きない。空腹を入れるかは利用者の確認が要る（#310）。
+
+## 2. 所持品の条件と効果
+
+```json
+{ "id": "base:workbench", "initial": "idle", "states": {
+  "idle": { "transitions": [
+    { "when": { "all": [ { "player_interact": true },
+        { "has": { "item": "base:log_item", "count": 1 } } ] }, "to": "planks" } ] },
+  "planks": {
+    "on_enter": [ { "take": { "item": "base:log_item", "count": 1 } },
+                  { "give": { "item": "base:planks_item", "count": 4 } } ],
+    "transitions": [ { "when": { "timer": 1 }, "to": "idle" } ] } } }
+```
+
+- 条件は `has`、効果は `take` と `give`。ブロックの定義は `behavior` でこれを指すだけ。
+- レシピ 1 件につき状態 1 つ。遷移は上から評価し、最初に成立したレシピが作られる。
+- src: `Condition.cs`、`StateEffect.cs`、`BehaviorJson.cs`（`ConditionKeys`、`EffectKeys`）、`BehaviorEngine.cs`、`EffectPlanner.cs`（所持品の写しに対して計画）、`ModLoader.cs`。
+- 未決: レシピを選ぶ画面、形のあるレシピ、スタック上限、設置でアイテムを減らすか、Undo で所持品を戻すか。所持品の画面は `2026-12-25-inventory-screen-design.md`。
+
+### 作物の収穫（#313）
+
+```json
+"ripe": { "transitions": [ { "when": { "player_interact": true }, "to": "harvest" } ] },
+"harvest": { "on_enter": [ { "give": { "item": "base:wheat", "count": 1 } } ],
+             "transitions": [ { "when": { "timer": 1 }, "to": "young" } ] }
+```
+
+- 成長は状態の遷移。水は、作物が `neighbor`（down が耕地の `wet` 状態）を、耕地が隣の水を見る。種まきは種アイテムの `places_block`。
+- 未決: 段階ごとの見た目。状態が切り替えられるのはアニメーションだけの見込み（NOT VERIFIED）。段階を別ブロックにするなら、`2026-12-25-generic-effects-design.md` の `become`（未実装）を使う。耕地の上だけに種を置く制限と、耕す操作も未決。
+
+## 3. アイテムを使う
+
+```json
+{ "id": "base:bread",
+  "use": {
+    "when": { "not": { "stat": { "id": "base:hunger", "at_least": 20 } } },
+    "effects": [ { "take": { "item": "base:bread", "count": 1 } },
+                 { "stat": { "id": "base:hunger", "add": 5 } } ] } }
+```
+
+- `use.when` は任意で、`has` / `stat` と `all` / `any` / `not` だけ。`use.effects` は `take` / `give` / `stat` だけ。
+- 右クリックの優先順: `player_interact` を持つブロック → 持っているアイテムの `use` → `places_block` の設置。
+- 今は behavior を持つブロックすべてが右クリックを取る（`EditBlock`、`PreviewTarget`）。耕地の上に種を置けるよう、`player_interact` を使う定義に限る。
+- src: `ItemJson.cs`、`ItemDefinition.cs`、`ModLoader.cs`、`PlayerController.cs`（選択をブロック ID からアイテム ID へ）、`Main.cs`（枠の作り方）。
+- 未決: 長押しの使用時間、空に向けた使用と連打の間隔の調整。
+
+## 4. リスポーン地点
+
+```json
+"idle": { "transitions": [ { "when": { "player_interact": true }, "to": "used" } ] },
+"used": { "on_enter": [ { "set_spawn": {} } ],
+          "transitions": [ { "when": { "timer": 1 }, "to": "idle" } ] }
+```
+
+- `set_spawn` は、操作者の地点をそのブロックの 1 マス上にし、ブロックの位置と ID を覚える。リスポーン時に違うブロックなら、ワールドの初期地点へ戻る。
+- 初期地点は今は無い。`world.json` の `PlayerX/Y/Z` は終了時の位置で上書きされる（`Main.cs`）。`WorldInfo.cs` に初期地点を別項目で足す。
+- src: `StateEffect.cs`、`BehaviorJson.cs`、`EffectPlanner.cs`、`Core/Player/`、`WorldInfo.cs`、`Main.cs`。
+- 未決: 就寝で夜を飛ばすこと（昼夜の仕組みが無い）。地点が塞がれた場合。
+
+## timer の上限と長い連鎖
+
+- 現状の `timer` は 1〜20 ティック（`EffectLimits.MaxTicks`、1 秒以下）。長い時間は状態を鎖状につなぐ。60 秒は 60 状態になり、作物には実用的でない。
+- 決定: 条件の `timer` の上限だけを 72000（1 時間）に分けて上げる。push / retract の `ticks` は 20 のまま。`BehaviorJson.cs` と直接定義の検証を直す。実装までは鎖で書く。
+- 待っている間は毎ティック状態が書き戻され、チャンクは保存対象になり続ける。未読込チャンクでは時間が進まない。多数の作物の負荷は NOT VERIFIED。
+
+## 実装の順
+
+所持品（2）→ アイテムの使用（3）→ 数値（1）→ リスポーン（4）。timer の上限はどこでも入れられる。
