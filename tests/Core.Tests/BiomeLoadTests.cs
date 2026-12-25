@@ -87,4 +87,40 @@ public class BiomeLoadTests : IDisposable
         Assert.Contains(report.Warnings, w => w.Contains("hot.json") && w.Contains("temperature"));
         Assert.False(biomes.TryGet("aaa:hot", out _));
     }
+
+    // 範囲外の値は黙って丸めず、警告を出してそのキーだけ base:plains の値にする（base_height 64、amplitude 8、filler_depth 3）
+    [Theory]
+    [InlineData("base_height", 0, 64)]
+    [InlineData("base_height", 255, 64)]
+    [InlineData("amplitude", -1, 8)]
+    [InlineData("amplitude", 255, 8)]
+    [InlineData("filler_depth", 255, 3)]
+    public void OutOfRangeTerrainValueWarnsAndFallsBack(string key, int bad, int fallback)
+    {
+        var json = "{\"temperature\":0,\"humidity\":0,\"top\":\"t:a\",\"filler\":\"t:b\""
+            + (key == "base_height" ? "" : ",\"base_height\":100") + ",\"" + key + "\":" + bad + "}";
+        Put("aaa", "x.json", json);
+
+        var (report, biomes) = Load();
+
+        Assert.Single(report.Warnings, w => w.Contains("x.json") && w.Contains(key));
+        Assert.True(biomes.TryGet("aaa:x", out var b));
+        Assert.Equal(fallback, key switch { "base_height" => b.BaseHeight, "amplitude" => b.Amplitude, _ => b.FillerDepth });
+    }
+
+    [Theory]
+    [InlineData(1, 0, 0)]
+    [InlineData(254, 254, 254)]
+    public void TerrainValuesAtRangeLimitsLoadAsWritten(int height, int amplitude, int depth)
+    {
+        Put("aaa", "x.json", Valid.Replace("\"base_height\": 64", $"\"base_height\": {height}")
+            .Replace("\"amplitude\": 8", $"\"amplitude\": {amplitude}")
+            .Replace("\"filler_depth\": 3", $"\"filler_depth\": {depth}"));
+
+        var (report, biomes) = Load();
+
+        Assert.Empty(report.Warnings);
+        Assert.True(biomes.TryGet("aaa:x", out var b));
+        Assert.Equal((height, amplitude, depth), (b.BaseHeight, b.Amplitude, b.FillerDepth));
+    }
 }
