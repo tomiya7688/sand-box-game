@@ -159,6 +159,33 @@ public sealed class ArtCanvas
         return changed;
     }
 
+    // 選択中のレイヤーを左右に反転する（各行の画素の並びだけを変える）。
+    // 空のキャンバス（変化がない）は false（履歴に積まない）。サイズと他のレイヤーは変えない。
+    // ストローク中は InvalidOperationException。
+    public bool FlipHorizontal()
+    {
+        ThrowIfStrokeOpen();
+        ArtColor[] pixels = _layers[_activeIndex].Pixels;
+        var flipped = new ArtColor[pixels.Length];
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                flipped[y * Size + x] = pixels[y * Size + (Size - 1 - x)];
+            }
+        }
+
+        if (pixels.AsSpan().SequenceEqual(flipped))
+        {
+            return false;
+        }
+
+        ArtSnapshot before = Capture();
+        Array.Copy(flipped, pixels, flipped.Length);
+        _history.Record(before);
+        return true;
+    }
+
     // RGBA 8bit（行優先、長さ width*height*4）の画像を、選択中のレイヤーの内容と置き換えて取り込む。
     // 辺より大きい画像は、縦横の大きいほうを辺に合わせて最近傍で縮小し、中央に置く（拡大はしない）。
     // 置かれなかった画素は透明になる。変化がなければ false（履歴に積まない）。1 回の取り消しで戻る。
