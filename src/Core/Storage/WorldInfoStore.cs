@@ -138,10 +138,15 @@ public static class WorldInfoStore
             {
                 // Seed が数値のときは long に正規化する（1e3 → 1000）。整数でなければ、元の値を失わないよう
                 // 元のファイルには触れず（退避も上書きもせず）読めないものとして扱う（Issue #148）
-                var normalized = NormalizeSeed(text, out var seedError);
+                var normalized = NormalizeInteger(text, "Seed", out var seedError);
                 if (seedError != null)
                 {
                     return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, seedError);
+                }
+                normalized = NormalizeInteger(normalized, "TickCount", out var tickError);
+                if (tickError != null)
+                {
+                    return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, tickError);
                 }
                 var info = JsonSerializer.Deserialize<WorldInfo>(normalized);
                 if (info != null)
@@ -201,18 +206,18 @@ public static class WorldInfoStore
     }
 
     /// <summary>
-    /// "Seed" が数値で、整数の値（指数表記や「2.0」のような整数値の小数を含む）なら、long として読める JSON に書き直して返す。
+    /// <paramref name="field"/>（"Seed" / "TickCount"）が数値で、整数の値（指数表記や「2.0」のような整数値の小数を含む）なら、long として読める JSON に書き直して返す。
     /// 整数値でない・long の範囲外なら seedError に理由を入れ、JSON は元のまま返す。
-    /// Seed が文字列などの数値でない場合や、すでに整数の書式なら、何もせず元の JSON を返す（型の不一致は後段の Deserialize に任せる）。
+    /// 数値でない場合や、すでに整数の書式なら、何もせず元の JSON を返す（型の不一致は後段の Deserialize に任せる）。
     /// </summary>
-    private static string NormalizeSeed(string json, out string? seedError)
+    private static string NormalizeInteger(string json, string field, out string? seedError)
     {
         seedError = null;
         string raw;
         using (var doc = JsonDocument.Parse(json))
         {
             if (doc.RootElement.ValueKind != JsonValueKind.Object) return json;
-            if (!doc.RootElement.TryGetProperty("Seed", out var seed) || seed.ValueKind != JsonValueKind.Number) return json;
+            if (!doc.RootElement.TryGetProperty(field, out var seed) || seed.ValueKind != JsonValueKind.Number) return json;
             if (seed.TryGetInt64(out _)) return json;
             raw = seed.GetRawText();
         }
@@ -221,12 +226,12 @@ public static class WorldInfoStore
         // long の範囲は [-2^63, 2^63)。2^63 は double で正確に表せる
         if (!double.IsFinite(d) || Math.Floor(d) != d || d < -9223372036854775808.0 || d >= 9223372036854775808.0)
         {
-            seedError = $"world.json の Seed が整数でない、または範囲外。（{raw}）";
+            seedError = $"world.json の {field} が整数でない、または範囲外。（{raw}）";
             return json;
         }
 
         var root = JsonNode.Parse(json)!.AsObject();
-        root["Seed"] = (long)d;
+        root[field] = (long)d;
         return root.ToJsonString();
     }
 
