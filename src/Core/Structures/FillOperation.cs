@@ -22,34 +22,17 @@ public static class FillOperation
         ArgumentNullException.ThrowIfNull(world);
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode), mode, "未知の fill モードです。");
 
-        int minX = Math.Min(cornerA.X, cornerB.X), maxX = Math.Max(cornerA.X, cornerB.X);
-        int minY = Math.Min(cornerA.Y, cornerB.Y), maxY = Math.Max(cornerA.Y, cornerB.Y);
-        int minZ = Math.Min(cornerA.Z, cornerB.Z), maxZ = Math.Max(cornerA.Z, cornerB.Z);
-        long sx = (long)maxX - minX + 1, sy = (long)maxY - minY + 1, sz = (long)maxZ - minZ + 1;
-        long volume = sx * sy * sz;
-
-        if (volume > FillLimits.MaxVolume)
-            return Fail(FillReason.TooLarge,
-                $"範囲が大きすぎます（{volume} セル。上限は {FillLimits.MaxVolume} セル）");
-        if (blockId >= world.Registry.Count)
-            return Fail(FillReason.UnknownBlock, $"未登録のブロック ID です（{blockId}）");
-        if (minY < 0 || maxY >= Chunk.Height)
-            return Fail(FillReason.OutOfHeight, "範囲が高さの外にあります");
-
-        var minChunk = new WorldPos(minX, 0, minZ).Chunk;
-        var maxChunk = new WorldPos(maxX, 0, maxZ).Chunk;
-        for (var cx = minChunk.CX; cx <= maxChunk.CX; cx++)
-        for (var cz = minChunk.CZ; cz <= maxChunk.CZ; cz++)
-            if (world.GetChunk(new ChunkPos(cx, cz)) is null)
-                return Fail(FillReason.ChunkNotLoaded, $"範囲内のチャンク ({cx}, {cz}) が読み込まれていません");
+        var box = Box.From(cornerA, cornerB);
+        var failure = Validate(world, box, blockId);
+        if (failure is not null) return failure;
 
         // 先に変えるセルを全部集めてから書く。範囲の検証はここまでで済んでいるので、書き込みの途中で拒否されることはない。
         var changes = new List<WorldPos>();
-        for (var y = minY; y <= maxY; y++)
-        for (var z = minZ; z <= maxZ; z++)
-        for (var x = minX; x <= maxX; x++)
+        for (var y = box.MinY; y <= box.MaxY; y++)
+        for (var z = box.MinZ; z <= box.MaxZ; z++)
+        for (var x = box.MinX; x <= box.MaxX; x++)
         {
-            if (!InShape(mode, x, y, z, minX, maxX, minY, maxY, minZ, maxZ)) continue;
+            if (!InShape(mode, x, y, z, box)) continue;
             var p = new WorldPos(x, y, z);
             if (world.GetBlock(p) != blockId) changes.Add(p);
         }
@@ -58,20 +41,79 @@ public static class FillOperation
         return new FillResult(FillReason.Ok, changes.Count, $"{changes.Count} セルを埋めました");
     }
 
+    /// <summary>
+    /// 箱の中で、ブロック ID が fromBlockId のセルだけを toBlockId に変える。他の種類と空気は変えない。
+    /// 検証（体積・高さ・未登録 ID・チャンク読み込み）は Fill と同じで、通らなければ 1 つも変えない。
+    /// </summary>
+    public static FillResult ReplaceBlocks(World world, WorldPos cornerA, WorldPos cornerB, ushort fromBlockId, ushort toBlockId)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+
+        var box = Box.From(cornerA, cornerB);
+        var failure = Validate(world, box, toBlockId);
+        if (failure is not null) return failure;
+
+        var changes = new List<WorldPos>();
+        if (fromBlockId != toBlockId)
+        {
+            for (var y = box.MinY; y <= box.MaxY; y++)
+            for (var z = box.MinZ; z <= box.MaxZ; z++)
+            for (var x = box.MinX; x <= box.MaxX; x++)
+            {
+                var p = new WorldPos(x, y, z);
+                if (world.GetBlock(p) == fromBlockId) changes.Add(p);
+            }
+        }
+
+        foreach (var p in changes) world.SetBlock(p, toBlockId);
+        return new FillResult(FillReason.Ok, changes.Count, $"{changes.Count} セルを置き換えました");
+    }
+
+    /// <summary>範囲の検証。通れば null、拒否なら理由を返す。Fill と ReplaceBlocks で共通。</summary>
+    private static FillResult? Validate(World world, Box box, ushort blockId)
+    {
+        if (box.Volume > FillLimits.MaxVolume)
+            return Fail(FillReason.TooLarge,
+                $"範囲が大きすぎます（{box.Volume} セル。上限は {FillLimits.MaxVolume} セル）");
+        if (blockId >= world.Registry.Count)
+            return Fail(FillReason.UnknownBlock, $"未登録のブロック ID です（{blockId}）");
+        if (box.MinY < 0 || box.MaxY >= Chunk.Height)
+            return Fail(FillReason.OutOfHeight, "範囲が高さの外にあります");
+
+        var minChunk = new WorldPos(box.MinX, 0, box.MinZ).Chunk;
+        var maxChunk = new WorldPos(box.MaxX, 0, box.MaxZ).Chunk;
+        for (var cx = minChunk.CX; cx <= maxChunk.CX; cx++)
+        for (var cz = minChunk.CZ; cz <= maxChunk.CZ; cz++)
+            if (world.GetChunk(new ChunkPos(cx, cz)) is null)
+                return Fail(FillReason.ChunkNotLoaded, $"範囲内のチャンク ({cx}, {cz}) が読み込まれていません");
+
+        return null;
+    }
+
+    /// <summary>2 つの角から作る、軸に沿った箱（両端を含む）。</summary>
+    private readonly record struct Box(int MinX, int MaxX, int MinY, int MaxY, int MinZ, int MaxZ)
+    {
+        public static Box From(WorldPos a, WorldPos b) => new(
+            Math.Min(a.X, b.X), Math.Max(a.X, b.X),
+            Math.Min(a.Y, b.Y), Math.Max(a.Y, b.Y),
+            Math.Min(a.Z, b.Z), Math.Max(a.Z, b.Z));
+
+        public long Volume => ((long)MaxX - MinX + 1) * ((long)MaxY - MinY + 1) * ((long)MaxZ - MinZ + 1);
+    }
+
     /// <summary>セルが形の中に入るか。hollow は箱の面に触れるセル、outline は 2 軸以上で箱の端に触れるセル（辺）。</summary>
-    private static bool InShape(FillMode mode, int x, int y, int z,
-        int minX, int maxX, int minY, int maxY, int minZ, int maxZ)
+    private static bool InShape(FillMode mode, int x, int y, int z, Box box)
     {
         switch (mode)
         {
             case FillMode.Replace:
                 return true;
             case FillMode.Hollow:
-                return x == minX || x == maxX || y == minY || y == maxY || z == minZ || z == maxZ;
+                return x == box.MinX || x == box.MaxX || y == box.MinY || y == box.MaxY || z == box.MinZ || z == box.MaxZ;
             case FillMode.Outline:
-                int edge = (x == minX || x == maxX ? 1 : 0)
-                         + (y == minY || y == maxY ? 1 : 0)
-                         + (z == minZ || z == maxZ ? 1 : 0);
+                int edge = (x == box.MinX || x == box.MaxX ? 1 : 0)
+                         + (y == box.MinY || y == box.MaxY ? 1 : 0)
+                         + (z == box.MinZ || z == box.MaxZ ? 1 : 0);
                 return edge >= 2;
             default:
                 return false;
