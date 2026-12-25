@@ -25,14 +25,14 @@ public static class DirectionMath
         };
     }
 
-    /// <summary>方向へ 1 ブロック進んだ座標。</summary>
+    /// <summary>方向へ 1 ブロック進んだ座標。int の範囲を超えるときは <see cref="System.OverflowException"/>。</summary>
     public static WorldPos Offset(WorldPos p, Direction d) => d switch
     {
-        Direction.North => p with { Z = p.Z - 1 },
-        Direction.South => p with { Z = p.Z + 1 },
-        Direction.East => p with { X = p.X + 1 },
-        Direction.West => p with { X = p.X - 1 },
-        Direction.Up => p with { Y = p.Y + 1 },
-        _ => p with { Y = p.Y - 1 },
+        Direction.North => p with { Z = checked(p.Z - 1) },
+        Direction.South => p with { Z = checked(p.Z + 1) },
+        Direction.East => p with { X = checked(p.X + 1) },
+        Direction.West => p with { X = checked(p.X - 1) },
+        Direction.Up => p with { Y = checked(p.Y + 1) },
+        _ => p with { Y = checked(p.Y - 1) },
     };
 }
