@@ -245,7 +245,7 @@ public class ChunkSerializer
                     if ((uint)index >= BlockCount) return Corrupt();
                     // 長さを先に検証してから読む（巨大な長さによる確保を防ぐ）
                     int nameLen = gr.Read7BitEncodedInt();
-                    if (nameLen < 0 || nameLen > MaxStateNameBytes) return Corrupt();
+                    if (nameLen <= 0 || nameLen > MaxStateNameBytes) return Corrupt();
                     var nameBytes = new byte[nameLen];
                     gr.BaseStream.ReadExactly(nameBytes);
                     var stateName = DecodeStateName(nameBytes);
