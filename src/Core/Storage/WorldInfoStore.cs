@@ -79,7 +79,7 @@ public static class WorldInfoStore
             var json = JsonSerializer.Serialize(ToFile(info));
             if (File.Exists(path))
             {
-                var merged = KeepUnknownKeys(File.ReadAllText(path), json);
+                var merged = KeepUnknownKeys(File.ReadAllText(path), json, info);
                 if (merged == null)
                     return new WorldInfoSaveResult(false, "既存のファイルの未知のキーを残せないため world.json を保存しない。ファイルを修正する。");
                 json = merged;
@@ -103,15 +103,20 @@ public static class WorldInfoStore
     /// <summary>
     /// existing のルートにある未知のキーを、値の原文のまま json に足して返す。
     /// existing が JSON オブジェクトでない、または読めないキー名（孤立サロゲート）がある場合は null。
+    /// 既知の任意項目（Inventory / GeneratorFingerprint）は、info で null のときだけ既存の値を残す（#442）。
     /// </summary>
-    private static string? KeepUnknownKeys(string existing, string json)
+    private static string? KeepUnknownKeys(string existing, string json, WorldInfo info)
     {
         try
         {
             using var old = JsonDocument.Parse(existing);
             if (old.RootElement.ValueKind != JsonValueKind.Object) return null;
             var known = typeof(WorldInfoFile).GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-            var unknown = old.RootElement.EnumerateObject().Where(p => !known.Contains(p.Name)).ToList();
+            var nullOptional = new HashSet<string>(StringComparer.Ordinal);
+            if (info.Inventory == null) nullOptional.Add(nameof(WorldInfo.Inventory));
+            if (info.GeneratorFingerprint == null) nullOptional.Add(nameof(WorldInfo.GeneratorFingerprint));
+            var unknown = old.RootElement.EnumerateObject()
+                .Where(p => !known.Contains(p.Name) || nullOptional.Contains(p.Name)).ToList();
             if (unknown.Count == 0) return json;
 
             using var current = JsonDocument.Parse(json);
