@@ -357,7 +357,7 @@ public class ModJsonEdgeHuntTests
         Assert.NotEqual("", error);
     }
 
-    [Fact(Skip = "bug: エンティティの spawn.light で min > max を黙って受け入れる（EntityJson.ParseLight に順序の検査が無い。ore の min_y > max_y は拒否する）")]
+    [Fact]
     public void Bug_Entity_LightMinGreaterThanMax_Rejected()
     {
         var json = "{\"id\":\"t:e\",\"health\":5,\"speed\":1,\"spawn\":{\"light\":{\"min\":15,\"max\":0}}}";
