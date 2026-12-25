@@ -52,20 +52,12 @@ public class MinimumBlockSetTests
     }
 
     [Fact]
-    public void LavaIsNotTreatedAsWater()
-    {
-        var (_, blocks) = Load();
-        Assert.True(blocks.TryIdOf("base:lava", out var id));
-        Assert.False(blocks.Get(id).Liquid, "溶岩が液体（水として描画される）になっています");
-    }
-
-    [Fact]
-    public void LavaIsOpaqueSolid()
+    public void LavaIsOpaqueNonLiquidSolid()
     {
         var (_, blocks) = Load();
         Assert.True(blocks.TryIdOf("base:lava", out var id));
         var def = blocks.Get(id);
         Assert.True(def.IsOpaque, "溶岩が不透明になっていません（ほぼ見えなくなります）");
-        Assert.False(def.Liquid, "溶岩が液体になっています");
+        Assert.False(def.Liquid, "溶岩が液体（水として描画される）になっています");
     }
 }
