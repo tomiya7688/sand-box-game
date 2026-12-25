@@ -538,7 +538,8 @@ public partial class Main : Node3D
         {
             var p = _player.GlobalPosition;
             var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator) { GeneratorRawJson = _worldGeneratorRaw };
-            var saved = WorldInfoStore.Save(_worldInfoPath, info);
+            // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
+            var saved = WorldInfoStore.SaveAfterChunks(_worldInfoPath, info, result, _autosave.GaveUpCount);
             if (!saved.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {saved.Error}");
         }
         catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
