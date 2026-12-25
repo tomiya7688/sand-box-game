@@ -15,6 +15,8 @@ public class ModLoader
     // 絵の名前（"art:" を除く）→ 採用した PNG のフルパス。読み込みで採用されたものだけ入る。
     private readonly Dictionary<string, string> _artTexturePaths = new();
     private readonly HashSet<string> _warnedDuplicateArt = new(StringComparer.Ordinal);
+    // 登録に成功した形のあるブロック（ファイル名と定義）。全 mod の登録後に、腕の when.neighbor_group を検査する。
+    private readonly List<(string File, BlockDefinition Def)> _shapedBlocks = new();
 
     public StructureLibrary Structures => _structures;
 
@@ -70,6 +72,7 @@ public class ModLoader
         var knownGroups = CollectShapeGroups(mods);
         knownGroups.UnionWith(_blocks.Groups);
         foreach (var mod in mods) LoadBlocks(mods, mod, Path.Combine(mod, "blocks"), knownGroups);
+        WarnUnregisteredNeighborGroups();
         ResolveBehaviorBlocks();
         WarnUnreachableStates();
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
@@ -134,6 +137,20 @@ public class ModLoader
         var modName = Path.GetFileName(modDir);
         var ns = id.Substring(0, id.IndexOf(':'));
         if (ns != modName) _report.Warn($"{file}: ID の名前空間 '{ns}' が mod フォルダ名 '{modName}' と違います: {id}");
+    }
+
+    // 登録済みの形のブロックについて、腕の when.neighbor_group が登録済みのグループに無ければ警告する。
+    // 拒否されたブロックの group は knownGroups に入るが、ここで登録済みの集まりと照合するので、黙って一度も一致しない腕は残らない。
+    private void WarnUnregisteredNeighborGroups()
+    {
+        foreach (var (file, def) in _shapedBlocks)
+        {
+            foreach (var arm in def.Shape!.Arms)
+            {
+                if (arm.When is not { } when || _blocks.Groups.Contains(when.NeighborGroup)) continue;
+                _report.Warn($"{file}: when.neighbor_group に対応する登録済みブロックがありません（グループ {when.NeighborGroup} のブロックは読み込まれていないため、この腕は一度も出ません）");
+            }
+        }
     }
 
     // 全 mod の blocks/*.json から shape.group を集める。読めない・JSON として壊れたファイルは黙って飛ばす（警告は LoadBlocks が出す）。
@@ -214,6 +231,7 @@ public class ModLoader
             try
             {
                 _blocks.Register(def);
+                if (def.Shape is not null) _shapedBlocks.Add((file, def));
                 if (artName is not null && artPath is not null) _artTexturePaths[artName] = artPath;
                 foreach (var (name, path) in facePaths) _artTexturePaths[name] = path;
             }
