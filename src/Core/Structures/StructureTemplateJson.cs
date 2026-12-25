@@ -25,6 +25,9 @@ public static class StructureTemplateJson
         try
         {
             using var doc = JsonDocument.Parse(json);
+            // 入れ子（cells の各セルなど）の重複キーは後勝ちで黙って捨てられるので拒否する（ルートの重複は対象外）
+            var dupError = BehaviorJson.FindDuplicateKey(json, skipRoot: true);
+            if (dupError is not null) return Fail(StructureParseKind.Corrupt, dupError);
             return ParseRoot(doc.RootElement, registry);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる

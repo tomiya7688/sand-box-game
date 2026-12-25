@@ -83,8 +83,11 @@ internal static class BehaviorJson
         }
     }
 
-    /// <summary>同じオブジェクト内に同じキーがあれば、その場所（ルートからの JSON パス）を付けた理由を返す。無ければ null。</summary>
-    private static string? FindDuplicateKey(string json)
+    /// <summary>
+    /// 同じオブジェクト内に同じキーがあれば、その場所（ルートからの JSON パス）を付けた理由を返す。無ければ null。
+    /// skipRoot が true のときはルート直下の重複を見ない（ルートの重複は警告して後の値を使う、と決めた読込用）。入れ子は常に見る。
+    /// </summary>
+    internal static string? FindDuplicateKey(string json, bool skipRoot = false)
     {
         var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions
         {
@@ -103,7 +106,7 @@ internal static class BehaviorJson
                     {
                         var (path, keys, _, _) = stack.Peek();
                         var name = reader.GetString()!;
-                        if (!keys!.Add(name))
+                        if (!keys!.Add(name) && !(skipRoot && stack.Count == 1))
                             return JsonPath.Error(path, $"キーが重複しています: {name}");
                         stack.Pop();
                         stack.Push((path, keys, 0, name));

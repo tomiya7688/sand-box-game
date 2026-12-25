@@ -16,6 +16,9 @@ internal static class EntityJson
         try
         {
             using var doc = JsonDocument.Parse(json);
+            // 入れ子の重複キーは後勝ちで黙って捨てられるので拒否する（ルートの重複は下で警告のみ・#132）
+            var dupError = BehaviorJson.FindDuplicateKey(json, skipRoot: true);
+            if (dupError is not null) { error = dupError; return null; }
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
@@ -69,8 +72,6 @@ internal static class EntityJson
         if (el.ValueKind != JsonValueKind.Object) { error = "spawn がオブジェクトではありません"; return null; }
         if (JsonKeys.TryFindUnknown(el, SpawnAllowed, out var unknown))
         { error = $"未知のキーです: spawn.{unknown}"; return null; }
-        if (JsonKeys.TryFindDuplicate(el, out var dup))
-            notes?.Add($"キーが重複しています: spawn.{dup}（後の値を使います）");
         BehaviorJson.NoteIfNull(el, "on", "spawn", notes);
         BehaviorJson.NoteIfNull(el, "light", "spawn", notes);
         BehaviorJson.NoteIfNull(el, "limit", "spawn", notes);
