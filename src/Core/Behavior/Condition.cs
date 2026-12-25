@@ -1,6 +1,6 @@
 namespace SandBox.Core;
 
-/// <summary>遷移の条件。種類ごとに派生レコードを持つ。</summary>
+/// <summary>遷移の条件。種類は、経過（Timer）・信号（SignalAtLeast）・右クリック（PlayerInteract）・隣接（Neighbor）・所持（Has）・確率（Chance）と、組み合わせ（All・Any・Not）、常に偽（Never）の 10 種。</summary>
 public abstract record Condition;
 
 /// <summary>指定ティック数が経過した。</summary>
