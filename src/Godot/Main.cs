@@ -86,34 +86,6 @@ public partial class Main : Node3D
     public BehaviorEngine Engine => _engine;
     public PlayerController Player => _player;
 
-    /// <summary><see cref="WorldGeneratorNames.Resolve"/> が返す名前に対応する生成器を作る。</summary>
-    private IWorldGenerator CreateGenerator(string name) => name switch
-    {
-        WorldGeneratorNames.Flat => new FlatTerrainGenerator(_registry, SurfaceY),
-        WorldGeneratorNames.TerrainOne => CreateTerrainOne(),
-        _ => throw new System.InvalidOperationException($"生成器「{name}」の作り方が未登録。"),
-    };
-
-    /// <summary>terrain-1 の水面の高さ。開始位置の探索にも使う。</summary>
-    private const int TerrainOneSeaLevel = 60;
-
-    /// <summary>terrain-1 を作る。値は設計書（world-generation-design §4・§5.5）のとおり。鉱石は順に置くので順序を変えない。</summary>
-    private TerrainOneGenerator CreateTerrainOne() => new(new TerrainOneSettings(
-        Stone: RequireBlock("base:stone"), Dirt: RequireBlock("base:dirt"), Grass: RequireBlock("base:grass"),
-        Water: RequireBlock("base:water"), Sand: RequireBlock("base:sand"),
-        BaseHeight: 64, Amplitude: 8, NoiseCell: 32, SeaLevel: TerrainOneSeaLevel, FillerDepth: 3, ShoreBand: 0,
-        Ores: new[]
-        {
-            new TerrainOre(RequireBlock("base:copper_ore"), MinY: 20, MaxY: 55, Attempts: 10, Size: 6),
-            new TerrainOre(RequireBlock("base:gold_ore"), MinY: 5, MaxY: 30, Attempts: 2, Size: 4),
-            new TerrainOre(RequireBlock("base:iron_ore"), MinY: 5, MaxY: 50, Attempts: 8, Size: 6),
-        }));
-
-    private ushort RequireBlock(string name) =>
-        _registry.TryIdOf(name, out var id)
-            ? id
-            : throw new System.InvalidOperationException($"地形生成に必要なブロックが未登録です: {name}（本体 mod の読込に失敗している可能性があります）");
-
     public override void _Ready()
     {
         _registry = new BlockRegistry();
@@ -174,28 +146,32 @@ public partial class Main : Node3D
                 _worldGenerator = RequestedGenerator(saveDir);
                 break;
             case WorldInfoLoadStatus.Unreadable:
-                if (load.BackupPath != null)
-                {
-                    GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。理由: {load.Error}");
-                }
-                else
-                {
-                    // 退避できなかった元のファイルを上書きしないよう、このセッションではワールド情報を保存しない
-                    _worldInfoWritable = false;
-                    GD.PushWarning($"ワールド情報を読めず、退避もできなかった。既定値で起動し、このセッションではワールド情報を保存しない。理由: {load.Error}");
-                }
+                var kept = load.BackupPath != null ? $"元のファイルは {load.BackupPath} に退避した。" : "退避はできなかった。";
+                GD.PushWarning($"ワールド情報を読めないため既定値で起動し、このセッションではワールド情報を保存しない。{kept}理由: {load.Error}");
                 break;
         }
+        // 読めない world.json を、生成器の名前が無いファイルで置き換えない
+        _worldInfoWritable = load.AllowsWrite;
 
         // 開発用の上書き（Config）が無ければ、world.json の名前を解決して生成器を選ぶ（未知の名前は flat）
-        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry) ?? CreateGenerator(WorldGeneratorNames.Resolve(_worldGenerator));
+        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry);
+        if (baseGenerator is null)
+        {
+            baseGenerator = WorldGeneratorSelection.Create(WorldGeneratorNames.Resolve(_worldGenerator), _registry, SurfaceY, out var fallback);
+            if (fallback != null)
+            {
+                GD.PushWarning(fallback);
+                // 新しいワールドは実際に使う flat で記録する。既存のワールドの名前は消さない
+                if (load.Status == WorldInfoLoadStatus.Missing) _worldGenerator = null;
+            }
+        }
         // world.json は最初のチャンク保存より前に、使う生成器の名前と開始位置を入れて書く
         if (load.Status == WorldInfoLoadStatus.Missing)
         {
             var flatStart = playerStart;
             if (Config.WorldGeneratorFactory is null && _worldGenerator == WorldGeneratorNames.TerrainOne)
             {
-                var spawn = SpawnFinder.Find(baseGenerator, _seed, RequireBlock("base:water"), TerrainOneSeaLevel);
+                var spawn = SpawnFinder.Find(baseGenerator, _seed, _registry.IdOf("base:water"), WorldGeneratorSelection.TerrainOneSeaLevel);
                 playerStart = new Vector3((float)spawn.X, (float)spawn.Y, (float)spawn.Z);
             }
             // 名前を残せなければ、次回は flat になる。地形が食い違わないよう、このセッションも flat にする
@@ -204,7 +180,7 @@ public partial class Main : Node3D
                 GD.PushWarning($"生成器「{_worldGenerator}」を保存できないため flat で起動する。");
                 _worldGenerator = null;
                 playerStart = flatStart;
-                baseGenerator = CreateGenerator(WorldGeneratorNames.Flat);
+                baseGenerator = WorldGeneratorSelection.Create(WorldGeneratorNames.Flat, _registry, SurfaceY, out _);
             }
         }
         _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
