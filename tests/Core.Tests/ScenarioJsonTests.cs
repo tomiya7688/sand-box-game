@@ -183,6 +183,21 @@ public class ScenarioJsonTests
     }
 
     [Fact]
+    public void Parse_ViewStep_PlayerOptional()
+    {
+        const string json = @"{ ""name"": ""v"", ""steps"": [
+          { ""view"": { ""yaw_degrees"": 90, ""pitch_degrees"": -30 } },
+          { ""view"": { ""player"": [1.5, 2, 3], ""yaw_degrees"": 0, ""pitch_degrees"": 10 } },
+          { ""snap"": ""s"", ""within_seconds"": 1, ""expect"": [ { ""look_block"": null } ] } ] }";
+
+        var s = ScenarioJson.Parse(json, out var error);
+
+        Assert.True(string.IsNullOrEmpty(error), error);
+        Assert.Equal(new ViewStep(null, 90, -30), s!.Steps[0]);
+        Assert.Equal(new ViewStep(new WorldPoint(1.5, 2, 3), 0, 10), s.Steps[1]);
+    }
+
+    [Fact]
     public void Parse_ExpectPngSize()
     {
         const string json = @"{ ""name"": ""p"", ""expect_files"": [""mods/base/textures/a.png""],
@@ -241,6 +256,8 @@ public class ScenarioJsonTests
     [InlineData("{\"name\":\"n\",\"steps\":[{\"snap\":\"s\",\"expect\":[{\"selected_block\":\"base:a\",\"look_block\":null}]}]}", "steps[0].expect[0]")]
     [InlineData("{\"name\":\"n\",\"setup\":{\"pitch_degrees\":90},\"steps\":[{\"wait\":1}]}", "setup.pitch_degrees")]
     [InlineData("{\"name\":\"n\",\"setup\":{\"blocks\":[{\"block\":\"BAD\",\"pos\":[0,0,0]}]},\"steps\":[{\"wait\":1}]}", "setup.blocks[0].block")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"view\":{\"yaw_degrees\":0}},{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "steps[0].view")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"view\":{\"pitch_degrees\":0,\"yaw_degrees\":0,\"fov\":1}},{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "steps[0].view")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"wait\":1", "")]
     public void Parse_Errors(string json, string expectedInError)
     {

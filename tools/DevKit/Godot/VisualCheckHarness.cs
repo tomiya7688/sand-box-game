@@ -48,6 +48,9 @@ public sealed partial class VisualCheckHarness : Node
     private SnapStep? _snap;
     private double _snapElapsed;
     private bool _snapSaving;
+    // 実行中の ViewStep の番号（無ければ null）と、始めてからの描画フレーム数
+    private int? _viewIndex;
+    private int _viewFrames;
     // 保存済みの撮影の画素（frame_diff_ratio の比較用）。キーは snap の名前
     private readonly Dictionary<string, PixelBuffer> _pastShots = new();
 
@@ -160,13 +163,24 @@ public sealed partial class VisualCheckHarness : Node
             return;
         }
 
+        if (_viewIndex is { } viewIndex)
+        {
+            // 視点の変更は、移した先のチャンクが読まれ、メッシュが落ち着いてから次の手へ進める
+            if (ViewSettled()) { _viewIndex = null; _idleElapsed = 0; MarkDone(viewIndex); }
+            return;
+        }
+
         // 番号の小さい未処理の指示から 1 つずつ処理する
         var next = NextCommand();
         if (next is { } n)
         {
             _handled.Add(n);
             _idleElapsed = 0;
-            if (n >= 0 && n < _scenario.Steps.Count && _scenario.Steps[n] is SnapStep snap)
+            if (n >= 0 && n < _scenario.Steps.Count && _scenario.Steps[n] is ViewStep view)
+            {
+                BeginView(n, view);
+            }
+            else if (n >= 0 && n < _scenario.Steps.Count && _scenario.Steps[n] is SnapStep snap)
             {
                 _snapIndex = n;
                 _snap = snap;
@@ -184,6 +198,26 @@ public sealed partial class VisualCheckHarness : Node
         }
 
         if (File.Exists(Path.Combine(_cmdDir, "finish"))) Finish();
+    }
+
+    /// <summary>視点の手を始める。位置は移してから、向きを設定する。</summary>
+    private void BeginView(int index, ViewStep view)
+    {
+        if (view.Player is { } p) _player.GlobalPosition = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+        _player.SetLook(view.YawDegrees, view.PitchDegrees);
+        _viewIndex = index;
+        _viewFrames = 0;
+    }
+
+    /// <summary>視点の手が終わったか。移した先のチャンクが読まれ、設定の後の SettleFrames 分の描画が経ち、メッシュが落ち着いている。</summary>
+    private bool ViewSettled()
+    {
+        _viewFrames++;
+        if (_viewFrames < SettleFrames) return false;
+        var g = _player.GlobalPosition;
+        var eye = new WorldPos(Mathf.FloorToInt(g.X), Mathf.FloorToInt(g.Y), Mathf.FloorToInt(g.Z));
+        if (_world.GetChunk(eye.Chunk) is null) return false;
+        return MeshesSettled();
     }
 
     private int? NextCommand()

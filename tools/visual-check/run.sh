@@ -73,7 +73,7 @@ sleep 0.5
 N="$(jq '.steps | length' "$SCENARIO")"
 for ((i = 0; i < N; i++)); do
   step="$(jq -c ".steps[$i]" "$SCENARIO")"
-  kind="$(jq -r 'if has("key") then "key" elif has("click") then "click" elif has("wait") then "wait" elif has("snap") then "snap" elif has("move") then "move" elif has("drag") then "drag" elif has("type") then "type" else "?" end' <<<"$step")"
+  kind="$(jq -r 'if has("key") then "key" elif has("click") then "click" elif has("wait") then "wait" elif has("snap") then "snap" elif has("move") then "move" elif has("drag") then "drag" elif has("type") then "type" elif has("view") then "view" else "?" end' <<<"$step")"
   case "$kind" in
     key)
       k="$(jq -r '.key' <<<"$step")"; hold="$(jq -r '.hold_seconds // 0' <<<"$step")"
@@ -99,6 +99,10 @@ for ((i = 0; i < N; i++)); do
     snap)
       echo "$i" > "$OUT/cmd/$i"
       wait_file "$OUT/done/$i" 60 || { echo "snap $i がタイムアウトした" >&2; exit 3; } ;;
+    view)
+      # 視点（位置と向き）を変える。ハーネスが移した先の描画が落ち着いてから done を書く
+      echo "$i" > "$OUT/cmd/$i"
+      wait_file "$OUT/done/$i" 60 || { echo "view $i がタイムアウトした" >&2; exit 3; } ;;
     *) echo "不明な手順: $step" >&2; exit 2 ;;
   esac
 done
