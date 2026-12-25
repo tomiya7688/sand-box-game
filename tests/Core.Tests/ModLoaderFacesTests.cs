@@ -143,6 +143,25 @@ public class ModLoaderFacesTests : IDisposable
     }
 
     [Fact]
+    public void Faces_OneFaceMissingPlusTexture_TextureKeptAndUsed()
+    {
+        // 面の 1 つが無効なら、その面は texture で描くので texture は捨てない。
+        PutPng("sample", "base");
+        PutPng("sample", "p1");
+        PutPng("sample", "p3");
+        Put("sample", "blocks", "z.json", """{ "id": "sample:z", "opaque": true, "color": [1, 2, 3], "texture": "art:base", "textures": { "top": "art:p1", "side": "art:p2", "bottom": "art:p3" } }""");
+        var (loader, report, blocks) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("textures.side", w);
+        Assert.True(blocks.TryIdOf("sample:z", out var id));
+        var def = blocks.Get(id);
+        Assert.Equal("art:base", def.Texture);
+        Assert.Null(def.Faces!.Side);
+        Assert.Contains("base", blocks.ArtTextureNames);
+        Assert.Equal(Path.Combine(_root, "sample", "textures", "base.png"), loader.ArtTexturePaths["base"]);
+    }
+
+    [Fact]
     public void Faces_AllFacesFail_FacesIsNull()
     {
         Put("sample", "blocks", "a.json", Block("sample:a", """{"top":"art:x1","side":"art:x2","bottom":"art:x3"}"""));
