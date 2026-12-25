@@ -1,0 +1,128 @@
+namespace SandBox.Core;
+
+/// <summary>洞窟の掘る判定の純関数（docs/superpowers/specs/2026-12-26-cave-generation-design.md §2・§3）。
+/// 入力はシード・世界座標・地表高さ（3×3 の最小値）・入口フラグだけで、チャンクやブロックを読まない。
+/// ゲームへの接続（生成器・Main.cs）はまだ無い。
+/// 数値は仮（NOT VERIFIED）。系列は地形の乱数と分けるため、オクターブ番号を別にしてハッシュする。</summary>
+public static class CaveCarver
+{
+    /// <summary>値を置く格子点の間隔（ブロック）。チャンク幅 16 は 4 の倍数なので、隣と同じ点を使う。</summary>
+    private const int SampleSpacing = 4;
+
+    /// <summary>第 1 オクターブの格子間隔（水平 24、縦 12）。第 2 は半分。</summary>
+    private const int CellXZ = 24;
+    private const int CellY = 12;
+
+    /// <summary>この値を超えるセルを空気にする。</summary>
+    private const double Threshold = 0.45;
+
+    /// <summary>掘る最低の高さ。y=0 もこれより下なので、常に掘らない。</summary>
+    private const int MinY = 5;
+
+    /// <summary>入口でない列では、地表から何段を残すか（地表を含む 5 段）。</summary>
+    private const int SurfaceMargin = 5;
+
+    /// <summary>
+    /// 世界座標 (x, y, z) を掘るかどうか。掘る範囲は MinY ≤ y ≤ ceiling。
+    /// ceiling は入口の列なら地表高さ、それ以外は地表高さ − SurfaceMargin。
+    /// surfaceHeightMin3x3 は周囲 3×3 列の地表高さの最小値。
+    /// 掘る前のブロックが一覧に入っているかは CanCarve で別に確かめる。
+    /// </summary>
+    public static bool IsCarved(int seed, int x, int y, int z, int surfaceHeightMin3x3, bool entranceColumn)
+    {
+        // y=0 は MinY 未満なので、ここで常に掘らない（§3）。
+        if (y < MinY) return false;
+
+        var ceiling = entranceColumn ? surfaceHeightMin3x3 : surfaceHeightMin3x3 - SurfaceMargin;
+        if (y > ceiling) return false;
+
+        return Density(seed, x, y, z) > Threshold;
+    }
+
+    /// <summary>掘る前のブロックの種類が、掘ってよい一覧（§3 の carve）に入っているか。</summary>
+    internal static bool CanCarve(string preCarveKind, IReadOnlyCollection<string> carveList)
+        => carveList.Contains(preCarveKind);
+
+    /// <summary>格子点（4 ブロックごと）の値を、世界座標の位置で三線形補間した密度（0〜1 付近）。</summary>
+    private static double Density(int seed, int x, int y, int z)
+    {
+        var x0 = FloorDiv(x, SampleSpacing) * SampleSpacing;
+        var y0 = FloorDiv(y, SampleSpacing) * SampleSpacing;
+        var z0 = FloorDiv(z, SampleSpacing) * SampleSpacing;
+        var tx = (double)(x - x0) / SampleSpacing;
+        var ty = (double)(y - y0) / SampleSpacing;
+        var tz = (double)(z - z0) / SampleSpacing;
+
+        double sum = 0;
+        for (var dx = 0; dx <= 1; dx++)
+        for (var dy = 0; dy <= 1; dy++)
+        for (var dz = 0; dz <= 1; dz++)
+        {
+            var w = (dx == 1 ? tx : 1 - tx) * (dy == 1 ? ty : 1 - ty) * (dz == 1 ? tz : 1 - tz);
+            sum += w * Sample(seed, x0 + dx * SampleSpacing, y0 + dy * SampleSpacing, z0 + dz * SampleSpacing);
+        }
+
+        return sum;
+    }
+
+    /// <summary>格子点の値。2 オクターブを 1 : 1/2 で重ね、0〜1 に正規化する。</summary>
+    private static double Sample(int seed, double px, double py, double pz)
+    {
+        var o1 = Octave(seed, 1, px, py, pz, CellXZ, CellY);
+        var o2 = Octave(seed, 2, px, py, pz, CellXZ / 2, CellY / 2);
+        return (o1 + 0.5 * o2) / 1.5;
+    }
+
+    /// <summary>1 オクターブの値ノイズ。格子の節の値をハッシュで出し、三線形補間する。</summary>
+    private static double Octave(int seed, int octave, double wx, double wy, double wz, int cellXZ, int cellY)
+    {
+        var ux = wx / cellXZ;
+        var uy = wy / cellY;
+        var uz = wz / cellXZ;
+        var ix = (int)Math.Floor(ux);
+        var iy = (int)Math.Floor(uy);
+        var iz = (int)Math.Floor(uz);
+        var fx = ux - ix;
+        var fy = uy - iy;
+        var fz = uz - iz;
+
+        double result = 0;
+        for (var dx = 0; dx <= 1; dx++)
+        for (var dy = 0; dy <= 1; dy++)
+        for (var dz = 0; dz <= 1; dz++)
+        {
+            var w = (dx == 1 ? fx : 1 - fx) * (dy == 1 ? fy : 1 - fy) * (dz == 1 ? fz : 1 - fz);
+            result += w * Hash01(seed, octave, ix + dx, iy + dy, iz + dz);
+        }
+
+        return result;
+    }
+
+    /// <summary>シードと系列と格子の節から、0 以上 1 未満の値を出す。共有の乱数は使わない。</summary>
+    private static double Hash01(int seed, int octave, int i, int j, int k)
+    {
+        unchecked
+        {
+            var h = Mix(0x9E3779B97F4A7C15UL ^ (uint)seed);
+            h = Mix(h ^ (uint)octave);
+            h = Mix(h ^ (uint)i);
+            h = Mix(h ^ (uint)j);
+            h = Mix(h ^ (uint)k);
+            return (h >> 11) * (1.0 / (1UL << 53));
+        }
+    }
+
+    private static ulong Mix(ulong z)
+    {
+        unchecked
+        {
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
+    }
+
+    /// <summary>負の数も切り下げる整数の割り算（b は正）。</summary>
+    private static int FloorDiv(int a, int b)
+        => a >= 0 ? a / b : -((-a - 1) / b) - 1;
+}
