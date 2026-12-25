@@ -91,7 +91,7 @@ public class GimmickSamplesTests
             "sample:windmill_spin", "sample:door_open", "sample:door_close", "sample:door_held",
         };
         foreach (var id in added) Assert.True(r.Animations.TryGet(id, out _), id);
-        Assert.Equal(added.Length + 3, r.Animations.Count); // base:door_open / door_close / door_held を含む
+        Assert.Equal(added.Length + 6, r.Animations.Count); // base:door_open / door_close / door_held と base:trapdoor_open / trapdoor_held / trapdoor_close を含む
 
         Assert.True(r.Animations.TryGet("sample:windmill_spin", out var spin));
         Assert.True(spin.Loop);
