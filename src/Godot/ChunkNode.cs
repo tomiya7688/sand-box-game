@@ -28,7 +28,8 @@ public partial class ChunkNode : MeshInstance3D
     /// <summary>水の材質をセットする（水のサーフェスに割り当てる。起動時に 1 回呼ぶ）。</summary>
     public static void ConfigureWater(ShaderMaterial material) => _waterMaterial = material;
 
-    public void Rebuild(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds, IReadOnlySet<WorldPos> hiddenCells)
+    /// <returns>メッシュ化で出た警告。呼び出し側がログへ出す。</returns>
+    public IReadOnlyList<string> Rebuild(World world, ChunkPos pos, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds, IReadOnlySet<WorldPos> hiddenCells)
     {
         // 頂点はワールド座標で出力されるため、このノードは原点に置いたままにする（オフセットしない）
         var data = new ChunkMesher().Build(world, pos, registry, animatedBlockIds, hiddenCells);
@@ -37,5 +38,6 @@ public partial class ChunkNode : MeshInstance3D
         if (surfaces.SolidSurface >= 0) SetSurfaceOverrideMaterial(surfaces.SolidSurface, SharedMaterial);
         if (surfaces.WaterSurface >= 0) SetSurfaceOverrideMaterial(surfaces.WaterSurface, _waterMaterial);
         if (surfaces.TranslucentSurface >= 0) SetSurfaceOverrideMaterial(surfaces.TranslucentSurface, TranslucentMaterial);
+        return data.Warnings;
     }
 }
