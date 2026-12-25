@@ -84,6 +84,8 @@ public sealed class EffectPlanner
             var id = Read(cell, overlay);
             if (id == 0) break;
             if (!_world.Registry.Get(id).Movable) return false;
+            // 底の固定マスは動かせないので、列に 1 つでもあれば押せない
+            if (IsLockedFloor(cell, overlay)) return false;
             column.Add(cell);
             if (column.Count > push.Limit) return false;
             cell = DirectionMath.Offset(cell, dir);
@@ -121,6 +123,8 @@ public sealed class EffectPlanner
         var c1 = DirectionMath.Offset(origin, dir);
         // clear を省いたときは何も消さず、c1 が空気の場合だけ先を引ける。
         if (!IsLoaded(c1) || Read(c1, overlay) != clearId) return;
+        // c1 が底の固定マスなら、消せないので何もしない（先の c2 も引かない）
+        if (IsLockedFloor(c1, overlay)) return;
 
         if (retract.Clear != null)
         {
@@ -133,6 +137,7 @@ public sealed class EffectPlanner
         if (!IsLoaded(c2)) return;
         var id = Read(c2, overlay);
         if (id == 0 || !_world.Registry.Get(id).Movable) return;
+        if (IsLockedFloor(c2, overlay)) return;
         edits.Add(new MoveEdit(new[] { new PlannedMove(c2, c1, id, retract.Ticks) }));
         overlay[c1] = id;
         overlay[c2] = 0;
@@ -140,6 +145,10 @@ public sealed class EffectPlanner
 
     private ushort Read(WorldPos p, Dictionary<WorldPos, ushort> overlay)
         => overlay.TryGetValue(p, out var id) ? id : _world.GetBlock(p);
+
+    /// <summary>底の保護が有効で、この計画の中で見た値が y=0 の空気でないなら true（World.IsFloorLocked の計画版）。</summary>
+    private bool IsLockedFloor(WorldPos p, Dictionary<WorldPos, ushort> overlay)
+        => _world.ProtectFloor && p.Y == 0 && Read(p, overlay) != 0;
 
     /// <summary>Y が 0〜255 でチャンクが読込済みなら true。</summary>
     private bool IsLoaded(WorldPos p)
