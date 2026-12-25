@@ -107,7 +107,7 @@ public class ModLoaderRealDataTests
 
         var stairs = blocks.Get(blocks.IdOf("base:stairs")).Shape!;
         Assert.True(stairs.HasFacing);
-        Assert.Equal(5, stairs.Arms.Count);
+        Assert.Equal(3, stairs.Arms.Count);
         Assert.Null(stairs.Arms[0].When);
 
         foreach (var name in new[] { "fence", "glass_pane", "stairs" })

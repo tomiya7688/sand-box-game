@@ -2,7 +2,7 @@ using SandBox.Core;
 
 namespace Core.Tests;
 
-/// <summary>base:stairs の角の追加 arms が、south 側と north 側で鏡写し（z 方向に反転）になっていることを確かめる。</summary>
+/// <summary>base:stairs の角の追加 arms が south 側だけにあり、north 側の角は背面の arm に含まれることを確かめる。</summary>
 public class BaseStairsCornerTests
 {
     private static string RealModsRoot()
@@ -33,17 +33,20 @@ public class BaseStairsCornerTests
     [Theory]
     [InlineData(Facing.East)]
     [InlineData(Facing.West)]
-    public void NorthCorner_IsMirrorOfSouthCorner(Facing facing)
+    public void NorthCorner_HasNoArmBecauseBackArmCoversIt(Facing facing)
     {
         var shape = StairsShape();
 
-        var south = CornerArm(shape, Direction.South, facing).Part;
-        var north = CornerArm(shape, Direction.North, facing).Part;
+        // north の角は背面（条件なしの arm）に含まれるので、north 側の追加 arm は無い。
+        Assert.DoesNotContain(shape.Arms, a => a.When is { } w
+            && w.NeighborGroup == "stairs" && w.Dir == Direction.North && w.NeighborFacing == facing);
 
-        // z 方向に反転: south の z [a, b] は north の z [1 - b, 1 - a]。x と y は同じ。
-        var mirrored = new Box(
-            new Vec3(south.Min.X, south.Min.Y, 1f - south.Max.Z),
-            new Vec3(south.Max.X, south.Max.Y, 1f - south.Min.Z));
-        Assert.Equal(mirrored, north);
+        var back = Assert.Single(shape.Arms, a => a.When is null).Part;
+        var south = CornerArm(shape, Direction.South, facing).Part;
+
+        // south の角を z 方向に反転した箱（north の角の位置）が、背面の中に収まる。
+        Assert.True(back.Min.X <= south.Min.X && south.Max.X <= back.Max.X);
+        Assert.True(back.Min.Y <= south.Min.Y && south.Max.Y <= back.Max.Y);
+        Assert.True(back.Min.Z <= 1f - south.Max.Z && 1f - south.Min.Z <= back.Max.Z);
     }
 }
