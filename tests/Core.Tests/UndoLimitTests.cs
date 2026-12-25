@@ -64,4 +64,26 @@ public class UndoLimitTests
         for (int i = 0; i < 6; i++)
             Assert.Equal(0, world.GetBlock(new WorldPos(i, 10, 0)));
     }
+
+    // 呼び出し元が拒否の表示を出せるように、結果を返す。
+    [Fact]
+    public void RunUnit_ReturnsRejected_WhenOverCellLimit_AndKept_Otherwise()
+    {
+        var (world, stone, journal) = Make(maxCells: 1);
+
+        var placed = journal.RunUnit(world, "1 セル", () =>
+        {
+            world.SetBlock(new WorldPos(0, 10, 0), stone);
+            return 7;
+        }, out var kept);
+        var rejected = journal.RunUnit(world, "2 セル", () =>
+        {
+            world.SetBlock(new WorldPos(1, 10, 0), stone);
+            world.SetBlock(new WorldPos(2, 10, 0), stone);
+        });
+
+        Assert.Equal(7, placed);
+        Assert.Equal(UndoEndResult.Kept, kept);
+        Assert.Equal(UndoEndResult.Rejected, rejected);
+    }
 }
