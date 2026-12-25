@@ -99,7 +99,7 @@
 ## timer の上限と長い連鎖
 
 - 条件の `timer` は 1〜72000 ティック（`EffectLimits.MaxTimerTicks`、最大 1 時間。検査は `BehaviorJson.cs:403-404`）。push / retract の `ticks` は 1〜20 ティック（`EffectLimits.MaxTicks`）のまま。
-- 決定（計画。未実装）: 条件の `timer` の上限だけを 72000（1 時間）に分けて上げる。push / retract の `ticks` は 20 のまま。`BehaviorJson.cs` と直接定義の検証を直す。実装までは鎖で書く。
+- 決定（実装済み）: 条件の `timer` の上限だけを 72000（1 時間）に分けて上げた。push / retract の `ticks` は 20 のまま。
 
 ### 定数
 
