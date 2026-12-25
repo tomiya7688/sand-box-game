@@ -354,6 +354,9 @@ public partial class PlayerController : Camera3D
     /// <summary>設置するブロックの名前（"base:stone" など）。</summary>
     public string SelectedBlockName => _registry is null || !_hasSelection ? "" : _registry.Get(_selectedId).Name;
 
+    /// <summary>選んでいる設置ブロックの枠 index（0〜8）。未選択、またはバーに無いブロックなら null。アイテムバーの強調に使う。</summary>
+    public int? SelectedSlotIndex => ItemBarSlots.SelectedIndex(_placeable, _hasSelection ? (ushort?)_selectedId : null);
+
     /// <summary>視線の先のブロックの名前。何にも当たらなければ null。</summary>
     public string? LookBlockName()
     {
