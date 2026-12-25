@@ -22,6 +22,28 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
         _grass = Require(registry, "base:grass");
     }
 
+    /// <summary>この生成器が必要とするブロック名。</summary>
+    private static readonly string[] RequiredBlocks = { "base:stone", "base:dirt", "base:grass" };
+
+    /// <summary>
+    /// 必須ブロックが揃っていれば生成器を作って true を返す。欠けていれば生成器を作らず false を返し、
+    /// 欠けたブロックごとに警告を <paramref name="report"/> へ書く（例外では落とさない。Issue #366）。
+    /// </summary>
+    public static bool TryCreate(BlockRegistry registry, int surfaceY, LoadReport report, out FlatTerrainGenerator? generator)
+    {
+        generator = null;
+        bool allPresent = true;
+        foreach (var name in RequiredBlocks)
+        {
+            if (registry.TryIdOf(name, out _)) continue;
+            allPresent = false;
+            report.Warn($"地形生成に必要なブロックが未登録です: {name}（本体 mod の読込に失敗している可能性があります）");
+        }
+        if (!allPresent) return false;
+        generator = new FlatTerrainGenerator(registry, surfaceY);
+        return true;
+    }
+
     // 本体 mod が読み込めていないと地形を作れないため、黙って 0 を使わずに明示的に失敗させる
     private static ushort Require(BlockRegistry registry, string name) =>
         registry.TryIdOf(name, out var id)
