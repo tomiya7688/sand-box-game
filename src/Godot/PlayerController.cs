@@ -381,7 +381,14 @@ public partial class PlayerController : Camera3D
         if (PlaceTarget() is not { } target) return;
         try
         {
-            var result = RecordUnit("構造物を置く", () => StructurePlacer.Place(_world, entry.Template, _selection.QuarterTurns, target));
+            var result = RecordUnit("構造物を置く", () => StructurePlacer.Place(_world, entry.Template, _selection.QuarterTurns, target), out var recorded);
+            if (recorded == UndoEndResult.Rejected)
+            {
+                var refused = $"置けません: 一度に変えられる数（{UndoJournal.MaxCells} 個）を超えています";
+                _showMessage(refused);
+                GD.PushWarning(refused);
+                return;
+            }
             var text = result.Describe();
             _showMessage(text);
             if (result.IsOk) GD.Print(text);
@@ -471,11 +478,15 @@ public partial class PlayerController : Camera3D
     }
 
     /// <summary>1 回の配置操作を Undo の単位で囲む。単位は必ず閉じる（RunUnit の finally）。Journal が無ければそのまま実行する。</summary>
-    private T RecordUnit<T>(string description, Func<T> body) =>
-        _world?.Journal is { } journal ? journal.RunUnit(description, body) : body();
+    private T RecordUnit<T>(string description, Func<T> body, out UndoEndResult result)
+    {
+        if (_world?.Journal is { } journal) return journal.RunUnit(_world, description, body, out result);
+        result = UndoEndResult.Kept;
+        return body();
+    }
 
     private void RecordUnit(string description, Action body) =>
-        RecordUnit(description, () => { body(); return 0; });
+        RecordUnit(description, () => { body(); return 0; }, out _);
 
     /// <summary>直前の配置操作を元に戻す（Ctrl+Z）。戻せない理由はメッセージで示し、単位は残す。</summary>
     private void UndoLast()
