@@ -27,6 +27,13 @@ public sealed class MouseCaptureState
         Mode = Mode == MouseCaptureMode.Captured ? MouseCaptureMode.Visible : MouseCaptureMode.Captured;
     }
 
+    /// <summary>左クリック。表示中（Esc で解放した後）なら取り込みに戻す。エディタが開いている間は何もしない。</summary>
+    public void Click()
+    {
+        if (Editing) return;
+        Mode = MouseCaptureMode.Captured;
+    }
+
     /// <summary>エディタの開閉を切り替える。開くと表示、閉じるといつも取り込みに戻す（プレイに戻るため）。</summary>
     public void SetEditing(bool editing)
     {

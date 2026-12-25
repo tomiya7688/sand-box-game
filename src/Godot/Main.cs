@@ -201,6 +201,8 @@ public partial class Main : Node3D
 
         _player = GetNode<PlayerController>("Player");
         _player.Position = playerStart;
+        // 新しい世界は、水平の視点だと 8 マス先の地面に届かないので、30 度下を向いて始める（#287）
+        if (load.Status == WorldInfoLoadStatus.Missing) _player.SetLook(0, -30);
         // places_block を持つアイテムが置くブロックを、数字キー 1 で切り替えられるようにする
         var placeable = new List<ushort>();
         for (int i = 0; i < _items.Count; i++)
