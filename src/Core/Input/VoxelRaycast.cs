@@ -17,7 +17,8 @@ public static class VoxelRaycast
     public static RayHit? Cast(World world, Vec3 origin, Vec3 direction, float maxDistance, Func<ushort, bool> isSolid)
     {
         float len = MathF.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z);
-        if (len < 1e-6f || maxDistance <= 0f) return null;
+        // NaN は比較が偽になるため、!(len >= ...) で NaN とゼロベクトルの両方を「当たりなし」にする（#152）。
+        if (!(len >= 1e-6f) || !float.IsFinite(len) || maxDistance <= 0f) return null;
         float dx = direction.X / len, dy = direction.Y / len, dz = direction.Z / len;
 
         int x = (int)MathF.Floor(origin.X);
