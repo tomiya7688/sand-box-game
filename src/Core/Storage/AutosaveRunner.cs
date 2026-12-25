@@ -75,6 +75,10 @@ public sealed class AutosaveRunner
         return new AutosaveResult(failed, gaveUpNow, message);
     }
 
+    /// <summary>諦めたチャンクの件数を画面に残す文。件数が 0 のときは呼ばない。</summary>
+    public static string GaveUpStatusText(int count) =>
+        $"保存を諦めたチャンク {count} 件。ディスクの空きを確認してほしい。";
+
     // 今回、再試行を止めたチャンクがあるときの通知。位置と上限の回数を書く
     private static string? GiveUpMessage(IReadOnlyList<ChunkPos> gaveUp, int limit)
     {

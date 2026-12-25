@@ -70,6 +70,8 @@ public partial class Main : Node3D
     /// <summary>graphics.json へ書いてよいか。確認用の起動、または読めない設定を退避できなかった場合は false。</summary>
     private bool _graphicsWritable = true;
     private GraphicsHud? _hud;
+    /// <summary>諦めた保存の件数を出し続ける行。件数が 0 になるまで消さない。</summary>
+    private Label? _gaveUpLabel;
     private Godot.Environment _environment = null!;
     /// <summary>アートエディタのキャンバス。F4 で閉じても保持し、開き直すと続きから描ける。</summary>
     private ArtEditorSession? _artSession;
@@ -246,6 +248,11 @@ public partial class Main : Node3D
         // 確認用の起動でも HUD を作る（置く向きなどの表示を画像に写すため）。設定の読み書きだけ行わない
         _hud = new GraphicsHud();
         AddChild(_hud);
+        // 諦めた保存の件数は一時表示（ShowMessage）と違い、0 になるまで出し続ける
+        var gaveUpLayer = new CanvasLayer();
+        AddChild(gaveUpLayer);
+        _gaveUpLabel = new Label { Position = new Vector2(8, 56), Visible = false };
+        gaveUpLayer.AddChild(_gaveUpLabel);
         if (IsIsolated())
         {
             _graphicsWritable = false;
@@ -504,6 +511,15 @@ public partial class Main : Node3D
         _unloadSaveFailed.IntersectWith(current);
     }
 
+    /// <summary>諦めた保存の件数を画面に出す。0 のときは隠す。</summary>
+    private void UpdateGaveUpLabel()
+    {
+        if (_gaveUpLabel is null) return;
+        int n = _autosave.GaveUpCount;
+        _gaveUpLabel.Visible = n > 0;
+        if (n > 0) _gaveUpLabel.Text = AutosaveRunner.GaveUpStatusText(n);
+    }
+
     /// <summary>ダーティなチャンクとワールド情報を保存する。失敗してもゲームは続行し、ログに残す。</summary>
     private void SaveAll(int maxChunks, bool retryGaveUp = false)
     {
@@ -512,6 +528,7 @@ public partial class Main : Node3D
         foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
         // 保存の失敗は画面にも出す（ログだけでは気づけないため）
         if (result.Message != null) _hud?.ShowMessage(result.Message, 5.0);
+        UpdateGaveUpLabel();
         if (!_worldInfoWritable) return;
         try
         {

@@ -122,6 +122,15 @@ public class AutosaveRunnerTests : IDisposable
     }
 
     [Fact]
+    public void GaveUpStatusText_ShowsCountAndDiskHint()
+    {
+        var text = AutosaveRunner.GaveUpStatusText(2);
+        Assert.Contains("2", text);
+        Assert.Contains("諦め", text);
+        Assert.Contains("ディスクの空き", text);
+    }
+
+    [Fact]
     public void AllSaved_HasNoMessage()
     {
         var (reg, world, _, bad) = TwoChunks();
