@@ -19,8 +19,8 @@ public partial class Main : Node3D
     [Export] public int MaxRebuildPerFrame { get; set; } = 4;
     [Export] public int MaxGeneratePerFrame { get; set; } = 4;
 
-    /// <summary>定期保存の間隔（秒）。設定値。0 以下・非有限は既定値（30 秒）に戻す（AutosaveSettings）。</summary>
-    [Export] public double SaveIntervalSeconds { get; set; } = AutosaveSettings.DefaultIntervalSeconds;
+    /// <summary>定期保存の間隔（秒）。user://world/autosave.json の設定を起動時に読む（無ければ 30 秒）。</summary>
+    private double _saveIntervalSeconds = AutosaveSettings.DefaultIntervalSeconds;
     /// <summary>定期保存1回で保存するチャンク数の上限（残りは次回へ持ち越す）。終了時は上限なし。</summary>
     private const int MaxChunksPerPeriodicSave = 16;
 
@@ -127,6 +127,7 @@ public partial class Main : Node3D
         var saveDir = ProjectSettings.GlobalizePath("user://world");
         _save = new WorldSaveService(saveDir);
         _worldInfoPath = System.IO.Path.Combine(saveDir, "world.json");
+        _saveIntervalSeconds = AutosaveSettings.LoadIntervalSeconds(System.IO.Path.Combine(saveDir, "autosave.json"));
 
         // 保存済みワールド情報があれば復元する。無ければ新規作成して直ちに保存する。
         // 読めない場合は退避済みのファイルを残し、起動時には書かずに既定値をメモリ上だけで使う（R39）
@@ -319,7 +320,7 @@ public partial class Main : Node3D
     {
         _ticks.Advance(delta);
         _saveTimer += delta;
-        if (_saveTimer >= AutosaveSettings.NormalizeIntervalSeconds(SaveIntervalSeconds))
+        if (_saveTimer >= _saveIntervalSeconds)
         {
             _saveTimer = 0;
             SaveAll(MaxChunksPerPeriodicSave);
