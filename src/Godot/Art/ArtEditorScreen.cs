@@ -192,7 +192,12 @@ public partial class ArtEditorScreen : CanvasLayer
         newButton.Pressed += () =>
         {
             int size = ArtCanvas.AllowedSizes[_sizeOption!.Selected];
-            // 読込と同じく、今の絵は確認なしで置き換える
+            // 読込と同じく、未保存の絵があれば一度警告する（Issue #189）
+            if (!_session!.ConfirmDiscard(ArtDiscardAction.New))
+            {
+                ShowHint("保存していない絵があります。もう一度 New を押すと、破棄して新規作成します");
+                return;
+            }
             _session!.NewCanvas(size);
             Refresh();
             ShowHint($"新規作成: {size}x{size}");

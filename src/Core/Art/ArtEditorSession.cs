@@ -9,6 +9,14 @@ public enum ArtEditorTool
     Eyedropper,
 }
 
+// 未保存の絵を捨てうる操作。
+public enum ArtDiscardAction
+{
+    Close,
+    Load,
+    New,
+}
+
 // エディタの編集規則（キャンバス + ツール・色 + 開いているストローク）。
 // 全ての公開操作は先頭で開いているストロークを閉じる（R-10、Issue #10）。
 public sealed class ArtEditorSession
@@ -17,6 +25,9 @@ public sealed class ArtEditorSession
 
     // 最後に保存（または読込）した時点の、保存形式の内容。今の絵と違えば未保存の編集がある（Issue #189）。
     private string _savedBaseline;
+
+    // 警告済みの操作と、警告した時点の内容。描き足したら警告し直すために内容も持つ。
+    private (ArtDiscardAction Action, string Content)? _discardWarning;
 
     public ArtEditorSession(ArtCanvas? canvas = null)
     {
@@ -34,7 +45,28 @@ public sealed class ArtEditorSession
     {
         ReleasePointer();
         _savedBaseline = ArtProjectJson.Save(Canvas);
+        _discardWarning = null;
     }
+
+    // 未保存の絵を捨てる操作の前に呼ぶ。true なら進めてよい。
+    // false なら呼び出し側が警告を出す。同じ絵のまま同じ操作をもう一度行うと true。
+    public bool ConfirmDiscard(ArtDiscardAction action)
+    {
+        ReleasePointer();
+        string content = ArtProjectJson.Save(Canvas);
+        if (content == _savedBaseline || _discardWarning == (action, content))
+        {
+            _discardWarning = null;
+            return true;
+        }
+        _discardWarning = (action, content);
+        return false;
+    }
+
+    // この操作の警告が出たままか（画面の警告表示を消す判断に使う）。
+    public bool IsDiscardWarned(ArtDiscardAction action) => _discardWarning?.Action == action;
+
+    public void ResetDiscardWarning() => _discardWarning = null;
 
     public ArtCanvas Canvas { get; private set; }
 
