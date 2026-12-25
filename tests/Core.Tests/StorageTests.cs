@@ -305,7 +305,8 @@ public class StorageTests
         var s = result.Chunk!.GetBehaviorState(2, 10, 2)!.Value;
         Assert.Equal("opening", s.CurrentState);
         Assert.Equal(7, s.TicksInState);
-        Assert.True(s.InteractPending);
+        // Issue #441: 保留の操作は読み込みで消す（操作者は保存しないため）。以前は true が残っていた
+        Assert.False(s.InteractPending);
         Assert.Equal(9, s.ReceivedSignal);
         Assert.False(result.Chunk.SaveDirty);
     }

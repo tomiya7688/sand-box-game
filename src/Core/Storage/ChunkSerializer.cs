@@ -255,13 +255,14 @@ public class ChunkSerializer
                     // 0 か 1 以外は破損とみなす（Issue #73 項目 3。0x02 を true 扱いして 0x01 に書き換えない）
                     byte pendingByte = gr.ReadByte();
                     if (pendingByte > 1) return Corrupt();
-                    bool pending = pendingByte == 1;
                     int signal = gr.ReadByte();
                     // 同じインデックスの重複は破損とみなす
                     if (chunk.BehaviorStates.ContainsKey(index) || droppedUnknownStateIndices.Contains(index)) return Corrupt();
                     // 未登録の名前で空気になったセルの状態は残さない（再保存でも書かない）
                     if (unknownCell[index]) { droppedUnknownStates++; droppedUnknownStateIndices.Add(index); continue; }
-                    chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, pending, signal);
+                    // 保存された保留の操作は読み込みで捨てる（Issue #441）。操作者は保存しないため、
+                    // 操作者のいない保留は残すと次の Tick で意味のない遷移を起こす。0/1 の検査（上）は残す。
+                    chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, false, signal);
                 }
                 if (droppedUnknownStates > 0)
                     warnings.Add($"チャンク {pos} の未登録のブロックの位置にある動きの状態を {droppedUnknownStates} 件捨てて読み込みました。");

@@ -28,7 +28,8 @@ public class ChunkSerializerBoundaryTests
         Assert.False(result.Corrupt);
         Assert.NotNull(result.Chunk);
         Assert.True(result.Chunk!.BehaviorStates.TryGetValue(BlockCount - 1, out var loaded));
-        Assert.Equal(state, loaded);
+        // Issue #441: 保留の操作は読み込みで消す（操作者は保存しないため）
+        Assert.Equal(state with { InteractPending = false }, loaded);
     }
 
     [Fact]
