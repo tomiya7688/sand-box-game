@@ -106,12 +106,16 @@ public sealed class UndoJournal
         _units.Add(new StoredUnit(new UndoRecord(description, cells), _openBeginSeq, _clock, moved));
         _totalCells += cells.Length;
         while (_units.Count > _maxUnits || _totalCells > _maxCells)
-        {
-            _totalCells -= _units[0].Record.Changes.Count;
-            _units.RemoveAt(0);
-        }
+            EvictOldest();
         PruneMoved();
         return UndoEndResult.Kept;
+    }
+
+    // 古い単位を 1 件捨てる（EndUnit の上限超過と NoteMoved の移動記録の上限超過で共用する）。
+    private void EvictOldest()
+    {
+        _totalCells -= _units[0].Record.Changes.Count;
+        _units.RemoveAt(0);
     }
 
     /// <summary>
@@ -198,6 +202,13 @@ public sealed class UndoJournal
         if (_open is not null) _openMoved.Add(pos);
         if (_open is null && _units.Count == 0) return;
         _movedAt[pos] = ++_clock;
+
+        // 移動の記録も、EndUnit と同じ上限（MaxCells）で古い単位から捨てる。単位が残っている間は、ここでしか減らないため（Issue #103）。
+        while (_movedAt.Count > _maxCells && _units.Count > 0)
+        {
+            EvictOldest();
+            PruneMoved();
+        }
     }
 
     // 残っている単位（と開いている単位）の開始より前に動いた座標は、どの単位の判定にも効かないので消す。
