@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SandBox.Core;
 
@@ -59,7 +60,7 @@ public static class WorldInfoStore
         var tmp = path + ".tmp";
         try
         {
-            File.WriteAllText(tmp, JsonSerializer.Serialize(info));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(ToFile(info)));
             File.Move(tmp, path, overwrite: true);
         }
         catch
@@ -108,6 +109,8 @@ public static class WorldInfoStore
                         var warnings = info.Generator is { } g && !WorldGeneratorNames.IsKnown(g)
                             ? new[] { $"world.json の Generator「{g}」は未知の生成器のため flat で起動する。world.json の値は書き換えない。" }
                             : Array.Empty<string>();
+                        // 文字列でない Generator（数値など）は原文を持たせ、保存時に文字列へ変えない
+                        info = info with { GeneratorRawJson = NonStringGeneratorRaw(text) };
                         return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info) { Warnings = warnings };
                     }
                     error = $"world.json の値が範囲外。（{invalid}）";
@@ -165,5 +168,37 @@ public static class WorldInfoStore
             if (!names.Contains(f)) return f;
         }
         return null;
+    }
+
+    /// <summary>
+    /// "Generator" が文字列でないとき、その JSON 原文を返す（例: <c>123</c>）。文字列・無し・ルートがオブジェクトでなければ null。
+    /// Deserialize と同じく大文字小文字を区別する。
+    /// </summary>
+    private static string? NonStringGeneratorRaw(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+        if (!doc.RootElement.TryGetProperty("Generator", out var g) || g.ValueKind == JsonValueKind.String) return null;
+        return g.GetRawText();
+    }
+
+    /// <summary>保存する形。Generator は元の JSON 値（文字列・数値など）をそのまま書く。</summary>
+    private sealed record WorldInfoFile(long Seed, double PlayerX, double PlayerY, double PlayerZ, long TickCount,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Generator);
+
+    /// <summary>WorldInfo を保存する形に変える。原文があれば原文を、無ければ名前を文字列として書く。</summary>
+    private static WorldInfoFile ToFile(WorldInfo info)
+    {
+        JsonElement? generator = null;
+        if (info.GeneratorRawJson != null)
+        {
+            using var doc = JsonDocument.Parse(info.GeneratorRawJson);
+            generator = doc.RootElement.Clone();
+        }
+        else if (info.Generator != null)
+        {
+            generator = JsonSerializer.SerializeToElement(info.Generator);
+        }
+        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator);
     }
 }

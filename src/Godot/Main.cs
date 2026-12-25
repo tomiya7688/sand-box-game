@@ -60,6 +60,8 @@ public partial class Main : Node3D
     private readonly HashSet<ChunkPos> _unloadSaveFailed = new();
     private long _seed;
     private string? _worldGenerator;
+    /// <summary>読んだ "Generator" が文字列でなかったときの JSON 原文。保存時にそのまま書き戻す。</summary>
+    private string? _worldGeneratorRaw;
     private double _saveTimer;
     private bool _exitSaved;
     private GraphicsPresetId _graphics = GraphicsPresets.Default;
@@ -136,6 +138,7 @@ public partial class Main : Node3D
                 _seed = info.Seed;
                 // 読んだ生成器の名前は保存時にそのまま書き戻す（未知の名前でも world.json の値を消さない）
                 _worldGenerator = info.Generator;
+                _worldGeneratorRaw = info.GeneratorRawJson;
                 foreach (var w in load.Warnings) GD.PushWarning(w);
                 playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
                 startTick = info.TickCount;
@@ -509,7 +512,8 @@ public partial class Main : Node3D
         try
         {
             var p = _player.GlobalPosition;
-            var saved = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator));
+            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator) { GeneratorRawJson = _worldGeneratorRaw };
+            var saved = WorldInfoStore.Save(_worldInfoPath, info);
             if (!saved.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {saved.Error}");
         }
         catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }

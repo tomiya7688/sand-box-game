@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SandBox.Core;
 using Xunit;
 
@@ -7,6 +8,31 @@ namespace Core.Tests;
 public class WorldInfoGeneratorTests
 {
     private static string TempPath() => Path.Combine(Path.GetTempPath(), "sbtest_" + Guid.NewGuid() + ".json");
+
+    [Fact]
+    public void NumericGenerator_SavedAgain_StaysNumber()
+    {
+        // 文字列でない値は名前 "123" として扱うが、保存時は元の数値のまま書く（文字列に変えない）
+        var path = TempPath();
+        string? backup = null;
+        try
+        {
+            File.WriteAllText(path, "{\"Seed\":42,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":0,\"Generator\":123}");
+            var loaded = WorldInfoStore.Load(path);
+            backup = loaded.BackupPath;
+            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
+            WorldInfoStore.Save(path, loaded.Info!);
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var generator = doc.RootElement.GetProperty("Generator");
+            Assert.Equal(JsonValueKind.Number, generator.ValueKind);
+            Assert.Equal("123", generator.GetRawText());
+        }
+        finally
+        {
+            File.Delete(path);
+            if (backup != null) File.Delete(backup);
+        }
+    }
 
     [Fact]
     public void UnknownGeneratorName_WarnsOnce_AndDoesNotRewriteFile()

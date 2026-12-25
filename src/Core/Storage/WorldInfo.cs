@@ -9,7 +9,15 @@ namespace SandBox.Core;
 /// </summary>
 public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double PlayerZ, long TickCount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    [property: JsonConverter(typeof(GeneratorNameConverter))] string? Generator = null);
+    [property: JsonConverter(typeof(GeneratorNameConverter))] string? Generator = null)
+{
+    /// <summary>
+    /// 読んだ "Generator" が文字列でなかったときの JSON 原文（例: <c>123</c>、<c>null</c>）。保存時はこの原文をそのまま書く。
+    /// 文字列か無ければ null。Generator（名前）とは別に持つので、数値が文字列に変わらない。
+    /// </summary>
+    [JsonIgnore]
+    public string? GeneratorRawJson { get; init; }
+}
 
 /// <summary>
 /// "Generator" の読み書き。文字列以外（数値、オブジェクトなど）は破損扱いにせず、JSON の原文を名前として返す。
