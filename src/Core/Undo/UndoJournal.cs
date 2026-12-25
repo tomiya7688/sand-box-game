@@ -140,6 +140,49 @@ public sealed class UndoJournal
     }
 
     /// <summary>
+    /// world へ書く操作を単位で囲んで実行する。上限を超えた単位は、入れずに元の値へ戻す（Issue #117）。
+    /// 戻さないと、変更だけ残って次の Ctrl+Z が別の操作を戻すため。
+    /// </summary>
+    public T RunUnit<T>(World world, string description, Func<T> body)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(body);
+        BeginUnit(description);
+        try
+        {
+            return body();
+        }
+        finally
+        {
+            EndUnitOrRollBack(world);
+        }
+    }
+
+    /// <summary>world 版 RunUnit の値を返さない版。</summary>
+    public void RunUnit(World world, string description, Action body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        RunUnit(world, description, () => { body(); return 0; });
+    }
+
+    /// <summary>
+    /// EndUnit と同じ。ただし Rejected のときは、単位の中で書いたセルを取り消す前の値へ戻す（記録の外で書く）。
+    /// </summary>
+    public UndoEndResult EndUnitOrRollBack(World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (_open is null) throw new InvalidOperationException("開いている単位が無い。");
+        var cells = _open.Values.ToArray();
+        var result = EndUnit();
+        if (result == UndoEndResult.Rejected)
+        {
+            foreach (var c in cells)
+                world.SetBlock(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North);
+        }
+        return result;
+    }
+
+    /// <summary>
     /// World.MoveBlocks から、動いた元と先の座標ごとに呼ばれる（SetBlock を通らないので、ここで知らせる）。
     /// 取り消せる単位が無く、開いている単位も無いときは覚えない。
     /// </summary>

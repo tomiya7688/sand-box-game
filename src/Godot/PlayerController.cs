@@ -472,7 +472,7 @@ public partial class PlayerController : Camera3D
 
     /// <summary>1 回の配置操作を Undo の単位で囲む。単位は必ず閉じる（RunUnit の finally）。Journal が無ければそのまま実行する。</summary>
     private T RecordUnit<T>(string description, Func<T> body) =>
-        _world?.Journal is { } journal ? journal.RunUnit(description, body) : body();
+        _world?.Journal is { } journal ? journal.RunUnit(_world, description, body) : body();
 
     private void RecordUnit(string description, Action body) =>
         RecordUnit(description, () => { body(); return 0; });
