@@ -46,9 +46,15 @@ public class WorldSaveService
             // 読めなかったチャンクは、保存の前に読み直す。まだ読めなければ IOException のまま中止する（記録は残り、上書きしない）
             try
             {
-                LoadChunkCore(chunk.Pos, registry, out var raw);
-                // 読めた（健全でも破損でも）ので、上書きの前に元のバイト列を退避対象として覚える（ファイルが無ければ null）
-                if (raw != null) _backupBytes[chunk.Pos] = raw;
+                var loaded = LoadChunkCore(chunk.Pos, registry, out var raw);
+                // 読めた健全なファイルは、メモリ上の（生成地形の）チャンクとは別物。保存済みの編集が入っているので、
+                // 上書きも退避もせず中止する。記録は残し、次の保存でも同じ判定を行う（#143 / #330）
+                if (raw != null && !loaded.Corrupt)
+                {
+                    _unreadableChunks.Add(chunk.Pos);
+                    throw new IOException($"チャンク {chunk.Pos} は読込に失敗していたが、ファイルは健全に読めるようになったため、上書きを中止した（ファイルは変更していない）。");
+                }
+                // 破損（LoadChunkCore が退避用のバイト列を覚えている）またはファイル無し（上書きする元が無い）の場合は、そのまま保存する
             }
             catch (UnauthorizedAccessException e)
             {
