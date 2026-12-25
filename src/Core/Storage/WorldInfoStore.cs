@@ -75,7 +75,8 @@ public static class WorldInfoStore
 
     /// <summary>
     /// world.json を読み込む。「無い」と「あるが読めない」を区別して返す。
-    /// 読めない場合は元のファイルを <c>world.json.corrupt-yyyyMMddHHmmss</c> へ名前変更して退避する（削除はしない）。
+    /// 内容が壊れている場合は元のファイルを <c>world.json.corrupt-yyyyMMddHHmmss</c> へ名前変更して退避する（削除はしない）。
+    /// 入出力の一時的な失敗（IOException・UnauthorizedAccessException）は退避せず、BackupPath は null のまま Unreadable を返す。
     /// 例外は外へ投げない。now はテスト用で、省略時は現在のローカル時刻。
     /// </summary>
     public static WorldInfoLoadResult Load(string path, DateTime? now = null)
@@ -132,8 +133,15 @@ public static class WorldInfoStore
             }
         }
         catch (JsonException e) { error = e.Message; }
-        catch (IOException e) { error = e.Message; }
-        catch (UnauthorizedAccessException e) { error = e.Message; }
+        catch (IOException e)
+        {
+            // 一時的な読込失敗（ロック・権限など）は、ファイルが壊れたとは限らないので退避しない（#226）
+            return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, e.Message);
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, e.Message);
+        }
 
         return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, CorruptFileBackup.TryMove(path, now ?? DateTime.Now), error);
     }

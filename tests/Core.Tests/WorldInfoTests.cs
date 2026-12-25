@@ -254,4 +254,40 @@ public class WorldInfoTests
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
     }
+
+    [Fact]
+    public void WorldInfo_TransientReadIOException_ThenHealthyFile_IsNotMovedAside()
+    {
+        // 読込の一時的な IOException（別プロセスのロック相当）。健全なファイルは退避せず、後で読めれば Ok になること
+        var path = TempPath();
+        var dir = Path.GetDirectoryName(path)!;
+        try
+        {
+            WorldInfoStore.Save(path, new WorldInfo(42, 1, 2, 3, 100));
+            var before = File.ReadAllBytes(path);
+
+            // 排他で開いたままにして、読込だけ IOException にする
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var r = WorldInfoStore.Load(path);
+                Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+                Assert.Null(r.BackupPath);
+            }
+
+            // 健全なファイルは元の場所に残り、退避先も作られない
+            Assert.True(File.Exists(path));
+            Assert.Equal(before, File.ReadAllBytes(path));
+            Assert.Empty(Directory.GetFiles(dir, Path.GetFileName(path) + ".corrupt-*"));
+
+            // ロックが外れたら読める
+            var loaded = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
+            Assert.Equal(new WorldInfo(42, 1, 2, 3, 100), loaded.Info);
+        }
+        finally
+        {
+            File.Delete(path);
+            foreach (var f in Directory.GetFiles(dir, Path.GetFileName(path) + ".corrupt-*")) File.Delete(f);
+        }
+    }
 }
