@@ -5,7 +5,7 @@
 ## 共通の規則
 
 - 状態は `src/Core/Player/PlayerState.cs`（新設、Godot 非依存）に置く: 数値、所持品（アイテム名 → 個数）、リスポーン地点。保存は `players/local.json`（新設）。マルチではサーバーが持つ。
-- 条件 timer の上限は実装済みの `EffectLimits.MaxTimerTicks` = 72000 だけで、push / retract の上限は `EffectLimits.MaxTicks` = 20 のまま（`BehaviorJson.cs:301, 321`）。PlayerX/Y/Z は正常な保存のたびに（チャンク保存に失敗した回を除く。Main.cs:13-15）現在位置から書き直す（`Main.cs:647-648`。保存される値は、保存した時点の最後の位置）。
+- 最大値 72000 は条件の timer（`EffectLimits.MaxTimerTicks`）だけに使う。push / retract の上限は `EffectLimits.MaxTicks` = 20 のまま（`BehaviorJson.cs:301, 321`）。PlayerX/Y/Z は上限の対象外で、正常な保存のたびに（チャンク保存に失敗した回を除く。Main.cs:13-15）現在位置から上書きする（`Main.cs:647-648`。保存される値は、保存した時点の最後の位置）。
   - Ruling: 72000 の上限はタイマー（`MaxTimerTicks`）だけに使い、プレイヤー位置（PlayerX/Y/Z）の上限としては使わない。位置は定期保存のたびに上書きする — 位置を上限で間引くと、再起動後の位置がずれるため — 間引きを入れると、再起動後の位置が最大 0.5 マスずれる。上書きを毎回にしても書き込みが少し増えるだけで、挙動は変わらない。
 - 操作者: `BehaviorEngine.Interact(pos, player)` が操作者を一時的に覚える（保存しない）。操作者がいない遷移（timer だけ等）で、プレイヤー向けの条件か効果を含むものは採らない（`not` の中でも同じ）。
 - 効果の列は全部成功するか、何も起きないか。`take` の不足などで失敗したら、その遷移を飛ばす（push の失敗と同じ扱い）。
