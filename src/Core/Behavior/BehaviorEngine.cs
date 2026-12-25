@@ -23,6 +23,8 @@ public sealed class BehaviorEngine
     private readonly long _seed;
     // chance 条件ごとの塩（定義の中での通し番号）。同じ位置・同じティックでも条件ごとに別の値にする
     private readonly Dictionary<ChanceCondition, int> _chanceSalts = new(ReferenceEqualityComparer.Instance);
+    // 実行中の Tick のワールドのティック数
+    private long _worldTick;
     private static readonly IReadOnlyDictionary<NeighborDir, NeighborInfo> NoNeighbors =
         new Dictionary<NeighborDir, NeighborInfo>();
 
@@ -80,14 +82,18 @@ public sealed class BehaviorEngine
         chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, current with { InteractPending = true });
     }
 
+    /// <summary>ワールドのティックを持たない呼び出し用。エンジン自身の次のティック数をワールドのティックとして使う。</summary>
+    public void Tick() => Tick(TickCount + 1);
+
     /// <summary>
-    /// 1 ティック進める。
+    /// 1 ティック進める。worldTick は保存されるワールドのティック数で、chance 条件の判定に使う。
     /// まず全ブロックの受信信号を、このティック開始時の状態から求める（処理順に依存しないため）。
     /// その後、各ブロックについて TicksInState を進め、遷移を上から評価して最初の 1 つだけ採り、
     /// InteractPending を消す。状態が変わったブロックだけ書き戻す（チャンクの SaveDirty が立つ）。
     /// </summary>
-    public void Tick()
+    public void Tick(long worldTick)
     {
+        _worldTick = worldTick;
         // (1) カウンタを進め、期限の切れた移動記録を捨てる。両端のチャンクは見た目が変わるので再メッシュ対象にする
         TickCount++;
         foreach (var r in Motions.Prune(TickCount))
@@ -234,7 +240,7 @@ public sealed class BehaviorEngine
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
-        ChanceCondition ch => ChanceHash(_seed, pos, TickCount, _chanceSalts[ch]) < ch.Probability * 4294967296.0,
+        ChanceCondition ch => ChanceHash(_seed, pos, _worldTick, _chanceSalts[ch]) < ch.Probability * 4294967296.0,
         AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos)),
         AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos)),
         NotCondition n => !Evaluate(n.Inner, s, neighbors, pos),

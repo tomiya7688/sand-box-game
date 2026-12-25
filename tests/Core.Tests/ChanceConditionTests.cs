@@ -144,6 +144,20 @@ public class ChanceConditionTests : IDisposable
         Assert.InRange(secondOnly.Count(b => b), 180, 320);
     }
 
+    [Fact]
+    public void Chance_SamePositionAndWorldTick_GivesSameResultAfterReload()
+    {
+        var whole = Evaluate(Half);
+        var reloaded = Evaluate(Half, startTick: 600, ticks: 400);
+        Assert.Equal(whole.Skip(600), reloaded);
+    }
+
+    [Fact]
+    public void Chance_DifferentWorldTick_GivesDifferentResult()
+    {
+        Assert.NotEqual(Evaluate(Half), Evaluate(Half, startTick: 5000));
+    }
+
     [Theory]
     [InlineData("1.5")]
     [InlineData("-0.1")]
