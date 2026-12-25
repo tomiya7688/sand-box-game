@@ -306,18 +306,11 @@ public partial class PlayerController : Camera3D
         _showHint(FacingMath.PlacementText(hasFacing, d.X, d.Z));
     }
 
-    /// <summary>数字キーの枠 index（0〜8）。キー 2・3 は構造物モードの操作に使うので枠にしない。範囲外や対象外のキーは null。</summary>
-    private static int? SlotOfKey(Key key) => key switch
-    {
-        Key.Key1 => 0,
-        Key.Key4 => 3,
-        Key.Key5 => 4,
-        Key.Key6 => 5,
-        Key.Key7 => 6,
-        Key.Key8 => 7,
-        Key.Key9 => 8,
-        _ => null,
-    };
+    /// <summary>枠 index 0 から順に割り当てる数字キー。キー 2・3 は構造物モードの操作に使うので除く（Issue #170: 枠 index に抜けが無いように並べる）。</summary>
+    private static readonly Key[] SlotKeys = { Key.Key1, Key.Key4, Key.Key5, Key.Key6, Key.Key7, Key.Key8, Key.Key9, Key.Key0 };
+
+    /// <summary>数字キーの枠 index。キー 2・3 などの対象外のキーは null。</summary>
+    private static int? SlotOfKey(Key key) => Array.IndexOf(SlotKeys, key) is var i and >= 0 ? i : null;
 
     /// <summary>枠 index の設置ブロックを選ぶ。範囲外の枠は何もしない。</summary>
     private void SelectSlot(int slot)
