@@ -26,17 +26,13 @@ public class PlaceableSlotTests
         Assert.Null(PlaceableSlots.AtSlot(Placeable, index));
     }
 
-    [Fact]
-    public void EmptyList_ReturnsNullForEverySlot()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    [InlineData(10)]
+    public void EmptyList_ReturnsNullForEverySlot(int index)
     {
-        for (int i = 0; i < PlaceableSlots.Count; i++)
-            Assert.Null(PlaceableSlots.AtSlot(Array.Empty<ushort>(), i));
-    }
-
-    [Fact]
-    public void Count_IsNine()
-    {
-        Assert.Equal(9, PlaceableSlots.Count);
+        Assert.Null(PlaceableSlots.AtSlot(Array.Empty<ushort>(), index));
     }
 
     [Fact]
@@ -60,10 +56,22 @@ public class PlaceableSlotTests
     }
 
     [Fact]
-    public void IndexOf_IdBeyondNinthSlot_ReturnsNull()
+    public void IndexOf_IdBeyondNinthSlot_ReturnsItsIndex()
     {
-        // 枠は 9 件まで。10 番目（index 9）の id は枠の外なので、IndexOf は null を返す
+        // 置けるブロックは 9 件に限らない（Issue #170）。10 番目（index 9）も中クリックで拾える
         ushort[] tenIds = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 };
-        Assert.Null(PlaceableSlots.IndexOf(tenIds, 19));
+        Assert.Equal(9, PlaceableSlots.IndexOf(tenIds, 19));
+    }
+
+    [Fact]
+    public void AllElevenItems_EachSlotIsReachableByIndex()
+    {
+        // base の places_block は 11 種。どの枠も AtSlot で選べ、IndexOf で戻れる（Issue #170）
+        ushort[] eleven = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 };
+        for (int i = 0; i < eleven.Length; i++)
+        {
+            Assert.Equal(eleven[i], PlaceableSlots.AtSlot(eleven, i));
+            Assert.Equal(i, PlaceableSlots.IndexOf(eleven, eleven[i]));
+        }
     }
 }
