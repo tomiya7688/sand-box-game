@@ -81,6 +81,13 @@ public partial class Main : Node3D
     public BehaviorEngine Engine => _engine;
     public PlayerController Player => _player;
 
+    /// <summary><see cref="WorldGeneratorNames.Resolve"/> が返す名前に対応する生成器を作る。</summary>
+    private IWorldGenerator CreateGenerator(string name) => name switch
+    {
+        WorldGeneratorNames.Flat => new FlatTerrainGenerator(_registry, SurfaceY),
+        _ => throw new System.InvalidOperationException($"生成器「{name}」の作り方が未登録。"),
+    };
+
     public override void _Ready()
     {
         _registry = new BlockRegistry();
@@ -157,7 +164,9 @@ public partial class Main : Node3D
                 break;
         }
 
-        _generator = new PersistentWorldGenerator(_save, _registry, Config.WorldGeneratorFactory?.Invoke(_registry) ?? new FlatTerrainGenerator(_registry, SurfaceY));
+        // 開発用の上書き（Config）が無ければ、world.json の名前を解決して生成器を選ぶ（未知の名前は flat）
+        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry) ?? CreateGenerator(WorldGeneratorNames.Resolve(_worldGenerator));
+        _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
         _world = new World(_registry);
         // Undo の履歴はメモリだけに持つ（保存はしない）
         _world.Journal = new UndoJournal();
