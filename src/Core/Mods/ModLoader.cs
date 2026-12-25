@@ -434,7 +434,11 @@ public class ModLoader
                     _report.Warn($"{file}: places_block が存在しないブロックを指しています: {name}");
                     continue;
                 }
-                places = blockId;
+                if (blockId == PlaceableSlots.AirId)
+                {
+                    _report.Warn($"{file}: places_block に空気（base:air）は書けないため無視します");
+                }
+                else places = blockId;
             }
             try { _items.Register(new ItemDefinition(raw.Value.Id, places)); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
