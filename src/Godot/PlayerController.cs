@@ -382,6 +382,8 @@ public partial class PlayerController : Camera3D
         try
         {
             var result = RecordUnit("構造物を置く", () => StructurePlacer.Place(_world, entry.Template, _selection.QuarterTurns, target));
+            // 設置で範囲の中身が変わるため、古い合計は消す（範囲は再計算できない）
+            _materialLine = null;
             var text = result.Describe();
             _showMessage(text);
             if (result.IsOk) GD.Print(text);
@@ -482,6 +484,8 @@ public partial class PlayerController : Camera3D
     {
         if (_world?.Journal is not { } journal) return;
         var outcome = journal.Undo(_world);
+        // 取り消しで範囲の中身が変わりうるため、古い合計は消す（範囲は再計算できない）
+        _materialLine = null;
         _showMessage(outcome.Status switch
         {
             UndoStatus.Undone => "元に戻しました",
