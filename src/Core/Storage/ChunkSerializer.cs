@@ -174,7 +174,8 @@ public class ChunkSerializer
             var warnings = new List<string>();
             var warnedNames = new HashSet<string>();
             var idByIndex = new ushort[count];
-            var unknownByIndex = new bool[count];
+            // 未登録の辞書の名前（登録済みは null）。警告はセルが使っている名前にだけ出す
+            var unknownByIndex = new string?[count];
             for (int k = 0; k < count; k++)
             {
                 var name = r.ReadString();
@@ -182,9 +183,7 @@ public class ChunkSerializer
                 else
                 {
                     idByIndex[k] = 0;
-                    unknownByIndex[k] = true;
-                    if (warnedNames.Add(name))
-                        warnings.Add($"チャンク {pos} の未登録のブロック名を Air として読み込みました: {name}");
+                    unknownByIndex[k] = name;
                 }
             }
 
@@ -202,7 +201,12 @@ public class ChunkSerializer
                 int idx = raw[i] | (raw[i + 1] << 8);
                 if (idx >= count) return Corrupt();
                 chunk.Set(x, y, z, idByIndex[idx]);
-                if (unknownByIndex[idx]) unknownCell[(y * Chunk.SizeXZ + z) * Chunk.SizeXZ + x] = true;
+                if (unknownByIndex[idx] is { } unknownName)
+                {
+                    unknownCell[(y * Chunk.SizeXZ + z) * Chunk.SizeXZ + x] = true;
+                    if (warnedNames.Add(unknownName))
+                        warnings.Add($"チャンク {pos} の未登録のブロック名を Air として読み込みました: {unknownName}");
+                }
             }
 
             // バージョン 2 以降のみ動きの状態の節がある（バージョン 1 には無い）
