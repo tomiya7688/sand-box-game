@@ -209,6 +209,8 @@ public class ModLoader
                 _report.Warn($"{file}: behavior が存在しない行動定義を指しています: {bh}");
                 def = def with { Behavior = null };
             }
+            // 面の絵が 3 面とも揃っていれば texture は描画に使われない（BlockFace は 3 つだけ）。使わない texture は絵の升を数えないよう捨てる。
+            if (def.Faces is { Top: not null, Side: not null, Bottom: not null }) def = def with { Texture = null };
             string? artName = null;
             string? artPath = null;
             // 同名の絵の重複警告は、登録できて実際にその絵を採用したときだけ出す（拒否された定義の警告を出さないため）。
