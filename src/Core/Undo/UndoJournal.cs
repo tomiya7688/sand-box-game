@@ -79,9 +79,13 @@ public sealed class UndoJournal
     /// <summary>履歴に入っている変更セルの合計。</summary>
     public int TotalCells => _totalCells;
 
+    /// <summary>直前の単位が変更セル数の上限を超えて履歴に入らなかったときの警告。それ以外は null。</summary>
+    public string? LastWarning { get; private set; }
+
     public void BeginUnit(string description)
     {
         if (_open is not null) throw new InvalidOperationException("単位が既に開いている。");
+        LastWarning = null;
         _open = new Dictionary<WorldPos, CellChange>();
         _openDescription = description;
         _openMovedBefore = new Dictionary<WorldPos, long?>();
@@ -101,7 +105,11 @@ public sealed class UndoJournal
         _openDescription = "";
 
         if (cells.Length == 0) return UndoEndResult.Empty;
-        if (cells.Length > _maxCells) return UndoEndResult.Rejected;
+        if (cells.Length > _maxCells)
+        {
+            LastWarning = $"一度に変えられる数（{_maxCells} 個）を超えたため、この操作は取り消し履歴に残りません";
+            return UndoEndResult.Rejected;
+        }
 
         _units.Add(new StoredUnit(new UndoRecord(description, cells), _clock, _openMovedBefore));
         _totalCells += cells.Length;
