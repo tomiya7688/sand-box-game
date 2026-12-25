@@ -10,12 +10,10 @@ namespace SandBox.GodotLayer;
 /// </summary>
 public partial class ArtSavePanel : VBoxContainer
 {
-    // res:// が書けないとき（エクスポート版）の退避先。ゲームの art: からは読まれない。
-    private const string FallbackDirectory = "user://art";
-
     private ArtEditorSession? _session;
     private Action? _changed;
-    private string? _rootOverride;
+    // Fallback は res:// が書けないとき（エクスポート版）の退避先。ゲームの art: からは読まれない。
+    private SaveRoots? _roots;
     private LineEdit? _name;
     private Button? _save;
     private Button? _load;
@@ -23,12 +21,12 @@ public partial class ArtSavePanel : VBoxContainer
     private Label? _message;
 
     /// <param name="changed">保存・読込の後に、画面を作り直すための通知。</param>
-    /// <param name="rootOverride">保存先のルート。null か空なら res:// の実パス。</param>
-    public void Setup(ArtEditorSession session, Action changed, string? rootOverride = null)
+    /// <param name="roots">保存先と退避先（IsolatedSaveRoots.Resolve の結果）。</param>
+    public void Setup(ArtEditorSession session, Action changed, SaveRoots roots)
     {
         _session = session;
         _changed = changed;
-        _rootOverride = rootOverride;
+        _roots = roots;
 
         AddChild(new Label { Text = "Save / Load" });
 
@@ -72,7 +70,7 @@ public partial class ArtSavePanel : VBoxContainer
     {
         if (_names is null) return;
         _names.Clear();
-        foreach (string name in new ArtFileStore(ResolveRoot()).ListNames())
+        foreach (string name in new ArtFileStore(_roots!.Art).ListNames())
         {
             _names.AddItem(name);
         }
@@ -80,11 +78,11 @@ public partial class ArtSavePanel : VBoxContainer
 
     /// <summary>
     /// 保存する。名前が無効なら何もせず false を返す（Ctrl+S からも呼ぶ）。
-    /// JSON → PNG の順に Core が書く。res:// に書けなければ user://art/ へ 1 回だけ退避する。
+    /// JSON → PNG の順に Core が書く。res:// に書けなければ退避先へ 1 回だけ退避する。
     /// </summary>
     public bool TrySave()
     {
-        if (_session is null || _name is null) return false;
+        if (_session is null || _name is null || _roots is null) return false;
         string name = _name.Text;
         string? problem = ArtNames.DescribeProblem(name);
         if (problem is not null)
@@ -97,13 +95,14 @@ public partial class ArtSavePanel : VBoxContainer
         _session.ReleasePointer();
         ArtCanvas canvas = _session.Canvas;
 
-        ArtSaveResult result = new ArtFileStore(ResolveRoot()).Save(name, canvas);
+        ArtSaveResult result = new ArtFileStore(_roots!.Art).Save(name, canvas);
         bool fellBack = false;
         string? fallbackError = null;
         // どちらのファイルも新しくなっていないときだけ退避する。片方だけ新しい失敗は、隠さずに表示する。
-        if (!result.Ok && !result.JsonSaved && !result.PngSaved)
+        // 隔離モードでは退避先も同じ一時フォルダなので、書き直さない。
+        if (!result.Ok && !result.JsonSaved && !result.PngSaved && _roots.Fallback != _roots.Art)
         {
-            ArtSaveResult retry = new ArtFileStore(ProjectSettings.GlobalizePath(FallbackDirectory)).Save(name, canvas);
+            ArtSaveResult retry = new ArtFileStore(_roots.Fallback).Save(name, canvas);
             if (retry.Ok)
             {
                 result = retry;
@@ -148,7 +147,7 @@ public partial class ArtSavePanel : VBoxContainer
             return;
         }
 
-        if (!new ArtFileStore(ResolveRoot()).TryLoad(name, out ArtCanvas? canvas, out string error) || canvas is null)
+        if (!new ArtFileStore(_roots!.Art).TryLoad(name, out ArtCanvas? canvas, out string error) || canvas is null)
         {
             ShowMessage(error);
             return;
@@ -188,12 +187,5 @@ public partial class ArtSavePanel : VBoxContainer
     private void ShowMessage(string text)
     {
         if (_message is not null) _message.Text = text;
-    }
-
-    /// <summary>保存先のルート。引数で渡されていればそれ、無ければ res:// の実パス。</summary>
-    private string ResolveRoot()
-    {
-        if (!string.IsNullOrWhiteSpace(_rootOverride)) return _rootOverride;
-        return ProjectSettings.GlobalizePath("res://");
     }
 }

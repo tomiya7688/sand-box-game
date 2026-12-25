@@ -26,8 +26,8 @@ public partial class ArtEditorScreen : CanvasLayer
         Layer = 100;
     }
 
-    /// <summary>セッションと保存先ルート（null なら res:// の実パス）を渡して UI を組み立てる。最初は閉じている。</summary>
-    public void Setup(ArtEditorSession session, string? artRootDir = null)
+    /// <summary>セッションと保存先を渡して UI を組み立てる。最初は閉じている。</summary>
+    public void Setup(ArtEditorSession session, SaveRoots saveRoots)
     {
         _session = session;
 
@@ -78,7 +78,7 @@ public partial class ArtEditorScreen : CanvasLayer
         _layers.Setup(session, Refresh, ShowHint);
         _save = new ArtSavePanel();
         side.AddChild(_save);
-        _save.Setup(session, Refresh, artRootDir);
+        _save.Setup(session, Refresh, saveRoots);
 
         // 下: 1 行ヒント
         _hint = new Label();
