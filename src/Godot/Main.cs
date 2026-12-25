@@ -602,6 +602,10 @@ public partial class Main : Node3D
         if (_gaveUpLabel is null) return;
         if (_save.SaveRefusedReason is { } reason)
         {
+            // 復旧の案内は 3 行あり、パスも長い。上の行（ヒント・選択中のブロック・絵の警告）に重ねず、画面の幅で折り返す
+            _gaveUpLabel.Position = new Vector2(8, 104);
+            _gaveUpLabel.AutowrapMode = TextServer.AutowrapMode.Arbitrary;
+            _gaveUpLabel.Size = new Vector2(GetViewport().GetVisibleRect().Size.X - 16, 0);
             _gaveUpLabel.Text = reason;
             _gaveUpLabel.Visible = true;
             return;
@@ -623,7 +627,9 @@ public partial class Main : Node3D
         UpdateGaveUpLabel();
         string? message = result.Message;
         // world.json の保存で例外が出ても画面に残るよう、先に画面に出す
-        if (message != null) _hud?.ShowMessage(message, 5.0);
+        // 保存を止めている間は、同じ案内を一時表示で重ねず、常時表示の行を差し替える（終了時は閉じ方の文が付く）
+        if (message != null && _save.SaveRefusedReason != null && _gaveUpLabel != null) _gaveUpLabel.Text = message;
+        else if (message != null) _hud?.ShowMessage(message, 5.0);
         var worldInfoFailed = SaveWorldInfo(result);
         var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);
         if (final != message) _hud?.ShowMessage(final!, 5.0);
