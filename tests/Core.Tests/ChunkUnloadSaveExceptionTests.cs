@@ -33,7 +33,7 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
     // 保存の途中で、通常の I/O 例外以外（シリアライズ系の想定外の例外）を投げるセーブサービス
     private WorldSaveService FailingSave() => new WorldSaveService(_dir, s =>
     {
-        if (((FileStream)s).Name.Contains("chunk_0_0")) throw new InvalidOperationException("injected");
+        if (((FileStream)s).Name.Contains("chunk_0_0")) throw new IOException("injected");
     });
 
     [Fact]

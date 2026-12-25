@@ -79,9 +79,12 @@ public sealed class ChunkManager
             // 編集済みのチャンクは解放前に保存する。失敗したら解放しない
             if (_save != null && c.SaveDirty)
             {
-                // どの例外でも、そのチャンクだけ失敗として扱う（解放と他の保存を止めない。SaveDirty は残る。#277）
+                // 保存の失敗（I/O と、データ上限を超えたチャンクの ArgumentException。AutosaveRunner と同じ範囲）だけ、
+                // そのチャンクを失敗として残す（解放と他の保存は止めない。SaveDirty は残る）。
+                // それ以外の例外はプログラムのバグなので握りつぶさず伝える（#371）
                 try { _save.SaveChunk(c, _registry); }
-                catch (Exception) { failed.Add(c.Pos); continue; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+                { failed.Add(c.Pos); continue; }
             }
             OnUnloading?.Invoke(c);
             _world.RemoveChunk(c.Pos);
@@ -114,9 +117,11 @@ public sealed class ChunkManager
         if (targets.Count > 0) _saveCursor = targets[^1].Pos;
         foreach (var c in targets)
         {
-            // どの例外でも、そのチャンクだけ失敗として次へ進む（SaveDirty は残る。#277）
+            // 保存の失敗（I/O と、データ上限を超えたチャンクの ArgumentException。AutosaveRunner と同じ範囲）だけ、
+            // そのチャンクを失敗として次へ進む（SaveDirty は残る）。それ以外の例外はプログラムのバグなので伝える（#371）
             try { save.SaveChunk(c, registry); }
-            catch (Exception) { failed.Add(c.Pos); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            { failed.Add(c.Pos); }
         }
         return failed;
     }
