@@ -212,6 +212,8 @@ public class ChunkSerializer
                 int stateCount = gr.ReadInt32();
                 if (stateCount < 0 || stateCount > BlockCount) return Corrupt();
                 int droppedUnknownStates = 0;
+                // 未登録のセルで捨てた状態の添字（重複判定に含める。捨てたものも重複は破損）
+                var droppedUnknownStateIndices = new HashSet<int>();
                 for (int k = 0; k < stateCount; k++)
                 {
                     int index = gr.ReadInt32();
@@ -229,9 +231,9 @@ public class ChunkSerializer
                     bool pending = pendingByte == 1;
                     int signal = gr.ReadByte();
                     // 同じインデックスの重複は破損とみなす
-                    if (chunk.BehaviorStates.ContainsKey(index)) return Corrupt();
+                    if (chunk.BehaviorStates.ContainsKey(index) || droppedUnknownStateIndices.Contains(index)) return Corrupt();
                     // 未登録の名前で空気になったセルの状態は残さない（再保存でも書かない）
-                    if (unknownCell[index]) { droppedUnknownStates++; continue; }
+                    if (unknownCell[index]) { droppedUnknownStates++; droppedUnknownStateIndices.Add(index); continue; }
                     chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, pending, signal);
                 }
                 if (droppedUnknownStates > 0)
