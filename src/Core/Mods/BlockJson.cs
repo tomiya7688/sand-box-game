@@ -7,6 +7,7 @@ namespace SandBox.Core;
 internal static class BlockJson
 {
     private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid" };
+    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid" };
 
     /// <summary>
     /// 成功なら定義を返す。失敗なら null を返し、理由を error に入れる。
@@ -22,6 +23,9 @@ internal static class BlockJson
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
             { error = $"未知のキーです: {unknownKey}"; return null; }
+
+            // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
+            foreach (var key in Optional) BehaviorJson.NoteIfNull(root, key, "", notes);
 
             // 重複した color は後勝ちにせず拒否する（書き間違いに気づけるように）
             int colorKeys = 0;
@@ -95,6 +99,7 @@ internal static class BlockJson
                 string[] faceNames = { "top", "side", "bottom" };
                 for (int f = 0; f < faceNames.Length; f++)
                 {
+                    BehaviorJson.NoteIfNull(tsEl, faceNames[f], "textures", notes);
                     if (!tsEl.TryGetProperty(faceNames[f], out var fEl) || fEl.ValueKind == JsonValueKind.Null) continue;
                     if (fEl.ValueKind != JsonValueKind.String) { error = $"textures の {faceNames[f]} が文字列ではありません"; return null; }
                     values[f] = fEl.GetString();

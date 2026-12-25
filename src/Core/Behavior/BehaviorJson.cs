@@ -168,6 +168,9 @@ internal static class BehaviorJson
         if (JsonKeys.TryFindUnknown(el, StateAllowed, out var unknownKey))
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
 
+        NoteIfNull(el, "animation", path, notes);
+        NoteIfNull(el, "signal", path, notes);
+
         string? animation = null;
         if (el.TryGetProperty("animation", out var animEl) && animEl.ValueKind != JsonValueKind.Null)
         {
@@ -247,13 +250,13 @@ internal static class BehaviorJson
         var hasRetract = el.TryGetProperty("retract", out var retractEl) && retractEl.ValueKind != JsonValueKind.Null;
         if (hasPush && hasRetract)
         { error = JsonPath.Error(path, "push と retract はどちらか 1 つだけ指定してください"); return null; }
-        if (hasPush) return ParsePush(pushEl, JsonPath.Prop(path, "push"), out error);
-        if (hasRetract) return ParseRetract(retractEl, JsonPath.Prop(path, "retract"), out error);
+        if (hasPush) return ParsePush(pushEl, JsonPath.Prop(path, "push"), notes, out error);
+        if (hasRetract) return ParseRetract(retractEl, JsonPath.Prop(path, "retract"), notes, out error);
         error = JsonPath.Error(path, "push か retract が必要です");
         return null;
     }
 
-    private static PushEffect? ParsePush(JsonElement v, string path, out string error)
+    private static PushEffect? ParsePush(JsonElement v, string path, List<string>? notes, out string error)
     {
         error = "";
         if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "push がオブジェクトではありません"); return null; }
@@ -261,18 +264,21 @@ internal static class BehaviorJson
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
         if (!TryEffectDir(v, path, out var dir, out error)) return null;
         if (!TryRangedInt(v, path, "limit", 1, EffectLimits.MaxPushLimit, out var limit, out error)) return null;
+        NoteIfNull(v, "fill", path, notes);
         if (!TryBlockName(v, path, "fill", out var fill, out error)) return null;
         if (!TryRangedInt(v, path, "ticks", 1, EffectLimits.MaxTicks, out var ticks, out error)) return null;
         return new PushEffect(dir, limit, fill, ticks);
     }
 
-    private static RetractEffect? ParseRetract(JsonElement v, string path, out string error)
+    private static RetractEffect? ParseRetract(JsonElement v, string path, List<string>? notes, out string error)
     {
         error = "";
         if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "retract がオブジェクトではありません"); return null; }
         if (JsonKeys.TryFindUnknown(v, RetractAllowed, out var unknownKey))
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
         if (!TryEffectDir(v, path, out var dir, out error)) return null;
+        NoteIfNull(v, "clear", path, notes);
+        NoteIfNull(v, "pull", path, notes);
         if (!TryBlockName(v, path, "clear", out var clear, out error)) return null;
         var pull = 0;
         if (v.TryGetProperty("pull", out var pullEl) && pullEl.ValueKind != JsonValueKind.Null)
@@ -386,7 +392,7 @@ internal static class BehaviorJson
     }
 
     // 任意キーの値が null のとき、省略と同じに扱ったうえで読込レポートに 1 件だけ残す（Issue #60）
-    private static void NoteIfNull(JsonElement el, string key, string path, List<string>? notes)
+    internal static void NoteIfNull(JsonElement el, string key, string path, List<string>? notes)
     {
         if (notes is null || !el.TryGetProperty(key, out var v) || v.ValueKind != JsonValueKind.Null) return;
         notes.Add(JsonPath.Error(JsonPath.Prop(path, key), "null は省略と同じ扱いにします"));

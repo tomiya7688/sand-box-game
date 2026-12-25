@@ -188,7 +188,7 @@ public class ModLoaderTests : IDisposable
     {
         var (report, _, items) = LoadTemp("items", "a.json", "{\"id\":\"x:y\",\"places_block\":null}");
         Assert.Null(items.Get(items.IdOf("x:y")).PlacesBlock);
-        Assert.Empty(report.Warnings);
+        Assert.Single(report.Warnings); // Issue #60: null は警告 1 件
     }
 
     [Fact]

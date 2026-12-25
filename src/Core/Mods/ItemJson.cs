@@ -9,7 +9,7 @@ internal static class ItemJson
 
     public readonly record struct Raw(string Id, string? PlacesBlock);
 
-    public static Raw? Parse(string json, out string error)
+    public static Raw? Parse(string json, out string error, List<string>? notes = null)
     {
         error = "";
         try
@@ -26,7 +26,8 @@ internal static class ItemJson
             if (!NamespacedId.TryParse(id, out _)) { error = $"不正な ID です: {id}"; return null; }
 
             string? places = null;
-            // null は未指定として扱う
+            // null は未指定として扱い、警告を 1 件残す（Issue #60）
+            BehaviorJson.NoteIfNull(root, "places_block", "", notes);
             if (root.TryGetProperty("places_block", out var pEl) && pEl.ValueKind != JsonValueKind.Null)
             {
                 if (pEl.ValueKind != JsonValueKind.String) { error = "places_block が文字列ではありません"; return null; }

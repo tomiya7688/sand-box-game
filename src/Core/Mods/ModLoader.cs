@@ -319,8 +319,10 @@ public class ModLoader
             if (text is null) continue;
             AnimationDefinition? def;
             string error;
-            try { def = AnimationJson.Parse(text, out error); }
+            var notes = new List<string>();
+            try { def = AnimationJson.Parse(text, out error, notes); }
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
+            foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             try { _animations.Register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
@@ -474,8 +476,10 @@ public class ModLoader
             if (text is null) continue;
             ItemJson.Raw? raw;
             string error;
-            try { raw = ItemJson.Parse(text, out error); }
+            var notes = new List<string>();
+            try { raw = ItemJson.Parse(text, out error, notes); }
             catch (Exception ex) { raw = null; error = "想定外のエラー: " + ex.Message; }
+            foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (raw is null) { _report.Warn($"{file}: {error}"); continue; }
             WarnIfNamespaceDiffers(file, modDir, raw.Value.Id);
             if (_items.TryIdOf(raw.Value.Id, out _)) { _report.Warn($"{file}: アイテム ID が重複しています: {raw.Value.Id}"); continue; }

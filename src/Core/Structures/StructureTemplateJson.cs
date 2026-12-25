@@ -192,6 +192,11 @@ public static class StructureTemplateJson
             cells.Add(new StructureCell(x, y, z, palette[b], facing));
         }
 
+        // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
+        var warnings = new List<string>();
+        BehaviorJson.NoteIfNull(root, "name", "", warnings);
+        BehaviorJson.NoteIfNull(root, "replaceable", "", warnings);
+
         var name = (string?)null;
         if (root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind != JsonValueKind.Null)
         {
@@ -222,7 +227,6 @@ public static class StructureTemplateJson
         }
 
         // 5. 正規化（向きの捨て・補完）。警告は失敗ではない。
-        var warnings = new List<string>();
         var normalized = new List<StructureCell>(cells.Count);
         foreach (var cell in cells)
         {
