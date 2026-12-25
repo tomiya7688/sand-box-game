@@ -28,14 +28,37 @@ public class TerrainOneFallbackTests
     }
 
     [Fact]
+    public void QuarantinedWorld_NextLaunch_DoesNotWriteWorldJsonWithoutGenerator()
+    {
+        var dir = Directory.CreateTempSubdirectory("sbtest_").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "world.json");
+            File.WriteAllText(path, "{\"Seed\":1,\"Generator\":\"terrain-1\",");
+            WorldInfoStore.Load(path); // 1 回目の起動: 退避する
+
+            var next = WorldInfoStore.Load(path);
+            // Main の新規作成と同じく、書いてよいときだけ書く
+            if (next.AllowsWrite) WorldInfoStore.Save(path, new WorldInfo(1, 0, 0, 0, 0));
+
+            Assert.False(File.Exists(path), "退避後の次の起動が Generator の無い world.json を書いた");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void TerrainOne_MissingBlock_FallsBackToFlatWithWarning()
     {
         var registry = new BlockRegistry();
         foreach (var name in new[] { "stone", "dirt", "grass", "water", "sand", "copper_ore", "gold_ore" })
             registry.Register(new BlockDefinition("base:" + name, true, new Color32(0, 0, 0)));
 
-        var generator = WorldGeneratorSelection.Create(WorldGeneratorNames.TerrainOne, registry, 8, out var warning);
+        IWorldGenerator? generator = null;
+        string? warning = null;
+        var error = Record.Exception(() =>
+            generator = WorldGeneratorSelection.Create(WorldGeneratorNames.TerrainOne, registry, 8, out warning));
 
+        Assert.Null(error);
         Assert.IsType<FlatTerrainGenerator>(generator);
         Assert.Contains("base:iron_ore", warning);
     }

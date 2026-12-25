@@ -30,8 +30,14 @@ public sealed record WorldInfoLoadResult(
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
 
     /// <summary>このセッションで world.json を書いてよいか。</summary>
-    /// <remarks>読めない world.json があったセッションは書かない。生成器の名前が無いファイルで置き換えないため。</remarks>
-    public bool AllowsWrite => Status != WorldInfoLoadStatus.Unreadable;
+    /// <remarks>
+    /// 読めない world.json があったセッションと、退避ファイルがあって world.json が無いセッションは書かない。
+    /// 生成器の名前が無いファイルで置き換えないため。
+    /// </remarks>
+    public bool AllowsWrite => Status != WorldInfoLoadStatus.Unreadable && !Quarantined;
+
+    /// <summary>Missing のとき、以前に退避した world.json が残っていれば（または調べられなければ）true。</summary>
+    public bool Quarantined { get; init; }
 }
 
 /// <summary>
@@ -99,6 +105,14 @@ public static class WorldInfoStore
     {
         if (!File.Exists(path))
         {
+            if (HasQuarantinedFile(path))
+            {
+                return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null)
+                {
+                    Quarantined = true,
+                    Warnings = new[] { "world.json は以前に退避されたまま無いため、このセッションはワールド情報を保存しない。退避ファイルを直して world.json に戻すと復元できる。" },
+                };
+            }
             return new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null)
             {
                 Warnings = new[] { "world.json が無いため既定値（位置・tick は初期値）で新規作成する。直前の状態は復元しない。" },
@@ -160,6 +174,19 @@ public static class WorldInfoStore
         }
 
         return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, CorruptFileBackup.TryMove(path, now ?? DateTime.Now), error);
+    }
+
+    /// <summary>path の退避ファイル（path.corrupt-*）があれば true。調べられない場合も true（書かない側に倒す）。</summary>
+    private static bool HasQuarantinedFile(string path)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        try
+        {
+            return dir != null && Directory.Exists(dir)
+                && Directory.EnumerateFiles(dir, Path.GetFileName(path) + ".corrupt-*").Any();
+        }
+        catch (IOException) { return true; }
+        catch (UnauthorizedAccessException) { return true; }
     }
 
     /// <summary>座標の絶対値の上限。これを超える座標は読めないものとして扱う。</summary>

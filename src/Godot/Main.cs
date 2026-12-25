@@ -150,7 +150,7 @@ public partial class Main : Node3D
                 GD.PushWarning($"ワールド情報を読めないため既定値で起動し、このセッションではワールド情報を保存しない。{kept}理由: {load.Error}");
                 break;
         }
-        // 読めない world.json を、生成器の名前が無いファイルで置き換えない
+        // 読めない（または退避された）world.json を、生成器の名前が無いファイルで置き換えない
         _worldInfoWritable = load.AllowsWrite;
 
         // 開発用の上書き（Config）が無ければ、world.json の名前を解決して生成器を選ぶ（未知の名前は flat）
@@ -166,7 +166,7 @@ public partial class Main : Node3D
             }
         }
         // world.json は最初のチャンク保存より前に、使う生成器の名前と開始位置を入れて書く
-        if (load.Status == WorldInfoLoadStatus.Missing)
+        if (load.Status == WorldInfoLoadStatus.Missing && load.AllowsWrite)
         {
             var flatStart = playerStart;
             if (Config.WorldGeneratorFactory is null && _worldGenerator == WorldGeneratorNames.TerrainOne)
