@@ -93,6 +93,27 @@ public class InventoryRoundTripEdgeTests
         Assert.Empty(player.Inventory);
     }
 
+    // 負の個数は破損データ。保存側（WorldInfoStore.Save）は負の個数を拒否するため、読込側も残さない。
+    [Fact]
+    public void NegativeCountStack_PassedToPlayerStateConstructor_IsNotKept()
+    {
+        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = -3 });
+
+        Assert.False(player.Inventory.ContainsKey(Stone));
+        Assert.Empty(player.Inventory);
+    }
+
+    [Fact]
+    public void NegativeCountStack_ThenAdd_DoesNotProduceNegativeCount()
+    {
+        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = -3 });
+
+        player.Add(Stone, 2);
+
+        Assert.Equal(2, player.Count(Stone));
+        Assert.True(player.Count(Stone) >= 0);
+    }
+
     [Fact]
     public void MaxCountStack_SaveThenLoad_KeepsIntMaxValue()
     {
