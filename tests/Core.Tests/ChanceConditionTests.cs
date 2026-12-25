@@ -166,6 +166,28 @@ public class ChanceConditionTests : IDisposable
         Assert.False(seed.HasDefaultValue);
     }
 
+    // 値が変わると、保存済みワールドの確率の結果が変わる（期待値はハッシュの式を別に計算して求めた）
+    [Fact]
+    public void ChanceHash_KnownInput_GivesFixedValue()
+    {
+        Assert.Equal(3418390918u, BehaviorEngine.ChanceHash(42, new WorldPos(-3, 64, 17), 1000, 2));
+    }
+
+    [Fact]
+    public void Chance_DifferentPosition_GivesDifferentResult()
+    {
+        Assert.NotEqual(Evaluate(Half, x: 5), Evaluate(Half, x: 6));
+    }
+
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("1", 1000)]
+    public void Chance_ZeroNeverTrue_OneAlwaysTrue(string probability, int expected)
+    {
+        var results = Evaluate("{\"chance\":" + probability + "}");
+        Assert.Equal(expected, results.Count(b => b));
+    }
+
     [Theory]
     [InlineData("1.5")]
     [InlineData("-0.1")]
