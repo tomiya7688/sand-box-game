@@ -8,7 +8,8 @@ internal static class BehaviorJson
     private const int MaxDepth = 16;
     private static readonly string[] Allowed = { "id", "initial", "states" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
-    private static readonly string[] EffectKeys = { "push", "retract", "take", "give" };
+    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace" };
+    private static readonly string[] ReplaceAllowed = { "block" };
     private static readonly string[] ItemCountAllowed = { "item", "count" };
     private static readonly string[] PushAllowed = { "dir", "limit", "fill", "ticks" };
     private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
@@ -263,6 +264,7 @@ internal static class BehaviorJson
         {
             case "push": return ParsePush(v, keyPath, notes, out error);
             case "retract": return ParseRetract(v, keyPath, notes, out error);
+            case "replace": return ParseReplace(v, keyPath, out error);
             default:
                 if (!TryItemCount(v, keyPath, key, out var item, out var count, out error)) return null;
                 return key == "take" ? new TakeEffect(item, count) : new GiveEffect(item, count);
@@ -318,6 +320,21 @@ internal static class BehaviorJson
         }
         if (!TryRangedInt(v, path, "ticks", 1, EffectLimits.MaxTicks, out var ticks, out error)) return null;
         return new RetractEffect(dir, clear, pull, ticks);
+    }
+
+    // replace の中身 {"block": ID}。block は必須。
+    private static ReplaceEffect? ParseReplace(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "replace がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, ReplaceAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        var blockPath = JsonPath.Prop(path, "block");
+        if (!v.TryGetProperty("block", out var blockEl) || blockEl.ValueKind != JsonValueKind.String)
+        { error = JsonPath.Error(blockPath, "block が無いか文字列ではありません"); return null; }
+        var block = blockEl.GetString()!;
+        if (!NamespacedId.TryParse(block, out _)) { error = JsonPath.Error(blockPath, $"不正な ID です: {block}"); return null; }
+        return new ReplaceEffect(block);
     }
 
     private static bool TryEffectDir(JsonElement v, string path, out NeighborDir dir, out string error)

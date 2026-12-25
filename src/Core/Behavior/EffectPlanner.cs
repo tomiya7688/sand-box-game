@@ -43,6 +43,14 @@ public sealed class EffectPlanner
                 case RetractEffect retract:
                     PlanRetract(origin, facing, retract, overlay, edits);
                     break;
+                case ReplaceEffect replace:
+                    // 読込時に存在しないブロックは捨てているので、ここで見つからなければ何もしない（fill と同じ扱い）
+                    if (_world.Registry.TryIdOf(replace.Block, out var targetId))
+                    {
+                        edits.Add(new PlaceEdit(origin, targetId, facing));
+                        overlay[origin] = targetId;
+                    }
+                    break;
                 case TakeEffect take:
                     if (actor is null) return null;
                     var have = counts.TryGetValue(take.Item, out var h) ? h : actor.Count(take.Item);

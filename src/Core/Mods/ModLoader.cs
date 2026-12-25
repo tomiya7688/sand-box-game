@@ -519,11 +519,18 @@ public class ModLoader
                     fixedTransitions[i] = t with { When = when };
                 }
                 List<StateEffect>? fixedEffects = null;
+                var dropped = new List<int>();
                 for (var i = 0; i < state.OnEnter.Count; i++)
                 {
                     var effect = state.OnEnter[i];
                     var effectWhere = $"states.{name}.on_enter[{i}]";
                     var fixedEffect = effect;
+                    if (effect is ReplaceEffect { Block: var replaceBlock } && !_blocks.TryIdOf(replaceBlock, out _))
+                    {
+                        _report.Warn($"行動定義 {def.Id}: {effectWhere}.replace.block が存在しないブロックを指しています: {replaceBlock}。この作用は捨てます");
+                        dropped.Add(i);
+                        continue;
+                    }
                     if (effect is PushEffect { Fill: { } fill } push && !_blocks.TryIdOf(fill, out _))
                     {
                         _report.Warn($"行動定義 {def.Id}: {effectWhere}.push.fill が存在しないブロックを指しています: {fill}");
@@ -537,6 +544,12 @@ public class ModLoader
                     if (ReferenceEquals(fixedEffect, effect)) continue;
                     fixedEffects ??= new List<StateEffect>(state.OnEnter);
                     fixedEffects[i] = fixedEffect;
+                }
+                // 捨てる作用は後ろから消す（添字は元の on_enter の並びのまま）
+                for (var d = dropped.Count - 1; d >= 0; d--)
+                {
+                    fixedEffects ??= new List<StateEffect>(state.OnEnter);
+                    fixedEffects.RemoveAt(dropped[d]);
                 }
                 if (fixedTransitions is null && fixedEffects is null) continue;
                 fixedStates ??= new Dictionary<string, StateDefinition>(def.States);
