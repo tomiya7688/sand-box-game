@@ -49,7 +49,7 @@ public sealed class ChunkManager
 
     /// <summary>
     /// 半径内のチャンクを読み込み、半径外のチャンクを解放する。
-    /// 解放前の保存で IOException / UnauthorizedAccessException が起きたチャンクは、データを失わないよう
+    /// 解放前の保存で例外が起きたチャンクは、データを失わないよう
     /// 読み込んだまま残し（SaveDirty も残る）、その位置を一覧で返す（空なら全て成功）。次回の Update で再試行する。
     /// </summary>
     public IReadOnlyList<ChunkPos> Update(ChunkPos center, int maxGeneratePerFrame)
@@ -79,11 +79,9 @@ public sealed class ChunkManager
             // 編集済みのチャンクは解放前に保存する。失敗したら解放しない
             if (_save != null && c.SaveDirty)
             {
+                // どの例外でも、そのチャンクだけ失敗として扱う（解放と他の保存を止めない。SaveDirty は残る。#277）
                 try { _save.SaveChunk(c, _registry); }
-                catch (IOException) { failed.Add(c.Pos); continue; }
-                catch (UnauthorizedAccessException) { failed.Add(c.Pos); continue; }
-                // 不正な状態名などでシリアライズできないチャンクは、他を止めないよう失敗として扱う（SaveDirty は残る）
-                catch (ArgumentException) { failed.Add(c.Pos); continue; }
+                catch (Exception) { failed.Add(c.Pos); continue; }
             }
             OnUnloading?.Invoke(c);
             _world.RemoveChunk(c.Pos);
@@ -116,10 +114,9 @@ public sealed class ChunkManager
         if (targets.Count > 0) _saveCursor = targets[^1].Pos;
         foreach (var c in targets)
         {
+            // どの例外でも、そのチャンクだけ失敗として次へ進む（SaveDirty は残る。#277）
             try { save.SaveChunk(c, registry); }
-            catch (IOException) { failed.Add(c.Pos); }
-            catch (UnauthorizedAccessException) { failed.Add(c.Pos); }
-            catch (ArgumentException) { failed.Add(c.Pos); }
+            catch (Exception) { failed.Add(c.Pos); }
         }
         return failed;
     }
