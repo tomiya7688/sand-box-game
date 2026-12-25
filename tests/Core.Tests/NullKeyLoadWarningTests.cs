@@ -91,10 +91,74 @@ public class NullKeyLoadWarningTests : IDisposable
     [InlineData("replaceable", Structure + "\"replaceable\":null}")]
     public void StructureKeyNull_ProducesExactlyOneWarning(string key, string json)
     {
+        WriteStructureBlock();
+        AssertOneWarning("structures", json, key);
+    }
+
+    [Fact]
+    public void StructureCellFacing_NullWarnsOnce_AbsentWarnsNever()
+    {
+        WriteStructureBlock();
+        AssertNullOnceAbsentNever("structures",
+            "{\"format\":1,\"size\":[1,1,1],\"palette\":[\"x:s\"],\"cells\":[{\"p\":[0,0,0],\"b\":0@}]}", ",\"f\":null", "cells[0].f");
+    }
+
+    // 構造物のパレットが参照するブロック
+    private void WriteStructureBlock()
+    {
         var blocks = Path.Combine(_tmp, "x", "blocks");
         Directory.CreateDirectory(blocks);
         File.WriteAllText(Path.Combine(blocks, "s.json"), "{\"id\":\"x:s\",\"color\":[1,2,3]}");
-        AssertOneWarning("structures", json, key);
+    }
+
+    private const string Push = "\"push\":{\"dir\":\"up\",\"limit\":1,\"ticks\":1}";
+    private const string Retract = "\"retract\":{\"dir\":\"up\",\"ticks\":1}";
+
+    // json の @ を、null のキー（nullPart）か空文字に置き換えて読む
+    [Theory]
+    [InlineData("on_enter", State + "\"transitions\":[]@}}}", ",\"on_enter\":null")]
+    [InlineData("push", State + "\"on_enter\":[{" + Retract + "@}]}}}", ",\"push\":null")]
+    [InlineData("retract", State + "\"on_enter\":[{" + Push + "@}]}}}", ",\"retract\":null")]
+    public void EffectKey_NullWarnsOnce_AbsentWarnsNever(string key, string json, string nullPart) =>
+        AssertNullOnceAbsentNever("behaviors", json, nullPart, key);
+
+    [Theory]
+    [InlineData("timer")]
+    [InlineData("signal_at_least")]
+    [InlineData("player_interact")]
+    [InlineData("all")]
+    [InlineData("any")]
+    [InlineData("not")]
+    [InlineData("neighbor")]
+    public void ConditionKey_NullWarnsOnce_AbsentWarnsNever(string key)
+    {
+        var present = key == "timer" ? "\"player_interact\":true" : "\"timer\":1";
+        AssertNullOnceAbsentNever("behaviors",
+            State + "\"transitions\":[{\"to\":\"a\",\"when\":{" + present + "@}}]}}}", $",\"{key}\":null", "when." + key);
+    }
+
+    [Theory]
+    [InlineData("block", "\"state\":\"a\"")]
+    [InlineData("state", "\"block\":\"base:air\"")]
+    public void NeighborKey_NullWarnsOnce_AbsentWarnsNever(string key, string present) =>
+        AssertNullOnceAbsentNever("behaviors",
+            State + "\"transitions\":[{\"to\":\"a\",\"when\":{\"neighbor\":{\"dir\":\"up\"," + present + "@}}}]}}}",
+            $",\"{key}\":null", "neighbor." + key);
+
+    private const string Shape = Block + "\"opaque\":false,\"shape\":{\"group\":\"g\",\"center\":{\"min\":[0,0,0],\"max\":[1,1,1]}";
+    private const string Arm = Shape + ",\"arms\":[{\"min\":[0,0,0],\"max\":[1,1,1]";
+
+    [Theory]
+    [InlineData("shape.arms", Shape + "@}}", ",\"arms\":null")]
+    [InlineData("shape.arms[0].when", Arm + "@}]}}", ",\"when\":null")]
+    [InlineData("shape.arms[0].when.facing", Arm + ",\"when\":{\"neighbor_group\":\"g\",\"dir\":\"north\"@}}]}}", ",\"facing\":null")]
+    public void ShapeKey_NullWarnsOnce_AbsentWarnsNever(string key, string json, string nullPart) =>
+        AssertNullOnceAbsentNever("blocks", json, nullPart, key);
+
+    private void AssertNullOnceAbsentNever(string kind, string json, string nullPart, string key)
+    {
+        Assert.Empty(LoadTemp(kind, json.Replace("@", "")).Warnings);
+        AssertOneWarning(kind, json.Replace("@", nullPart), key + ":");
     }
 
     private void AssertOneWarning(string kind, string json, string key)
