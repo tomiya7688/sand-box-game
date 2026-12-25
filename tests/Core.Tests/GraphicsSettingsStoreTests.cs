@@ -136,6 +136,24 @@ public class GraphicsSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_ExistingValidFile_IsNotOverwritten()
+    {
+        const string hand = "{\"version\":1,\"preset\":\"High\",\"note\":\"mine\"}";
+        File.WriteAllText(P, hand);
+        GraphicsSettingsStore.Save(P, GraphicsPresetId.Low);
+        Assert.Equal(hand, File.ReadAllText(P));
+    }
+
+    [Fact]
+    public void Save_ExistingRejectedValueFile_IsNotOverwritten()
+    {
+        const string hand = "{\"version\":1,\"preset\":\"Ultra\"}";
+        File.WriteAllText(P, hand);
+        GraphicsSettingsStore.Save(P, GraphicsPresetId.Low);
+        Assert.Equal(hand, File.ReadAllText(P));
+    }
+
+    [Fact]
     public void Save_DoesNotLeaveTmpFile()
     {
         GraphicsSettingsStore.Save(P, GraphicsPresetId.High);

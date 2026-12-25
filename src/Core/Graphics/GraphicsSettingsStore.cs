@@ -25,9 +25,13 @@ public static class GraphicsSettingsStore
 {
     private const int CurrentVersion = 1;
 
-    /// <summary>一時ファイル経由で保存する。失敗時は元のファイルに触れず例外を投げる。</summary>
+    /// <summary>
+    /// 一時ファイル経由で保存する。既存のファイル（手で書いた値を含む）は書き換えない。
+    /// 失敗時は元のファイルに触れず例外を投げる。
+    /// </summary>
     public static void Save(string path, GraphicsPresetId preset)
     {
+        if (File.Exists(path)) return;
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var tmp = path + ".tmp";
