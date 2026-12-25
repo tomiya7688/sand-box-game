@@ -27,17 +27,18 @@ public static class FillOperation
         if (failure is not null) return failure;
 
         // 先に変えるセルを全部集めてから書く。範囲の検証はここまでで済んでいるので、書き込みの途中で拒否されることはない。
-        var changes = new List<WorldPos>();
+        // 向きは置き換えられるセルから読み、置換先へ引き継ぐ（向きを持たないセルは North、単独の設置と同じ既定値）。
+        var changes = new List<(WorldPos Pos, Facing Facing)>();
         for (var y = box.MinY; y <= box.MaxY; y++)
         for (long z = box.MinZ; z <= box.MaxZ; z++)
         for (long x = box.MinX; x <= box.MaxX; x++)
         {
             if (!InShape(mode, (int)x, y, (int)z, box)) continue;
             var p = new WorldPos((int)x, y, (int)z);
-            if (world.GetBlock(p) != blockId) changes.Add(p);
+            if (world.GetBlock(p) != blockId) changes.Add((p, world.GetFacing(p) ?? Facing.North));
         }
 
-        foreach (var p in changes) world.SetBlock(p, blockId);
+        foreach (var (p, facing) in changes) world.SetBlock(p, blockId, facing);
         return new FillResult(FillReason.Ok, changes.Count, $"{changes.Count} セルを埋めました");
     }
 
