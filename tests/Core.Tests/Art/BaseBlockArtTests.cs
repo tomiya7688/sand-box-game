@@ -146,6 +146,24 @@ public class BaseBlockArtTests
         Assert.InRange(actual / (32 * 32), expected - 1.0, expected + 1.0);
     }
 
+    // 上面の平均輝度は、現在の 79.41 から約 8% 下の 73.1 未満（#24 の再暗化）。
+    [Fact]
+    public void GrassTop_MeanLuminanceIsAboutEightPercentBelowCurrent()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("grass_top");
+        double sum = 0;
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                sum += Luma(Pixel(canvas, x, y));
+            }
+        }
+
+        double mean = sum / (32 * 32);
+        Assert.True(mean < 73.1, $"上面の平均輝度 {mean:F2} は 73.1 未満であるべき");
+    }
+
     // 側面の草の房は元の 4 色のまま（上面の係数を側面へ掛けない）。
     [Fact]
     public void GrassSide_TuftsKeepFullGrassPalette()
