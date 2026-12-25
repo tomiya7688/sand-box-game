@@ -40,4 +40,29 @@ public class ModLoaderGroupOrderTests : IDisposable
         Assert.True(blocks.TryIdOf("aaa:a", out _));
         Assert.True(blocks.TryIdOf("bbb:b", out _));
     }
+
+    [Fact]
+    public void ArmNamingGroupOfRejectedBlock_WarnsInArmsBlockFile()
+    {
+        // bbb:b は色の 999 で拒否される（group gb は JSON として読めるが、登録はされない）。
+        // aaa:a の腕は gb を参照するが、gb を持つ登録済みブロックが無いので、aaa 側の警告が 1 件以上出る。
+        WriteBlock("aaa", "a.json",
+            "{\"id\":\"aaa:a\",\"color\":[1,2,3],\"shape\":{\"group\":\"ga\"," +
+            "\"center\":{\"min\":[0,0,0],\"max\":[1,1,1]}," +
+            "\"arms\":[{\"when\":{\"neighbor_group\":\"gb\",\"dir\":\"north\"},\"min\":[0,0,0],\"max\":[1,1,0.5]}]}}");
+        WriteBlock("bbb", "b.json",
+            "{\"id\":\"bbb:b\",\"color\":[999,2,3],\"shape\":{\"group\":\"gb\"," +
+            "\"center\":{\"min\":[0,0,0],\"max\":[1,1,1]},\"arms\":[]}}");
+
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        var items = new ItemRegistry();
+        new ModLoader(blocks, items, report).LoadMods(_tmp);
+
+        Assert.False(blocks.TryIdOf("bbb:b", out _));
+        var armWarnings = report.Warnings
+            .Where(w => w.Contains("gb") && w.Contains(Path.Combine("aaa", "blocks", "a.json")))
+            .ToList();
+        Assert.NotEmpty(armWarnings);
+    }
 }
