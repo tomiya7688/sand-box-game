@@ -47,7 +47,7 @@ public class NeighborConditionTests
                 _behaviors[id] = def;
             }
             _registry.Register(new BlockDefinition("test:stone", true, Gray));
-            Engine = new BehaviorEngine(World, _behaviors, Active);
+            Engine = new BehaviorEngine(World, _behaviors, Active, seed: 0);
         }
 
         public ushort IdOf(string behaviorId) => World.Registry.IdOf(behaviorId + "_block");
@@ -267,11 +267,11 @@ public class NeighborConditionTests
         var bad = Sw(new NeighborCondition(NeighborDir.Front, null, null));
         var rig = new Rig(Array.Empty<BehaviorDefinition>());
         var map = new Dictionary<ushort, BehaviorDefinition> { [1] = bad };
-        Assert.Throws<ArgumentException>(() => new BehaviorEngine(rig.World, map, new ActiveBehaviorSet()));
+        Assert.Throws<ArgumentException>(() => new BehaviorEngine(rig.World, map, new ActiveBehaviorSet(), seed: 0));
 
         var nested = Sw(new NotCondition(new NeighborCondition(NeighborDir.Front, null, null)), "test:n");
         map = new Dictionary<ushort, BehaviorDefinition> { [1] = nested };
-        Assert.Throws<ArgumentException>(() => new BehaviorEngine(rig.World, map, new ActiveBehaviorSet()));
+        Assert.Throws<ArgumentException>(() => new BehaviorEngine(rig.World, map, new ActiveBehaviorSet(), seed: 0));
     }
 
     [Fact]

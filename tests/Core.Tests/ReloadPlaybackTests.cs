@@ -29,7 +29,7 @@ public class ReloadPlaybackTests
             [registry.IdOf("test:door_block")] = def,
         };
         var active = new ActiveBehaviorSet();
-        return (world, chunk, active, new BehaviorEngine(world, behaviors, active));
+        return (world, chunk, active, new BehaviorEngine(world, behaviors, active, seed: 0));
     }
 
     [Fact]

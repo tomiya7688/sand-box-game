@@ -39,7 +39,7 @@ public class BehaviorEngineTests
                 var id = registry.Register(new BlockDefinition(def.Id + "_block", true, Gray, def.Id));
                 _behaviors[id] = def;
             }
-            Engine = new BehaviorEngine(World, _behaviors, Active);
+            Engine = new BehaviorEngine(World, _behaviors, Active, seed: 0);
         }
 
         public ushort IdOf(string behaviorId) => World.Registry.IdOf(behaviorId + "_block");
@@ -286,7 +286,7 @@ public class BehaviorEngineTests
         var world = new World(new BlockRegistry());
         var map = new Dictionary<ushort, BehaviorDefinition> { [1] = def };
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new BehaviorEngine(world, map, new ActiveBehaviorSet()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BehaviorEngine(world, map, new ActiveBehaviorSet(), seed: 0));
     }
 
     [Theory]
@@ -304,6 +304,6 @@ public class BehaviorEngineTests
         var world = new World(new BlockRegistry());
         var map = new Dictionary<ushort, BehaviorDefinition> { [1] = def };
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new BehaviorEngine(world, map, new ActiveBehaviorSet()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BehaviorEngine(world, map, new ActiveBehaviorSet(), seed: 0));
     }
 }

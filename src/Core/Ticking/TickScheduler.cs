@@ -57,7 +57,7 @@ public sealed class TickScheduler
     private void RunTick()
     {
         TickCount++;
-        _engine?.Tick(); // 動きの状態機械は 1 ティックに 1 回だけ進める
+        _engine?.Tick(TickCount); // 動きの状態機械は 1 ティックに 1 回だけ進める
         if (_tickers.Count == 0) return;
 
         // ティック中にチャンクが増減しても安全なようにスナップショットを取る

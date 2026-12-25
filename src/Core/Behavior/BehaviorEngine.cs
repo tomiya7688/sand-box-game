@@ -19,6 +19,12 @@ public sealed class BehaviorEngine
     private readonly IReadOnlyDictionary<ushort, BehaviorDefinition> _behaviorByBlock;
     private readonly ActiveBehaviorSet _active;
     private readonly EffectPlanner _planner;
+    // chance 条件の乱数の種。同じ種・同じ位置・同じティックなら必ず同じ結果になる
+    private readonly long _seed;
+    // chance 条件ごとの塩（定義の中での通し番号）。同じ位置・同じティックでも条件ごとに別の値にする
+    private readonly Dictionary<ChanceCondition, int> _chanceSalts = new(ReferenceEqualityComparer.Instance);
+    // 実行中の Tick のワールドのティック数
+    private long _worldTick;
     private static readonly IReadOnlyDictionary<NeighborDir, NeighborInfo> NoNeighbors =
         new Dictionary<NeighborDir, NeighborInfo>();
 
@@ -37,12 +43,14 @@ public sealed class BehaviorEngine
     public BehaviorEngine(
         World world,
         IReadOnlyDictionary<ushort, BehaviorDefinition> behaviorByBlock,
-        ActiveBehaviorSet active)
+        ActiveBehaviorSet active,
+        long seed)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
         _planner = new EffectPlanner(_world);
+        _seed = seed;
 
         // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
         foreach (var def in _behaviorByBlock.Values)
@@ -52,6 +60,11 @@ public sealed class BehaviorEngine
             foreach (var st in def.States.Values)
                 foreach (var t in st.Transitions) CollectDirs(t.When, dirs);
             _neighborDirs[def] = dirs.ToArray();
+
+            // 状態名の順に数えるので、辞書の並びによらず同じ番号になる
+            int salt = 0;
+            foreach (var name in def.States.Keys.Order(StringComparer.Ordinal))
+                foreach (var t in def.States[name].Transitions) AssignSalts(t.When, ref salt);
         }
     }
 
@@ -69,14 +82,18 @@ public sealed class BehaviorEngine
         chunk.SetBehaviorState(pos.LocalX, pos.Y, pos.LocalZ, current with { InteractPending = true });
     }
 
+    /// <summary>ワールドのティックを持たない呼び出し用。エンジン自身の次のティック数をワールドのティックとして使う。</summary>
+    public void Tick() => Tick(TickCount + 1);
+
     /// <summary>
-    /// 1 ティック進める。
+    /// 1 ティック進める。worldTick は保存されるワールドのティック数で、chance 条件の判定に使う。
     /// まず全ブロックの受信信号を、このティック開始時の状態から求める（処理順に依存しないため）。
     /// その後、各ブロックについて TicksInState を進め、遷移を上から評価して最初の 1 つだけ採り、
     /// InteractPending を消す。状態が変わったブロックだけ書き戻す（チャンクの SaveDirty が立つ）。
     /// </summary>
-    public void Tick()
+    public void Tick(long worldTick)
     {
+        _worldTick = worldTick;
         // (1) カウンタを進め、期限の切れた移動記録を捨てる。両端のチャンクは見た目が変わるので再メッシュ対象にする
         TickCount++;
         foreach (var r in Motions.Prune(TickCount))
@@ -174,7 +191,7 @@ public sealed class BehaviorEngine
         // (3) 遷移を上から評価し、最初に満たされたものへ 1 回だけ遷移する
         foreach (var t in state.Transitions)
         {
-            if (!Evaluate(t.When, next, neighbors))
+            if (!Evaluate(t.When, next, neighbors, pos))
                 continue;
 
             // 遷移先に入ったときの作用を計画する。失敗なら何も変えずにこの遷移を飛ばし、次の遷移を評価する
@@ -218,18 +235,60 @@ public sealed class BehaviorEngine
         }
     }
 
-    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors) => c switch
+    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, WorldPos pos) => c switch
     {
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
-        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors)),
-        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors)),
-        NotCondition n => !Evaluate(n.Inner, s, neighbors),
+        ChanceCondition ch => ChanceHash(_seed, pos, _worldTick, _chanceSalts[ch]) < ch.Probability * 4294967296.0,
+        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos)),
+        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos)),
+        NotCondition n => !Evaluate(n.Inner, s, neighbors, pos),
         NeverCondition => false,
         NeighborCondition nb => MatchNeighbor(nb, neighbors),
         _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
     };
+
+    /// <summary>
+    /// chance 条件の判定値。種・位置・ティック番号・塩から 32 bit の一様な値を作る（System.Random は使わない）。
+    /// 戻り値は 0 以上 2^32 未満で、Probability * 2^32 と比べて真偽を決める。
+    /// </summary>
+    internal static uint ChanceHash(long seed, WorldPos pos, long tick, int salt)
+    {
+        ulong h = Mix64((ulong)seed);
+        h = Mix64(h ^ (uint)pos.X);
+        h = Mix64(h ^ (uint)pos.Y);
+        h = Mix64(h ^ (uint)pos.Z);
+        h = Mix64(h ^ (ulong)tick);
+        h = Mix64(h ^ (uint)salt);
+        return (uint)(h >> 32);
+    }
+
+    // SplitMix64 の仕上げ関数（全単射なので、入力の違いが出力に残る）
+    private static ulong Mix64(ulong z)
+    {
+        unchecked
+        {
+            z ^= z >> 30;
+            z *= 0xBF58476D1CE4E5B9UL;
+            z ^= z >> 27;
+            z *= 0x94D049BB133111EBUL;
+            z ^= z >> 31;
+            return z;
+        }
+    }
+
+    /// <summary>条件を再帰的にたどり、chance 条件に深さ優先の順で番号を振る。</summary>
+    private void AssignSalts(Condition c, ref int next)
+    {
+        switch (c)
+        {
+            case ChanceCondition ch: _chanceSalts[ch] = next++; break;
+            case NotCondition n: AssignSalts(n.Inner, ref next); break;
+            case AllCondition all: foreach (var i in all.Items) AssignSalts(i, ref next); break;
+            case AnyCondition any: foreach (var i in any.Items) AssignSalts(i, ref next); break;
+        }
+    }
 
     /// <summary>集めておいた隣の情報と照らす。</summary>
     private bool MatchNeighbor(NeighborCondition nb, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors)
@@ -375,6 +434,8 @@ public sealed class BehaviorEngine
             case NotCondition n:
                 CheckCondition(n.Inner, defId, stateName);
                 break;
+            case ChanceCondition ch when !(ch.Probability >= 0.0 && ch.Probability <= 1.0):
+                throw new ArgumentOutOfRangeException(nameof(c), ch.Probability, $"{defId}: 状態 {stateName} の chance は 0.0〜1.0 の範囲で指定する。");
             case NeighborCondition nb when nb.Block is null && nb.State is null:
                 throw new ArgumentException($"{defId}: 状態 {stateName} の neighbor は block か state の少なくとも一方が必要。");
         }

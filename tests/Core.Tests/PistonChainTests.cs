@@ -61,7 +61,7 @@ public class PistonChainTests
             [pistonId] = piston,
             [lampAId] = lampA,
             [lampBId] = lampB,
-        }, active);
+        }, active, seed: 0);
 
         // 石は S0 = (8,9,7)。ピストン A は (8,9,8) を北（-Z）へ向け、石を S1 = (8,9,6) へ押す。
         // ピストン B は (9,9,6) を西（-X）へ向け、S1 の石を S2 = (7,9,6) へ押す。

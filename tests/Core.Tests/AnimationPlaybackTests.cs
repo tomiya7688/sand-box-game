@@ -32,7 +32,7 @@ public class AnimationPlaybackTests
             Chunk = new Chunk(new ChunkPos(0, 0));
             World.AddChunk(Chunk);
             var id = registry.Register(new BlockDefinition("test:door_block", true, Gray, "test:door"));
-            Engine = new BehaviorEngine(World, new Dictionary<ushort, BehaviorDefinition> { [id] = Door() }, Active);
+            Engine = new BehaviorEngine(World, new Dictionary<ushort, BehaviorDefinition> { [id] = Door() }, Active, seed: 0);
             DoorId = id;
         }
 

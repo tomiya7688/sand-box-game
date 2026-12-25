@@ -189,7 +189,7 @@ public partial class Main : Node3D
         // いずれかの状態にアニメーションを持つブロックをメッシュから外し、ノードで描く
         _animatedBlockIds.Clear();
         _animatedBlockIds.UnionWith(AnimatedBlocks.Compute(_behaviorByBlock, _animations));
-        _engine = new BehaviorEngine(_world, _behaviorByBlock, _active);
+        _engine = new BehaviorEngine(_world, _behaviorByBlock, _active, _seed);
         _ticks = new TickScheduler(_world, _registry, startTick: startTick, engine: _engine);
 
         SetupGraphics();

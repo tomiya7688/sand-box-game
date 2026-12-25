@@ -55,7 +55,7 @@ public class PistonGhostNodeTests
             [pistonId] = piston,
             [lampAId] = DelayedLamp("test:lamp_a", waitA),
             [lampBId] = DelayedLamp("test:lamp_b", waitA + 1),
-        }, active);
+        }, active, seed: 0);
 
         // 石は S0 → S1 → S2 と続けて動く（PistonChainTests と同じ配置）
         var s0 = new WorldPos(8, 9, 7);

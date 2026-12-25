@@ -84,7 +84,7 @@ public class PistonEngineTests
             C1 = new Chunk(new ChunkPos(1, 0));
             World.AddChunk(C0);
             World.AddChunk(C1);
-            Engine = new BehaviorEngine(World, _behaviors, Active);
+            Engine = new BehaviorEngine(World, _behaviors, Active, seed: 0);
         }
 
         public ushort IdOf(string behaviorId) => World.Registry.IdOf(behaviorId + "_block");
@@ -450,7 +450,7 @@ public class PistonEngineTests
                 ["idle"] = new(null, null, Array.Empty<Transition>()) { OnEnter = new[] { effect } },
             });
             var world = new World(registry);
-            _ = new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition> { [1] = def }, new ActiveBehaviorSet());
+            _ = new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition> { [1] = def }, new ActiveBehaviorSet(), seed: 0);
         }
 
         Assert.ThrowsAny<ArgumentException>(() => Build(new PushEffect(NeighborDir.Front, 0, null, 2)));
@@ -478,7 +478,7 @@ public class PistonEngineTests
         var world = new World(registry);
 
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition> { [1] = def }, new ActiveBehaviorSet()));
+            new BehaviorEngine(world, new Dictionary<ushort, BehaviorDefinition> { [1] = def }, new ActiveBehaviorSet(), seed: 0));
         Assert.Equal("Limit", ex.ParamName);
     }
 }

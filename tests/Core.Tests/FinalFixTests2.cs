@@ -240,7 +240,7 @@ public class FinalFixTests2 : IDisposable
         world.AddChunk(new Chunk(cp));
         var pos = new WorldPos(3, 10, 4);
         world.SetBlock(pos, doorId);
-        var engine = new BehaviorEngine(world, byBlock, active);
+        var engine = new BehaviorEngine(world, byBlock, active, seed: 0);
         var chunk = world.GetChunk(cp)!;
         Assert.Equal("closed", chunk.GetBehaviorState(3, 10, 4)!.Value.CurrentState);
 

@@ -48,7 +48,7 @@ public class PistonCycleTests
         {
             [pistonId] = piston,
             [lampId] = lamp,
-        }, active);
+        }, active, seed: 0);
 
         var pistonPos = new WorldPos(8, 9, 8);
         world.SetBlock(pistonPos, pistonId);
