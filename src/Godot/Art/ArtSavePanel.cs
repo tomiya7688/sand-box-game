@@ -129,6 +129,8 @@ public partial class ArtSavePanel : VBoxContainer
             : "。反映は再起動後";
         ShowMessage($"保存した（{kind}）: {name}{tail}");
 
+        // 保存した内容を基準にする。以後の未保存の判定（閉じる前の警告）はこの時点からになる（Issue #189）
+        _session.MarkSaved();
         ReloadNames();
         _changed?.Invoke();
         return true;
@@ -152,8 +154,17 @@ public partial class ArtSavePanel : VBoxContainer
             return;
         }
 
+        // 読込めると分かってから、未保存の絵を捨ててよいか確かめる（Issue #189）
+        if (!_session.ConfirmDiscard(ArtDiscardAction.Load))
+        {
+            ShowMessage("保存していない絵があります。もう一度 Load を押すと、破棄して読込みます");
+            return;
+        }
+
         // ReplaceCanvas が開いているストロークを先に閉じる（R-10）。
         _session.ReplaceCanvas(canvas);
+        // 読込んだ内容は保存済みの基準。未保存の警告は出さない（Issue #189）
+        _session.MarkSaved();
         ShowMessage($"読込んだ: {name}");
         _changed?.Invoke();
     }
