@@ -76,6 +76,63 @@ public class UndoRecordTests
     }
 
     [Fact]
+    public void Record_KeepsUnit_AtExactlyCellLimit()
+    {
+        var (world, stone, journal) = Make(maxCells: 5);
+
+        journal.BeginUnit("fill: ちょうど上限");
+        for (int i = 0; i < 5; i++)
+            world.SetBlock(new WorldPos(i, 10, 0), stone);
+
+        Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+        Assert.Equal(1, journal.UnitCount);
+        Assert.Equal(5, journal.TotalCells);
+    }
+
+    [Fact]
+    public void Record_EvictsOldestUnits_WhenTotalCellsExceedLimit_AndRemainingUndoStillWorks()
+    {
+        var (world, stone, journal) = Make(maxCells: 10);
+
+        // 単位 1: 4 セル、単位 2: 4 セル（合計 8）。
+        journal.BeginUnit("設置 1");
+        for (int i = 0; i < 4; i++)
+            world.SetBlock(new WorldPos(i, 10, 0), stone);
+        Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+
+        journal.BeginUnit("設置 2");
+        for (int i = 0; i < 4; i++)
+            world.SetBlock(new WorldPos(i, 10, 1), stone);
+        Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+        Assert.Equal(2, journal.UnitCount);
+        Assert.Equal(8, journal.TotalCells);
+
+        // 単位 3: 4 セル。合計 12 > 10 なので、最も古い単位 1 が捨てられる。
+        journal.BeginUnit("設置 3");
+        for (int i = 0; i < 4; i++)
+            world.SetBlock(new WorldPos(i, 10, 2), stone);
+        Assert.Equal(UndoEndResult.Kept, journal.EndUnit());
+        Assert.Equal(2, journal.UnitCount);
+        Assert.Equal(8, journal.TotalCells);
+
+        // 残っている単位 3 → 2 の順に戻る。
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        for (int i = 0; i < 4; i++)
+            Assert.Equal(0, world.GetBlock(new WorldPos(i, 10, 2)));
+        for (int i = 0; i < 4; i++)
+            Assert.Equal(stone, world.GetBlock(new WorldPos(i, 10, 1))); // 単位 2 のセルはまだ残っている
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        for (int i = 0; i < 4; i++)
+            Assert.Equal(0, world.GetBlock(new WorldPos(i, 10, 1)));
+
+        // 単位 1 は捨てられているので、戻らず、取り消せる記録も無い。
+        Assert.Equal(UndoStatus.NothingToUndo, journal.Undo(world).Status);
+        for (int i = 0; i < 4; i++)
+            Assert.Equal(stone, world.GetBlock(new WorldPos(i, 10, 0)));
+        Assert.Equal(0, journal.TotalCells);
+    }
+
+    [Fact]
     public void Undo_StopsWithoutChanges_WhenCurrentValueDiffers()
     {
         var (world, stone, journal) = Make();
