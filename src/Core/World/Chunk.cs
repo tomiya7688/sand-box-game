@@ -58,8 +58,19 @@ public sealed class Chunk
 
     public ushort Get(int lx, int y, int lz) => _blocks[Index(lx, y, lz)];
 
+    /// <summary>
+    /// 読込時に名前が未登録で Air になったセルの、元のブロック名（キーはチャンク内インデックス）。
+    /// 保存で Air に置き換えないため、保存時はこの名前を書き戻す。Set で書き換えたセルは消す。
+    /// </summary>
+    internal IDictionary<int, string> UnknownNames { get; } = new Dictionary<int, string>();
+
     /// <summary>ブロックを書き込む。ダーティフラグは呼び出し側（World）が管理する。</summary>
-    public void Set(int lx, int y, int lz, ushort id) => _blocks[Index(lx, y, lz)] = id;
+    public void Set(int lx, int y, int lz, ushort id)
+    {
+        int idx = Index(lx, y, lz);
+        _blocks[idx] = id;
+        if (UnknownNames.Count > 0) UnknownNames.Remove(idx);
+    }
 
     /// <summary>動きの状態を取得する。保存されていなければ null。</summary>
     public BlockBehaviorState? GetBehaviorState(int lx, int y, int lz)
