@@ -278,6 +278,26 @@ public class StorageTests
     }
 
     [Fact]
+    public void InteractPendingByte0x02_LoadsAsTrue_AndResavesAs0x01()
+    {
+        // 読込では 0 以外を true とみなす。再保存では 0x01 に正規化される
+        var reg = new BlockRegistry();
+        var ser = new ChunkSerializer();
+        var bytes = BuildVersion2(new ChunkPos(0, 0), w =>
+        {
+            w.Write(1); w.Write(0); w.Write("opening");
+            w.Write(4); w.Write((byte)0x02); w.Write((byte)3);
+        });
+        var loaded = ser.Deserialize(bytes, new ChunkPos(0, 0), reg);
+        Assert.False(loaded.Corrupt);
+        Assert.True(loaded.Chunk!.GetBehaviorState(0, 0, 0)!.Value.InteractPending);
+
+        var expected = new Chunk(new ChunkPos(0, 0));
+        expected.SetBehaviorState(0, 0, 0, new BlockBehaviorState("opening", 4, true, 3));
+        Assert.Equal(ser.Serialize(expected, reg), ser.Serialize(loaded.Chunk, reg));
+    }
+
+    [Fact]
     public void Version1File_StillLoads()
     {
         // バージョン 1 形式（動きの状態なし）のバイト列を手で組み立てて読む
