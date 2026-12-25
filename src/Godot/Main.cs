@@ -156,8 +156,8 @@ public partial class Main : Node3D
         // 読めない場合は退避済みのファイルを残し、起動時には書かずに既定値をメモリ上だけで使う（R39）
         var load = WorldInfoStore.Load(_worldInfoPath);
         _worldInfoLoadStatus = load.Status;
+        // 読めないワールドでは必ず理由が入り、チャンクの保存（定期・終了時・解放前）がすべて止まる（設計 §5.1）
         _save.SaveRefusedReason = load.ChunkSaveRefusedReason;
-        if (load.ChunkSaveRefusedReason != null) GD.PushWarning($"{load.ChunkSaveRefusedReason}理由: {load.Error}");
         var playerStart = new Vector3(8, SurfaceY + 4, 8);
         long startTick = 0;
         _seed = DefaultSeed;
@@ -178,16 +178,8 @@ public partial class Main : Node3D
                 foreach (var w in load.Warnings) GD.PushWarning(w);
                 break;
             case WorldInfoLoadStatus.Unreadable:
-                // 退避の有無にかかわらず、このセッションではワールド情報を保存しない（退避後に書くと元の Seed を既定値で上書きする。#160）
-                // チャンクのファイルがあるのに world.json が無い場合もここに来る。チャンクの保存も止める（#396）
-                if (load.BackupPath != null)
-                {
-                    GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。このセッションではワールド情報を保存しない。理由: {load.Error}");
-                }
-                else
-                {
-                    GD.PushWarning($"ワールド情報を読めず、元のファイルは退避していない。既定値で起動し、このセッションではワールド情報を保存しない。理由: {load.Error}");
-                }
+                // 復旧待ち。ワールド情報もチャンクも保存しない（#160、#396、設計 §5.1）。同じ案内を UpdateGaveUpLabel が画面に出し続ける
+                GD.PushWarning($"{load.ChunkSaveRefusedReason}\n理由: {load.Error}");
                 break;
         }
 
