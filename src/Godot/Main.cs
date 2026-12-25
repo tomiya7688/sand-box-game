@@ -63,6 +63,8 @@ public partial class Main : Node3D
     private string? _worldGenerator;
     /// <summary>読んだ "Generator" が文字列でなかったときの JSON 原文。保存時にそのまま書き戻す。</summary>
     private string? _worldGeneratorRaw;
+    /// <summary>world.json の生成定義の指紋。保存のたびに書き戻す（設計 §5.2）。</summary>
+    private string? _worldGeneratorFingerprint;
     private double _saveTimer;
     private bool _exitSaved;
     private GraphicsPresetId _graphics = GraphicsPresets.Default;
@@ -94,6 +96,23 @@ public partial class Main : Node3D
         WorldGeneratorNames.Flat => FlatTerrainGenerator.TryCreate(_registry, SurfaceY, report, out var flat) ? flat : null,
         _ => throw new System.InvalidOperationException($"生成器「{name}」の作り方が未登録。"),
     };
+
+    /// <summary>terrain-1 の生成器・指紋・開始位置を作る。必要な定義が無ければ理由を出して null。</summary>
+    private TerrainOneStart? CreateTerrainOne(ModLoader loader)
+    {
+        var warnings = new List<string>();
+        try
+        {
+            var start = TerrainOneStart.Create(_registry, loader.Biomes, loader.WorldGen, loader.Ores, _seed, _worldGeneratorFingerprint, warnings);
+            foreach (var w in warnings) GD.PushWarning(w);
+            return start;
+        }
+        catch (System.Exception e) when (e is System.InvalidOperationException or System.ArgumentException)
+        {
+            GD.PushError(e.Message);
+            return null;
+        }
+    }
 
     public override void _Ready()
     {
@@ -137,8 +156,8 @@ public partial class Main : Node3D
         // 読めない場合は退避済みのファイルを残し、起動時には書かずに既定値をメモリ上だけで使う（R39）
         var load = WorldInfoStore.Load(_worldInfoPath);
         _worldInfoLoadStatus = load.Status;
+        // 読めないワールドでは必ず理由が入り、チャンクの保存（定期・終了時・解放前）がすべて止まる（設計 §5.1）
         _save.SaveRefusedReason = load.ChunkSaveRefusedReason;
-        if (load.ChunkSaveRefusedReason != null) GD.PushWarning($"{load.ChunkSaveRefusedReason}理由: {load.Error}");
         var playerStart = new Vector3(8, SurfaceY + 4, 8);
         long startTick = 0;
         _seed = DefaultSeed;
@@ -150,36 +169,44 @@ public partial class Main : Node3D
                 // 読んだ生成器の名前は保存時にそのまま書き戻す（未知の名前でも world.json の値を消さない）
                 _worldGenerator = info.Generator;
                 _worldGeneratorRaw = info.GeneratorRawJson;
+                _worldGeneratorFingerprint = info.GeneratorFingerprint;
                 foreach (var w in load.Warnings) GD.PushWarning(w);
                 playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
                 startTick = info.TickCount;
                 break;
             case WorldInfoLoadStatus.Missing:
                 foreach (var w in load.Warnings) GD.PushWarning(w);
-                try
-                {
-                    var created = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0));
-                    if (!created.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {created.Error}");
-                }
-                catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
-                catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
                 break;
             case WorldInfoLoadStatus.Unreadable:
-                // 退避の有無にかかわらず、このセッションではワールド情報を保存しない（退避後に書くと元の Seed を既定値で上書きする。#160）
-                // チャンクのファイルがあるのに world.json が無い場合もここに来る。チャンクの保存も止める（#396）
-                if (load.BackupPath != null)
-                {
-                    GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。このセッションではワールド情報を保存しない。理由: {load.Error}");
-                }
-                else
-                {
-                    GD.PushWarning($"ワールド情報を読めず、元のファイルは退避していない。既定値で起動し、このセッションではワールド情報を保存しない。理由: {load.Error}");
-                }
+                // 復旧待ち。ワールド情報もチャンクも保存しない（#160、#396、設計 §5.1）。同じ案内を UpdateGaveUpLabel が画面に出し続ける
+                GD.PushWarning($"{load.ChunkSaveRefusedReason}\n理由: {load.Error}");
                 break;
         }
 
-        // 開発用の上書き（Config）が無ければ、world.json の名前を解決して生成器を選ぶ（未知の名前は flat）
-        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry) ?? CreateGenerator(WorldGeneratorNames.Resolve(_worldGenerator), report);
+        // 開発用の上書き（Config）が無ければ、読込結果から生成器を選ぶ（新しいワールドだけ terrain-1。名前なし・未知は flat）
+        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry);
+        if (baseGenerator is null)
+        {
+            var name = WorldGenSelection.Choose(load);
+            if (name == WorldGenSelection.Terrain1)
+            {
+                if (CreateTerrainOne(loader) is { } terrain)
+                {
+                    baseGenerator = terrain.Generator;
+                    _worldGeneratorFingerprint = terrain.Fingerprint;
+                    if (load.Status == WorldInfoLoadStatus.Missing)
+                    {
+                        _worldGenerator = name;
+                        // 目の高さは、flat の開始位置（地表の 4 上）と同じにする
+                        playerStart = new Vector3(terrain.Spawn.X + 0.5f, terrain.Spawn.Y + 3, terrain.Spawn.Z + 0.5f);
+                    }
+                }
+            }
+            else
+            {
+                baseGenerator = CreateGenerator(name, report);
+            }
+        }
         if (baseGenerator is null)
         {
             // 必須ブロックが欠けて地形を作れない。欠けた理由は上の警告に出ているので、ここでは起動を止めるだけにする（例外で落とさない）
@@ -187,6 +214,18 @@ public partial class Main : Node3D
             _startRefused = true;
             GetTree().Quit();
             return;
+        }
+        // 新しいワールドは、生成器と開始位置が決まってから最初の world.json を書く（設計 §5.3）
+        if (load.Status == WorldInfoLoadStatus.Missing)
+        {
+            try
+            {
+                var created = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0,
+                    _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint));
+                if (!created.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {created.Error}");
+            }
+            catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+            catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
         }
         _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
         _world = new World(_registry);
@@ -563,6 +602,10 @@ public partial class Main : Node3D
         if (_gaveUpLabel is null) return;
         if (_save.SaveRefusedReason is { } reason)
         {
+            // 復旧の案内は 3 行あり、パスも長い。上の行（ヒント・選択中のブロック・絵の警告）に重ねず、画面の幅で折り返す
+            _gaveUpLabel.Position = new Vector2(8, 104);
+            _gaveUpLabel.AutowrapMode = TextServer.AutowrapMode.Arbitrary;
+            _gaveUpLabel.Size = new Vector2(GetViewport().GetVisibleRect().Size.X - 16, 0);
             _gaveUpLabel.Text = reason;
             _gaveUpLabel.Visible = true;
             return;
@@ -584,7 +627,9 @@ public partial class Main : Node3D
         UpdateGaveUpLabel();
         string? message = result.Message;
         // world.json の保存で例外が出ても画面に残るよう、先に画面に出す
-        if (message != null) _hud?.ShowMessage(message, 5.0);
+        // 保存を止めている間は、同じ案内を一時表示で重ねず、常時表示の行を差し替える（終了時は閉じ方の文が付く）
+        if (message != null && _save.SaveRefusedReason != null && _gaveUpLabel != null) _gaveUpLabel.Text = message;
+        else if (message != null) _hud?.ShowMessage(message, 5.0);
         var worldInfoFailed = SaveWorldInfo(result);
         var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);
         if (final != message) _hud?.ShowMessage(final!, 5.0);
@@ -597,7 +642,7 @@ public partial class Main : Node3D
         try
         {
             var p = _player.GlobalPosition;
-            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator) { GeneratorRawJson = _worldGeneratorRaw };
+            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;
