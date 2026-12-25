@@ -89,13 +89,15 @@ public sealed class ChunkMesher
                 continue;
             }
 
-            if (!def.IsOpaque || animatedBlockIds.Contains(id)) continue;
+            if (animatedBlockIds.Contains(id)) continue;
 
             foreach (var (dx, dy, dz, corners) in Faces)
             {
                 // 未読込チャンクや高さ範囲外は World が Air を返すので、面は描かれる
                 var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
                 if (Covers(registry, animatedBlockIds, neighbor)) continue;
+                // 同じ透明ブロックどうしの境目は、正の向き側の 1 枚だけ描く
+                if (!def.IsOpaque && neighbor == id && dx + dy + dz < 0) continue;
 
                 // 面の向きで絵（texture）を選ぶ。絵の面は白 × AO（色は絵そのもの）、それ以外はブロック色 × AO
                 var face = FaceOf(dy);
@@ -116,10 +118,11 @@ public sealed class ChunkMesher
                     mesh.Colors.Add(AmbientOcclusion.Apply(art ? ArtWhite : def.Color, levels[i]));
                     mesh.Uvs.Add(TextureAtlasLayout.CellUvFor(texture, artNames, SideArtU(art, dy, CornerUvs[i].U), SideArtV(art, dy, CornerUvs[i].V)));
                 }
+                var indices = IndicesFor(mesh, def);
                 if (AmbientOcclusion.UseDefaultSplit(levels[0], levels[1], levels[2], levels[3]))
-                    mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+                    indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
                 else
-                    mesh.Indices.AddRange(new[] { start + 1, start + 2, start + 3, start + 1, start + 3, start });
+                    indices.AddRange(new[] { start + 1, start + 2, start + 3, start + 1, start + 3, start });
             }
         }
         return mesh;
@@ -249,6 +252,10 @@ public sealed class ChunkMesher
         return n / 4f;
     }
 
+    /// <summary>ブロックの面のインデックスを足す先（半透明は別のサーフェス）。</summary>
+    private static List<int> IndicesFor(MeshData mesh, BlockDefinition def) =>
+        def.IsTranslucent ? mesh.TranslucentIndices : mesh.Indices;
+
     /// <summary>法線の y 成分から面の種類を決める（dy &gt; 0 が上、dy &lt; 0 が下、それ以外が側面）。</summary>
     private static BlockFace FaceOf(int dy) => dy > 0 ? BlockFace.Top : dy < 0 ? BlockFace.Bottom : BlockFace.Side;
 
@@ -284,7 +291,7 @@ public sealed class ChunkMesher
                 // 形ブロックの箱は AO なし。絵の面なら白、それ以外はブロック色
                 mesh.Colors.Add(art ? ArtWhite : def.Color);
             }
-            mesh.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            IndicesFor(mesh, def).AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
         }
     }
 }

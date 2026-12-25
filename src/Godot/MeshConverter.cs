@@ -3,14 +3,14 @@ using SandBox.Core;
 
 namespace SandBox.GodotLayer;
 
-/// <summary>チャンクのメッシュ。固体と水を別のサーフェスにし、どちらが何番目かを持つ（無ければ -1）。</summary>
-public readonly record struct ChunkMeshSurfaces(ArrayMesh Mesh, int SolidSurface, int WaterSurface);
+/// <summary>チャンクのメッシュ。固体・水・半透明を別のサーフェスにし、それぞれが何番目かを持つ（無ければ -1）。</summary>
+public readonly record struct ChunkMeshSurfaces(ArrayMesh Mesh, int SolidSurface, int WaterSurface, int TranslucentSurface);
 
 /// <summary>Core の MeshData を Godot の ArrayMesh に変換する。</summary>
 public static class MeshConverter
 {
     /// <summary>
-    /// 固体と水を別のサーフェスとして持つ ArrayMesh を作る。固体の頂点があれば先に、水の頂点があれば次に足す。
+    /// 固体と水を別のサーフェスとして持つ ArrayMesh を作る。固体、水、半透明の順に、面があるものだけ足す。
     /// </summary>
     public static ChunkMeshSurfaces ToChunkMesh(MeshData data)
     {
@@ -19,7 +19,7 @@ public static class MeshConverter
         int water = -1;
         if (data.Indices.Count > 0)
         {
-            AddSolidSurface(mesh, data);
+            AddSolidSurface(mesh, data, data.Indices);
             solid = mesh.GetSurfaceCount() - 1;
         }
         if (data.Water.Indices.Count > 0)
@@ -27,10 +27,16 @@ public static class MeshConverter
             AddWaterSurface(mesh, data.Water);
             water = mesh.GetSurfaceCount() - 1;
         }
-        return new ChunkMeshSurfaces(mesh, solid, water);
+        int translucent = -1;
+        if (data.TranslucentIndices.Count > 0)
+        {
+            AddSolidSurface(mesh, data, data.TranslucentIndices);
+            translucent = mesh.GetSurfaceCount() - 1;
+        }
+        return new ChunkMeshSurfaces(mesh, solid, water, translucent);
     }
 
-    private static void AddSolidSurface(ArrayMesh mesh, MeshData data)
+    private static void AddSolidSurface(ArrayMesh mesh, MeshData data, System.Collections.Generic.IReadOnlyList<int> source)
     {
         var vertices = new Vector3[data.Vertices.Count];
         for (int i = 0; i < vertices.Length; i++)
@@ -56,7 +62,7 @@ public static class MeshConverter
 
         // Core は外側から見て反時計回りの三角形を出すが、Godot は時計回りを表面とみなす。
         // そのため各三角形の頂点順を (0,1,2) から (0,2,1) に入れ替える（ここで1回だけ行う）。
-        var indices = SwapWinding(data.Indices);
+        var indices = SwapWinding(source);
 
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);

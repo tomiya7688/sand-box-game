@@ -68,7 +68,7 @@ public class ChunkMesherShapeTests
     }
 
     [Fact]
-    public void NonOpaqueWithoutShape_Unchanged()
+    public void NonOpaqueWithoutShape_EmitsFaces_NeighbourKeepsItsFace()
     {
         var reg = new BlockRegistry();
         var stone = reg.Register(new BlockDefinition("t:stone", true, default));
@@ -78,6 +78,6 @@ public class ChunkMesherShapeTests
         world.AddChunk(chunk);
         chunk.Set(5, 5, 5, stone);
         chunk.Set(6, 5, 5, glass);
-        Assert.Equal(24, Build(world, reg).Vertices.Count);
+        Assert.Equal(44, Build(world, reg).Vertices.Count); // #158: 石 6 面 + ガラス 5 面
     }
 }
