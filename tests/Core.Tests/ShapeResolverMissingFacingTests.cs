@@ -28,4 +28,22 @@ public class ShapeResolverMissingFacingTests
 
         Assert.Equal(new[] { C }, ShapeResolver.Resolve(world, new WorldPos(5, 5, 5), reg));
     }
+
+    [Fact]
+    public void OwnFacingMissing_FallsBackToNorth_AndWarns()
+    {
+        var shape = new BlockShape("stairs", true, C, Array.Empty<ShapeArm>());
+        var reg = new BlockRegistry();
+        var id = reg.Register(new BlockDefinition("t:stairs", false, default, null, shape));
+        var world = new World(reg);
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        world.AddChunk(chunk);
+        chunk.Set(5, 5, 5, id); // 自分の向きの記録を書かない
+        var warnings = new List<string>();
+
+        var parts = ShapeResolver.Resolve(world, new WorldPos(5, 5, 5), reg, null, warnings);
+
+        Assert.Equal(new[] { C }, parts); // North（回転なし）で描く
+        Assert.Single(warnings);
+    }
 }
