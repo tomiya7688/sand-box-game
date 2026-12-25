@@ -8,6 +8,12 @@ internal static class BiomeJson
     private static readonly string[] Allowed = { "temperature", "humidity", "base_height", "amplitude", "top", "filler", "filler_depth", "plants" };
     private static readonly string[] Required = { "temperature", "humidity", "base_height", "top", "filler" };
 
+    // 地表は 1〜Chunk.Height - 2 に置くので、それを超える値は指定どおりに生成できない
+    private const int MaxTerrain = Chunk.Height - 2;
+
+    // 範囲外の値の代わりに使う値。mods/base/biomes/plains.json と同じ
+    private const int DefaultBaseHeight = 64, DefaultAmplitude = 8, DefaultFillerDepth = 3;
+
     /// <summary>成功なら定義を返す。失敗なら null を返し、理由を error に入れる。id はファイル名から作った "ns:stem"。</summary>
     public static BiomeDefinition? Parse(string json, string id, out string error, List<string>? notes = null)
     {
@@ -45,6 +51,10 @@ internal static class BiomeJson
                 if (fillerDepth < 0) { error = "filler_depth は 0 以上の整数である必要があります"; return null; }
             }
 
+            baseHeight = InRange("base_height", baseHeight, 1, DefaultBaseHeight, notes);
+            if (Present(root, "amplitude")) amplitude = InRange("amplitude", amplitude, 0, DefaultAmplitude, notes);
+            fillerDepth = InRange("filler_depth", fillerDepth, 0, DefaultFillerDepth, notes);
+
             var plants = new List<string>();
             if (Present(root, "plants"))
             {
@@ -67,6 +77,13 @@ internal static class BiomeJson
             error = "JSON 不正: " + ex.Message;
             return null;
         }
+    }
+
+    private static int InRange(string key, int value, int min, int fallback, List<string>? notes)
+    {
+        if (value >= min && value <= MaxTerrain) return value;
+        notes?.Add($"{key} は {min} 以上 {MaxTerrain} 以下である必要があります: {value}（{fallback} を使います）");
+        return fallback;
     }
 
     // null と無いキーは同じ扱い（任意キーの省略）
