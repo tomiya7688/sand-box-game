@@ -160,14 +160,16 @@ public partial class Main : Node3D
                 catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
                 break;
             case WorldInfoLoadStatus.Unreadable:
+                // 退避の有無にかかわらず、このセッションではワールド情報を保存しない（退避後に書くと元の Seed を既定値で上書きする。#160）
+                // 未対応の場合: チャンクはあるが world.json が無い（Missing）ときは、既定の Seed で新規作成するため、
+                // 既存チャンクを生成した元の Seed は失われる（#160 の範囲外。別 Issue で扱う）
+                _worldInfoWritable = WorldInfoStore.MayWriteAfterLoad(load.Status);
                 if (load.BackupPath != null)
                 {
-                    GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。理由: {load.Error}");
+                    GD.PushWarning($"ワールド情報を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。このセッションではワールド情報を保存しない。理由: {load.Error}");
                 }
                 else
                 {
-                    // 退避していない元のファイルを上書きしないよう、このセッションではワールド情報を保存しない
-                    _worldInfoWritable = false;
                     GD.PushWarning($"ワールド情報を読めず、元のファイルは退避していない。既定値で起動し、このセッションではワールド情報を保存しない。理由: {load.Error}");
                 }
                 break;
