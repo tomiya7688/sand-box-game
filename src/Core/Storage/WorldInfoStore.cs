@@ -342,13 +342,15 @@ public static class WorldInfoStore
     {
         if (el.ValueKind == JsonValueKind.Object)
         {
-            // 孤立サロゲートのキーがあると、キー名の読出しが InvalidOperationException になる。
-            // 従来は入れ子を見なかったため読めていたので、そのオブジェクトだけ重複なしとみなし、残りの走査は続ける（#406）
-            try
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var p in el.EnumerateObject())
             {
-                if (JsonKeys.TryFindDuplicate(el, out var dup)) return dup;
+                string name;
+                // 孤立サロゲートのキーは名前を読めず InvalidOperationException になる。そのキーだけ比較から外す（#406）
+                try { name = p.Name; }
+                catch (InvalidOperationException) { continue; }
+                if (!seen.Add(name)) return name;
             }
-            catch (InvalidOperationException) { }
             foreach (var p in el.EnumerateObject())
             {
                 var nested = FindDuplicateKeyIn(p.Value);
