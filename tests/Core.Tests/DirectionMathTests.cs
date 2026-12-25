@@ -41,4 +41,21 @@ public class DirectionMathTests
     {
         Assert.Equal(new WorldPos(x, y, z), DirectionMath.Offset(new WorldPos(5, 5, 5), d));
     }
+
+    [Fact]
+    public void Offset_East_FromIntMaxValue_DoesNotWrapToIntMinValue()
+    {
+        // int.MaxValue から +1 したとき、折り返して int.MinValue（別の場所）を返さないこと。
+        // 例外で拒否するか、折り返さない値であること。
+        var start = new WorldPos(int.MaxValue, 0, 0);
+
+        var ex = Record.Exception(() =>
+        {
+            var moved = DirectionMath.Offset(start, Direction.East);
+            Assert.NotEqual(int.MinValue, moved.X);
+        });
+
+        if (ex is not null)
+            Assert.IsType<OverflowException>(ex);
+    }
 }
