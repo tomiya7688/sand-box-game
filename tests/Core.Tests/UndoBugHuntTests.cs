@@ -1,0 +1,35 @@
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+// 取り消しの境界の不具合を再現する。
+// 置く → 動かす → 動かしたのを取り消す → 置いたのを取り消す、の順で、2 回目の取り消しが
+// 「後から変わったブロック」で止まる。取り消した動きで値は記録どおりに戻っており、置いた単位は戻せるべき。
+// 原因: UndoJournal の _movedAt は、取り消しで動きを消しても消えないため、古い移動の時刻が残る。
+public class UndoBugHuntTests
+{
+    [Fact]
+    public void Undo_AfterUndoOfMove_StillUndoesPlacement()
+    {
+        var reg = new BlockRegistry();
+        var stone = reg.Register(new BlockDefinition("base:stone", true, default));
+        var world = new World(reg);
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        var journal = new UndoJournal();
+        world.Journal = journal;
+
+        var p = new WorldPos(0, 10, 0);
+        var q = new WorldPos(1, 10, 0);
+
+        journal.RunUnit(world, "置く", () => world.SetBlock(p, stone));
+        journal.RunUnit(world, "動かす", () => world.MoveBlocks(new List<(WorldPos, WorldPos)> { (p, q) }));
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        Assert.Equal(stone, world.GetBlock(p));
+
+        // 動かしたあとの取り消しで元に戻った。置いた単位の取り消しは、今の値が記録と一致するので通るべき。
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        Assert.Equal(0, world.GetBlock(p));
+        Assert.Equal(0, world.GetBlock(q));
+    }
+}
