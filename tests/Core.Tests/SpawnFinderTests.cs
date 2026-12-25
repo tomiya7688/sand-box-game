@@ -45,11 +45,11 @@ public class SpawnFinderTests
     }
 
     [Fact]
-    public void NoDryColumnWithinRadius_FallsBackToOriginAboveSurface()
+    public void NoDryColumnWithinRadius_FallsBackAboveWater()
     {
-        // 全部の列が水面より低い（高さ 40、水面 60）。出現位置は原点の地表の上（41）
+        // 全部の列が水面より低い（高さ 40、水面 60）。水の中に出さないため、出現位置は水面の上（61）
         var gen = Gen(baseHeight: 40, amplitude: 0);
         var p = SpawnFinder.Find(gen, 1);
-        Assert.Equal(new SpawnPoint(0, gen.SurfaceHeightAt(1, 0, 0) + 1, 0), p);
+        Assert.Equal(new SpawnPoint(0, 61, 0), p);
     }
 }
