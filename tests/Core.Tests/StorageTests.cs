@@ -311,6 +311,20 @@ public class StorageTests
     }
 
     [Fact]
+    public void InteractPending_IsClearedOnLoad()
+    {
+        // Issue #441: 操作者は保存されないため、保存された保留の操作は読み込み時に必ず消す
+        var reg = new BlockRegistry();
+        var ser = new ChunkSerializer();
+        var chunk = new Chunk(new ChunkPos(1, 1));
+        chunk.SetBehaviorState(2, 10, 2, new BlockBehaviorState("opening", 7, true, 9));
+        var result = ser.Deserialize(ser.Serialize(chunk, reg), new ChunkPos(1, 1), reg);
+        Assert.False(result.Corrupt);
+        var s = result.Chunk!.GetBehaviorState(2, 10, 2)!.Value;
+        Assert.False(s.InteractPending);
+    }
+
+    [Fact]
     public void InteractPendingByte0x02_IsCorrupt()
     {
         // 0 と 1 以外は破損として拒否する（Issue #73 項目 3）。true 扱いで 0x01 に書き換えない
