@@ -75,7 +75,7 @@ public static class FillOperation
         if (box.Volume > FillLimits.MaxVolume)
             return Fail(FillReason.TooLarge,
                 $"範囲が大きすぎます（{box.Volume} セル。上限は {FillLimits.MaxVolume} セル）");
-        // 終端の次の値が int を超える範囲は、StructurePlacer の FitsInInt と同じく TooLarge で拒否する。
+        // 終端の次の値（MaxX + 1、MaxZ + 1）が int.MaxValue を超える範囲は TooLarge で拒否する。int.MaxValue ちょうどは通す。
         if ((long)box.MaxX + 1 > int.MaxValue || (long)box.MaxZ + 1 > int.MaxValue)
             return Fail(FillReason.TooLarge, "範囲が座標の上限を超えます");
         if (blockId >= world.Registry.Count)
