@@ -229,8 +229,8 @@ public class UndoRecordTests
         Assert.Empty(outcome.Cells);
         // 単位の中で置いたブロックのうち、動かなかった b だけが戻る。
         Assert.Equal(0, world.GetBlock(b));
-        // 動いた座標には触らない: 押し出された石は x に残り、a は空のままで別のブロックを消さない。
-        Assert.Equal(stone, world.GetBlock(x));
+        // 取り消しは単位の前の状態へ戻すので、押し出された石も x から消える。a は空のまま。
+        Assert.Equal(0, world.GetBlock(x));
         Assert.Equal(0, world.GetBlock(a));
         Assert.Equal(0, journal.UnitCount);
     }
