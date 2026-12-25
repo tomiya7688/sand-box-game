@@ -132,6 +132,7 @@ public class AutosaveRunnerTests : IDisposable
         Assert.NotNull(result.Message);
         Assert.Contains("終了時", result.Message);
         Assert.Contains(bad.Pos.ToString(), result.Message);
+        Assert.Contains("もう一度閉じると終了する", result.Message);
         Assert.DoesNotContain("次回再試行", result.Message);
     }
 
