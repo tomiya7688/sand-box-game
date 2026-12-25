@@ -1,4 +1,5 @@
 using System.Security;
+using System.Text.Json;
 
 namespace SandBox.Core;
 
@@ -65,7 +66,10 @@ public class ModLoader
         foreach (var mod in mods) LoadAnimations(Path.Combine(mod, "animations"));
         foreach (var mod in mods) LoadBehaviors(Path.Combine(mod, "behaviors"));
         ResolveBehaviorAnimations();
-        foreach (var mod in mods) LoadBlocks(mods, mod, Path.Combine(mod, "blocks"));
+        // when.neighbor_group の照合用に、全 mod の shape.group を先に集める（後の mod で定義されたグループを参照できるように）
+        var knownGroups = CollectShapeGroups(mods);
+        knownGroups.UnionWith(_blocks.Groups);
+        foreach (var mod in mods) LoadBlocks(mods, mod, Path.Combine(mod, "blocks"), knownGroups);
         ResolveBehaviorBlocks();
         WarnUnreachableStates();
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
@@ -132,7 +136,35 @@ public class ModLoader
         if (ns != modName) _report.Warn($"{file}: ID の名前空間 '{ns}' が mod フォルダ名 '{modName}' と違います: {id}");
     }
 
-    private void LoadBlocks(string[] mods, string modDir, string dir)
+    // 全 mod の blocks/*.json から shape.group を集める。読めない・JSON として壊れたファイルは黙って飛ばす（警告は LoadBlocks が出す）。
+    private HashSet<string> CollectShapeGroups(string[] mods)
+    {
+        var groups = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var mod in mods)
+        {
+            foreach (var file in JsonFiles(Path.Combine(mod, "blocks")))
+            {
+                string text;
+                try { text = File.ReadAllText(file); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException) { continue; }
+                try
+                {
+                    using var doc = JsonDocument.Parse(text);
+                    if (doc.RootElement.ValueKind == JsonValueKind.Object
+                        && doc.RootElement.TryGetProperty("shape", out var sh)
+                        && sh.ValueKind == JsonValueKind.Object
+                        && sh.TryGetProperty("group", out var g)
+                        && g.ValueKind == JsonValueKind.String
+                        && g.GetString() is { Length: > 0 } name)
+                        groups.Add(name);
+                }
+                catch (JsonException) { }
+            }
+        }
+        return groups;
+    }
+
+    private void LoadBlocks(string[] mods, string modDir, string dir, IReadOnlySet<string> knownGroups)
     {
         foreach (var file in JsonFiles(dir))
         {
@@ -140,7 +172,7 @@ public class ModLoader
             if (text is null) continue;
             BlockDefinition? def;
             string error;
-            try { def = BlockJson.Parse(text, out error, _blocks.Groups); }
+            try { def = BlockJson.Parse(text, out error, knownGroups); }
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             WarnIfNamespaceDiffers(file, modDir, def.Name);
