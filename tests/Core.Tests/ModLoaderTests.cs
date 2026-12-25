@@ -281,4 +281,55 @@ public class ModLoaderTests : IDisposable
         Assert.True(structures.TryGet("user:house", out var entry));
         Assert.False(entry.IsReadOnly);
     }
+
+    [Fact]
+    public void DuplicateBlockId_WarningNamesIdAndDroppedLaterFile()
+    {
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(TestPaths.ModsRootDuplicate);
+        // ファイル名順に読み、先に読んだ a.json が残り、後の b.json が捨てられる
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("ブロック ID が重複しています: dup:same", warning);
+        Assert.Contains("b.json", warning);
+    }
+
+    [Fact]
+    public void BlockNamespaceDifferentFromModFolder_WarningNamesNamespaceFolderAndId()
+    {
+        var dir = Path.Combine(_tmp, "aaa", "blocks");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "stone.json"), "{\"id\":\"base:stone\",\"color\":[1,2,3]}");
+        var report = new LoadReport();
+        var blocks = new BlockRegistry();
+        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("stone.json", warning);
+        Assert.Contains("ID の名前空間 'base' が mod フォルダ名 'aaa' と違います: base:stone", warning);
+    }
+
+    [Fact]
+    public void ItemNamespaceDifferentFromModFolder_WarningNamesNamespaceFolderAndId()
+    {
+        var dir = Path.Combine(_tmp, "aaa", "items");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "stone.json"), "{\"id\":\"base:stone_item\"}");
+        var report = new LoadReport();
+        var items = new ItemRegistry();
+        new ModLoader(new BlockRegistry(), items, report).LoadMods(_tmp);
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("stone.json", warning);
+        Assert.Contains("ID の名前空間 'base' が mod フォルダ名 'aaa' と違います: base:stone_item", warning);
+    }
+
+    [Fact]
+    public void MissingBehavior_WarningNamesFileAndBehaviorId_AndBlockBehaviorBecomesNull()
+    {
+        var (report, blocks, _) = LoadTemp("blocks", "a.json", "{\"id\":\"x:y\",\"color\":[1,2,3],\"behavior\":\"x:nope\"}");
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("a.json", warning);
+        Assert.Contains("behavior が存在しない行動定義を指しています: x:nope", warning);
+        // 定義は残し、行動だけ外す
+        Assert.Null(blocks.Get(blocks.IdOf("x:y")).Behavior);
+    }
 }
