@@ -48,7 +48,7 @@ public class ChunkSaveFailureWorldInfoTests : IDisposable
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"))) dir = dir.Parent;
         Assert.NotNull(dir);
         var source = File.ReadAllText(Path.Combine(dir!.FullName, "src", "Godot", "Main.cs"));
-        int start = source.IndexOf("private void SaveAll(", StringComparison.Ordinal);
+        int start = source.IndexOf("private string? SaveAll(", StringComparison.Ordinal);
         Assert.True(start >= 0, "Main.SaveAll が見つからない");
         // コメントを除いて、呼び出しだけを見る
         return Regex.Replace(source[start..], "//.*", "");

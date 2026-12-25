@@ -122,6 +122,56 @@ public class AutosaveRunnerTests : IDisposable
     }
 
     [Fact]
+    public void ExitSave_WhenAChunkFails_ReportsTheFailureAsResultMessage()
+    {
+        var (reg, world, _, bad) = TwoChunks();
+        var result = new AutosaveRunner().Run(world, new WorldSaveService(_dir), reg, int.MaxValue, retryGaveUp: true);
+
+        // 終了時の失敗は握りつぶさず、結果の文として返す。終了後は再試行されないので、その旨を書く
+        Assert.Equal(new[] { bad.Pos }, result.Failed.ToArray());
+        Assert.NotNull(result.Message);
+        Assert.Contains("終了時", result.Message);
+        Assert.Contains(bad.Pos.ToString(), result.Message);
+        Assert.Contains("もう一度閉じると終了する", result.Message);
+        Assert.DoesNotContain("次回再試行", result.Message);
+    }
+
+    [Fact]
+    public void ExitResult_WhenWorldInfoFails_IncludesTheWorldInfoFailureText()
+    {
+        var (reg, world, _, bad) = TwoChunks();
+        var result = new AutosaveRunner().Run(world, new WorldSaveService(_dir), reg, int.MaxValue, retryGaveUp: true);
+
+        // world.json の失敗の文は、チャンクの失敗の文に続けて結果に入る（Main はこの文を画面に出す）
+        var message = AutosaveRunner.ResultMessage(result.Message, retryGaveUp: true, worldInfoFailed: true);
+        Assert.Equal(result.Message + AutosaveRunner.WorldInfoExitFailureText, message);
+        Assert.Contains("ワールド情報（world.json）の保存に失敗した。もう一度閉じると終了する。", message);
+    }
+
+    [Fact]
+    public void ResultMessage_AddsWorldInfoFailureOnlyOnExit()
+    {
+        Assert.Equal(AutosaveRunner.WorldInfoExitFailureText, AutosaveRunner.ResultMessage(null, true, true));
+        Assert.Null(AutosaveRunner.ResultMessage(null, false, true));
+        Assert.Null(AutosaveRunner.ResultMessage(null, true, false));
+        Assert.Equal("x", AutosaveRunner.ResultMessage("x", false, true));
+    }
+
+    // Main.cs は Godot に依存して Core のテストから実行できないため、配線はソースの文で確かめる
+    [Fact]
+    public void Main_ReturnsTheResultMessageBuiltWithTheWorldInfoResult()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var source = File.ReadAllText(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"));
+
+        Assert.Contains("var worldInfoFailed = SaveWorldInfo(result);", source);
+        Assert.Contains("var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);", source);
+        Assert.Contains("return final;", source);
+    }
+
+    [Fact]
     public void GaveUpStatusText_ShowsCountAndDiskHint()
     {
         var text = AutosaveRunner.GaveUpStatusText(2);

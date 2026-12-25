@@ -126,6 +126,8 @@ public partial class Main : Node3D
 
         var saveDir = ProjectSettings.GlobalizePath("user://world");
         _save = new WorldSaveService(saveDir);
+        // 終了時の保存に失敗したら閉じずに残して画面に出す（_Notification で終了する）
+        GetTree().AutoAcceptQuit = false;
         _worldInfoPath = System.IO.Path.Combine(saveDir, "world.json");
         _saveIntervalSeconds = AutosaveSettings.LoadIntervalSeconds(System.IO.Path.Combine(saveDir, "autosave.json"));
 
@@ -491,12 +493,13 @@ public partial class Main : Node3D
     public override void _Notification(int what)
     {
         // ウィンドウを閉じる要求で1回だけ全件保存する
-        if (what == NotificationWMCloseRequest && !_exitSaved)
-        {
-            _exitSaved = true;
-            _artSession?.Close();
-            SaveAll(int.MaxValue, retryGaveUp: true);
-        }
+        if (what != NotificationWMCloseRequest) return;
+        // 2回目の要求（保存に失敗して残した後）は、そのまま終了する
+        if (_exitSaved) { GetTree().Quit(); return; }
+        _exitSaved = true;
+        _artSession?.Close();
+        // 保存に失敗したら閉じない。画面に理由を出し、もう一度閉じると終了する
+        if (SaveAll(int.MaxValue, retryGaveUp: true) is null) GetTree().Quit();
     }
 
     /// <summary>
@@ -521,8 +524,11 @@ public partial class Main : Node3D
         if (n > 0) _gaveUpLabel.Text = AutosaveRunner.GaveUpStatusText(n);
     }
 
-    /// <summary>ダーティなチャンクとワールド情報を保存する。失敗してもゲームは続行し、ログに残す。</summary>
-    private void SaveAll(int maxChunks, bool retryGaveUp = false)
+    /// <summary>
+    /// ダーティなチャンクとワールド情報を保存する。保存の失敗はログに残し、画面にも出す（ログだけでは気づけないため）。
+    /// 返り値は画面に出した失敗の文（失敗が無ければ null）。終了時（retryGaveUp）は world.json の失敗も文に含める。
+    /// </summary>
+    private string? SaveAll(int maxChunks, bool retryGaveUp = false)
     {
         var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
         // retryGaveUp は終了時の全件保存にだけ使う。終了後は再試行されないので、その旨を書く。
@@ -530,19 +536,31 @@ public partial class Main : Node3D
             ? $"チャンク {pos} の保存に失敗した。終了後は再試行されないため、この変更は失われる可能性がある。"
             : $"チャンク {pos} の保存に失敗した。次回再試行する。");
         foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
-        // 保存の失敗は画面にも出す（ログだけでは気づけないため）
-        if (result.Message != null) _hud?.ShowMessage(result.Message, 5.0);
         UpdateGaveUpLabel();
-        if (!_worldInfoWritable) return;
+        string? message = result.Message;
+        // world.json の保存で例外が出ても画面に残るよう、先に画面に出す
+        if (message != null) _hud?.ShowMessage(message, 5.0);
+        var worldInfoFailed = SaveWorldInfo(result);
+        var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);
+        if (final != message) _hud?.ShowMessage(final!, 5.0);
+        return final;
+    }
+
+    /// <summary>world.json を保存する。失敗や、チャンクの失敗で書かなかった場合は true（ログには残す）。書けない状態なら何もせず false。</summary>
+    private bool SaveWorldInfo(AutosaveResult result)
+    {
+        if (!_worldInfoWritable) return false;
         try
         {
             var p = _player.GlobalPosition;
             var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveAfterChunks(_worldInfoPath, info, result, _autosave.GaveUpCount);
-            if (!saved.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {saved.Error}");
+            if (saved.Ok) return false;
+            GD.PushWarning($"ワールド情報の保存に失敗した: {saved.Error}");
+            return true;
         }
-        catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
-        catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+        catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
+        catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
     }
 }

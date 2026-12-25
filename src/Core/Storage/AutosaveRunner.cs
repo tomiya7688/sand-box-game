@@ -71,13 +71,23 @@ public sealed class AutosaveRunner
             }
         }
 
-        var message = GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? FailureMessage(failed);
+        var message = GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? (retryGaveUp ? ExitFailureMessage(failed) : FailureMessage(failed));
         return new AutosaveResult(failed, gaveUpNow, message);
     }
 
     /// <summary>諦めたチャンクの件数を画面に残す文。件数が 0 のときは呼ばない。</summary>
     public static string GaveUpStatusText(int count) =>
         $"保存を諦めたチャンク {count} 件。ディスクの空きを確認してほしい。";
+
+    /// <summary>終了時に world.json の保存が失敗したときの文。終了後は再試行されないので、その旨を書く。</summary>
+    public const string WorldInfoExitFailureText = "ワールド情報（world.json）の保存に失敗した。もう一度閉じると終了する。";
+
+    /// <summary>
+    /// 保存全体の結果の文。終了時（retryGaveUp）に world.json の保存が失敗していたら、その文を足す。
+    /// それ以外は saveMessage をそのまま返す。
+    /// </summary>
+    public static string? ResultMessage(string? saveMessage, bool retryGaveUp, bool worldInfoFailed) =>
+        retryGaveUp && worldInfoFailed ? (saveMessage ?? "") + WorldInfoExitFailureText : saveMessage;
 
     // 今回、再試行を止めたチャンクがあるときの通知。位置と上限の回数を書く
     private static string? GiveUpMessage(IReadOnlyList<ChunkPos> gaveUp, int limit)
@@ -87,6 +97,14 @@ public sealed class AutosaveRunner
             ? $"チャンク {gaveUp[0]}"
             : $"チャンク {gaveUp[0]} など {gaveUp.Count} 件";
         return $"{head} の保存を {limit} 回続けて失敗したので、保存を諦めた。ディスクの空きを確認してほしい。";
+    }
+
+    // 終了時の保存の失敗。終了後は再試行されないので、その旨を書く。失敗が無ければ null
+    private static string? ExitFailureMessage(IReadOnlyList<ChunkPos> failed)
+    {
+        if (failed.Count == 0) return null;
+        if (failed.Count == 1) return $"終了時の保存に失敗した（チャンク {failed[0]}）。もう一度閉じると終了する。";
+        return $"終了時の保存に失敗した（チャンク {failed[0]} など {failed.Count} 件）。もう一度閉じると終了する。";
     }
 
     // 失敗が1件なら位置を、複数なら先頭と件数を書く。失敗が無ければ null
