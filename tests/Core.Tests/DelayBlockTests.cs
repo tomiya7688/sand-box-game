@@ -131,7 +131,7 @@ public class DelayBlockTests
     [Fact]
     public void Delay_TimerAboveMaxIsRejected()
     {
-        // timer 21 は上限 20（EffectLimits.MaxTicks）を超えるので、読込時に警告が出て行動定義は登録されない
+        // timer 72001 は上限 72000（EffectLimits.MaxTimerTicks）を超えるので、読込時に警告が出て行動定義は登録されない
         var root = Path.Combine(Path.GetTempPath(), "delay-bad-" + Guid.NewGuid().ToString("N"));
         var modDir = Path.Combine(root, "t", "behaviors");
         Directory.CreateDirectory(modDir);
@@ -143,7 +143,7 @@ public class DelayBlockTests
               "initial": "idle",
               "states": {
                 "idle": { "transitions": [ { "when": { "signal_at_least": 1 }, "to": "waiting" } ] },
-                "waiting": { "transitions": [ { "when": { "timer": 21 }, "to": "idle" } ] }
+                "waiting": { "transitions": [ { "when": { "timer": 72001 }, "to": "idle" } ] }
               }
             }
             """);

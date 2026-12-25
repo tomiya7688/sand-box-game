@@ -384,8 +384,8 @@ internal static class BehaviorJson
         switch (key)
         {
             case "timer":
-                if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var ticks) || ticks < 1 || ticks > EffectLimits.MaxTicks)
-                { error = JsonPath.Error(keyPath, $"timer は 1 以上 {EffectLimits.MaxTicks} 以下の整数である必要があります"); return null; }
+                if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var ticks) || ticks < 1 || ticks > EffectLimits.MaxTimerTicks)
+                { error = JsonPath.Error(keyPath, $"timer は 1 以上 {EffectLimits.MaxTimerTicks} 以下の整数である必要があります"); return null; }
                 return new TimerCondition(ticks);
             case "signal_at_least":
                 if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var lvl) || lvl < 0 || lvl > 15)

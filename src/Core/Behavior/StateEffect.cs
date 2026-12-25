@@ -20,5 +20,7 @@ public static class EffectLimits
 {
     public const int MaxPushLimit = 12;
     public const int MaxTicks = 20;
+    /// <summary>条件 timer の上限（tick）。push / retract の ticks の上限（MaxTicks）とは別。設計: 72000（1 時間）。</summary>
+    public const int MaxTimerTicks = 72000;
     public const int MaxItemCount = 9999;
 }
