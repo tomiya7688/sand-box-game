@@ -7,8 +7,11 @@ namespace SandBox.Core;
 /// 保存済みの指紋と違えば警告する（保存値は書き換えない）。</summary>
 public static class GeneratorFingerprint
 {
-    /// <summary>定義から 16 桁の 16 進の指紋を作る（FNV-1a 64 bit。プロセスをまたいで不変）。鉱石の順は ID の序数順に直す。</summary>
-    public static string Compute(BiomeDefinition biome, WorldGenDefinition worldGen, IEnumerable<OreDefinition> ores)
+    /// <summary>定義から 16 桁の 16 進の指紋を作る（FNV-1a 64 bit。プロセスをまたいで不変）。鉱石の順は ID の序数順に直す。
+    /// caveCarveNames は洞窟を有効にしたときだけ渡す（掘ってよいブロックの名前）。null（洞窟なし）のときは洞窟の行を入れないので、洞窟なしの指紋は変わらない。
+    /// 名前の順は序数順に直す。</summary>
+    public static string Compute(BiomeDefinition biome, WorldGenDefinition worldGen, IEnumerable<OreDefinition> ores,
+        IEnumerable<string>? caveCarveNames = null)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
@@ -17,6 +20,8 @@ public static class GeneratorFingerprint
         sb.Append(inv, $"|worldgen={worldGen.Id},{worldGen.Stone},{worldGen.Water},{worldGen.WaterBed},{worldGen.SeaLevel},{worldGen.NoiseCell},{worldGen.ShoreBand}");
         foreach (var o in ores.OrderBy(o => o.Id, StringComparer.Ordinal))
             sb.Append(inv, $"|ore={o.Id},{o.Block},{o.MinY},{o.MaxY},{o.Attempts},{o.Size}");
+        if (caveCarveNames is not null)
+            sb.Append(inv, $"|caves={string.Join(",", caveCarveNames.OrderBy(n => n, StringComparer.Ordinal))}");
 
         ulong h = 0xCBF29CE484222325UL;
         foreach (var b in Encoding.UTF8.GetBytes(sb.ToString()))
