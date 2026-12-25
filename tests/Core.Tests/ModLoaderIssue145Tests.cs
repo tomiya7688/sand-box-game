@@ -57,4 +57,16 @@ public class ModLoaderIssue145Tests : IDisposable
         Assert.Equal(Path.Combine(_root, "sample", "textures", "stone.PNG"), loader.ArtTexturePaths["stone"]);
         Assert.Equal(new[] { "stone" }, blocks.ArtTextureNames);
     }
+
+    [Fact]
+    public void AppleDoubleJsonFile_IsNotLoadedAsDefinition()
+    {
+        // "._stone.json" は macOS の外付けドライブが作るリソースフォーク。定義として読まず、警告も出さない。
+        Put("base", "blocks", "._ghost.json", """{ "id": "base:ghost", "opaque": true, "color": [128, 128, 128] }""");
+        Put("base", "blocks", "stone.json", """{ "id": "base:stone", "opaque": true, "color": [128, 128, 128] }""");
+        var (_, report, blocks) = Load();
+        Assert.Empty(report.Warnings);
+        Assert.True(blocks.TryIdOf("base:stone", out _));
+        Assert.False(blocks.TryIdOf("base:ghost", out _));
+    }
 }
