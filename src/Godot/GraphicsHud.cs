@@ -10,6 +10,7 @@ public partial class GraphicsHud : CanvasLayer
     private Label? _hintLabel;
     private Control? _crosshair;
     private Label? _controlsLabel;
+    private Label? _selectionLabel;
     private double _remaining;
 
     public override void _Ready()
@@ -33,6 +34,10 @@ public partial class GraphicsHud : CanvasLayer
         _controlsLabel.OffsetLeft = 8;
         _controlsLabel.OffsetBottom = -8;
         AddChild(_controlsLabel);
+
+        // 数字キーで選んでいる設置ブロックの名前（左上、ヒント行の下）。
+        _selectionLabel = new Label { Position = new Vector2(8, 56), Visible = false };
+        AddChild(_selectionLabel);
     }
 
     /// <summary>中央に十字を描く。中心から少し離した 4 本の線で、中心は空けておく。</summary>
@@ -47,6 +52,14 @@ public partial class GraphicsHud : CanvasLayer
         _crosshair.DrawLine(c + new Vector2(gap, 0), c + new Vector2(gap + arm, 0), color, 2f);
         _crosshair.DrawLine(c + new Vector2(0, -gap - arm), c + new Vector2(0, -gap), color, 2f);
         _crosshair.DrawLine(c + new Vector2(0, gap), c + new Vector2(0, gap + arm), color, 2f);
+    }
+
+    /// <summary>数字キーで選んでいる設置ブロックの名前を出す 1 行。null なら隠す。</summary>
+    public void SetSelectionLine(string? text)
+    {
+        if (_selectionLabel is null) return;
+        _selectionLabel.Visible = text is not null;
+        if (text is not null && _selectionLabel.Text != text) _selectionLabel.Text = text;
     }
 
     /// <summary>左上の常時表示の 1 行（置く向きなど）を text に差し替える。null なら隠す。ShowMessage の一時表示とは別に持つ。</summary>
