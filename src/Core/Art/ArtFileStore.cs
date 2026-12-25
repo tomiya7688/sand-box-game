@@ -2,12 +2,12 @@ using System.Text;
 
 namespace SandBox.Core.Art;
 
-// 絵の保存と読込の結果。Save は JSON → PNG の順に書き、どちらが済んだかを分けて返す。
+// 絵の保存と読込の結果。どちらのファイルが新しくなったかを分けて返す。
 // Overwrote は保存の前に JSON か PNG のどちらかがあったことを表す。Error は失敗時の日本語の 1 行。
 public sealed record ArtSaveResult(bool Ok, bool Overwrote, bool JsonSaved, bool PngSaved, string Error);
 
 // 絵の保存・読込・一覧を、ルートのフォルダの下で行う。Godot なしでテストできるように、ルートは引数で受ける。
-// 書き込みは一時ファイル（.tmp）に書いてから置き換える。Godot 側は res:// の実パスを渡すだけ。
+// 書き込みは一時ファイル（.tmp）に書いてから置き換える（JSON と PNG の両方が書けたときだけ）。Godot 側は res:// の実パスを渡すだけ。
 public sealed class ArtFileStore
 {
     private const string JsonSuffix = ".art.json";
@@ -22,42 +22,44 @@ public sealed class ArtFileStore
     }
 
     // 名前が無効なら ArgumentException（ArtNames のパス組み立てが投げる）。I/O の失敗は例外にせず Ok=false で返す。
-    // 順序は JSON → PNG。JSON が確定してから PNG を書くので、PNG だけが新しく JSON が古い、という状態は作らない。
+    // JSON と PNG を両方とも一時ファイルに書けたときだけ、JSON → PNG の順に置き換える。
+    // 置き換えで PNG が失敗し、保存前のファイルがあった場合は、JSON を保存前の状態に戻す。
     public ArtSaveResult Save(string name, ArtCanvas canvas)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         string jsonPath = FullPath(ArtNames.JsonPath(name));
         string pngPath = FullPath(ArtNames.PngPath(name));
+        string jsonTemp = jsonPath + ".tmp";
+        string pngTemp = pngPath + ".tmp";
         bool overwrote = File.Exists(jsonPath) || File.Exists(pngPath);
+        byte[]? oldJson = null;
+        bool jsonMoved = false;
+        string step = "JSON を保存できません: ";
 
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(jsonPath)!);
-            WriteAtomically(jsonPath, Encoding.UTF8.GetBytes(ArtProjectJson.Save(canvas)));
+            File.WriteAllBytes(jsonTemp, Encoding.UTF8.GetBytes(ArtProjectJson.Save(canvas)));
+            step = "PNG を保存できません: ";
+            File.WriteAllBytes(pngTemp, PngEncoder.Encode(canvas));
+            step = "JSON を保存できません: ";
+            oldJson = File.Exists(jsonPath) ? File.ReadAllBytes(jsonPath) : null;
+            File.Move(jsonTemp, jsonPath, overwrite: true);
+            jsonMoved = true;
+            step = "PNG を保存できません: ";
+            File.Move(pngTemp, pngPath, overwrite: true);
         }
-        catch (IOException exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new ArtSaveResult(false, overwrote, false, false, "JSON を保存できません: " + exception.Message);
+            // 保存前に何も無ければ、書けた JSON は残して、その状態を明記する。
+            bool jsonSaved = jsonMoved && (!overwrote || !TryRestore(jsonPath, oldJson));
+            string prefix = jsonSaved ? "JSON は保存済み・PNG は未保存です: " : step;
+            return new ArtSaveResult(false, overwrote, jsonSaved, false, prefix + exception.Message);
         }
-        catch (UnauthorizedAccessException exception)
+        finally
         {
-            return new ArtSaveResult(false, overwrote, false, false, "JSON を保存できません: " + exception.Message);
-        }
-
-        // ここまでで JSON は保存済み。PNG が失敗したら、その状態を明記する。
-        try
-        {
-            WriteAtomically(pngPath, PngEncoder.Encode(canvas));
-        }
-        catch (IOException exception)
-        {
-            return new ArtSaveResult(false, overwrote, true, false,
-                "JSON は保存済み・PNG は未保存です: " + exception.Message);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            return new ArtSaveResult(false, overwrote, true, false,
-                "JSON は保存済み・PNG は未保存です: " + exception.Message);
+            TryDelete(jsonTemp);
+            TryDelete(pngTemp);
         }
 
         return new ArtSaveResult(true, overwrote, true, true, "");
@@ -147,19 +149,25 @@ public sealed class ArtFileStore
         return Path.Combine(_rootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
     }
 
-    // 一時ファイルへ書いてから置き換える。失敗時は一時ファイルを消し、元のファイルには触れない。
-    private static void WriteAtomically(string path, byte[] bytes)
+    // 置き換え済みの JSON を保存前の状態（null なら無し）に戻す。戻せなければ false。
+    private static bool TryRestore(string path, byte[]? oldBytes)
     {
-        string temp = path + ".tmp";
         try
         {
-            File.WriteAllBytes(temp, bytes);
-            File.Move(temp, path, overwrite: true);
+            if (oldBytes is null)
+            {
+                File.Delete(path);
+            }
+            else
+            {
+                File.WriteAllBytes(path, oldBytes);
+            }
+
+            return true;
         }
-        catch
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            TryDelete(temp);
-            throw;
+            return false;
         }
     }
 
