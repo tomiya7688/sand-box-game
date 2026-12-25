@@ -143,7 +143,7 @@ public partial class PlayerController : Camera3D
             bool on = _preview.Toggle();
             _showMessage($"置く位置の予告: {(on ? "オン" : "オフ")}");
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, Keycode: Key.Z })
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Z } undoKey && ShortcutModifiers.IsPrimary(undoKey.CtrlPressed, undoKey.MetaPressed))
         {
             UndoLast();
         }
