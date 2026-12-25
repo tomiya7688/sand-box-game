@@ -118,6 +118,30 @@ public class ModLoaderRealDataTests
     }
 
     [Fact]
+    public void RealMods_LadderHasFenceStyleArmsAndItem()
+    {
+        var (report, blocks, items, _, _) = Load();
+        Assert.Empty(report.Warnings);
+
+        Assert.True(blocks.TryIdOf("base:ladder", out var id), "base:ladder が登録されていません");
+        var ladder = blocks.Get(id).Shape!;
+        var fence = blocks.Get(blocks.IdOf("base:fence")).Shape!;
+        Assert.Equal("ladder", ladder.Group);
+
+        // arms は fence と同じ形（同じ方向・同じ箱）。接続相手の group だけ ladder になる。
+        Assert.Equal(fence.Arms.Count, ladder.Arms.Count);
+        for (var i = 0; i < fence.Arms.Count; i++)
+        {
+            Assert.Equal(fence.Arms[i].When!.Dir, ladder.Arms[i].When!.Dir);
+            Assert.Equal("ladder", ladder.Arms[i].When!.NeighborGroup);
+            Assert.Equal(fence.Arms[i].Part, ladder.Arms[i].Part);
+        }
+
+        Assert.True(items.TryIdOf("base:ladder_item", out var iid));
+        Assert.Equal(id, items.Get(iid).PlacesBlock);
+    }
+
+    [Fact]
     public void RealMods_WaterIsLiquidAndNotOpaque()
     {
         var (report, blocks, _, _, _) = Load();
