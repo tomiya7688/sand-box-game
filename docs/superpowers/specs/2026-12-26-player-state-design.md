@@ -5,7 +5,7 @@
 ## 共通の規則
 
 - 状態は `src/Core/Player/PlayerState.cs`（新設、Godot 非依存）に置く: 数値、所持品（アイテム名 → 個数）、リスポーン地点。保存は `players/local.json`（新設）。マルチではサーバーが持つ。
-- MaxTimerTicks = 72000（タイマー専用）。PlayerX/Y/Z は保存のたびに上書きする。
+- MaxTimerTicks = 72000 は計画値で、タイマー専用。まだコードには無い。現状の timer の上限は 20（`BehaviorJson.cs:387-388`）。PlayerX/Y/Z は保存のたびに現在位置から書き直す。
   - Ruling: 72000 の上限はタイマー（`MaxTimerTicks`）だけに使い、プレイヤー位置（PlayerX/Y/Z）の上限としては使わない。位置は定期保存のたびに上書きする — 位置を上限で間引くと、再起動後の位置がずれるため — 間引きを入れると、再起動後の位置が最大 0.5 マスずれる。上書きを毎回にしても書き込みが少し増えるだけで、挙動は変わらない。
 - 操作者: `BehaviorEngine.Interact(pos, player)` が操作者を一時的に覚える（保存しない）。操作者がいない遷移（timer だけ等）で、プレイヤー向けの条件か効果を含むものは採らない（`not` の中でも同じ）。
 - 効果の列は全部成功するか、何も起きないか。`take` の不足などで失敗したら、その遷移を飛ばす（push の失敗と同じ扱い）。
@@ -98,15 +98,15 @@
 
 ## timer の上限と長い連鎖
 
-- 現状の `timer` は 1〜20 ティック（`EffectLimits.MaxTicks`、1 秒以下）。長い時間は状態を鎖状につなぐ。60 秒は 60 状態になり、作物には実用的でない。
-- 決定: 条件の `timer` の上限だけを 72000（1 時間）に分けて上げる。push / retract の `ticks` は 20 のまま。`BehaviorJson.cs` と直接定義の検証を直す。実装までは鎖で書く。
+- 現状の `timer` は 1〜20 ティック（`EffectLimits.MaxTicks`、1 秒以下。上限の検査は `BehaviorJson.cs:387-388`）。長い時間は状態を鎖状につなぐ。60 秒は 60 状態になり、作物には実用的でない。
+- 決定（計画。未実装）: 条件の `timer` の上限だけを 72000（1 時間）に分けて上げる。push / retract の `ticks` は 20 のまま。`BehaviorJson.cs` と直接定義の検証を直す。実装までは鎖で書く。
 
 ### 定数
 
 | 定数 | 値 | 対象 |
 |---|---|---|
 | `EffectLimits.MaxTicks` | 20 | push / retract の `ticks`（変更なし） |
-| `EffectLimits.MaxTimerTicks` | 72000 | 条件 `timer` の上限（新設。`MaxTicks` とは別の定数で、同じ値にしない） |
+| `EffectLimits.MaxTimerTicks` | 72000（計画値・未実装） | 条件 `timer` の上限（新設。`MaxTicks` とは別の定数で、同じ値にしない）。現状は 20（`BehaviorJson.cs:387-388`） |
 
 ### テストの更新（実装時に行う。この設計では編集しない）
 
