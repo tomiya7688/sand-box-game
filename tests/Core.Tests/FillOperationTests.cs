@@ -1,3 +1,4 @@
+using System.Threading;
 using SandBox.Core;
 using Xunit;
 
@@ -5,6 +6,41 @@ namespace Core.Tests;
 
 public class FillOperationTests
 {
+    /// <summary>f を別スレッドで走らせ、時間内に戻らなければ失敗にする（無限ループの検出用）。</summary>
+    private static FillResult RunWithTimeout(Func<FillResult> f, int milliseconds)
+    {
+        FillResult? result = null;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try { result = f(); }
+            catch (Exception e) { error = e; }
+        }) { IsBackground = true };
+        thread.Start();
+        if (!thread.Join(milliseconds))
+            Assert.Fail($"{milliseconds} ms 以内に戻らなかった（座標が int の上限で折り返し、収集ループが終わらない）");
+        if (error is not null) throw error;
+        return result!;
+    }
+
+    [Fact]
+    public void Fill_AtIntMaxValueCoordinate_WithLoadedChunk_ReturnsFinitelyAndRejects()
+    {
+        // X が int.MaxValue を含むチャンクを読み込んだ状態。範囲の整数上限を越えて x++ が折り返すと、
+        // 検証は通ったまま収集ループが終わらない。blockId は 0（空気）なので、正しく拒否されれば変わるセルは 0 のまま。
+        var (w, _) = Setup((int.MaxValue >> 4, 0));
+
+        var r = RunWithTimeout(() => FillOperation.Fill(
+            w,
+            new WorldPos(int.MaxValue - 1, 5, 0),
+            new WorldPos(int.MaxValue, 5, 0),
+            FillMode.Replace,
+            0), 10_000);
+
+        Assert.NotEqual(FillReason.Ok, r.Reason);
+        Assert.Equal(0, r.ChangedCount);
+    }
+
     private static (World World, BlockRegistry Blocks) Setup(params (int, int)[] chunks)
     {
         var (blocks, behaviors, _) = StructureTestKit.LoadRealMods();
