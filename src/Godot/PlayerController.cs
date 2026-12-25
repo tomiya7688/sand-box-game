@@ -26,6 +26,8 @@ public partial class PlayerController : Camera3D
     private StructureStore? _store;
     private Action<string> _showMessage = _ => { };
     private Action<string?> _showHint = _ => { };
+    /// <summary>構造物モード中の 2 行目に出す材料数。範囲を確定した時点の値で、次の角 A かモード切替で消す。</summary>
+    private string? _materialLine;
 
     /// <summary>Main から World と Registry を受け取る。設置するブロックは base:stone を初期値にする。</summary>
     public void Setup(World world, BlockRegistry registry, BehaviorEngine engine, IReadOnlyList<ushort> placeable)
@@ -110,6 +112,7 @@ public partial class PlayerController : Camera3D
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key2 })
         {
             _selection.ToggleMode();
+            _materialLine = null;
             _showMessage(_selection.Active ? "構造物モード: オン" : "構造物モード: オフ");
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Tab } && _selection.Active)
@@ -215,10 +218,11 @@ public partial class PlayerController : Camera3D
     /// <summary>置けるか。予告の色と設置の判定は、どちらも Core の SinglePlacement.CanPlace を使う。</summary>
     private bool CanPlaceAt(WorldPos target) => _world is not null && SinglePlacement.CanPlace(_world, target);
 
-    /// <summary>通常モードのとき、選択中のブロックが向きを持つなら、今の視線で置く向きを表示する。構造物モード中は R が構造物の回転なので表示しない。</summary>
+    /// <summary>通常モードのとき、選択中のブロックが向きを持つなら、今の視線で置く向きを表示する。構造物モード中は置く向きの代わりに、確定した範囲の材料数を表示する（R が構造物の回転なので置く向きは出さない）。</summary>
     private void UpdatePlacementHint()
     {
-        if (_registry is null || _selection.Active) { _showHint(null); return; }
+        if (_registry is null) { _showHint(null); return; }
+        if (_selection.Active) { _showHint(_materialLine); return; }
         var d = -GlobalTransform.Basis.Z;
         bool hasFacing = _registry.Get(_selectedId).Shape?.HasFacing == true;
         _showHint(FacingMath.PlacementText(hasFacing, d.X, d.Z));
@@ -330,9 +334,12 @@ public partial class PlayerController : Camera3D
         if (RaycastLook() is not { } h) return;
         if (_selection.PushCorner(h.Block) is not { } box)
         {
+            _materialLine = null;
             _showMessage($"角 A: ({h.Block.X}, {h.Block.Y}, {h.Block.Z})");
             return;
         }
+        // 保存の有無より前に数える。確認用の起動（保存なし）や、上限超えで保存に失敗した範囲でも数は出る。
+        _materialLine = MaterialCountText.Format(MaterialCount.Count(_world, box.A, box.B));
         if (_store is null)
         {
             _showMessage("保存できません（確認用の起動）");
