@@ -9,9 +9,16 @@ public sealed record PushEffect(NeighborDir Dir, int Limit, string? Fill, int Ti
 /// <summary>向きの隣のブロックを引き戻す作用。Pull は 0 か 1。</summary>
 public sealed record RetractEffect(NeighborDir Dir, string? Clear, int Pull, int Ticks) : StateEffect;
 
+/// <summary>操作したプレイヤーの持ち物から Item を Count 個取り出す。足りなければ遷移ごと取りやめる。</summary>
+public sealed record TakeEffect(string Item, int Count) : StateEffect;
+
+/// <summary>操作したプレイヤーの持ち物に Item を Count 個加える。</summary>
+public sealed record GiveEffect(string Item, int Count) : StateEffect;
+
 /// <summary>作用の上限値。</summary>
 public static class EffectLimits
 {
     public const int MaxPushLimit = 12;
     public const int MaxTicks = 20;
+    public const int MaxItemCount = 9999;
 }

@@ -12,16 +12,24 @@ public sealed record MoveEdit(IReadOnlyList<PlannedMove> Moves) : PlannedEdit;
 /// <summary>ブロックの設置。BlockId 0 はそのマスを消す。</summary>
 public sealed record PlaceEdit(WorldPos Pos, ushort BlockId, Facing Facing) : PlannedEdit;
 
-/// <summary>push / retract の作用を、ワールドを書き換えずに計画する。</summary>
+/// <summary>持ち物の増減。Delta が負なら取り出し、正なら追加。</summary>
+public sealed record ItemEdit(string Item, int Delta) : PlannedEdit;
+
+/// <summary>作用（push / retract / take / give）を、ワールドも持ち物も書き換えずに計画する。</summary>
 public sealed class EffectPlanner
 {
     private readonly World _world;
 
     public EffectPlanner(World world) => _world = world;
 
-    /// <summary>作用を順に計画する。1 つでも失敗すれば null。成功なら（空でもよい）編集の列。ワールドは一切書き換えない。</summary>
-    public IReadOnlyList<PlannedEdit>? TryPlan(WorldPos origin, IReadOnlyList<StateEffect> effects)
+    /// <summary>
+    /// 作用を順に計画する。1 つでも失敗すれば null。成功なら（空でもよい）編集の列。ワールドも持ち物も一切書き換えない。
+    /// actor は take / give の対象。null なら take / give は失敗する。
+    /// </summary>
+    public IReadOnlyList<PlannedEdit>? TryPlan(WorldPos origin, IReadOnlyList<StateEffect> effects, PlayerState? actor = null)
     {
+        // この計画の中で増減した後の個数
+        var counts = new Dictionary<string, int>();
         var facing = _world.GetFacing(origin) ?? Facing.North;
         var overlay = new Dictionary<WorldPos, ushort>();
         var edits = new List<PlannedEdit>();
@@ -34,6 +42,19 @@ public sealed class EffectPlanner
                     break;
                 case RetractEffect retract:
                     PlanRetract(origin, facing, retract, overlay, edits);
+                    break;
+                case TakeEffect take:
+                    if (actor is null) return null;
+                    var have = counts.TryGetValue(take.Item, out var h) ? h : actor.Count(take.Item);
+                    if (have < take.Count) return null;
+                    counts[take.Item] = have - take.Count;
+                    edits.Add(new ItemEdit(take.Item, -take.Count));
+                    break;
+                case GiveEffect give:
+                    if (actor is null) return null;
+                    var held = counts.TryGetValue(give.Item, out var g) ? g : actor.Count(give.Item);
+                    counts[give.Item] = (int)Math.Min((long)held + give.Count, int.MaxValue);
+                    edits.Add(new ItemEdit(give.Item, give.Count));
                     break;
             }
         }
