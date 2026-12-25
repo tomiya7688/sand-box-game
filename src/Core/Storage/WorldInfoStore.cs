@@ -84,7 +84,13 @@ public static class WorldInfoStore
                     return new WorldInfoSaveResult(false, "既存のファイルの未知のキーを残せないため world.json を保存しない。ファイルを修正する。");
                 json = merged;
             }
-            File.WriteAllText(tmp, json);
+            // 移動の前に、一時ファイルの内容をディスクまで書き切る（電源断でも world.json が空や途中にならないように）
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
+                fs.Write(bytes, 0, bytes.Length);
+                fs.Flush(true);
+            }
             File.Move(tmp, path, overwrite: true);
         }
         // 読んだ "Generator" の中の孤立サロゲートは書き直せず JsonException になる。定期保存でゲームを落とさず、失敗を返す（#378）
