@@ -8,6 +8,7 @@ public class ChunkSerializer
 {
     private static readonly byte[] Magic = "SBCH"u8.ToArray();
     private const byte Version = 3;
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     private const int MaxStateNameBytes = BehaviorDefinition.MaxStateNameBytes;
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;
 
@@ -198,7 +199,10 @@ public class ChunkSerializer
             var unknownByIndex = new string?[count];
             for (int k = 0; k < count; k++)
             {
-                var name = r.ReadString();
+                // ReadString は不正な UTF-8 を U+FFFD に置き換える（末尾の欠けは捨てる）ので使わない（#443）
+                int length = r.Read7BitEncodedInt();
+                if (length < 0 || length > ms.Length - ms.Position) return Corrupt();
+                var name = StrictUtf8.GetString(r.ReadBytes(length));
                 if (registry.TryIdOf(name, out var id)) idByIndex[k] = id;
                 else
                 {
@@ -327,7 +331,7 @@ public class ChunkSerializer
             return new LoadResult(chunk, warnings, false);
         }
         // 壊れたファイルが起こす例外だけを破損にする。それ以外（プログラムの誤り、メモリ不足）は外へ投げる（#264）
-        catch (Exception e) when (e is IOException or InvalidDataException or FormatException)
+        catch (Exception e) when (e is IOException or InvalidDataException or FormatException or DecoderFallbackException)
         {
             return Corrupt();
         }
