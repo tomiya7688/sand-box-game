@@ -48,3 +48,9 @@
 | 写真（スクリーンショット） | 未実装 #317 | Minecraft |
 | マルチプレイ | 未実装 #318 | 全作品 |
 | コマンドの DSL（動きを書く言語） | 未実装 #319 | 全作品（マイクラのコマンドブロック） |
+| 釣り | 未実装 #332 | Minecraft、Terraria（NOT VERIFIED） |
+| 看板（文字を書く） | 未実装 #333 | Minecraft、Terraria（NOT VERIFIED） |
+| 乗り物（ボート・トロッコ） | 未実装 #334 | Minecraft、Terraria、Starbound（NOT VERIFIED） |
+| 支えを失ったブロックが落ちる | 未実装 #335 | Minecraft、Terraria（NOT VERIFIED） |
+| 隣のブロックで形が変わる（柵・ガラス板） | 未実装 #336 | Minecraft、Terraria（NOT VERIFIED） |
+| レバー・感圧板による配線 | 未実装 #337 | Minecraft、Terraria（NOT VERIFIED） |
