@@ -30,11 +30,6 @@ internal static class BlockJson
             // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
             foreach (var key in Optional) BehaviorJson.NoteIfNull(root, key, "", notes);
 
-            // 重複した color は後勝ちにせず拒否する（書き間違いに気づけるように）
-            int colorKeys = 0;
-            foreach (var p in root.EnumerateObject()) if (p.NameEquals("color")) colorKeys++;
-            if (colorKeys > 1) { error = "color キーが重複しています（color は 1 つだけ書いてください）"; return null; }
-
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
             { error = "id が無いか文字列ではありません"; return null; }
             var id = idEl.GetString();
