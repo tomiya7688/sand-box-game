@@ -56,6 +56,7 @@ public class ModLoader
         {
             if (!Directory.Exists(modsRoot)) { _report.Warn($"mods フォルダがありません: {modsRoot}"); return; }
             mods = Directory.GetDirectories(modsRoot);
+            if (mods.Length == 0) _report.Warn($"mods フォルダに mod がありません: {modsRoot}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
@@ -310,8 +311,8 @@ public class ModLoader
         var dropped = new List<string>();
         for (int i = 0; i < mods.Length; i++)
         {
-            var path = Path.Combine(mods[i], "textures", name + ".png");
-            if (!File.Exists(path)) continue;
+            var path = FindPngInTextures(Path.Combine(mods[i], "textures"), name);
+            if (path is null) continue;
             if (found is null) { found = path; firstMod = Path.GetFileName(mods[i]); }
             else dropped.Add(Path.GetFileName(mods[i]));
         }
@@ -322,6 +323,29 @@ public class ModLoader
             dupWarnings[name] = $"絵 '{name}' が mod {all} にあります。先に読んだ '{firstMod}' の絵を使い、{rest} の絵は捨てます";
         }
         return found;
+    }
+
+    // textures フォルダの <name>.png を探す。拡張子は大文字小文字を区別しない（JSON 側の .json 判定と同じ）。
+    // 名前そのもの（.png の前）は完全一致。同じ名前が大文字小文字違いで複数あれば、完全一致の .png を優先する。
+    private static string? FindPngInTextures(string dir, string name)
+    {
+        try
+        {
+            if (!Directory.Exists(dir)) return null;
+            var exact = Path.Combine(dir, name + ".png");
+            if (File.Exists(exact)) return exact;
+            foreach (var f in Directory.GetFiles(dir))
+            {
+                if (string.Equals(Path.GetExtension(f), ".png", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(Path.GetFileNameWithoutExtension(f), name, StringComparison.Ordinal))
+                    return f;
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
+        {
+            return null;
+        }
     }
 
     private void LoadAnimations(string modDir, string dir)
@@ -534,7 +558,9 @@ public class ModLoader
         {
             if (!Directory.Exists(dir)) return Array.Empty<string>();
             // 拡張子は大文字小文字を区別しない（Linux の "*.json" は .JSON に一致しないため、全件列挙して絞る）。
+            // "._" で始まるファイルは macOS の AppleDouble（リソースフォーク）なので読まない。
             var files = Directory.GetFiles(dir)
+                .Where(f => !Path.GetFileName(f).StartsWith("._", StringComparison.Ordinal))
                 .Where(f => string.Equals(Path.GetExtension(f), ".json", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
             Array.Sort(files, StringComparer.Ordinal);
