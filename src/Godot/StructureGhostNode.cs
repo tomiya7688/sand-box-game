@@ -25,11 +25,6 @@ public partial class StructureGhostNode : Node3D
         TopLevel = true;
         Visible = false;
 
-        var atlas = (StandardMaterial3D)ChunkNode.SharedMaterial.Duplicate();
-        atlas.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-        atlas.AlbedoColor = new Color(1f, 1f, 1f, 0.5f);
-        _okMaterial = atlas;
-
         _waterMaterial = GhostMaterial(new Color(0.3f, 0.6f, 1f, 0.5f));
         _ngMaterial = GhostMaterial(new Color(1f, 0.2f, 0.2f, 0.45f));
         _failMaterial = GhostMaterial(new Color(1f, 0.2f, 0.2f, 0.6f));
@@ -99,12 +94,26 @@ public partial class StructureGhostNode : Node3D
         if (_failBox is not null) _failBox.Visible = false;
     }
 
+    /// <summary>
+    /// 絵の atlas の複製（半透明）。Main が ChunkNode.Configure で材質を設定した後に、初めて作る。
+    /// _Ready で作ると、設定前の仮の atlas（絵なし）を複製してしまうため、ここまで遅らせる。
+    /// </summary>
+    private StandardMaterial3D OkMaterial()
+    {
+        if (_okMaterial is not null) return _okMaterial;
+        var atlas = (StandardMaterial3D)ChunkNode.SharedMaterial.Duplicate();
+        atlas.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        atlas.AlbedoColor = new Color(1f, 1f, 1f, 0.5f);
+        _okMaterial = atlas;
+        return atlas;
+    }
+
     private void ApplyMaterials(bool ok)
     {
         _shownOk = ok;
         foreach (var (part, s) in _parts)
         {
-            if (s.SolidSurface >= 0) part.SetSurfaceOverrideMaterial(s.SolidSurface, ok ? _okMaterial : _ngMaterial);
+            if (s.SolidSurface >= 0) part.SetSurfaceOverrideMaterial(s.SolidSurface, ok ? OkMaterial() : _ngMaterial);
             // 水は頂点色が波のデータなので色に使えない。置けないときは全体を赤にする。
             if (s.WaterSurface >= 0) part.SetSurfaceOverrideMaterial(s.WaterSurface, ok ? _waterMaterial : _ngMaterial);
         }
