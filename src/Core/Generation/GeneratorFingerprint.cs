@@ -21,7 +21,15 @@ public static class GeneratorFingerprint
         foreach (var o in ores.OrderBy(o => o.Id, StringComparer.Ordinal))
             sb.Append(inv, $"|ore={o.Id},{o.Block},{o.MinY},{o.MaxY},{o.Attempts},{o.Size}");
         if (caveCarveNames is not null)
-            sb.Append(inv, $"|caves={string.Join(",", caveCarveNames.OrderBy(n => n, StringComparer.Ordinal))}");
+        {
+            var names = caveCarveNames.ToList();
+            foreach (var n in names)
+            {
+                if (n is null) throw new ArgumentException("洞窟の名前に null は使えません。", nameof(caveCarveNames));
+                if (n.Contains(',')) throw new ArgumentException($"洞窟の名前にカンマは使えません: {n}", nameof(caveCarveNames));
+            }
+            sb.Append(inv, $"|caves={string.Join(",", names.OrderBy(n => n, StringComparer.Ordinal))}");
+        }
 
         ulong h = 0xCBF29CE484222325UL;
         foreach (var b in Encoding.UTF8.GetBytes(sb.ToString()))
