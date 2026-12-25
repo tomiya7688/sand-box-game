@@ -2,62 +2,94 @@ using System.Text;
 
 namespace SandBox.Core.Art;
 
-// 絵の保存と読込の結果。Save は JSON → PNG の順に書き、どちらが済んだかを分けて返す。
+// 絵の保存と読込の結果。どちらのファイルが新しくなったかを分けて返す。
 // Overwrote は保存の前に JSON か PNG のどちらかがあったことを表す。Error は失敗時の日本語の 1 行。
 public sealed record ArtSaveResult(bool Ok, bool Overwrote, bool JsonSaved, bool PngSaved, string Error);
 
 // 絵の保存・読込・一覧を、ルートのフォルダの下で行う。Godot なしでテストできるように、ルートは引数で受ける。
-// 書き込みは一時ファイル（.tmp）に書いてから置き換える。Godot 側は res:// の実パスを渡すだけ。
+// 書き込みは一時ファイル（.tmp）に書いてから置き換える（JSON と PNG の両方が書けたときだけ）。Godot 側は res:// の実パスを渡すだけ。
 public sealed class ArtFileStore
 {
     private const string JsonSuffix = ".art.json";
 
     private readonly string _rootDirectory;
+    private readonly Action<string, string> _replace;
 
     // rootDirectory は絶対パス。ArtNames のテクスチャ相対パスをこの下に連結する。
     public ArtFileStore(string rootDirectory)
+        : this(rootDirectory, (source, target) => File.Move(source, target, overwrite: true))
+    {
+    }
+
+    // replace(元, 先) はファイルの置き換え。テストが途中の失敗を起こすために差し替える。
+    internal ArtFileStore(string rootDirectory, Action<string, string> replace)
     {
         ArgumentNullException.ThrowIfNull(rootDirectory);
+        ArgumentNullException.ThrowIfNull(replace);
         _rootDirectory = rootDirectory;
+        _replace = replace;
     }
 
     // 名前が無効なら ArgumentException（ArtNames のパス組み立てが投げる）。I/O の失敗は例外にせず Ok=false で返す。
-    // 順序は JSON → PNG。JSON が確定してから PNG を書くので、PNG だけが新しく JSON が古い、という状態は作らない。
+    // 両方を一時ファイルに書けたときだけ、PNG → JSON の順に置き換える。PNG が失敗した時点では JSON は元のままなので、戻す必要がない。
+    // JSON の置き換えが失敗したら PNG を控え（.bak）から戻す。それも失敗したら PngSaved=true と Error で知らせ、控えを残す。
+    // 保存前に何も無かった場合だけ、PNG が失敗しても JSON を残し、JsonSaved=true で知らせる（描いた絵を失わないため）。
     public ArtSaveResult Save(string name, ArtCanvas canvas)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         string jsonPath = FullPath(ArtNames.JsonPath(name));
         string pngPath = FullPath(ArtNames.PngPath(name));
-        bool overwrote = File.Exists(jsonPath) || File.Exists(pngPath);
+        string jsonTemp = jsonPath + ".tmp";
+        string pngTemp = pngPath + ".tmp";
+        string pngBackup = pngPath + ".bak";
+        bool hadPng = File.Exists(pngPath);
+        bool overwrote = File.Exists(jsonPath) || hadPng;
+        bool tempsReady = false;
+        bool pngMoved = false;
+        bool keepBackup = false;
+        string step = "JSON を保存できません: ";
 
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(jsonPath)!);
-            WriteAtomically(jsonPath, Encoding.UTF8.GetBytes(ArtProjectJson.Save(canvas)));
-        }
-        catch (IOException exception)
-        {
-            return new ArtSaveResult(false, overwrote, false, false, "JSON を保存できません: " + exception.Message);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            return new ArtSaveResult(false, overwrote, false, false, "JSON を保存できません: " + exception.Message);
-        }
+            File.WriteAllBytes(jsonTemp, Encoding.UTF8.GetBytes(ArtProjectJson.Save(canvas)));
+            step = "PNG を保存できません: ";
+            File.WriteAllBytes(pngTemp, PngEncoder.Encode(canvas));
+            if (hadPng)
+            {
+                File.Copy(pngPath, pngBackup, overwrite: true);
+            }
 
-        // ここまでで JSON は保存済み。PNG が失敗したら、その状態を明記する。
-        try
-        {
-            WriteAtomically(pngPath, PngEncoder.Encode(canvas));
+            tempsReady = true;
+            _replace(pngTemp, pngPath);
+            pngMoved = true;
+            step = "JSON を保存できません: ";
+            _replace(jsonTemp, jsonPath);
         }
-        catch (IOException exception)
+        catch (Exception exception) when (IsFileError(exception))
         {
-            return new ArtSaveResult(false, overwrote, true, false,
-                "JSON は保存済み・PNG は未保存です: " + exception.Message);
+            if (pngMoved)
+            {
+                string? restoreError = TryRestorePng(pngPath, hadPng ? pngBackup : null);
+                keepBackup = hadPng && restoreError is not null;
+                string detail = restoreError is null
+                    ? ""
+                    : $"（PNG を元に戻せません。PNG だけが新しい内容です: {restoreError}）";
+                return new ArtSaveResult(false, overwrote, false, restoreError is not null, step + exception.Message + detail);
+            }
+
+            bool jsonSaved = tempsReady && !overwrote && TryReplace(jsonTemp, jsonPath);
+            string prefix = jsonSaved ? "JSON は保存済み・PNG は未保存です: " : step;
+            return new ArtSaveResult(false, overwrote, jsonSaved, false, prefix + exception.Message);
         }
-        catch (UnauthorizedAccessException exception)
+        finally
         {
-            return new ArtSaveResult(false, overwrote, true, false,
-                "JSON は保存済み・PNG は未保存です: " + exception.Message);
+            TryDelete(jsonTemp);
+            TryDelete(pngTemp);
+            if (!keepBackup)
+            {
+                TryDelete(pngBackup);
+            }
         }
 
         return new ArtSaveResult(true, overwrote, true, true, "");
@@ -147,21 +179,42 @@ public sealed class ArtFileStore
         return Path.Combine(_rootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
     }
 
-    // 一時ファイルへ書いてから置き換える。失敗時は一時ファイルを消し、元のファイルには触れない。
-    private static void WriteAtomically(string path, byte[] bytes)
+    // 置き換え済みの PNG を保存前の状態（backupPath が null なら無し）に戻す。戻せなければ理由を返す。
+    private string? TryRestorePng(string pngPath, string? backupPath)
     {
-        string temp = path + ".tmp";
         try
         {
-            File.WriteAllBytes(temp, bytes);
-            File.Move(temp, path, overwrite: true);
+            if (backupPath is null)
+            {
+                File.Delete(pngPath);
+            }
+            else
+            {
+                _replace(backupPath, pngPath);
+            }
+
+            return null;
         }
-        catch
+        catch (Exception exception) when (IsFileError(exception))
         {
-            TryDelete(temp);
-            throw;
+            return exception.Message;
         }
     }
+
+    private bool TryReplace(string source, string target)
+    {
+        try
+        {
+            _replace(source, target);
+            return true;
+        }
+        catch (Exception exception) when (IsFileError(exception))
+        {
+            return false;
+        }
+    }
+
+    private static bool IsFileError(Exception exception) => exception is IOException or UnauthorizedAccessException;
 
     private static void TryDelete(string path)
     {
