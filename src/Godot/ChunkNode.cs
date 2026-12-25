@@ -12,6 +12,9 @@ public partial class ChunkNode : MeshInstance3D
 
     public ChunkPos Pos { get; private set; }
 
+    /// <summary>固体の共有材質（atlas の絵）。構造物のゴーストは、これを複製して半透明にする。</summary>
+    public static StandardMaterial3D SharedMaterial => _material ??= BlockMaterialFactory.Create(AtlasTextureBuilder.Build());
+
     /// <summary>全チャンクで共有する材質をセットする（mod の絵を載せた atlas を使うため、起動時に 1 回呼ぶ）。</summary>
     public static void Configure(StandardMaterial3D material) => _material = material;
 
@@ -25,8 +28,7 @@ public partial class ChunkNode : MeshInstance3D
         var data = new ChunkMesher().Build(world, pos, registry, animatedBlockIds, hiddenCells);
         var surfaces = MeshConverter.ToChunkMesh(data);
         Mesh = surfaces.Mesh;
-        _material ??= BlockMaterialFactory.Create(AtlasTextureBuilder.Build());
-        if (surfaces.SolidSurface >= 0) SetSurfaceOverrideMaterial(surfaces.SolidSurface, _material);
+        if (surfaces.SolidSurface >= 0) SetSurfaceOverrideMaterial(surfaces.SolidSurface, SharedMaterial);
         if (surfaces.WaterSurface >= 0) SetSurfaceOverrideMaterial(surfaces.WaterSurface, _waterMaterial);
     }
 }
