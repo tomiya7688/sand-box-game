@@ -23,6 +23,8 @@ public class ModLoader
 
     /// <summary>読み込んだバイオーム（mods/&lt;ns&gt;/biomes）。地形生成はまだ使わない。</summary>
     public BiomeRegistry Biomes => _biomes;
+    /// <summary>読み込んだエンティティ定義。出現や移動はまだ行わない（読込と検証だけ）。</summary>
+    public EntityRegistry Entities { get; } = new();
 
     /// <summary>絵の名前 → PNG のフルパス。Godot 側が atlas に読み込むために使う。</summary>
     public IReadOnlyDictionary<string, string> ArtTexturePaths => _artTexturePaths;
@@ -88,6 +90,7 @@ public class ModLoader
         WarnUnreachableStates();
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
         foreach (var mod in mods) LoadBiomes(mod, Path.Combine(mod, "biomes"));
+        foreach (var mod in mods) LoadEntities(mod, Path.Combine(mod, "entities"));
         // 構造物は全 mod のブロックが登録された後に読む（パレットのブロック名を解決するため）
         foreach (var mod in mods) LoadStructures(mod, Path.Combine(mod, "structures"));
     }
@@ -599,6 +602,24 @@ public class ModLoader
             }
             try { _items.Register(new ItemDefinition(raw.Value.Id, places)); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
+        }
+    }
+
+    private void LoadEntities(string modDir, string dir)
+    {
+        foreach (var file in JsonFiles(dir))
+        {
+            var text = ReadFile(file);
+            if (text is null) continue;
+            EntityDefinition? def;
+            string error;
+            var notes = new List<string>();
+            try { def = EntityJson.Parse(text, out error, notes); }
+            catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
+            foreach (var n in notes) _report.Warn($"{file}: {n}");
+            if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            WarnIfNamespaceDiffers(file, modDir, def.Id);
+            if (!Entities.TryAdd(def)) _report.Warn($"{file}: エンティティ ID が重複しています: {def.Id}");
         }
     }
 
