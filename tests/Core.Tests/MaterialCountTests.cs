@@ -1,3 +1,4 @@
+using System.Threading;
 using SandBox.Core;
 using Xunit;
 
@@ -5,6 +6,40 @@ namespace Core.Tests;
 
 public class MaterialCountTests
 {
+    /// <summary>f を別スレッドで走らせ、時間内に戻らなければ失敗にする（無限ループの検出用）。</summary>
+    private static MaterialCountResult RunWithTimeout(Func<MaterialCountResult> f, int milliseconds)
+    {
+        MaterialCountResult? result = null;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try { result = f(); }
+            catch (Exception e) { error = e; }
+        }) { IsBackground = true };
+        thread.Start();
+        if (!thread.Join(milliseconds))
+            Assert.Fail($"{milliseconds} ms 以内に戻らなかった（座標が int の上限で折り返し、数え上げのループが終わらない）");
+        if (error is not null) throw error;
+        return result!;
+    }
+
+    [Fact]
+    public void Count_AtIntMaxValueCoordinate_WithLoadedChunk_ReturnsFinitelyAndRejects()
+    {
+        // X が int.MaxValue を含むチャンクを読み込んだ状態。範囲の整数上限を越えて x++ が折り返すと、
+        // 体積の検証は通ったまま数え上げのループが終わらない。箱は空気だけなので、正しく拒否されれば Total は 0 のまま。
+        var (blocks, behaviors, _) = StructureTestKit.LoadRealMods();
+        var (w, _) = StructureTestKit.NewWorld(blocks, behaviors, (int.MaxValue >> 4, 0));
+
+        var r = RunWithTimeout(() => MaterialCount.Count(
+            w,
+            new WorldPos(int.MaxValue - 1, 5, 0),
+            new WorldPos(int.MaxValue, 5, 0)), 10_000);
+
+        Assert.NotEqual(MaterialReason.Ok, r.Reason);
+        Assert.Equal(0, r.Total);
+    }
+
     private static (World World, BlockRegistry Blocks) Setup()
     {
         var (blocks, behaviors, _) = StructureTestKit.LoadRealMods();

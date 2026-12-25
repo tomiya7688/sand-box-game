@@ -1,3 +1,4 @@
+using System.Threading;
 using SandBox.Core;
 using Xunit;
 
@@ -5,6 +6,40 @@ namespace Core.Tests;
 
 public class StructureCaptureTests
 {
+    /// <summary>f を別スレッドで走らせ、時間内に戻らなければ失敗にする（無限ループの検出用）。</summary>
+    private static CaptureResult RunWithTimeout(Func<CaptureResult> f, int milliseconds)
+    {
+        CaptureResult? result = null;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try { result = f(); }
+            catch (Exception e) { error = e; }
+        }) { IsBackground = true };
+        thread.Start();
+        if (!thread.Join(milliseconds))
+            Assert.Fail($"{milliseconds} ms 以内に戻らなかった（座標が int の上限で折り返し、取り込みのループが終わらない）");
+        if (error is not null) throw error;
+        return result!;
+    }
+
+    [Fact]
+    public void Capture_AtIntMaxValueCoordinate_WithLoadedChunk_ReturnsFinitelyAndRejects()
+    {
+        // X が int.MaxValue を含むチャンクを読み込んだ状態。範囲の整数上限を越えて x++ が折り返すと、
+        // 検証は通ったまま走査が終わらない。箱は空気だけなので、正しく拒否されればテンプレートは作られない。
+        var (w, _) = Setup((int.MaxValue >> 4, 0));
+
+        var r = RunWithTimeout(() => StructureCapture.Capture(
+            w,
+            new WorldPos(int.MaxValue - 1, 5, 0),
+            new WorldPos(int.MaxValue, 5, 0),
+            "x"), 10_000);
+
+        Assert.NotEqual(CaptureReason.Ok, r.Reason);
+        Assert.Null(r.Template);
+    }
+
     private static (World World, BlockRegistry Blocks) Setup(params (int, int)[] chunks)
     {
         var (blocks, behaviors, _) = StructureTestKit.LoadRealMods();
