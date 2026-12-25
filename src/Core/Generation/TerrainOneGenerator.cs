@@ -3,13 +3,13 @@ namespace SandBox.Core;
 /// <summary>鉱石 1 種の定義（spec §4 ores）。石だけを置き換える。</summary>
 public sealed record TerrainOre(ushort Block, int MinY, int MaxY, int Attempts, int Size);
 
-/// <summary>terrain-1 の生成に使うブロック ID と数値（spec §4・§5.5）。呼び出し側が渡す（後で mod の JSON から作る）。
-/// ShoreBand: 地表が SeaLevel + ShoreBand 以下の列は、表面を砂にする。
-/// Ores は順に置き、先の鉱石が石を取る。呼び出し側は順序を固定して渡す。</summary>
 /// <summary>洞窟の設定（design 2026-12-29 §2）。CarveList は掘ってよい掘る前のブロック ID（石・土・草を呼び出し側が渡す）。</summary>
 public sealed record CaveSettings(IReadOnlyCollection<ushort> CarveList);
 
-/// <summary>Caves が null のときは洞窟の処理を通らない（既定は無効）。</summary>
+/// <summary>terrain-1 の生成に使うブロック ID と数値（spec §4・§5.5）。呼び出し側が渡す（後で mod の JSON から作る）。
+/// ShoreBand: 地表が SeaLevel + ShoreBand 以下の列は、表面を砂にする。
+/// Ores は順に置き、先の鉱石が石を取る。呼び出し側は順序を固定して渡す。
+/// Caves が null のときは洞窟の処理を通らない（既定は無効）。</summary>
 public sealed record TerrainOneSettings(
     ushort Stone, ushort Dirt, ushort Grass, ushort Water, ushort Sand,
     int BaseHeight, int Amplitude, int NoiseCell, int SeaLevel, int FillerDepth, int ShoreBand,
@@ -19,7 +19,7 @@ public sealed record TerrainOneSettings(
 /// 地表: 2D 値ノイズ（基準の高さ ± 振幅）。
 /// 層: 表面（草。水辺の帯より低ければ砂）・その下に土・それ未満は石。水面より低い列は、水面まで水を詰める。
 /// 鉱石: 石の中だけに小さな塊を置く。
-/// y=0 は必ず石（掘らない）。洞窟はまだ無いので、地表の列の中は空気にしない。
+/// y=0 は必ず石（掘らない）。洞窟は Caves を指定したときだけ掘る。
 /// 乱数は System.Random を使わず、シードと座標からハッシュで作る。どのチャンクを先に生成しても同じ結果になる。</summary>
 public sealed class TerrainOneGenerator : IWorldGenerator
 {

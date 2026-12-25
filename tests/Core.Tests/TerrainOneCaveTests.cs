@@ -167,4 +167,80 @@ public class TerrainOneCaveTests
 
         Assert.True(carved > 0, "テスト範囲で 1 セルも掘られていない（テストが空振りしている）");
     }
+
+    /// <summary>spec §4・§5: 掘ってよい一覧の内容に関係なく、最下層は掘らない。</summary>
+    [Fact]
+    public void CavesEnabled_BottomLayerIsAlwaysStone()
+    {
+        MakeRegistry(out var ids);
+        var on = new TerrainOneGenerator(Spec(ids) with { Caves = CaveList(ids) });
+        foreach (var (seed, cx, cz, _) in Baseline)
+        {
+            var chunk = on.Generate(new ChunkPos(cx, cz), seed);
+            for (int z = 0; z < Chunk.SizeXZ; z++)
+            for (int x = 0; x < Chunk.SizeXZ; x++)
+                Assert.Equal(ids.Stone, chunk.Get(x, 0, z));
+        }
+    }
+
+    /// <summary>spec §5: チャンクを生成する順を変えても同じ結果になる。</summary>
+    [Fact]
+    public void CavesEnabled_GenerationOrderDoesNotChangeOutput()
+    {
+        MakeRegistry(out var ids);
+        var settings = Spec(ids) with { Caves = CaveList(ids) };
+        var forward = new TerrainOneGenerator(settings);
+        var backward = new TerrainOneGenerator(settings);
+        var expected = Baseline.Select(b => Fnv(forward.Generate(new ChunkPos(b.cx, b.cz), b.seed))).ToArray();
+        var actual = Baseline.Reverse().Select(b => Fnv(backward.Generate(new ChunkPos(b.cx, b.cz), b.seed)))
+            .Reverse().ToArray();
+        Assert.Equal(expected, actual);
+    }
+
+    /// <summary>spec §5: 水と洞窟の空気は面で接しない（チャンクの境界をまたぐ面も調べる）。
+    /// 海面を高くして、水のある列を多くする。</summary>
+    [Fact]
+    public void CavesEnabled_WaterNeverTouchesCaveAirByFace()
+    {
+        MakeRegistry(out var ids);
+        var spec = Spec(ids) with { SeaLevel = 70 };
+        var off = new TerrainOneGenerator(spec);
+        var on = new TerrainOneGenerator(spec with { Caves = CaveList(ids) });
+        const int radius = 3;
+        var dirs = new[] { (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1) };
+        int carved = 0, water = 0;
+
+        foreach (var seed in new long[] { 1, 42, 12345 })
+        {
+            var a = new Dictionary<(int, int), Chunk>();
+            var b = new Dictionary<(int, int), Chunk>();
+            for (int cz = -radius; cz <= radius; cz++)
+            for (int cx = -radius; cx <= radius; cx++)
+            {
+                a[(cx, cz)] = off.Generate(new ChunkPos(cx, cz), seed);
+                b[(cx, cz)] = on.Generate(new ChunkPos(cx, cz), seed);
+            }
+
+            const int min = -radius * Chunk.SizeXZ, max = (radius + 1) * Chunk.SizeXZ;
+            static ushort Get(Dictionary<(int, int), Chunk> map, int x, int y, int z)
+                => map[(x >> 4, z >> 4)].Get(x & 15, y, z & 15);
+
+            for (int z = min; z < max; z++)
+            for (int x = min; x < max; x++)
+            for (int y = 1; y < spec.SeaLevel; y++)
+            {
+                if (Get(b, x, y, z) == ids.Water) water++;
+                if (Get(b, x, y, z) != 0 || Get(a, x, y, z) == 0) continue; // 洞窟で空気になったセルだけ
+                carved++;
+                foreach (var (dx, dy, dz) in dirs)
+                {
+                    int nx = x + dx, nz = z + dz;
+                    if (nx < min || nx >= max || nz < min || nz >= max) continue;
+                    Assert.NotEqual(ids.Water, Get(b, nx, y + dy, nz));
+                }
+            }
+        }
+
+        Assert.True(carved > 0 && water > 0, "洞窟か水が無く、テストが空振りしている");
+    }
 }
