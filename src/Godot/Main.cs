@@ -63,6 +63,8 @@ public partial class Main : Node3D
     private string? _worldGenerator;
     /// <summary>読んだ "Generator" が文字列でなかったときの JSON 原文。保存時にそのまま書き戻す。</summary>
     private string? _worldGeneratorRaw;
+    /// <summary>world.json の生成定義の指紋。保存のたびに書き戻す（設計 §5.2）。</summary>
+    private string? _worldGeneratorFingerprint;
     private double _saveTimer;
     private bool _exitSaved;
     private GraphicsPresetId _graphics = GraphicsPresets.Default;
@@ -94,6 +96,23 @@ public partial class Main : Node3D
         WorldGeneratorNames.Flat => FlatTerrainGenerator.TryCreate(_registry, SurfaceY, report, out var flat) ? flat : null,
         _ => throw new System.InvalidOperationException($"生成器「{name}」の作り方が未登録。"),
     };
+
+    /// <summary>terrain-1 の生成器・指紋・開始位置を作る。必要な定義が無ければ理由を出して null。</summary>
+    private TerrainOneStart? CreateTerrainOne(ModLoader loader)
+    {
+        var warnings = new List<string>();
+        try
+        {
+            var start = TerrainOneStart.Create(_registry, loader.Biomes, loader.WorldGen, loader.Ores, _seed, _worldGeneratorFingerprint, warnings);
+            foreach (var w in warnings) GD.PushWarning(w);
+            return start;
+        }
+        catch (System.Exception e) when (e is System.InvalidOperationException or System.ArgumentException)
+        {
+            GD.PushError(e.Message);
+            return null;
+        }
+    }
 
     public override void _Ready()
     {
@@ -150,19 +169,13 @@ public partial class Main : Node3D
                 // 読んだ生成器の名前は保存時にそのまま書き戻す（未知の名前でも world.json の値を消さない）
                 _worldGenerator = info.Generator;
                 _worldGeneratorRaw = info.GeneratorRawJson;
+                _worldGeneratorFingerprint = info.GeneratorFingerprint;
                 foreach (var w in load.Warnings) GD.PushWarning(w);
                 playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
                 startTick = info.TickCount;
                 break;
             case WorldInfoLoadStatus.Missing:
                 foreach (var w in load.Warnings) GD.PushWarning(w);
-                try
-                {
-                    var created = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0));
-                    if (!created.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {created.Error}");
-                }
-                catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
-                catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
                 break;
             case WorldInfoLoadStatus.Unreadable:
                 // 退避の有無にかかわらず、このセッションではワールド情報を保存しない（退避後に書くと元の Seed を既定値で上書きする。#160）
@@ -178,8 +191,30 @@ public partial class Main : Node3D
                 break;
         }
 
-        // 開発用の上書き（Config）が無ければ、world.json の名前を解決して生成器を選ぶ（未知の名前は flat）
-        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry) ?? CreateGenerator(WorldGeneratorNames.Resolve(_worldGenerator), report);
+        // 開発用の上書き（Config）が無ければ、読込結果から生成器を選ぶ（新しいワールドだけ terrain-1。名前なし・未知は flat）
+        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry);
+        if (baseGenerator is null)
+        {
+            var name = WorldGenSelection.Choose(load);
+            if (name == WorldGenSelection.Terrain1)
+            {
+                if (CreateTerrainOne(loader) is { } terrain)
+                {
+                    baseGenerator = terrain.Generator;
+                    _worldGeneratorFingerprint = terrain.Fingerprint;
+                    if (load.Status == WorldInfoLoadStatus.Missing)
+                    {
+                        _worldGenerator = name;
+                        // 目の高さは、flat の開始位置（地表の 4 上）と同じにする
+                        playerStart = new Vector3(terrain.Spawn.X + 0.5f, terrain.Spawn.Y + 3, terrain.Spawn.Z + 0.5f);
+                    }
+                }
+            }
+            else
+            {
+                baseGenerator = CreateGenerator(name, report);
+            }
+        }
         if (baseGenerator is null)
         {
             // 必須ブロックが欠けて地形を作れない。欠けた理由は上の警告に出ているので、ここでは起動を止めるだけにする（例外で落とさない）
@@ -187,6 +222,18 @@ public partial class Main : Node3D
             _startRefused = true;
             GetTree().Quit();
             return;
+        }
+        // 新しいワールドは、生成器と開始位置が決まってから最初の world.json を書く（設計 §5.3）
+        if (load.Status == WorldInfoLoadStatus.Missing)
+        {
+            try
+            {
+                var created = WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0,
+                    _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint));
+                if (!created.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {created.Error}");
+            }
+            catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+            catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
         }
         _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
         _world = new World(_registry);
@@ -597,7 +644,7 @@ public partial class Main : Node3D
         try
         {
             var p = _player.GlobalPosition;
-            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator) { GeneratorRawJson = _worldGeneratorRaw };
+            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;

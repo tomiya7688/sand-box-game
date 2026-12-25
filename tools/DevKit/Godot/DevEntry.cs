@@ -33,7 +33,10 @@ public partial class DevEntry : Node
             var preset = VisualCheckGraphics.Resolve(System.Environment.GetEnvironmentVariable(VisualCheckGraphics.EnvName), out var presetWarning);
             if (presetWarning is not null) GD.PushWarning(presetWarning);
             config = config with { Isolated = true, IsolatedPreset = preset, OnReady = main => SetupVisualCheck(main, args) };
-            if (WantsNoFloor(args)) config = config with { WorldGeneratorFactory = _ => new EmptyWorldGenerator() };
+            // 台本は平らな地面を前提にするので、新しいワールドでも terrain-1 にしない
+            config = WantsNoFloor(args)
+                ? config with { WorldGeneratorFactory = _ => new EmptyWorldGenerator() }
+                : config with { WorldGeneratorFactory = registry => new FlatTerrainGenerator(registry, 8) };
         }
 
         var mainScene = GD.Load<PackedScene>("res://scenes/Main.tscn").Instantiate<Main>();
