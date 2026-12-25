@@ -107,6 +107,12 @@ public sealed class TerrainOneGenerator : IWorldGenerator
         }
     }
 
+    /// <summary>水面の高さ（設定どおり）。開始位置の探索に使う。</summary>
+    public int SeaLevel => _s.SeaLevel;
+
+    /// <summary>ワールド座標 (wx, wz) の地表の高さ（草または砂のブロックの y）。チャンクを作らずに求める。開始位置の探索に使う。</summary>
+    public int SurfaceHeightAt(long seed, int wx, int wz) => SurfaceHeight(seed, wx, wz);
+
     /// <summary>地表の高さ。丸めは Math.Floor（負の側でも一貫した向きに丸まる）。
     /// チャンクの高さの外に出ないように clamp する。</summary>
     private int SurfaceHeight(long seed, int wx, int wz)

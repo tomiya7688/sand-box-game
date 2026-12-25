@@ -70,10 +70,10 @@ internal static class BiomeJson
     }
 
     // null と無いキーは同じ扱い（任意キーの省略）
-    private static bool Present(JsonElement root, string key) =>
+    internal static bool Present(JsonElement root, string key) =>
         root.TryGetProperty(key, out var el) && el.ValueKind != JsonValueKind.Null;
 
-    private static bool TryNumber(JsonElement root, string key, double min, double max, out double value, out string error)
+    internal static bool TryNumber(JsonElement root, string key, double min, double max, out double value, out string error)
     {
         error = "";
         value = 0;
@@ -84,7 +84,7 @@ internal static class BiomeJson
         return true;
     }
 
-    private static bool TryInt(JsonElement root, string key, out int value, out string error)
+    internal static bool TryInt(JsonElement root, string key, out int value, out string error)
     {
         error = "";
         var el = root.GetProperty(key);
@@ -93,7 +93,7 @@ internal static class BiomeJson
         return true;
     }
 
-    private static bool TryId(JsonElement root, string key, out string value, out string error)
+    internal static bool TryId(JsonElement root, string key, out string value, out string error)
     {
         error = "";
         value = "";
