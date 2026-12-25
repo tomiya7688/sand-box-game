@@ -82,6 +82,10 @@ public sealed class World
     public bool RemoveChunk(ChunkPos pos)
     {
         if (!_chunks.Remove(pos)) return false;
+        // 外したチャンクの位置を有効集合から外す。残ると次のティックで毎回複製される（#277）
+        if (_active is not null)
+            foreach (var p in _active.Positions.Where(p => p.Chunk == pos).ToList())
+                _active.Remove(p);
         // 消えたチャンクを向きの計算に使っていた隣は、再メッシュ対象にする
         MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ));
         MarkMeshDirty(new ChunkPos(pos.CX + 1, pos.CZ));
