@@ -2,7 +2,7 @@ namespace SandBox.Core;
 
 /// <summary>洞窟の掘る判定の純関数（docs/superpowers/specs/2026-12-26-cave-generation-design.md §2・§3）。
 /// 入力はシード・世界座標・地表高さ（3×3 の最小値）・入口フラグだけで、チャンクやブロックを読まない。
-/// ゲームへの接続（生成器・Main.cs）はまだ無い。
+/// TerrainOneGenerator が呼ぶ（Caves 指定時だけ）。ゲーム側（Main.cs）はまだ指定しない。
 /// 数値は仮（NOT VERIFIED）。系列は地形の乱数と分けるため、オクターブ番号を別にしてハッシュする。</summary>
 public static class CaveCarver
 {
