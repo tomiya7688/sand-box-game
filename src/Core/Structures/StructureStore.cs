@@ -70,12 +70,13 @@ public sealed class StructureStore
             }
             catch (IOException e)
             {
-                QuarantineCorrupt(path, fileName, e.Message, report, now);
+                // 一時的なロックなどで読めなかっただけなので、健全なファイルは移さず残す（警告のみ）
+                report.Warn($"構造物 {fileName}: 読めなかったので読み飛ばしました（ファイルは残します）: {e.Message}");
                 continue;
             }
             catch (UnauthorizedAccessException e)
             {
-                QuarantineCorrupt(path, fileName, e.Message, report, now);
+                report.Warn($"構造物 {fileName}: 読めなかったので読み飛ばしました（ファイルは残します）: {e.Message}");
                 continue;
             }
 
