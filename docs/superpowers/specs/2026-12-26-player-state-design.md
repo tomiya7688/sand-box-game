@@ -106,7 +106,7 @@
 | 定数 | 値 | 対象 |
 |---|---|---|
 | `EffectLimits.MaxTicks` | 20 | push / retract の `ticks`（変更なし） |
-| `EffectLimits.MaxTimerTicks` | 72000（実装済み） | 条件 `timer` の上限（`MaxTicks` とは別の定数で、同じ値にしない）。定義は `StateEffect.cs:24`、検査は `BehaviorJson.cs:423-424` |
+| `EffectLimits.MaxTimerTicks` | 72000（実装済み） | 条件 `timer` の上限（`MaxTicks` とは別の定数で、同じ値にしない）。定義は `StateEffect.cs:27`、検査は `BehaviorJson.cs:423-424` |
 
 ### テストの更新（実装時に行う。この設計では編集しない）
 
