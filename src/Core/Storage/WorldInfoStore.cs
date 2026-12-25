@@ -196,6 +196,7 @@ public static class WorldInfoStore
     private static string? FindInvalidValue(WorldInfo info)
     {
         if (info.TickCount < 0) return "TickCount が負の値。";
+        if (info.Inventory != null && info.Inventory.Values.Any(n => n < 1)) return "Inventory の個数が 1 未満。";
         if (Math.Abs(info.PlayerX) > MaxAbsCoordinate
             || Math.Abs(info.PlayerY) > MaxAbsCoordinate
             || Math.Abs(info.PlayerZ) > MaxAbsCoordinate)
@@ -271,7 +272,8 @@ public static class WorldInfoStore
 
     /// <summary>保存する形。Generator は元の JSON 値（文字列・数値など）をそのまま書く。</summary>
     private sealed record WorldInfoFile(long Seed, double PlayerX, double PlayerY, double PlayerZ, long TickCount,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Generator);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Generator,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? Inventory);
 
     /// <summary>WorldInfo を保存する形に変える。原文があれば原文を、無ければ名前を文字列として書く。</summary>
     private static WorldInfoFile ToFile(WorldInfo info)
@@ -286,6 +288,6 @@ public static class WorldInfoStore
         {
             generator = JsonSerializer.SerializeToElement(info.Generator);
         }
-        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator);
+        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory);
     }
 }

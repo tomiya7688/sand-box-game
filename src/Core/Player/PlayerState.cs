@@ -9,11 +9,67 @@ public sealed class PlayerState
     public const int InitialHealth = 20;
     public const int MaxHealthValue = 20;
 
-    public PlayerState(WorldPos respawnPosition)
+    /// <param name="respawnPosition">リスポーン地点。</param>
+    /// <param name="inventory">保存されていたインベントリ。省略（null）のときは空。</param>
+    public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null)
     {
         RespawnPosition = respawnPosition;
         Position = respawnPosition;
         Health = InitialHealth;
+        if (inventory != null)
+        {
+            foreach (var (itemId, count) in inventory)
+            {
+                Inventory[itemId] = count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// インベントリ。キーはアイテム ID（例: "base:stone_item"）、値は個数。
+    /// 個数の増減は <see cref="Add"/> と <see cref="TryTake"/> で行う。個数 0 の項目は残さない。
+    /// </summary>
+    public Dictionary<string, int> Inventory { get; } = new();
+
+    /// <summary>itemId を count 個加える。count は 1 以上。</summary>
+    public void Add(string itemId, int count)
+    {
+        if (count < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "個数は 1 以上でなければならない。");
+        }
+
+        Inventory[itemId] = Count(itemId) + count;
+    }
+
+    /// <summary>itemId の個数。持っていなければ 0。</summary>
+    public int Count(string itemId) => Inventory.TryGetValue(itemId, out var n) ? n : 0;
+
+    /// <summary>
+    /// itemId を count 個取り出す。足りなければ何も変えず false を返す。count は 1 以上。
+    /// </summary>
+    public bool TryTake(string itemId, int count)
+    {
+        if (count < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "個数は 1 以上でなければならない。");
+        }
+
+        var have = Count(itemId);
+        if (have < count)
+        {
+            return false;
+        }
+
+        if (have == count)
+        {
+            Inventory.Remove(itemId);
+        }
+        else
+        {
+            Inventory[itemId] = have - count;
+        }
+        return true;
     }
 
     /// <summary>リスポーン地点。</summary>
