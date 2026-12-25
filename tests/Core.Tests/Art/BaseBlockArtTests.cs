@@ -5,11 +5,11 @@ namespace Core.Tests;
 // base ブロックの草・土の絵の生成器を守る。色の規則は計画の「設計の規則」どおり。
 public class BaseBlockArtTests
 {
-    private static readonly ArtColor GrassLight = new(0x65, 0x93, 0x38);
-    private static readonly ArtColor GrassMid = new(0x4B, 0x86, 0x31);
-    private static readonly ArtColor GrassMidDark = new(0x38, 0x71, 0x29);
-    private static readonly ArtColor GrassDark = new(0x29, 0x5C, 0x21);
-    private static readonly ArtColor Root = new(0x21, 0x4B, 0x1C);
+    private static readonly ArtColor GrassLight = new(0x5E, 0x89, 0x34);
+    private static readonly ArtColor GrassMid = new(0x46, 0x7D, 0x2E);
+    private static readonly ArtColor GrassMidDark = new(0x34, 0x69, 0x26);
+    private static readonly ArtColor GrassDark = new(0x26, 0x56, 0x1F);
+    private static readonly ArtColor Root = new(0x1F, 0x46, 0x1A);
 
     private static readonly ArtColor[] GrassPalette = { GrassLight, GrassMid, GrassMidDark, GrassDark };
 
@@ -113,14 +113,14 @@ public class BaseBlockArtTests
         Assert.Equal(4, used.Count);
     }
 
-    // 上面の草の 4 色は、元の草の色の各成分を 0.80 倍して四捨五入したもの（例: 明 #659338 → (81,118,45)）。
+    // 上面の草の 4 色は、元の草の色の各成分を 0.80 倍して四捨五入したもの（例: 明 #5E8934 → (75,110,42)）。
     [Fact]
     public void GrassTop_FourColorsAreEightyPercentOfGrassPalette()
     {
-        Assert.Equal(new ArtColor(81, 118, 45), TopGrassPalette[0]);
-        Assert.Equal(new ArtColor(60, 107, 39), TopGrassPalette[1]);
-        Assert.Equal(new ArtColor(45, 90, 33), TopGrassPalette[2]);
-        Assert.Equal(new ArtColor(33, 74, 26), TopGrassPalette[3]);
+        Assert.Equal(new ArtColor(75, 110, 42), TopGrassPalette[0]);
+        Assert.Equal(new ArtColor(56, 100, 37), TopGrassPalette[1]);
+        Assert.Equal(new ArtColor(42, 84, 30), TopGrassPalette[2]);
+        Assert.Equal(new ArtColor(30, 69, 25), TopGrassPalette[3]);
     }
 
     // 上面の平均輝度は、元の草の色の平均輝度の 0.80 倍（丸めの差は 1 以内）。
