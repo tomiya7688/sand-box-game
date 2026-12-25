@@ -270,22 +270,27 @@ public class ChunkSerializer
                         warnings.Add($"チャンク {pos} の向きを持たないブロックにある向きを {droppedFacings} 件捨てて読み込みました。");
                     if (droppedUnknownFacings > 0)
                         warnings.Add($"チャンク {pos} の未登録のブロックの位置にある向きを {droppedUnknownFacings} 件捨てて読み込みました。");
-
-                    // 向きを持つ形のブロックは、向きの行が必要。無いと隣の判定が North とみなして誤るので破損として拒否する（Issue #72 項目 2）。
-                    // 未登録の名前で空気になった位置は対象外。
-                    for (int qi = 0; qi < BlockCount; qi++)
-                    {
-                        if (unknownCell[qi] || chunk.Facings.ContainsKey(qi)) continue;
-                        int qx = qi % Chunk.SizeXZ;
-                        int qz = qi / Chunk.SizeXZ % Chunk.SizeXZ;
-                        int qy = qi / (Chunk.SizeXZ * Chunk.SizeXZ);
-                        if (registry.Get(chunk.Get(qx, qy, qz)).Shape?.HasFacing == true) return Corrupt();
-                    }
                 }
             }
 
             // 余計なデータが続く場合も破損とみなす
             if (gz.ReadByte() != -1) return Corrupt();
+
+            // 向きを持つ形のブロックに向きの行が無い場合（v1/v2、形が後から付いたブロック）は North にする。
+            // チャンク全体を破損にしない。値を持たせるので、再保存で行が書かれる。
+            int defaultedFacings = 0;
+            for (int qi = 0; qi < BlockCount; qi++)
+            {
+                if (chunk.Facings.ContainsKey(qi)) continue;
+                int qx = qi % Chunk.SizeXZ;
+                int qz = qi / Chunk.SizeXZ % Chunk.SizeXZ;
+                int qy = qi / (Chunk.SizeXZ * Chunk.SizeXZ);
+                if (registry.Get(chunk.Get(qx, qy, qz)).Shape?.HasFacing != true) continue;
+                chunk.Facings[qi] = Facing.North;
+                defaultedFacings++;
+            }
+            if (defaultedFacings > 0)
+                warnings.Add($"チャンク {pos} の向きの記録が無いブロック {defaultedFacings} 件を North として読み込みました。");
 
             // 読込直後は保存済みの状態。再メッシュは必要
             chunk.SaveDirty = false;

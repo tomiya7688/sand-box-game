@@ -28,7 +28,7 @@ public static class ShapeResolver
             if (arm.When.NeighborFacing is { } want)
             {
                 if (!nShape.HasFacing) continue;
-                // 向きの記録が無い隣は条件を満たさない（North とみなさない。読込で拒否するので通常は起きない。Issue #72 項目 2）
+                // 向きの記録が無い隣は条件を満たさない（North とみなさない。読込で North を補うので通常は起きない。Issue #72 項目 2）
                 if (world.GetFacing(n) is not { } nfFacing) continue;
                 int nf = (int)nfFacing;
                 if ((nf - turns + 4) % 4 != (int)want) continue;
