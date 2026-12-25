@@ -240,20 +240,23 @@ public class ModLoader
     // 同じ名前の絵が後の mod にもあれば、捨てる側と採用する側のフォルダ名を一度だけ警告する（先勝ちは変えない）。
     private string? FindArtTexture(string[] mods, string name)
     {
+        string? found = null;
+        string? firstMod = null;
+        var dropped = new List<string>();
         for (int i = 0; i < mods.Length; i++)
         {
             var path = Path.Combine(mods[i], "textures", name + ".png");
             if (!File.Exists(path)) continue;
-            for (int j = i + 1; j < mods.Length; j++)
-            {
-                if (!File.Exists(Path.Combine(mods[j], "textures", name + ".png"))) continue;
-                if (_warnedDuplicateArt.Add(name))
-                    _report.Warn($"絵 '{name}' が mod '{Path.GetFileName(mods[i])}' と '{Path.GetFileName(mods[j])}' の両方にあります。先に読んだ '{Path.GetFileName(mods[i])}' の絵を使い、'{Path.GetFileName(mods[j])}' の絵は捨てます");
-                break;
-            }
-            return path;
+            if (found is null) { found = path; firstMod = Path.GetFileName(mods[i]); }
+            else dropped.Add(Path.GetFileName(mods[i]));
         }
-        return null;
+        if (dropped.Count > 0 && _warnedDuplicateArt.Add(name))
+        {
+            var all = string.Join("、", new[] { firstMod! }.Concat(dropped).Select(m => $"'{m}'"));
+            var rest = string.Join("、", dropped.Select(m => $"'{m}'"));
+            _report.Warn($"絵 '{name}' が mod {all} にあります。先に読んだ '{firstMod}' の絵を使い、{rest} の絵は捨てます");
+        }
+        return found;
     }
 
     private void LoadAnimations(string dir)
