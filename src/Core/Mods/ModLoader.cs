@@ -477,9 +477,9 @@ public class ModLoader
         }
     }
 
-    // 行動定義の状態が指す animation を解決し、存在しなければ null にして警告する
     private string BehaviorFileOf(string id) => _behaviorFiles.TryGetValue(id, out var file) ? $"{file}: " : "";
 
+    // 行動定義の状態が指す animation を解決し、存在しなければ null にして警告する
     private void ResolveBehaviorAnimations()
     {
         foreach (var def in _behaviors.All.ToList())
