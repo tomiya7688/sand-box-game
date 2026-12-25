@@ -19,6 +19,9 @@ public class PlayerStateRespawnTests
         Assert.Equal(20, state.Health);
         Assert.Equal(20, state.MaxHealth);
 
+        state.ReduceHealth(7);
+        Assert.Equal(13, state.Health);
+
         state.Position = new WorldPos(100, 40, -30);
         state.Respawn();
 
