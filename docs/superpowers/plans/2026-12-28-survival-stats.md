@@ -412,7 +412,7 @@ FromItems_ItemWithNeither_IsExcluded
 Cycle_WrapsBothWays                       : (3, 2, 1) → 0、(3, 0, -1) → 2、(3, -1, 1) → 0、(0, -1, 1) → -1
 InitialIndex_PrefersFirstStartSelected    : 指定が 2 件なら並びで先の方、指定なし → 0、空 → -1
 Load_StartSelected_ParsesBoolOnly         : true / 省略 / null / "yes"（拒否）
-RealBase_InitialSelection_PlacesStone     : 実データの初期選択の PlacesBlock が base:stone
+RealBase_InitialSelection_PlacesStone     : base の items の JSON を読み、`"start_selected": true` のアイテムの ID と読込後の初期選択のアイテムが一致する（C# にブロック ID は書かない。比べるのは JSON の値どうし）
 Controller_HasNoBlockIdLiteral            : PlayerController のコード（コメントを除く）に "base: で始まる文字列が無い
 Controller_RightClickOrder                : EditBlock 内で Interact → ItemUseRunner.TryUse → SetBlock の順
 Controller_UsesPlayerInteractPredicate    : `.Behavior is not null` が PlayerController に残っていない
