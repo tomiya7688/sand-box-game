@@ -392,6 +392,11 @@ public partial class PlayerController : Camera3D
             GD.PushError($"構造物を置けなかった: {e.Message}");
             _showMessage($"置けません: {e.Message}");
         }
+        finally
+        {
+            // 成功でも例外でも世界は書き換わりうる。範囲の古い数を残さない
+            _materialLine = null;
+        }
     }
 
     /// <summary>視線の先のブロックを範囲の角にする。2 回目で範囲を保存する。</summary>
@@ -463,11 +468,13 @@ public partial class PlayerController : Camera3D
             // 予告と同じ規則（空気のマスだけ、範囲内、読込済み）。空気でないマスには置かない
             if (!SinglePlacement.CanPlace(_world, target)) return;
             RecordUnit("ブロックを置く", () => _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z)));
+            _materialLine = null;
             return;
         }
         // 未読込チャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
         if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
         RecordUnit("ブロックを壊す", () => _world.SetBlock(target, 0));
+        _materialLine = null;
     }
 
     /// <summary>1 回の配置操作を Undo の単位で囲む。単位は必ず閉じる（RunUnit の finally）。Journal が無ければそのまま実行する。</summary>
