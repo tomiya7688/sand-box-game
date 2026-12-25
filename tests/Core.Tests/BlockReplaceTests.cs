@@ -36,6 +36,33 @@ public class BlockReplaceTests
     }
 
     [Fact]
+    public void ReplaceBlocks_KeepsEachCellsFacing_ForDirectionalBlocks()
+    {
+        // 向きを持つ階段（East / West / South）を、向きを持つ別のブロック（トラップドア）へ一括で置き換える。
+        // 置換のあとも、各セルは置換前に与えられた向きのまま残るべき。
+        var (w, b) = Setup();
+        var stairs = b.IdOf("base:stairs");
+        var trapdoor = b.IdOf("base:trapdoor");
+        var cells = new (WorldPos Pos, Facing Facing)[]
+        {
+            (new WorldPos(3, 5, 3), Facing.East),
+            (new WorldPos(4, 5, 3), Facing.West),
+            (new WorldPos(3, 5, 4), Facing.South),
+        };
+        foreach (var (pos, facing) in cells) w.SetBlock(pos, stairs, facing);
+
+        var r = FillOperation.ReplaceBlocks(w, new WorldPos(3, 5, 3), new WorldPos(4, 5, 4), stairs, trapdoor);
+
+        Assert.Equal(FillReason.Ok, r.Reason);
+        Assert.Equal(cells.Length, r.ChangedCount);
+        foreach (var (pos, facing) in cells)
+        {
+            Assert.Equal(trapdoor, w.GetBlock(pos));
+            Assert.Equal(facing, w.GetFacing(pos));
+        }
+    }
+
+    [Fact]
     public void ReplaceBlocks_WhenFromKindAbsent_ChangesNothing()
     {
         var (w, b) = Setup();

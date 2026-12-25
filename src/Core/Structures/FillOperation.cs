@@ -53,7 +53,8 @@ public static class FillOperation
         var failure = Validate(world, box, toBlockId);
         if (failure is not null) return failure;
 
-        var changes = new List<WorldPos>();
+        // 向きは置換元のセルから読み、置換先へ引き継ぐ（向きを持たない置換元は North、単独の設置と同じ既定値）。
+        var changes = new List<(WorldPos Pos, Facing Facing)>();
         if (fromBlockId != toBlockId)
         {
             for (var y = box.MinY; y <= box.MaxY; y++)
@@ -61,11 +62,12 @@ public static class FillOperation
             for (long x = box.MinX; x <= box.MaxX; x++)
             {
                 var p = new WorldPos((int)x, y, (int)z);
-                if (world.GetBlock(p) == fromBlockId) changes.Add(p);
+                if (world.GetBlock(p) == fromBlockId)
+                    changes.Add((p, world.GetFacing(p) ?? Facing.North));
             }
         }
 
-        foreach (var p in changes) world.SetBlock(p, toBlockId);
+        foreach (var (p, facing) in changes) world.SetBlock(p, toBlockId, facing);
         return new FillResult(FillReason.Ok, changes.Count, $"{changes.Count} セルを置き換えました");
     }
 
