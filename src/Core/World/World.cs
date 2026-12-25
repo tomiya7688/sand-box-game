@@ -246,7 +246,8 @@ public sealed class World
         {
             if (!IsOccupied(from))
                 throw new InvalidOperationException($"移動元 {from} にブロックが無い。");
-            if (IsOccupied(to))
+            // 同じマスへの移動は、自分がそのマスを占めているので埋まり扱いにしない（何もしない）。
+            if (!from.Equals(to) && IsOccupied(to))
                 throw new InvalidOperationException($"移動先 {to} が埋まっている。");
             occupied[from] = false;
             occupied[to] = true;
@@ -254,6 +255,8 @@ public sealed class World
 
         foreach (var (from, to) in moves)
         {
+            // 同じマスへの移動は変化なし。空気にして戻すと動きの状態が失われるので飛ばす。
+            if (from.Equals(to)) continue;
             var src = GetChunk(from.Chunk)!;
             var dst = GetChunk(to.Chunk)!;
             int sx = from.LocalX, sz = from.LocalZ, dx = to.LocalX, dz = to.LocalZ;
