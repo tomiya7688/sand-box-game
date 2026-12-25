@@ -98,7 +98,11 @@ public sealed class AutosaveRunner
             }
         }
 
-        var message = GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? (retryGaveUp ? ExitFailureMessage(failed) : FailureMessage(failed));
+        // 諦めた chunk の文に、今回だけ失敗した chunk の文を続ける（諦めの文で失敗を隠さない）
+        var otherFailed = failed.Where(p => !gaveUpNow.Contains(p)).ToList();
+        var message = (GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? "")
+            + ((retryGaveUp ? ExitFailureMessage(otherFailed) : FailureMessage(otherFailed)) ?? "");
+        if (message.Length == 0) message = null;
         return new AutosaveResult(failed, gaveUpNow, message, warnings);
     }
 
