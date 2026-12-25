@@ -236,6 +236,11 @@ public static class WorldInfoStore
             {
                 return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, $"world.json のキー {duplicate} が重複している。");
             }
+            // ルート直下のキーに孤立サロゲートがあれば、名前を読めず以降の検査が例外になる。読めないものとして扱う（#433）
+            if (HasUnreadableRootKey(text))
+            {
+                return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, "world.json のルート直下に、名前を読めないキー（孤立サロゲート）がある。");
+            }
             // 必要な項目が欠けていたら、既定値（0）で埋めて Ok にせず読めない扱いにする
             var missing = FindMissingField(text);
             if (missing != null)
@@ -429,6 +434,22 @@ public static class WorldInfoStore
             }
         }
         return null;
+    }
+
+    /// <summary>
+    /// ルート直下のキーに、名前を読めないもの（孤立サロゲート）があれば true（Issue #433）。
+    /// 入れ子のキーは <see cref="FindDuplicateKeyIn"/> で飛ばすだけなので、ここでは見ない。
+    /// </summary>
+    private static bool HasUnreadableRootKey(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
+        foreach (var p in doc.RootElement.EnumerateObject())
+        {
+            try { _ = p.Name; }
+            catch (InvalidOperationException) { return true; }
+        }
+        return false;
     }
 
     /// <summary>

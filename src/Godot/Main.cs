@@ -236,6 +236,7 @@ public partial class Main : Node3D
         // 解放前に編集済みチャンクを保存する（R36）
         _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
         _manager.OnSaveWarning += w => GD.PushWarning(w);
+        _manager.OnSaveFailed += (pos, e) => GD.PushWarning($"チャンク {pos} の保存に失敗した。理由: {e.GetType().Name}: {e.Message}");
         _manager.OnGenerateFailed += (pos, e) =>
             GD.PushWarning($"チャンク ({pos.CX}, {pos.CZ}) の地形を生成できなかったため、空にした。ここに置いたブロックは保存され、次回以降の読込でも空の地形とともに残る: {e.Message}");
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
@@ -261,7 +262,9 @@ public partial class Main : Node3D
         if (load.Status == WorldInfoLoadStatus.Missing) _player.SetLook(0, -30);
         // places_block を持つアイテムが置くブロックを、数字キー 1 で切り替えられるようにする
         var placeable = ItemBarSlots.FromItems(Enumerable.Range(0, _items.Count).Select(i => _items.Get((ushort)i).PlacesBlock));
-        _player.Setup(_world, _registry, _engine, placeable);
+        // 操作者（持ち物の has / take / give の対象）。世界の開始位置をリスポーン地点にし、保存済みの持ち物を渡す（#394）
+        var actor = new PlayerState(new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z)), load.Info?.Inventory);
+        _player.Setup(_world, _registry, _engine, placeable, actor);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
         _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
