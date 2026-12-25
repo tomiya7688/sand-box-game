@@ -17,6 +17,8 @@ public class ModLoader
     // 絵の名前（"art:" を除く）→ 採用した PNG のフルパス。読み込みで採用されたものだけ入る。
     private readonly Dictionary<string, string> _artTexturePaths = new();
     private readonly HashSet<string> _warnedDuplicateArt = new(StringComparer.Ordinal);
+    // 行動定義の ID → 読んだファイルのパス（参照の警告の先頭に付けるため。全ファイルの読込後に検査するので必要）
+    private readonly Dictionary<string, string> _behaviorFiles = new(StringComparer.Ordinal);
     // 登録に成功した形のあるブロック（ファイル名と定義）。全 mod の登録後に、腕の when.neighbor_group を検査する。
     private readonly List<(string File, BlockDefinition Def)> _shapedBlocks = new();
 
@@ -476,6 +478,8 @@ public class ModLoader
     }
 
     // 行動定義の状態が指す animation を解決し、存在しなければ null にして警告する
+    private string BehaviorFileOf(string id) => _behaviorFiles.TryGetValue(id, out var file) ? $"{file}: " : "";
+
     private void ResolveBehaviorAnimations()
     {
         foreach (var def in _behaviors.All.ToList())
@@ -484,7 +488,7 @@ public class ModLoader
             foreach (var (name, state) in def.States)
             {
                 if (state.Animation is not { } anim || _animations.TryGet(anim, out _)) continue;
-                _report.Warn($"行動定義 {def.Id} の状態 {name}: animation が存在しないアニメーションを指しています: {anim}");
+                _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id} の状態 {name}: animation が存在しないアニメーションを指しています: {anim}");
                 fixedStates ??= new Dictionary<string, StateDefinition>(def.States);
                 fixedStates[name] = state with { Animation = null };
             }
@@ -511,7 +515,7 @@ public class ModLoader
                         if (c is not NeighborCondition { Block: { } block } || _blocks.TryIdOf(block, out _)) return c;
                         // NeverCondition は not の中では反転して常に真になる（not の数が奇数のとき）
                         var note = negated ? "。not の中のため、条件は常に真になる" : "";
-                        _report.Warn($"行動定義 {def.Id}: {where}: neighbor.block が存在しないブロックを指しています: {block}{note}");
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: neighbor.block が存在しないブロックを指しています: {block}{note}");
                         return new NeverCondition();
                     });
                     if (ReferenceEquals(when, t.When)) continue;
@@ -527,18 +531,18 @@ public class ModLoader
                     var fixedEffect = effect;
                     if (effect is ReplaceEffect { Block: var replaceBlock } && !_blocks.TryIdOf(replaceBlock, out _))
                     {
-                        _report.Warn($"行動定義 {def.Id}: {effectWhere}.replace.block が存在しないブロックを指しています: {replaceBlock}。この作用は捨てます");
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {effectWhere}.replace.block が存在しないブロックを指しています: {replaceBlock}。この作用は捨てます");
                         dropped.Add(i);
                         continue;
                     }
                     if (effect is PushEffect { Fill: { } fill } push && !_blocks.TryIdOf(fill, out _))
                     {
-                        _report.Warn($"行動定義 {def.Id}: {effectWhere}.push.fill が存在しないブロックを指しています: {fill}");
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {effectWhere}.push.fill が存在しないブロックを指しています: {fill}");
                         fixedEffect = push with { Fill = null };
                     }
                     else if (effect is RetractEffect { Clear: { } clear } retract && !_blocks.TryIdOf(clear, out _))
                     {
-                        _report.Warn($"行動定義 {def.Id}: {effectWhere}.retract.clear が存在しないブロックを指しています: {clear}");
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {effectWhere}.retract.clear が存在しないブロックを指しています: {clear}");
                         fixedEffect = retract with { Clear = null };
                     }
                     if (ReferenceEquals(fixedEffect, effect)) continue;
@@ -588,7 +592,7 @@ public class ModLoader
                     var unknown = items.Where(x => !_items.TryIdOf(x, out _)).ToList();
                     if (unknown.Count > 0)
                     {
-                        _report.Warn($"行動定義 {def.Id}: {where}: 存在しないアイテムを指すため、この遷移は起きません: {string.Join("、", unknown)}");
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: 存在しないアイテムを指すため、この遷移は起きません: {string.Join("、", unknown)}");
                         fixedTransitions ??= new List<Transition>(state.Transitions);
                         fixedTransitions[i] = t with { When = new NeverCondition() };
                     }
@@ -665,7 +669,7 @@ public class ModLoader
             }
             foreach (var name in def.States.Keys)
                 if (!seen.Contains(name))
-                    _report.Warn($"行動定義 {def.Id}: 状態 {name} は initial（{def.Initial}）からどの遷移でも入れません");
+                    _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: 状態 {name} は initial（{def.Initial}）からどの遷移でも入れません");
         }
     }
 
@@ -692,7 +696,7 @@ public class ModLoader
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             WarnIfNamespaceDiffers(file, modDir, def.Id);
-            try { _behaviors.Register(def); }
+            try { _behaviors.Register(def); _behaviorFiles[def.Id] = file; }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
     }
