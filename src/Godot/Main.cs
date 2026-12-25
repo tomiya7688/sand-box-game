@@ -32,6 +32,8 @@ public partial class Main : Node3D
     private bool _startRefused;
     private ChunkManager _manager = null!;
     private PlayerController _player = null!;
+    /// <summary>操作者の状態（持ち物を含む）。起動時に world.json の Inventory を渡し、保存時にもここから持ち物を書く（消えないように）。</summary>
+    private PlayerState? _playerState;
     private TickScheduler _ticks = null!;
     private BehaviorEngine _engine = null!;
     private readonly ActiveBehaviorSet _active = new();
@@ -265,8 +267,8 @@ public partial class Main : Node3D
         // places_block を持つアイテムが置くブロックを、数字キー 1 で切り替えられるようにする
         var placeable = ItemBarSlots.FromItems(Enumerable.Range(0, _items.Count).Select(i => _items.Get((ushort)i).PlacesBlock));
         // 操作者（持ち物の has / take / give の対象）。世界の開始位置をリスポーン地点にし、保存済みの持ち物を渡す（#394）
-        var actor = new PlayerState(new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z)), load.Info?.Inventory);
-        _player.Setup(_world, _registry, _engine, placeable, actor);
+        _playerState = new PlayerState(new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z)), load.Info?.Inventory);
+        _player.Setup(_world, _registry, _engine, placeable, _playerState);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
         _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
@@ -647,7 +649,7 @@ public partial class Main : Node3D
         try
         {
             var p = _player.GlobalPosition;
-            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint) { GeneratorRawJson = _worldGeneratorRaw };
+            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;
