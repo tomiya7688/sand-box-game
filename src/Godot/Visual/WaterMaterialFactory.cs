@@ -25,7 +25,8 @@ public static class WaterMaterialFactory
 
         // 色・透明度・泡・反射の定数
         material.SetShaderParameter("depth_falloff", (float)WaterShading.DepthFalloff);
-        material.SetShaderParameter("alpha_shallow", (float)WaterShading.AlphaShallow);
+        // 試作: 浅瀬をより透かして深さの差を広げる（仕様値は WaterShading.AlphaShallow = 0.55）
+        material.SetShaderParameter("alpha_shallow", 0.35f);
         material.SetShaderParameter("alpha_deep", (float)WaterShading.AlphaDeep);
         material.SetShaderParameter("fresnel_power", (float)WaterShading.FresnelPower);
         material.SetShaderParameter("fresnel_max", (float)WaterShading.FresnelMax);
