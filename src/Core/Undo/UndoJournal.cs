@@ -60,11 +60,6 @@ public sealed class UndoJournal
     // 開いている単位の中で MoveBlocks が動かした座標。単位の取り消しは、これらを検査も復元もしない。
     private HashSet<WorldPos> _openMoved = new();
 
-    // 開いている単位の中で SetBlock が置いたブロックが、今ある座標。単位の前から在るブロックは入らない。
-    private HashSet<WorldPos> _openPlaced = new();
-    // NoteMovedSource で覚え、直後の NoteMovedDestination で使う。動かしているブロックが単位の中で置いたものなら true。
-    private bool _movingPlaced;
-
     private readonly record struct StoredUnit(UndoRecord Record, long EndSeq, IReadOnlySet<WorldPos> Moved);
 
     public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
@@ -91,7 +86,6 @@ public sealed class UndoJournal
         _openDescription = description;
         _clock++;
         _openMoved = new HashSet<WorldPos>();
-        _openPlaced = new HashSet<WorldPos>();
     }
 
     /// <summary>
@@ -227,30 +221,19 @@ public sealed class UndoJournal
     /// </summary>
     public void NoteMovedSource(WorldPos pos, ushort id, Facing? facing, BlockBehaviorState? state)
     {
-        _movingPlaced = _openPlaced.Remove(pos);
         Merge(pos, id, facing, 0, null, state);
         if (_cellRefs.ContainsKey(pos)) _movedAt[pos] = ++_clock;
     }
 
     /// <summary>
     /// World.MoveBlocks の動きの先について呼ばれる。動く前の値（before）と動いた後の値を差分に入れる。
-    /// 単位の前から在るブロックを動かしたときは、先も取り消しで戻す（戻さないと、元に戻るブロックが複製される）。
-    /// 単位の中で置いたブロックを動かしたときは、先の座標を除外する（同じ単位で置き直されても、動いた後の値を「動く前」として覚えない）。
+    /// 先も取り消しで単位の前の値へ戻す（Issue #372。戻さないと、単位の前のブロックが戻らない、または複製される）。
     /// </summary>
     public void NoteMovedDestination(WorldPos pos, ushort beforeId, Facing? beforeFacing, BlockBehaviorState? beforeState,
         ushort id, Facing? facing)
     {
         Merge(pos, beforeId, beforeFacing, id, facing, beforeState);
-        if (_movingPlaced)
-        {
-            _openPlaced.Add(pos);
-            NoteMoved(pos);
-        }
-        else
-        {
-            _openPlaced.Remove(pos);
-            if (_cellRefs.ContainsKey(pos)) _movedAt[pos] = ++_clock;
-        }
+        if (_cellRefs.ContainsKey(pos)) _movedAt[pos] = ++_clock;
     }
 
     /// <summary>
@@ -264,10 +247,6 @@ public sealed class UndoJournal
         if (beforeId == afterId && beforeFacing == afterFacing) return;
 
         Merge(pos, beforeId, beforeFacing, afterId, afterFacing, beforeState);
-
-        // 向きだけの変更は、ブロックの出どころを変えない。差分から消えた座標は、単位の前のブロックに戻っている。
-        if (afterId == 0 || !_open.ContainsKey(pos)) _openPlaced.Remove(pos);
-        else if (beforeId != afterId) _openPlaced.Add(pos);
     }
 
     // 単位の差分へ 1 回の変化を重ねる。
