@@ -57,7 +57,10 @@ public sealed class UndoJournal
     // 履歴の単位が変えたセルの座標と、その単位数。移動はこの座標だけ覚えるので、_movedAt は _totalCells（<= MaxCells）を超えない（Issue #103）。
     private readonly Dictionary<WorldPos, int> _cellRefs = new();
 
-    private readonly record struct StoredUnit(UndoRecord Record, long EndSeq);
+    // 開いている単位の移動で _movedAt を書き換える前の値（無ければ null）。取り消しで戻す。
+    private Dictionary<WorldPos, long?> _openMovedBefore = new();
+
+    private readonly record struct StoredUnit(UndoRecord Record, long EndSeq, Dictionary<WorldPos, long?> MovedBefore);
 
     public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
     {
@@ -81,6 +84,7 @@ public sealed class UndoJournal
         if (_open is not null) throw new InvalidOperationException("単位が既に開いている。");
         _open = new Dictionary<WorldPos, CellChange>();
         _openDescription = description;
+        _openMovedBefore = new Dictionary<WorldPos, long?>();
         _clock++;
     }
 
@@ -99,7 +103,7 @@ public sealed class UndoJournal
         if (cells.Length == 0) return UndoEndResult.Empty;
         if (cells.Length > _maxCells) return UndoEndResult.Rejected;
 
-        _units.Add(new StoredUnit(new UndoRecord(description, cells), _clock));
+        _units.Add(new StoredUnit(new UndoRecord(description, cells), _clock, _openMovedBefore));
         _totalCells += cells.Length;
         foreach (var c in cells)
             _cellRefs[c.Pos] = _cellRefs.GetValueOrDefault(c.Pos) + 1;
@@ -206,7 +210,7 @@ public sealed class UndoJournal
     public void NoteMovedSource(WorldPos pos, ushort id, Facing? facing, BlockBehaviorState? state)
     {
         Merge(pos, id, facing, 0, null, state);
-        if (_cellRefs.ContainsKey(pos)) _movedAt[pos] = ++_clock;
+        MarkMoved(pos);
     }
 
     /// <summary>
@@ -217,7 +221,14 @@ public sealed class UndoJournal
         ushort id, Facing? facing)
     {
         Merge(pos, beforeId, beforeFacing, id, facing, beforeState);
-        if (_cellRefs.ContainsKey(pos)) _movedAt[pos] = ++_clock;
+        MarkMoved(pos);
+    }
+
+    private void MarkMoved(WorldPos pos)
+    {
+        if (!_cellRefs.ContainsKey(pos)) return;
+        if (_open is not null) _openMovedBefore.TryAdd(pos, _movedAt.TryGetValue(pos, out var t) ? t : null);
+        _movedAt[pos] = ++_clock;
     }
 
     /// <summary>
@@ -289,6 +300,12 @@ public sealed class UndoJournal
             world.RestoreCell(c);
 
         RemoveUnit(_units.Count - 1);
+        // この単位の移動は無かったことになるので、移動の記録を単位の前へ戻す。
+        foreach (var (pos, before) in stored.MovedBefore)
+        {
+            if (before is { } t && _cellRefs.ContainsKey(pos)) _movedAt[pos] = t;
+            else _movedAt.Remove(pos);
+        }
         return new UndoOutcome(UndoStatus.Undone, Array.Empty<WorldPos>());
     }
 
