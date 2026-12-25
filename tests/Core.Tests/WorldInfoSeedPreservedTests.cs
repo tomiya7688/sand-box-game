@@ -83,6 +83,11 @@ public class WorldInfoSeedPreservedTests
             Assert.True(WorldInfoStore.MayWriteAfterLoad(r.Status));
             Assert.Equal(987654321L, r.Info!.Seed);
 
+            // 拒否される場合は、同じファイルに触れない
+            var before = File.ReadAllBytes(path);
+            Assert.Null(SaveDefaultSeed(path, WorldInfoLoadStatus.Unreadable));
+            Assert.Equal(before, File.ReadAllBytes(path));
+
             Assert.True(SaveDefaultSeed(path, r.Status)!.Ok);
             Assert.Equal(12345L, WorldInfoStore.Load(path).Info!.Seed);
         }
@@ -95,11 +100,18 @@ public class WorldInfoSeedPreservedTests
         var dir = TempDir();
         try
         {
-            var r = WorldInfoStore.Load(Path.Combine(dir, "world.json"));
+            var path = Path.Combine(dir, "world.json");
+            var r = WorldInfoStore.Load(path);
 
             Assert.Equal(WorldInfoLoadStatus.Missing, r.Status);
             Assert.True(r.MayWriteWorldInfo);
             Assert.True(WorldInfoStore.MayWriteAfterLoad(r.Status));
+            Assert.True(SaveDefaultSeed(path, r.Status)!.Ok);
+
+            // 拒否される場合は、同じファイルに触れない
+            var before = File.ReadAllBytes(path);
+            Assert.Null(SaveDefaultSeed(path, WorldInfoLoadStatus.Unreadable));
+            Assert.Equal(before, File.ReadAllBytes(path));
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
