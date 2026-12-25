@@ -16,7 +16,7 @@ public class WorldInfoSeedPreservedTests
     // Main が定期保存で呼ぶ入口。既定の Seed を持つ情報で、チャンクの失敗なしで呼ぶ
     private static WorldInfoSaveResult? SaveDefaultSeed(string path, WorldInfoLoadStatus status)
         => WorldInfoStore.SaveIfAllowed(path, status, new WorldInfo(12345L, 8, 20, 8, 100),
-            new AutosaveResult(Array.Empty<ChunkPos>(), Array.Empty<ChunkPos>(), null), 0);
+            new AutosaveResult(Array.Empty<ChunkPos>(), Array.Empty<ChunkPos>(), null, Array.Empty<string>()), 0);
 
     [Fact]
     public void Unreadable_WithBackup_SaveIfAllowed_DoesNotCreateWorldJson_AndBackupKeepsOriginalSeed()
