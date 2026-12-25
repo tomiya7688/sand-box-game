@@ -235,10 +235,17 @@ public class ModLoaderTests : IDisposable
     [Fact]
     public void SameArtInThreeMods_WarningNamesEveryMod_FirstWins()
     {
-        // 同名の絵が 3 つの mod にある。警告は先勝ち（mod_a）と、捨てる側（mod_b, mod_c）の全部の名前を書く
-        var png = PngEncoder.Encode(new ArtCanvas(16));
-        foreach (var mod in new[] { "mod_a", "mod_b", "mod_c" })
+        // 同名の絵が 3 つの mod にある。mod ごとに違う絵を置き、採用された絵がどの mod のファイルかを確かめる。
+        // mod は名前順に固定して読む（ModLoader.cs:62）ため、先勝ちは名前順の最初の mod_a になる。
+        var mods = new[] { "mod_a", "mod_b", "mod_c" };
+        var pngOf = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        for (int i = 0; i < mods.Length; i++)
         {
+            var mod = mods[i];
+            var canvas = new ArtCanvas(16);
+            canvas.Paint(0, 0, new ArtColor((byte)(60 * (i + 1)), 0, 0));
+            var png = PngEncoder.Encode(canvas);
+            pngOf[mod] = png;
             var tex = Path.Combine(_tmp, mod, "textures");
             Directory.CreateDirectory(tex);
             File.WriteAllBytes(Path.Combine(tex, "mine.png"), png);
@@ -248,12 +255,22 @@ public class ModLoaderTests : IDisposable
         }
         var report = new LoadReport();
         var blocks = new BlockRegistry();
-        new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
+        var loader = new ModLoader(blocks, new ItemRegistry(), report);
+        loader.LoadMods(_tmp);
         Assert.Equal(new[] { "mine" }, blocks.ArtTextureNames);
+
+        // 採用された絵の出どころ: パス（<mod>/textures/mine.png）の mod 名が、その mod 自身の PNG のバイト列と一致する
+        Assert.True(loader.ArtTexturePaths.TryGetValue("mine", out var adopted));
+        var winner = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(adopted!)))!;
+        Assert.Equal("mod_a", winner);
+        Assert.Equal(pngOf[winner], File.ReadAllBytes(adopted!));
+        foreach (var other in mods.Where(m => m != winner))
+            Assert.NotEqual(pngOf[other], File.ReadAllBytes(adopted!));
+
+        // 警告は全 mod の名前を書き、「先に読んだ」と書く mod が採用された絵の出どころと一致する
         var warning = Assert.Single(report.Warnings);
-        Assert.Contains("mod_a", warning);
-        Assert.Contains("mod_b", warning);
-        Assert.Contains("mod_c", warning);
+        foreach (var mod in mods) Assert.Contains($"'{mod}'", warning);
+        Assert.Contains($"先に読んだ '{winner}'", warning);
     }
 
     [Fact]
