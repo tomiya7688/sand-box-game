@@ -59,18 +59,18 @@ public partial class PlayerController : Camera3D
         AddChild(_ghost);
     }
 
-    private bool _editing;
-    private Input.MouseModeEnum _mouseModeBeforeEditing = Input.MouseModeEnum.Captured;
+    /// <summary>マウス状態の決まり（Esc の切り替え、エディタの開閉）。Godot 非依存の Core 側。</summary>
+    private readonly MouseCaptureState _mouse = new();
 
     /// <summary>
     /// アートエディタが開いている間、入力と移動を止める。
     /// このクラスは _UnhandledInput と _Process だけを使うので、その 2 つを止める。
-    /// 閉じるときは、開く前にマウスが Captured だったときだけ Captured に戻す。
+    /// 閉じるとマウスは必ず取り込み（Captured）に戻る。
     /// </summary>
     public void SetEditing(bool editing)
     {
-        if (editing == _editing) return;
-        _editing = editing;
+        if (editing == _mouse.Editing) return;
+        _mouse.SetEditing(editing);
         if (editing)
         {
             _showHint(null);
@@ -78,18 +78,22 @@ public partial class PlayerController : Camera3D
             if (_previewBox is not null) _previewBox.Visible = false;
             _ghost?.HideGhost();
             _ghostRefusal = null;
-            _mouseModeBeforeEditing = Input.MouseMode;
             SetProcessUnhandledInput(false);
             SetProcess(false);
-            Input.MouseMode = Input.MouseModeEnum.Visible;
         }
         else
         {
             SetProcessUnhandledInput(true);
             SetProcess(true);
-            if (_mouseModeBeforeEditing == Input.MouseModeEnum.Captured)
-                Input.MouseMode = Input.MouseModeEnum.Captured;
         }
+        ApplyMouseMode();
+    }
+
+    private void ApplyMouseMode()
+    {
+        Input.MouseMode = _mouse.Mode == MouseCaptureMode.Captured
+            ? Input.MouseModeEnum.Captured
+            : Input.MouseModeEnum.Visible;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -145,7 +149,8 @@ public partial class PlayerController : Camera3D
         }
         else if (@event is InputEventKey { Pressed: true, Keycode: Key.Escape })
         {
-            Input.MouseMode = Input.MouseModeEnum.Visible;
+            _mouse.Escape();
+            ApplyMouseMode();
         }
     }
 
