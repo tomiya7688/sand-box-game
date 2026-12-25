@@ -12,7 +12,7 @@ internal static class BlockJson
     /// 成功なら定義を返す。失敗なら null を返し、理由を error に入れる。
     /// knownGroups は登録済みブロックの shape.group の集まり（when.neighbor_group の照合に使う）。
     /// </summary>
-    public static BlockDefinition? Parse(string json, out string error, IReadOnlySet<string>? knownGroups = null)
+    public static BlockDefinition? Parse(string json, out string error, IReadOnlySet<string>? knownGroups = null, List<string>? notes = null)
     {
         error = "";
         try
@@ -75,7 +75,7 @@ internal static class BlockJson
             if (root.TryGetProperty("shape", out var shEl) && shEl.ValueKind != JsonValueKind.Null)
             {
                 if (liquid) { error = "liquid と shape は同時に指定できません"; return null; }
-                shape = ShapeJson.Parse(shEl, out error, knownGroups);
+                shape = ShapeJson.Parse(shEl, out error, knownGroups, notes);
                 if (shape is null) return null;
             }
             string? texture = null;

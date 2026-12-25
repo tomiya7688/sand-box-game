@@ -13,7 +13,7 @@ internal static class BehaviorJson
     private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
     private static readonly string[] TransitionAllowed = { "to", "when" };
 
-    public static BehaviorDefinition? Parse(string json, out string error)
+    public static BehaviorDefinition? Parse(string json, out string error, List<string>? notes = null)
     {
         error = "";
         try
@@ -51,7 +51,7 @@ internal static class BehaviorJson
                 { error = JsonPath.Error("states", $"状態名が長すぎます（UTF-8 で {BehaviorDefinition.MaxStateNameBytes} バイトまで）"); return null; }
                 if (states.ContainsKey(stateName))
                 { error = JsonPath.Error(JsonPath.Prop("states", stateName), $"状態名が重複しています: {stateName}"); return null; }
-                var st = ParseState(prop.Value, stateName, JsonPath.Prop("states", stateName), out error);
+                var st = ParseState(prop.Value, stateName, JsonPath.Prop("states", stateName), notes, out error);
                 if (st is null) return null;
                 states[stateName] = st;
             }
@@ -160,7 +160,7 @@ internal static class BehaviorJson
         stack.Push((top.Path, null, top.Index + 1, null));
     }
 
-    private static StateDefinition? ParseState(JsonElement el, string name, string path, out string error)
+    private static StateDefinition? ParseState(JsonElement el, string name, string path, List<string>? notes, out string error)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, $"状態 {name} がオブジェクトではありません"); return null; }
@@ -186,6 +186,7 @@ internal static class BehaviorJson
 
         var transitions = new List<Transition>();
         // 任意キーの null は省略と同じ扱い（Issue #60）
+        NoteIfNull(el, "transitions", path, notes);
         if (el.TryGetProperty("transitions", out var trEl) && trEl.ValueKind != JsonValueKind.Null)
         {
             var trPath = JsonPath.Prop(path, "transitions");
@@ -201,22 +202,23 @@ internal static class BehaviorJson
                 { error = JsonPath.Error(JsonPath.Prop(tPath, "to"), $"状態 {name} の遷移に to がありません"); return null; }
                 if (!t.TryGetProperty("when", out var whenEl))
                 { error = JsonPath.Error(JsonPath.Prop(tPath, "when"), $"状態 {name} の遷移に when がありません"); return null; }
-                var cond = ParseCondition(whenEl, JsonPath.Prop(tPath, "when"), 0, out error);
+                var cond = ParseCondition(whenEl, JsonPath.Prop(tPath, "when"), 0, notes, out error);
                 if (cond is null) return null;
                 transitions.Add(new Transition(cond, toEl.GetString()!));
             }
         }
         IReadOnlyList<StateEffect> onEnter = Array.Empty<StateEffect>();
+        NoteIfNull(el, "on_enter", path, notes);
         if (el.TryGetProperty("on_enter", out var onEnterEl) && onEnterEl.ValueKind != JsonValueKind.Null)
         {
-            var parsed = ParseOnEnter(onEnterEl, JsonPath.Prop(path, "on_enter"), out error);
+            var parsed = ParseOnEnter(onEnterEl, JsonPath.Prop(path, "on_enter"), notes, out error);
             if (parsed is null) return null;
             onEnter = parsed;
         }
         return new StateDefinition(animation, signal, transitions) { OnEnter = onEnter };
     }
 
-    private static List<StateEffect>? ParseOnEnter(JsonElement el, string path, out string error)
+    private static List<StateEffect>? ParseOnEnter(JsonElement el, string path, List<string>? notes, out string error)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Array) { error = JsonPath.Error(path, "on_enter が配列ではありません"); return null; }
@@ -224,14 +226,14 @@ internal static class BehaviorJson
         var i = 0;
         foreach (var item in el.EnumerateArray())
         {
-            var effect = ParseEffect(item, JsonPath.Index(path, i++), out error);
+            var effect = ParseEffect(item, JsonPath.Index(path, i++), notes, out error);
             if (effect is null) return null;
             effects.Add(effect);
         }
         return effects;
     }
 
-    private static StateEffect? ParseEffect(JsonElement el, string path, out string error)
+    private static StateEffect? ParseEffect(JsonElement el, string path, List<string>? notes, out string error)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "作用がオブジェクトではありません"); return null; }
@@ -239,6 +241,8 @@ internal static class BehaviorJson
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
 
         // 任意キーの null は省略と同じ扱い（Issue #60）。null のキーは「無い」として数える。
+        NoteIfNull(el, "push", path, notes);
+        NoteIfNull(el, "retract", path, notes);
         var hasPush = el.TryGetProperty("push", out var pushEl) && pushEl.ValueKind != JsonValueKind.Null;
         var hasRetract = el.TryGetProperty("retract", out var retractEl) && retractEl.ValueKind != JsonValueKind.Null;
         if (hasPush && hasRetract)
@@ -319,7 +323,7 @@ internal static class BehaviorJson
     private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor" };
     private static readonly string[] NeighborAllowed = { "dir", "block", "state" };
 
-    private static Condition? ParseCondition(JsonElement el, string path, int depth, out string error)
+    private static Condition? ParseCondition(JsonElement el, string path, int depth, List<string>? notes, out string error)
     {
         error = "";
         if (depth > MaxDepth) { error = JsonPath.Error(path, "条件の入れ子が深すぎます"); return null; }
@@ -332,7 +336,11 @@ internal static class BehaviorJson
         foreach (var k in ConditionKeys)
         {
             // null のキーは「無い」として数える（Issue #60）
-            if (!el.TryGetProperty(k, out var kv) || kv.ValueKind == JsonValueKind.Null) continue;
+            if (!el.TryGetProperty(k, out var kv) || kv.ValueKind == JsonValueKind.Null)
+            {
+                NoteIfNull(el, k, path, notes);
+                continue;
+            }
             if (key is not null) { error = JsonPath.Error(path, $"条件のキーが複数あります: {key}, {k}"); return null; }
             key = k;
         }
@@ -357,11 +365,11 @@ internal static class BehaviorJson
             {
                 if (v.ValueKind != JsonValueKind.Object)
                 { error = JsonPath.Error(keyPath, "not は条件オブジェクト 1 つである必要があります"); return null; }
-                var inner = ParseCondition(v, keyPath, depth + 1, out error);
+                var inner = ParseCondition(v, keyPath, depth + 1, notes, out error);
                 return inner is null ? null : new NotCondition(inner);
             }
             case "neighbor":
-                return ParseNeighbor(v, keyPath, out error);
+                return ParseNeighbor(v, keyPath, notes, out error);
             default:
                 if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() == 0)
                 { error = JsonPath.Error(keyPath, $"{key} は空でない配列である必要があります"); return null; }
@@ -369,7 +377,7 @@ internal static class BehaviorJson
                 var i = 0;
                 foreach (var item in v.EnumerateArray())
                 {
-                    var c = ParseCondition(item, JsonPath.Index(keyPath, i++), depth + 1, out error);
+                    var c = ParseCondition(item, JsonPath.Index(keyPath, i++), depth + 1, notes, out error);
                     if (c is null) return null;
                     items.Add(c);
                 }
@@ -377,9 +385,16 @@ internal static class BehaviorJson
         }
     }
 
+    // 任意キーの値が null のとき、省略と同じに扱ったうえで読込レポートに 1 件だけ残す（Issue #60）
+    private static void NoteIfNull(JsonElement el, string key, string path, List<string>? notes)
+    {
+        if (notes is null || !el.TryGetProperty(key, out var v) || v.ValueKind != JsonValueKind.Null) return;
+        notes.Add(JsonPath.Error(JsonPath.Prop(path, key), "null は省略と同じ扱いにします"));
+    }
+
     private static readonly string[] DirNames = { "north", "east", "south", "west", "up", "down", "front", "back", "left", "right" };
 
-    private static NeighborCondition? ParseNeighbor(JsonElement v, string path, out string error)
+    private static NeighborCondition? ParseNeighbor(JsonElement v, string path, List<string>? notes, out string error)
     {
         error = "";
         if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "neighbor はオブジェクトである必要があります"); return null; }
@@ -394,6 +409,8 @@ internal static class BehaviorJson
         { error = JsonPath.Error(dirPath, $"不正な方向です: {dirEl.GetString()}"); return null; }
 
         // 任意キーの null は省略と同じ扱い（Issue #60）
+        NoteIfNull(v, "block", path, notes);
+        NoteIfNull(v, "state", path, notes);
         string? block = null;
         if (v.TryGetProperty("block", out var blockEl) && blockEl.ValueKind != JsonValueKind.Null)
         {

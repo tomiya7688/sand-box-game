@@ -25,7 +25,7 @@ internal static class ShapeJson
     /// 成功なら形を返す。失敗なら null を返し、理由を error に入れる。
     /// when.neighbor_group は、自分の group か knownGroups（登録済みブロックの group）に無ければ拒否する（Issue #72）。
     /// </summary>
-    public static BlockShape? Parse(JsonElement el, out string error, IReadOnlySet<string>? knownGroups = null)
+    public static BlockShape? Parse(JsonElement el, out string error, IReadOnlySet<string>? knownGroups = null, List<string>? notes = null)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = "shape がオブジェクトではありません"; return null; }
@@ -41,6 +41,7 @@ internal static class ShapeJson
 
         bool hasFacing = false;
         // 任意キーの null は省略と同じ扱い（Issue #60）
+        NoteIfNull(el, "facing", "shape", notes);
         if (el.TryGetProperty("facing", out var fEl) && fEl.ValueKind != JsonValueKind.Null)
         {
             if (fEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
@@ -52,17 +53,21 @@ internal static class ShapeJson
         if (!ParseBox(cEl, BoxKeys, "shape.center", out var center, out error)) return null;
 
         var arms = new List<ShapeArm>();
+        NoteIfNull(el, "arms", "shape", notes);
         if (el.TryGetProperty("arms", out var aEl) && aEl.ValueKind != JsonValueKind.Null)
         {
             if (aEl.ValueKind != JsonValueKind.Array) { error = "shape.arms が配列ではありません"; return null; }
+            var armIndex = 0;
             foreach (var armEl in aEl.EnumerateArray())
             {
+                var armLabel = $"shape.arms[{armIndex++}]";
                 if (armEl.ValueKind != JsonValueKind.Object) { error = "arms の要素がオブジェクトではありません"; return null; }
                 if (!ParseBox(armEl, ArmKeys, "arms の要素", out var part, out error)) return null;
                 ArmCondition? when = null;
+                NoteIfNull(armEl, "when", armLabel, notes);
                 if (armEl.TryGetProperty("when", out var wEl) && wEl.ValueKind != JsonValueKind.Null)
                 {
-                    when = ParseWhen(wEl, group, knownGroups, out error);
+                    when = ParseWhen(wEl, group, knownGroups, notes, $"{armLabel}.when", out error);
                     if (when is null) return null;
                 }
                 arms.Add(new ShapeArm(when, part));
@@ -71,7 +76,7 @@ internal static class ShapeJson
         return new BlockShape(group, hasFacing, center, arms);
     }
 
-    private static ArmCondition? ParseWhen(JsonElement w, string ownGroup, IReadOnlySet<string>? knownGroups, out string error)
+    private static ArmCondition? ParseWhen(JsonElement w, string ownGroup, IReadOnlySet<string>? knownGroups, List<string>? notes, string whenLabel, out string error)
     {
         error = "";
         if (w.ValueKind != JsonValueKind.Object) { error = "when がオブジェクトではありません"; return null; }
@@ -88,6 +93,7 @@ internal static class ShapeJson
         if (!w.TryGetProperty("dir", out var dEl) || dEl.ValueKind != JsonValueKind.String || !Dirs.TryGetValue(dEl.GetString()!, out var dir))
         { error = "when.dir が無いか不正です（north/east/south/west/up/down）"; return null; }
         Facing? nf = null;
+        NoteIfNull(w, "facing", whenLabel, notes);
         if (w.TryGetProperty("facing", out var nfEl) && nfEl.ValueKind != JsonValueKind.Null)
         {
             if (nfEl.ValueKind != JsonValueKind.String || !Facings.TryGetValue(nfEl.GetString()!, out var f))
@@ -95,6 +101,13 @@ internal static class ShapeJson
             nf = f;
         }
         return new ArmCondition(ngEl.GetString()!, dir, nf);
+    }
+
+    // 任意キーの値が null のとき、省略と同じに扱ったうえで読込レポートに 1 件だけ残す（Issue #60）
+    private static void NoteIfNull(JsonElement el, string key, string label, List<string>? notes)
+    {
+        if (notes is null || !el.TryGetProperty(key, out var v) || v.ValueKind != JsonValueKind.Null) return;
+        notes.Add($"{label}.{key}: null は省略と同じ扱いにします");
     }
 
     private static bool ParseBox(JsonElement el, string[] allowed, string label, out Box box, out string error)
