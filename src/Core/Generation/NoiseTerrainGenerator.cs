@@ -67,7 +67,7 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
     }
 
     /// <summary>格子間隔 cell の値ノイズ。戻り値は [-1,1]。octave は格子点ハッシュの系列を分けるための番号。</summary>
-    private static double ValueNoise(long seed, int x, int z, int cell, int octave)
+    internal static double ValueNoise(long seed, int x, int z, int cell, int octave)
     {
         int gx = (int)Math.Floor((double)x / cell);
         int gz = (int)Math.Floor((double)z / cell);
@@ -103,7 +103,7 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
         }
     }
 
-    private static ulong Mix(ulong z)
+    internal static ulong Mix(ulong z)
     {
         unchecked
         {
