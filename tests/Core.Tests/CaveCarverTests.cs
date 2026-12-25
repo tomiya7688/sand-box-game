@@ -105,8 +105,7 @@ public class CaveCarverTests
     {
         // §5: 3 つのシードで、掘れる範囲（MinY ≤ y ≤ 地表 − SurfaceMargin）の 3〜15% が空洞になる。
         const int surface = 60;
-        const int minY = 5;
-        const int ceiling = surface - 5;
+        const int ceiling = surface - CaveCarver.SurfaceMargin;
         int[] specSeeds = { 1, 42, 123456 };
 
         foreach (var seed in specSeeds)
@@ -115,7 +114,7 @@ public class CaveCarverTests
             long carved = 0;
             for (var x = -48; x < 48; x += 2)
             for (var z = -48; z < 48; z += 2)
-            for (var y = minY; y <= ceiling; y++)
+            for (var y = CaveCarver.MinY; y <= ceiling; y++)
             {
                 total++;
                 if (CaveCarver.IsCarved(seed, x, y, z, surface, false)) carved++;

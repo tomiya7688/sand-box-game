@@ -13,14 +13,16 @@ public static class CaveCarver
     private const int CellXZ = 24;
     private const int CellY = 12;
 
-    /// <summary>この値を超えるセルを空気にする。</summary>
+    /// <summary>この値を超えるセルを空気にする。
+    /// 設計書（docs/superpowers/specs/2026-12-26-cave-generation-design.md §5）は、掘れる範囲の 3〜15% が空洞になることを求める。
+    /// 以前の 0.45 では体積の約 62% が洞窟になり、この検査に失敗した。0.45 に戻すと §5 の検査が壊れる。</summary>
     private const double Threshold = 0.675;
 
     /// <summary>掘る最低の高さ。y=0 もこれより下なので、常に掘らない。</summary>
-    private const int MinY = 5;
+    internal const int MinY = 5;
 
     /// <summary>入口でない列では、地表から何段を残すか（地表を含む 5 段）。</summary>
-    private const int SurfaceMargin = 5;
+    internal const int SurfaceMargin = 5;
 
     /// <summary>
     /// 世界座標 (x, y, z) を掘るかどうか。掘る範囲は MinY ≤ y ≤ ceiling。
