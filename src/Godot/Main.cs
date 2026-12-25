@@ -87,9 +87,9 @@ public partial class Main : Node3D
     public PlayerController Player => _player;
 
     /// <summary><see cref="WorldGeneratorNames.Resolve"/> が返す名前に対応する生成器を作る。</summary>
-    private IWorldGenerator CreateGenerator(string name) => name switch
+    private IWorldGenerator? CreateGenerator(string name, LoadReport report) => name switch
     {
-        WorldGeneratorNames.Flat => new FlatTerrainGenerator(_registry, SurfaceY),
+        WorldGeneratorNames.Flat => FlatTerrainGenerator.TryCreate(_registry, SurfaceY, report, out var flat) ? flat : null,
         _ => throw new System.InvalidOperationException($"生成器「{name}」の作り方が未登録。"),
     };
 
@@ -176,7 +176,14 @@ public partial class Main : Node3D
         }
 
         // 開発用の上書き（Config）が無ければ、world.json の名前を解決して生成器を選ぶ（未知の名前は flat）
-        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry) ?? CreateGenerator(WorldGeneratorNames.Resolve(_worldGenerator));
+        var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry) ?? CreateGenerator(WorldGeneratorNames.Resolve(_worldGenerator), report);
+        if (baseGenerator is null)
+        {
+            // 必須ブロックが欠けて地形を作れない。欠けた理由は上の警告に出ているので、ここでは起動を止めるだけにする（例外で落とさない）
+            GD.PushError("地形を作れないため起動を中止する。本体 mod（mods/base）の読込を確認してほしい。");
+            GetTree().Quit();
+            return;
+        }
         _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
         _world = new World(_registry);
         // Undo の履歴はメモリだけに持つ（保存はしない）
