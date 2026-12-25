@@ -1,0 +1,19 @@
+{
+  "name": "visual-button",
+  "setup": {
+    "player": [8.5, 10.5, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -15,
+    "blocks": [
+      { "block": "base:stone", "pos": [7, 8, 4] },
+      { "block": "base:stone", "pos": [8, 8, 4] },
+      { "block": "base:stone", "pos": [9, 8, 4] },
+      { "block": "base:button", "pos": [8, 9, 4] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-button", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [8, 9, 4], "block": "base:button" } } ] }
+  ]
+}
