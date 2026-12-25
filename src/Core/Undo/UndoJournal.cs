@@ -49,16 +49,18 @@ public sealed class UndoJournal
     private Dictionary<WorldPos, CellChange>? _open;
     private string _openDescription = "";
 
-    // 順序を数える。BeginUnit のたびと、取り消せる単位か開いている単位があるときの NoteMoved のたびに進む。
+    // 順序を数える。BeginUnit のたびと、移動を覚える NoteMoved のたびに進む。
     // 単位は終わりの順序（EndSeq）を持つ。単位の終わりの後に MoveBlocks で動いた座標のうち、その単位が変えたセルは、取り消しを Blocked で止める。
     private long _clock;
-    private long _openBeginSeq;
     private readonly Dictionary<WorldPos, long> _movedAt = new();
+
+    // 履歴の単位が変えたセルの座標と、その単位数。移動はこの座標だけ覚えるので、_movedAt は _totalCells（<= MaxCells）を超えない（Issue #103）。
+    private readonly Dictionary<WorldPos, int> _cellRefs = new();
 
     // 開いている単位の中で MoveBlocks が動かした座標。単位の取り消しは、これらを検査も復元もしない。
     private HashSet<WorldPos> _openMoved = new();
 
-    private readonly record struct StoredUnit(UndoRecord Record, long BeginSeq, long EndSeq, IReadOnlySet<WorldPos> Moved);
+    private readonly record struct StoredUnit(UndoRecord Record, long EndSeq, IReadOnlySet<WorldPos> Moved);
 
     public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
     {
@@ -82,7 +84,7 @@ public sealed class UndoJournal
         if (_open is not null) throw new InvalidOperationException("単位が既に開いている。");
         _open = new Dictionary<WorldPos, CellChange>();
         _openDescription = description;
-        _openBeginSeq = ++_clock;
+        _clock++;
         _openMoved = new HashSet<WorldPos>();
     }
 
@@ -103,15 +105,29 @@ public sealed class UndoJournal
         if (cells.Length == 0) return UndoEndResult.Empty;
         if (cells.Length > _maxCells) return UndoEndResult.Rejected;
 
-        _units.Add(new StoredUnit(new UndoRecord(description, cells), _openBeginSeq, _clock, moved));
+        _units.Add(new StoredUnit(new UndoRecord(description, cells), _clock, moved));
         _totalCells += cells.Length;
+        foreach (var c in cells)
+            _cellRefs[c.Pos] = _cellRefs.GetValueOrDefault(c.Pos) + 1;
         while (_units.Count > _maxUnits || _totalCells > _maxCells)
-        {
-            _totalCells -= _units[0].Record.Changes.Count;
-            _units.RemoveAt(0);
-        }
-        PruneMoved();
+            EvictOldest();
         return UndoEndResult.Kept;
+    }
+
+    private void EvictOldest() => RemoveUnit(0);
+
+    // 単位を 1 件外す。どの単位にも残らない座標は、移動の記録も消す。
+    private void RemoveUnit(int index)
+    {
+        var changes = _units[index].Record.Changes;
+        _totalCells -= changes.Count;
+        _units.RemoveAt(index);
+        foreach (var c in changes)
+        {
+            if (--_cellRefs[c.Pos] > 0) continue;
+            _cellRefs.Remove(c.Pos);
+            _movedAt.Remove(c.Pos);
+        }
     }
 
     /// <summary>
@@ -190,28 +206,13 @@ public sealed class UndoJournal
 
     /// <summary>
     /// World.MoveBlocks から、動いた元と先の座標ごとに呼ばれる（SetBlock を通らないので、ここで知らせる）。
-    /// 取り消せる単位が無く、開いている単位も無いときは覚えない。
+    /// 履歴の単位が変えたセルでない座標は、後の取り消しの判定に使わないので覚えない。
     /// </summary>
     public void NoteMoved(WorldPos pos)
     {
         // 開いている単位の中の移動は、その単位だけの除外にする（後で取り消す単位の判定には使わない）。
         if (_open is not null) _openMoved.Add(pos);
-        if (_open is null && _units.Count == 0) return;
-        _movedAt[pos] = ++_clock;
-    }
-
-    // 残っている単位（と開いている単位）の開始より前に動いた座標は、どの単位の判定にも効かないので消す。
-    private void PruneMoved()
-    {
-        if (_units.Count == 0 && _open is null)
-        {
-            _movedAt.Clear();
-            return;
-        }
-        if (_movedAt.Count == 0) return;
-        long floor = _units.Count > 0 ? _units[0].BeginSeq : _openBeginSeq;
-        var stale = _movedAt.Where(kv => kv.Value <= floor).Select(kv => kv.Key).ToList();
-        foreach (var key in stale) _movedAt.Remove(key);
+        if (_cellRefs.ContainsKey(pos)) _movedAt[pos] = ++_clock;
     }
 
     /// <summary>
@@ -276,9 +277,7 @@ public sealed class UndoJournal
         foreach (var c in own)
             world.RestoreCell(c);
 
-        _units.RemoveAt(_units.Count - 1);
-        _totalCells -= unit.Changes.Count;
-        PruneMoved();
+        RemoveUnit(_units.Count - 1);
         return new UndoOutcome(UndoStatus.Undone, Array.Empty<WorldPos>());
     }
 
