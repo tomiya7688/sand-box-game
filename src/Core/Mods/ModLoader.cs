@@ -216,7 +216,7 @@ public class ModLoader
                 continue;
             }
             foreach (var w in result.Warnings) _report.Warn($"{file}: {w}");
-            var entry = new StructureEntry(id, result.Template.Name ?? stem, result.Template, true);
+            var entry = new StructureEntry(id, string.IsNullOrEmpty(result.Template.Name) ? stem : result.Template.Name, result.Template, true);
             if (!_structures.AddMod(entry)) _report.Warn($"{file}: 識別名が重複しています: {id}");
         }
     }

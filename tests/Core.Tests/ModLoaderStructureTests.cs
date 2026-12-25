@@ -49,6 +49,16 @@ public class ModLoaderStructureTests : IDisposable
     }
 
     [Fact]
+    public void LoadMods_EmptyName_FallsBackToFileStem()
+    {
+        Put("base", "blocks", "stone.json", Stone);
+        Put("sample", "structures", "hut.json", Hut.Replace("\"format\":1,", "\"format\":1,\"name\":\"\","));
+        var (loader, report) = Load();
+        Assert.Empty(report.Warnings);
+        Assert.Equal("hut", Assert.Single(loader.Structures.Entries).DisplayName);
+    }
+
+    [Fact]
     public void LoadMods_UnknownBlock_WarnsAndSkips()
     {
         Put("base", "blocks", "stone.json", Stone);
