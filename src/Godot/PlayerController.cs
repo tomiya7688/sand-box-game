@@ -283,21 +283,37 @@ public partial class PlayerController : Camera3D
 
         var turns = _selection.QuarterTurns;
         var shapeChanged = !ReferenceEquals(entry.Template, _ghostTemplate) || turns != _ghostTurns;
-        if (shapeChanged)
+        // _Process から毎フレーム呼ばれるため、例外を外へ出すと Godot が落ちる。失敗時は予告を隠し、理由だけ出す
+        try
         {
-            _ghostTemplate = entry.Template;
-            _ghostTurns = turns;
-            _ghost.SetShape(StructureGhost.Build(entry.Template, turns, _registry!));
+            if (shapeChanged)
+            {
+                _ghostTemplate = entry.Template;
+                _ghostTurns = turns;
+                _ghost.SetShape(StructureGhost.Build(entry.Template, turns, _registry!));
+            }
+
+            if (shapeChanged || target != _ghostTarget || _ghostClock >= 0.2)
+            {
+                _ghostClock = 0;
+                _ghostTarget = target;
+                _ghostResult = StructurePlacer.Check(_world!, entry.Template, turns, target);
+            }
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"構造物の予告を作れなかった: {e.Message}");
+            _ghostResult = null;
         }
 
-        if (shapeChanged || target != _ghostTarget || _ghostClock >= 0.2)
+        if (_ghostResult is not { } shown)
         {
-            _ghostClock = 0;
-            _ghostTarget = target;
-            _ghostResult = StructurePlacer.Check(_world!, entry.Template, turns, target);
+            _ghost.HideGhost();
+            _ghostRefusal = "構造物の予告を作れません";
+            return;
         }
 
-        var result = _ghostResult!;
+        var result = shown;
         _ghostRefusal = result.IsOk ? null : result.Describe();
         _ghost.Show(target, result.IsOk, result.FirstPos);
     }
