@@ -7,6 +7,8 @@ public class BlockRegistry
     private readonly Dictionary<string, ushort> _idsByName = new();
     // 絵の名前（"art:" を除いた名前）を最初に登録された順に並べる。重複なし。atlas のセル順と同じ。
     private readonly List<string> _artTextureNames = new();
+    // 登録済みブロックの shape.group の集まり（when.neighbor_group の照合に使う）。
+    private readonly HashSet<string> _groups = new(StringComparer.Ordinal);
 
     public BlockRegistry()
     {
@@ -22,6 +24,9 @@ public class BlockRegistry
     /// ChunkMesher と AtlasTextureBuilder はこの並びをセル順として使う。
     /// </summary>
     public IReadOnlyList<string> ArtTextureNames => _artTextureNames;
+
+    /// <summary>登録済みブロックの shape.group の集まり（形を持つブロックだけ）。</summary>
+    public IReadOnlySet<string> Groups => _groups;
 
     /// <summary>定義を登録し、登録順に振ったIDを返す。</summary>
     public ushort Register(BlockDefinition def)
@@ -42,6 +47,7 @@ public class BlockRegistry
         _definitions.Add(def);
         _idsByName[def.Name] = id;
         _artTextureNames.AddRange(newArtNames);
+        if (def.Shape is { } shape) _groups.Add(shape.Group);
         return id;
     }
 

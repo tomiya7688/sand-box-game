@@ -140,7 +140,7 @@ public class ModLoader
             if (text is null) continue;
             BlockDefinition? def;
             string error;
-            try { def = BlockJson.Parse(text, out error); }
+            try { def = BlockJson.Parse(text, out error, _blocks.Groups); }
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             WarnIfNamespaceDiffers(file, modDir, def.Name);

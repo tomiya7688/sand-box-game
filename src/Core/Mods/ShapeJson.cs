@@ -21,8 +21,11 @@ internal static class ShapeJson
         ["north"] = Facing.North, ["east"] = Facing.East, ["south"] = Facing.South, ["west"] = Facing.West,
     };
 
-    /// <summary>成功なら形を返す。失敗なら null を返し、理由を error に入れる。</summary>
-    public static BlockShape? Parse(JsonElement el, out string error)
+    /// <summary>
+    /// 成功なら形を返す。失敗なら null を返し、理由を error に入れる。
+    /// when.neighbor_group は、自分の group か knownGroups（登録済みブロックの group）に無ければ拒否する（Issue #72）。
+    /// </summary>
+    public static BlockShape? Parse(JsonElement el, out string error, IReadOnlySet<string>? knownGroups = null)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = "shape がオブジェクトではありません"; return null; }
@@ -56,7 +59,7 @@ internal static class ShapeJson
                 ArmCondition? when = null;
                 if (armEl.TryGetProperty("when", out var wEl) && wEl.ValueKind != JsonValueKind.Null)
                 {
-                    when = ParseWhen(wEl, out error);
+                    when = ParseWhen(wEl, group, knownGroups, out error);
                     if (when is null) return null;
                 }
                 arms.Add(new ShapeArm(when, part));
@@ -65,7 +68,7 @@ internal static class ShapeJson
         return new BlockShape(group, hasFacing, center, arms);
     }
 
-    private static ArmCondition? ParseWhen(JsonElement w, out string error)
+    private static ArmCondition? ParseWhen(JsonElement w, string ownGroup, IReadOnlySet<string>? knownGroups, out string error)
     {
         error = "";
         if (w.ValueKind != JsonValueKind.Object) { error = "when がオブジェクトではありません"; return null; }
@@ -73,6 +76,9 @@ internal static class ShapeJson
         { error = $"when に未知のキーがあります: {unknown}"; return null; }
         if (!w.TryGetProperty("neighbor_group", out var ngEl) || ngEl.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(ngEl.GetString()))
         { error = "when.neighbor_group が無いか空です"; return null; }
+        var ng = ngEl.GetString()!;
+        if (ng != ownGroup && (knownGroups is null || !knownGroups.Contains(ng)))
+        { error = $"when.neighbor_group が登録されていないグループです: {ng}"; return null; }
         if (!w.TryGetProperty("dir", out var dEl) || dEl.ValueKind != JsonValueKind.String || !Dirs.TryGetValue(dEl.GetString()!, out var dir))
         { error = "when.dir が無いか不正です（north/east/south/west/up/down）"; return null; }
         Facing? nf = null;
