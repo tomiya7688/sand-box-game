@@ -23,6 +23,9 @@ internal static class BlockJson
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
             { error = $"未知のキーです: {unknownKey}"; return null; }
+            // トップレベルの重複キーは読込を止めず、後の値を使うことを警告する（#132）
+            if (JsonKeys.TryFindDuplicate(root, out var dupKey))
+                notes?.Add($"キーが重複しています: {dupKey}（後の値を使います）");
 
             // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
             foreach (var key in Optional) BehaviorJson.NoteIfNull(root, key, "", notes);
