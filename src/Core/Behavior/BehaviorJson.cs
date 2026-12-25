@@ -420,6 +420,7 @@ internal static class BehaviorJson
         switch (key)
         {
             case "timer":
+                // EffectLimits.MaxTimerTicks は条件 timer だけの上限。push / retract の ticks は MaxTicks を使う。
                 if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out var ticks) || ticks < 1 || ticks > EffectLimits.MaxTimerTicks)
                 { error = JsonPath.Error(keyPath, $"timer は 1 以上 {EffectLimits.MaxTimerTicks} 以下の整数である必要があります"); return null; }
                 return new TimerCondition(ticks);

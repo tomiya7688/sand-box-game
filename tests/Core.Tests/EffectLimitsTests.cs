@@ -36,4 +36,15 @@ public class EffectLimitsTests
         Assert.Null(over);
         Assert.Contains("timer は 1 以上 72000 以下", error2);
     }
+
+    [Fact]
+    public void TimerLimit_DoesNotApplyToPushTicks()
+    {
+        // MaxTimerTicks は条件 timer だけの上限。push の ticks は MaxTicks（20）で止まり、72000 は通らない。
+        var json = "{\"id\":\"t:x\",\"initial\":\"a\",\"states\":{\"a\":{\"on_enter\":[{\"push\":{\"dir\":\"up\",\"limit\":1,\"fill\":\"t:f\",\"ticks\":" + EffectLimits.MaxTimerTicks + "}}],\"transitions\":[]},\"b\":{}}}";
+
+        var parsed = BehaviorJson.Parse(json, out var error);
+        Assert.Null(parsed);
+        Assert.Contains("ticks", error);
+    }
 }
