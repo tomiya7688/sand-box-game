@@ -65,8 +65,8 @@ public class ModLoader
         Array.Sort(mods, StringComparer.Ordinal);
 
         // アニメーション、行動定義、ブロック、アイテムの順に読む（animation / behavior / places_block の解決のため）
-        foreach (var mod in mods) LoadAnimations(Path.Combine(mod, "animations"));
-        foreach (var mod in mods) LoadBehaviors(Path.Combine(mod, "behaviors"));
+        foreach (var mod in mods) LoadAnimations(mod, Path.Combine(mod, "animations"));
+        foreach (var mod in mods) LoadBehaviors(mod, Path.Combine(mod, "behaviors"));
         ResolveBehaviorAnimations();
         // when.neighbor_group の照合用に、全 mod の shape.group を先に集める（後の mod で定義されたグループを参照できるように）
         var knownGroups = CollectShapeGroups(mods);
@@ -132,9 +132,15 @@ public class ModLoader
     }
 
     // ID の名前空間（"base:stone" の base）が mod フォルダ名と違うときは警告する。受け入れは変えない（既存の mod を壊さないため）。
+    // フォルダ名が名前空間の規則に合わないときは、その旨を警告する（読み込みは止めない）。
     private void WarnIfNamespaceDiffers(string file, string modDir, string id)
     {
         var modName = Path.GetFileName(modDir);
+        if (!IsValidNamespace(modName))
+        {
+            _report.Warn($"{file}: mod フォルダ名 '{modName}' が不正（英小文字・数字・_・- のみ）: {id}");
+            return;
+        }
         var ns = id.Substring(0, id.IndexOf(':'));
         if (ns != modName) _report.Warn($"{file}: ID の名前空間 '{ns}' が mod フォルダ名 '{modName}' と違います: {id}");
     }
@@ -205,10 +211,12 @@ public class ModLoader
             }
             string? artName = null;
             string? artPath = null;
+            // 同名の絵の重複警告は、登録できて実際にその絵を採用したときだけ出す（拒否された定義の警告を出さないため）。
+            var dupWarnings = new Dictionary<string, string>(StringComparer.Ordinal);
             if (def.Texture is { } tx && TextureAtlasLayout.IsArt(tx))
             {
                 artName = tx.Substring(TextureAtlasLayout.ArtPrefix.Length);
-                artPath = FindArtTexture(mods, artName);
+                artPath = FindArtTexture(mods, artName, dupWarnings);
                 if (artPath is null)
                 {
                     _report.Warn($"{file}: texture の絵が見つかりません（textures/{artName}.png）: {tx}");
@@ -230,13 +238,16 @@ public class ModLoader
             }
             // 面ごとの絵は texture とは別に判定する。採用した絵のパスは Register が成功してから入れる。
             var facePaths = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (def.Faces is not null) def = def with { Faces = ResolveFaces(file, def, mods, facePaths) };
+            if (def.Faces is not null) def = def with { Faces = ResolveFaces(file, def, mods, facePaths, dupWarnings) };
             try
             {
                 _blocks.Register(def);
                 if (def.Shape is not null) _shapedBlocks.Add((file, def));
-                if (artName is not null && artPath is not null) _artTexturePaths[artName] = artPath;
-                foreach (var (name, path) in facePaths) _artTexturePaths[name] = path;
+                var adopted = new List<string>();
+                if (artName is not null && artPath is not null) { _artTexturePaths[artName] = artPath; adopted.Add(artName); }
+                foreach (var (name, path) in facePaths) { _artTexturePaths[name] = path; adopted.Add(name); }
+                foreach (var name in adopted)
+                    if (dupWarnings.TryGetValue(name, out var msg) && _warnedDuplicateArt.Add(name)) _report.Warn(msg);
             }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
@@ -245,7 +256,7 @@ public class ModLoader
     // 面ごとの texture（top / side / bottom）を解決する。texture と同じ判定を面ごとに行い、不正な面はその面だけ null に戻して警告する。
     // 新しい絵の升が空きを超えるなら、その定義の面を全部捨てる（一部の面だけ絵にしない）。全面が null なら null を返す。
     // 採用した絵の名前 → パスは paths に入れる（呼び出し側が登録の成功後に _artTexturePaths へ入れる）。
-    private BlockFaceTextures? ResolveFaces(string file, BlockDefinition def, string[] mods, Dictionary<string, string> paths)
+    private BlockFaceTextures? ResolveFaces(string file, BlockDefinition def, string[] mods, Dictionary<string, string> paths, Dictionary<string, string> dupWarnings)
     {
         string[] faceKeys = { "top", "side", "bottom" };
         string?[] values = { def.Faces!.Top, def.Faces.Side, def.Faces.Bottom };
@@ -256,7 +267,7 @@ public class ModLoader
             if (TextureAtlasLayout.IsArt(value))
             {
                 var artName = value.Substring(TextureAtlasLayout.ArtPrefix.Length);
-                var artPath = FindArtTexture(mods, artName);
+                var artPath = FindArtTexture(mods, artName, dupWarnings);
                 if (artPath is null)
                 {
                     _report.Warn($"{file}: textures.{faceKeys[f]} の絵が見つかりません（textures/{artName}.png）: {value}");
@@ -290,8 +301,9 @@ public class ModLoader
     }
 
     // 絵の PNG を全 mod から名前順に探し、最初に見つかったフルパスを返す。無ければ null。
-    // 同じ名前の絵が後の mod にもあれば、捨てる側と採用する側のフォルダ名を一度だけ警告する（先勝ちは変えない）。
-    private string? FindArtTexture(string[] mods, string name)
+    // 同じ名前の絵が後の mod にもあれば、捨てる側と採用する側のフォルダ名を書いた警告文を dupWarnings に入れる（先勝ちは変えない）。
+    // 警告を出すかどうかは呼び出し側が決める（定義が登録され、その絵を採用したときだけ出す）。
+    private string? FindArtTexture(string[] mods, string name, Dictionary<string, string> dupWarnings)
     {
         string? found = null;
         string? firstMod = null;
@@ -303,16 +315,16 @@ public class ModLoader
             if (found is null) { found = path; firstMod = Path.GetFileName(mods[i]); }
             else dropped.Add(Path.GetFileName(mods[i]));
         }
-        if (dropped.Count > 0 && _warnedDuplicateArt.Add(name))
+        if (dropped.Count > 0)
         {
             var all = string.Join("、", new[] { firstMod! }.Concat(dropped).Select(m => $"'{m}'"));
             var rest = string.Join("、", dropped.Select(m => $"'{m}'"));
-            _report.Warn($"絵 '{name}' が mod {all} にあります。先に読んだ '{firstMod}' の絵を使い、{rest} の絵は捨てます");
+            dupWarnings[name] = $"絵 '{name}' が mod {all} にあります。先に読んだ '{firstMod}' の絵を使い、{rest} の絵は捨てます";
         }
         return found;
     }
 
-    private void LoadAnimations(string dir)
+    private void LoadAnimations(string modDir, string dir)
     {
         foreach (var file in JsonFiles(dir))
         {
@@ -325,6 +337,7 @@ public class ModLoader
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            WarnIfNamespaceDiffers(file, modDir, def.Id);
             try { _animations.Register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
@@ -431,7 +444,7 @@ public class ModLoader
         }
     }
 
-    // initial から遷移をたどって入れない状態を警告する（条件の真偽は見ない）
+    // initial から遷移をたどって入れない状態を警告する。条件の真偽は見ないが、必ず偽の条件の遷移はたどらない。
     private void WarnUnreachableStates()
     {
         foreach (var def in _behaviors.All)
@@ -443,7 +456,7 @@ public class ModLoader
             {
                 if (!def.States.TryGetValue(stack.Pop(), out var state)) continue;
                 foreach (var t in state.Transitions)
-                    if (seen.Add(t.To)) stack.Push(t.To);
+                    if (!IsAlwaysFalse(t.When) && seen.Add(t.To)) stack.Push(t.To);
             }
             foreach (var name in def.States.Keys)
                 if (!seen.Contains(name))
@@ -451,7 +464,16 @@ public class ModLoader
         }
     }
 
-    private void LoadBehaviors(string dir)
+    // 条件が必ず偽か（never、all の中に必ず偽がある、any の全部が必ず偽）。エンジンの評価（all = Every、any = Any）と同じ読み方。
+    private static bool IsAlwaysFalse(Condition c) => c switch
+    {
+        NeverCondition => true,
+        AllCondition all => all.Items.Any(IsAlwaysFalse),
+        AnyCondition any => any.Items.All(IsAlwaysFalse),
+        _ => false,
+    };
+
+    private void LoadBehaviors(string modDir, string dir)
     {
         foreach (var file in JsonFiles(dir))
         {
@@ -464,6 +486,7 @@ public class ModLoader
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            WarnIfNamespaceDiffers(file, modDir, def.Id);
             try { _behaviors.Register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }

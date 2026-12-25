@@ -37,9 +37,11 @@ public class BehaviorReferenceTests : IDisposable
     {
         Write("m", "behaviors", "d.json", Def("{\"neighbor\":{\"dir\":\"east\",\"block\":\"t:nope\"}}"));
         var (report, behaviors) = Load();
-        var w = Assert.Single(report.Warnings);
+        // 参照の警告に加え、b は条件が必ず偽の遷移しか無いので入れない状態として報告される（#278）
+        var w = Assert.Single(report.Warnings, x => x.Contains("neighbor.block"));
         Assert.Contains("states.a.transitions[0]", w);
         Assert.Contains("t:nope", w);
+        Assert.Contains(report.Warnings, x => x.Contains("状態 b は initial（a）からどの遷移でも入れません"));
         Assert.True(behaviors.TryGet("m:d", out var def));
         Assert.Equal(new NeverCondition(), def.States["a"].Transitions[0].When);
     }
@@ -63,7 +65,7 @@ public class BehaviorReferenceTests : IDisposable
     public void ExistingNeighborBlock_NoWarning()
     {
         // ブロックは名前順で後ろの mod にある
-        Write("a", "behaviors", "d.json", Def("{\"neighbor\":{\"dir\":\"east\",\"block\":\"z:stone\"}}"));
+        Write("m", "behaviors", "d.json", Def("{\"neighbor\":{\"dir\":\"east\",\"block\":\"z:stone\"}}"));
         Write("z", "blocks", "stone.json", "{ \"id\": \"z:stone\", \"color\": [1,2,3] }");
         var (report, behaviors) = Load();
         Assert.Empty(report.Warnings);
