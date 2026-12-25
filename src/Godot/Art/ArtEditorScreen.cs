@@ -101,7 +101,12 @@ public partial class ArtEditorScreen : CanvasLayer
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
 
         bool handled = true;
-        if (ShortcutModifiers.IsPrimary(key.CtrlPressed, key.MetaPressed))
+        // ツールキー（B/E/G/I）は修飾キーの有無に関係なく同じツールを選ぶ（判定は Core の ArtToolShortcut）。
+        if (ArtToolShortcut.ToolFor(LetterOf(key.Keycode), key.CtrlPressed, key.MetaPressed) is { } tool)
+        {
+            _session.SetTool(tool);
+        }
+        else if (ShortcutModifiers.IsPrimary(key.CtrlPressed, key.MetaPressed))
         {
             switch (key.Keycode)
             {
@@ -115,19 +120,16 @@ public partial class ArtEditorScreen : CanvasLayer
         }
         else
         {
-            switch (key.Keycode)
-            {
-                case Key.B: _session.SetTool(ArtEditorTool.Brush); break;
-                case Key.E: _session.SetTool(ArtEditorTool.Eraser); break;
-                case Key.G: _session.SetTool(ArtEditorTool.Fill); break;
-                case Key.I: _session.SetTool(ArtEditorTool.Eyedropper); break;
-                default: handled = false; break;
-            }
+            handled = false;
         }
         if (!handled) return;
         Refresh();
         GetViewport().SetInputAsHandled();
     }
+
+    /// <summary>Godot のキーを大文字の文字に直す（A〜Z 以外は '\0'）。判定は Core 側で行う。</summary>
+    private static char LetterOf(Key keycode) =>
+        keycode >= Key.A && keycode <= Key.Z ? (char)('A' + (keycode - Key.A)) : '\0';
 
     public void Open()
     {
