@@ -13,8 +13,11 @@ public class BaseBlockArtTests
 
     private static readonly ArtColor[] GrassPalette = { GrassLight, GrassMid, GrassMidDark, GrassDark };
 
-    // 上面の草だけは各成分を 0.80 倍して四捨五入する（側面と根元は変えない）。
-    private static readonly ArtColor[] TopGrassPalette = GrassPalette.Select(Scale080).ToArray();
+    // 上面の草だけは各成分を 0.80 倍して四捨五入し、さらに HSL の L を 0.90 倍する（側面と根元は変えない）。
+    private static readonly ArtColor[] TopGrassPalette =
+    {
+        new(0x44, 0x63, 0x26), new(0x32, 0x5A, 0x21), new(0x26, 0x4C, 0x1B), new(0x1B, 0x3E, 0x16),
+    };
 
     private static byte Round080(byte v) => (byte)Math.Round(v * 0.80, MidpointRounding.AwayFromZero);
 
@@ -113,38 +116,31 @@ public class BaseBlockArtTests
         Assert.Equal(4, used.Count);
     }
 
-    // 上面の草の 4 色は、元の草の色の各成分を 0.80 倍して四捨五入したもの（例: 明 #5E8934 → (75,110,42)）。
+    // 上面の草の 4 色（固定値）。元の色を 0.80 倍して四捨五入し（例: 明 #5E8934 → (75,110,42)）、HSL の L を 0.90 倍したもの。
     [Fact]
-    public void GrassTop_FourColorsAreEightyPercentOfGrassPalette()
+    public void GrassTop_FourColorsArePinnedValues()
     {
-        Assert.Equal(new ArtColor(75, 110, 42), TopGrassPalette[0]);
-        Assert.Equal(new ArtColor(56, 100, 37), TopGrassPalette[1]);
-        Assert.Equal(new ArtColor(42, 84, 30), TopGrassPalette[2]);
-        Assert.Equal(new ArtColor(30, 69, 25), TopGrassPalette[3]);
+        Assert.Equal(new ArtColor(0x44, 0x63, 0x26), TopGrassPalette[0]);
+        Assert.Equal(new ArtColor(0x32, 0x5A, 0x21), TopGrassPalette[1]);
+        Assert.Equal(new ArtColor(0x26, 0x4C, 0x1B), TopGrassPalette[2]);
+        Assert.Equal(new ArtColor(0x1B, 0x3E, 0x16), TopGrassPalette[3]);
     }
 
-    // 上面の平均輝度は、元の草の色の平均輝度の 0.80 倍（丸めの差は 1 以内）。
+    // 上面の各色の HSL の L は、0.80 倍した色の L の 0.90 倍（丸めの差は 1/255 以内）。
     [Fact]
-    public void GrassTop_MeanLuminanceIsEightyPercentOfOriginal()
+    public void GrassTop_HslLightnessIsNinetyPercentOfEightyPercentColor()
     {
-        ArtCanvas canvas = BaseBlockArt.Create("grass_top");
-        double actual = 0;
-        double original = 0;
-        for (int y = 0; y < 32; y++)
+        for (int i = 0; i < GrassPalette.Length; i++)
         {
-            for (int x = 0; x < 32; x++)
-            {
-                ArtColor c = Pixel(canvas, x, y);
-                int index = Array.IndexOf(TopGrassPalette, c);
-                Assert.True(index >= 0, $"({x},{y}) {c}");
-                actual += Luma(c);
-                original += Luma(GrassPalette[index]);
-            }
+            double expected = 0.90 * HslLightness(Scale080(GrassPalette[i]));
+            double actual = HslLightness(TopGrassPalette[i]);
+            Assert.InRange(actual, expected - 1.0 / 255, expected + 1.0 / 255);
         }
-
-        double expected = 0.80 * original / (32 * 32);
-        Assert.InRange(actual / (32 * 32), expected - 1.0, expected + 1.0);
     }
+
+    // HSL の明度 L（(max + min) / 2、0〜1）。
+    private static double HslLightness(ArtColor c) =>
+        (Math.Max(c.R, Math.Max(c.G, c.B)) + Math.Min(c.R, Math.Min(c.G, c.B))) / 2.0 / 255.0;
 
     // 側面の草の房は元の 4 色のまま（上面の係数を側面へ掛けない）。
     [Fact]
