@@ -2,7 +2,8 @@ namespace SandBox.Core;
 
 /// <summary>
 /// プレイヤーの状態（最小）。体力・空腹・位置を持ち、Respawn() で体力と空腹の初期値とリスポーン地点へ戻す。
-/// ダメージ源、死亡判定、リスポーンの契機は未決のため、ここでは扱わない（Issue #309）。
+/// 体力 0 で死亡し、<see cref="TickRespawn"/> を <see cref="RespawnDelayTicks"/> 回呼ぶと復帰する（Issue #309）。
+/// ダメージ源と、ワールドの tick からの呼び出しはまだ無い。
 /// 空腹の時間による減少、回復、飢餓ダメージ、食べ物はまだ無い（Issue #310）。
 /// </summary>
 public sealed class PlayerState
@@ -14,9 +15,12 @@ public sealed class PlayerState
     public const int InitialHunger = 20;
     public const int MaxHungerValue = 20;
 
+    /// <summary>死亡からリスポーンまでの tick 数（設計 2026-12-28-player-survival-numbers 第 1 節）。</summary>
+    public const int RespawnDelayTicks = 60;
+
     /// <param name="respawnPosition">リスポーン地点。</param>
     /// <param name="inventory">保存されていたインベントリ。省略（null）のときは空。</param>
-    /// <param name="health">保存されていた体力。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
+    /// <param name="health">保存されていた体力。省略（null）のときは初期値。範囲外は 0〜最大に丸める。0 のときは死亡中として、復帰のカウントを最初から始める。</param>
     /// <param name="hunger">保存されていた空腹。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
     public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null, int? health = null, int? hunger = null)
     {
@@ -24,6 +28,7 @@ public sealed class PlayerState
         Position = respawnPosition;
         Health = Math.Clamp(health ?? InitialHealth, 0, MaxHealthValue);
         Hunger = Math.Clamp(hunger ?? InitialHunger, 0, MaxHungerValue);
+        RespawnCountdown = IsDead ? RespawnDelayTicks : 0;
         if (inventory != null)
         {
             foreach (var (itemId, count) in inventory)
@@ -97,6 +102,9 @@ public sealed class PlayerState
     /// <summary>体力が 0 のとき死亡とみなす。リスポーンまで true。</summary>
     public bool IsDead => Health == 0;
 
+    /// <summary>復帰までの残り tick。生存中は 0。保存しない。</summary>
+    public int RespawnCountdown { get; private set; }
+
     /// <summary>現在の空腹（満タンが最大値、0 が空）。</summary>
     public int Hunger { get; private set; }
 
@@ -107,18 +115,22 @@ public sealed class PlayerState
     public WorldPos Position { get; set; }
 
     /// <summary>
-    /// 体力を amount だけ減らす。0 未満にはならない（死亡判定はしない）。
+    /// 体力を amount だけ減らす。0 未満にはならない。0 になった時点で復帰のカウントを始める。
     /// amount が 0 以下のときは何もしない（このメソッドで回復はできない）。
     /// </summary>
     public void ReduceHealth(int amount)
     {
-        if (amount <= 0)
+        if (amount <= 0 || IsDead)
         {
             return;
         }
 
         // 引き算の前に比較し、int.MinValue などでの溢れを避ける。
         Health = amount >= Health ? 0 : Health - amount;
+        if (IsDead)
+        {
+            RespawnCountdown = RespawnDelayTicks;
+        }
     }
 
     /// <summary>
@@ -158,11 +170,27 @@ public sealed class PlayerState
         Hunger = amount >= MaxHunger - Hunger ? MaxHunger : Hunger + amount;
     }
 
-    /// <summary>体力と空腹を初期値に戻し、位置をリスポーン地点へ移す。</summary>
+    /// <summary>1 tick 分、復帰のカウントを進める。0 になったら <see cref="Respawn"/> する。生存中は何もしない。</summary>
+    public void TickRespawn()
+    {
+        if (!IsDead)
+        {
+            return;
+        }
+
+        RespawnCountdown--;
+        if (RespawnCountdown <= 0)
+        {
+            Respawn();
+        }
+    }
+
+    /// <summary>体力と空腹を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントは消える。</summary>
     public void Respawn()
     {
         Health = InitialHealth;
         Hunger = InitialHunger;
         Position = RespawnPosition;
+        RespawnCountdown = 0;
     }
 }
