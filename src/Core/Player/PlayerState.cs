@@ -6,7 +6,7 @@ namespace SandBox.Core;
 /// プレイヤーの状態（最小）。体力・空腹・位置を持ち、Respawn() で体力と空腹の初期値とリスポーン地点へ戻す。
 /// 体力 0 で死亡し、<see cref="TickRespawn"/> を <see cref="RespawnDelayTicks"/> 回呼ぶと復帰する（Issue #309）。
 /// ダメージ源と、ワールドの tick からの呼び出しはまだ無い。
-/// 空腹の時間による減少、回復、飢餓ダメージ、食べ物はまだ無い（Issue #310）。
+/// 空腹は <see cref="AdvanceHungerTicks"/> で tick により減る。回復、飢餓ダメージ、食べ物はまだ無い（Issue #310）。
 /// </summary>
 public sealed class PlayerState
 {
@@ -19,6 +19,12 @@ public sealed class PlayerState
 
     /// <summary>死亡からリスポーンまでの tick 数（設計 2026-12-28-player-survival-numbers 第 1 節）。</summary>
     public const int RespawnDelayTicks = 60;
+
+    /// <summary>空腹が 1 下がるまでの tick 数。設計 2026-12-28-player-survival-numbers 第 2 節。</summary>
+    public const int HungerTicksPerPoint = 1200;
+
+    // 空腹の減少に届かなかった tick 数。保存しない（読み込み後は 0 から数え直す）。
+    private int _hungerTickRemainder;
 
     /// <param name="respawnPosition">リスポーン地点。</param>
     /// <param name="inventory">保存されていたインベントリ。省略（null）のときは空。</param>
@@ -162,6 +168,23 @@ public sealed class PlayerState
         }
 
         Hunger = amount >= Hunger ? 0 : Hunger - amount;
+    }
+
+    /// <summary>
+    /// 経過した tick 数を加え、1200 ticks ごとに <see cref="ReduceHunger"/> を 1 回呼ぶ。端数は次の呼び出しへ持ち越す。
+    /// ticks が 0 以下のとき、および死亡中は何もしない（死亡中の tick は数えない）。
+    /// </summary>
+    public void AdvanceHungerTicks(int ticks)
+    {
+        if (ticks <= 0 || IsDead)
+        {
+            return;
+        }
+
+        long total = (long)_hungerTickRemainder + ticks;
+        long points = total / HungerTicksPerPoint;
+        _hungerTickRemainder = (int)(total % HungerTicksPerPoint);
+        ReduceHunger((int)Math.Min(points, int.MaxValue));
     }
 
     /// <summary>空腹を amount だけ回復する。最大値を超えない。amount が 0 以下のとき、および死亡中は何もしない。</summary>
