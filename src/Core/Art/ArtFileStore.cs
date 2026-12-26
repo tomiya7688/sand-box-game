@@ -22,7 +22,8 @@ public sealed class ArtFileStore
     }
 
     // replace(元, 先) はファイルの置き換え。テストが途中の失敗を起こすために差し替える。
-    internal ArtFileStore(string rootDirectory, Action<string, string> replace)
+    // flush は書いた一時ファイルをディスクまで書き切る処理。テストが呼ばれた順序を確かめるために差し替える。
+    internal ArtFileStore(string rootDirectory, Action<string, string> replace, Action<FileStream>? flush = null)
     {
         ArgumentNullException.ThrowIfNull(rootDirectory);
         ArgumentNullException.ThrowIfNull(replace);
