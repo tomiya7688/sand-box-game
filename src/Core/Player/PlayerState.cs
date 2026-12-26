@@ -11,11 +11,12 @@ public sealed class PlayerState
 
     /// <param name="respawnPosition">リスポーン地点。</param>
     /// <param name="inventory">保存されていたインベントリ。省略（null）のときは空。</param>
-    public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null)
+    /// <param name="health">保存されていた体力。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
+    public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null, int? health = null)
     {
         RespawnPosition = respawnPosition;
         Position = respawnPosition;
-        Health = InitialHealth;
+        Health = Math.Clamp(health ?? InitialHealth, 0, MaxHealthValue);
         if (inventory != null)
         {
             foreach (var (itemId, count) in inventory)
@@ -105,6 +106,21 @@ public sealed class PlayerState
 
         // 引き算の前に比較し、int.MinValue などでの溢れを避ける。
         Health = amount >= Health ? 0 : Health - amount;
+    }
+
+    /// <summary>
+    /// 体力を amount だけ回復する。最大体力を超えない。
+    /// amount が 0 以下のとき、および死亡中は何もしない（死亡からは <see cref="Respawn"/> で戻る）。
+    /// </summary>
+    public void RestoreHealth(int amount)
+    {
+        if (amount <= 0 || IsDead)
+        {
+            return;
+        }
+
+        // 足し算の前に比較し、int.MaxValue などでの溢れを避ける。
+        Health = amount >= MaxHealth - Health ? MaxHealth : Health + amount;
     }
 
     /// <summary>体力を初期値に戻し、位置をリスポーン地点へ移す。</summary>

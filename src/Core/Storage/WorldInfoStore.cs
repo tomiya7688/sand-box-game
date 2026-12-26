@@ -109,7 +109,7 @@ public static class WorldInfoStore
     /// <summary>
     /// existing のルートにある未知のキーを、値の原文のまま json に足して返す。
     /// existing が JSON オブジェクトでない、または読めないキー名（孤立サロゲート）がある場合は null。
-    /// 既知の任意項目（Inventory / GeneratorFingerprint）は、info で null のときだけ既存の値を残す（#442）。
+    /// 既知の任意項目（Inventory / GeneratorFingerprint / Health）は、info で null のときだけ既存の値を残す（#442）。
     /// </summary>
     private static string? KeepUnknownKeys(string existing, string json, WorldInfo info)
     {
@@ -121,6 +121,7 @@ public static class WorldInfoStore
             var nullOptional = new HashSet<string>(StringComparer.Ordinal);
             if (info.Inventory == null) nullOptional.Add(nameof(WorldInfo.Inventory));
             if (info.GeneratorFingerprint == null) nullOptional.Add(nameof(WorldInfo.GeneratorFingerprint));
+            if (info.Health == null) nullOptional.Add(nameof(WorldInfo.Health));
             var unknown = old.RootElement.EnumerateObject()
                 .Where(p => !known.Contains(p.Name) || nullOptional.Contains(p.Name)).ToList();
             if (unknown.Count == 0) return json;
@@ -520,7 +521,8 @@ public static class WorldInfoStore
     private sealed record WorldInfoFile(long Seed, double PlayerX, double PlayerY, double PlayerZ, long TickCount,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Generator,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? Inventory,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GeneratorFingerprint);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GeneratorFingerprint,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Health);
 
     /// <summary>WorldInfo を保存する形に変える。原文があれば原文を、無ければ名前を文字列として書く。</summary>
     private static WorldInfoFile ToFile(WorldInfo info)
@@ -535,6 +537,6 @@ public static class WorldInfoStore
         {
             generator = JsonSerializer.SerializeToElement(info.Generator);
         }
-        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory, info.GeneratorFingerprint);
+        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory, info.GeneratorFingerprint, info.Health);
     }
 }
