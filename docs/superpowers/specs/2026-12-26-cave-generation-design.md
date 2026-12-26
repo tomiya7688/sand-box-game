@@ -1,5 +1,7 @@
 # 洞窟の生成の設計（#316）
 
+注: 洞窟の設計が [2026-12-28](2026-12-28-cave-generation-design.md) と食い違う場合は、そちらを使う。
+
 状態: 設計のみ。実装・実行・実機確認は NOT RUN。`2026-12-26-world-generation-design.md`（0a0b968）の第 5 段「洞窟」の詳細。順序は 高さ→バイオーム→層→水→洞窟→鉱石→木。
 
 現状: 生成器は `src/Core/Generation/` にある。`NoiseTerrainGenerator` は草・土・石だけで、水も洞窟も無い。
