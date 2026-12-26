@@ -78,6 +78,6 @@ public class SplitSaveConsistencyTests : IDisposable
         }
 
         Assert.DoesNotContain(_world.LoadedChunks, c => c.SaveDirty);
-        Assert.Equal(300, TickOnDisk());
+        Assert.Equal(400, TickOnDisk()); // 3 回目（tick 400）で全部保存できた
     }
 }

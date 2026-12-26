@@ -147,13 +147,13 @@ public static class WorldInfoStore
 
     /// <summary>
     /// チャンク保存の結果を見てから world.json を書く（#167）。今回の保存で失敗したチャンク、
-    /// または再試行を止めたまま残っているチャンクがあれば書かず、前の world.json を残す。
+    /// 再試行を止めたまま残っているチャンク、または今回は保存せず次回へ持ち越したチャンク（#198）があれば書かず、前の world.json を残す。
     /// そうしないと world.json だけが新しい TickCount を持ち、保存できていないチャンクと食い違う。
     /// </summary>
     public static WorldInfoSaveResult SaveAfterChunks(string path, WorldInfo info, AutosaveResult chunks, int gaveUpCount)
     {
-        if (chunks.Failed.Count > 0 || gaveUpCount > 0)
-            return new WorldInfoSaveResult(false, "チャンクの保存に失敗したため、world.json を書かない（前の world.json を残す）。");
+        if (chunks.Failed.Count > 0 || gaveUpCount > 0 || chunks.Pending > 0)
+            return new WorldInfoSaveResult(false, "チャンクの保存が残っている（失敗・上限・保存停止）ため、world.json を書かない（前の world.json を残す）。");
         return Save(path, info);
     }
 
