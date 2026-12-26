@@ -1,22 +1,29 @@
 namespace SandBox.Core;
 
 /// <summary>
-/// プレイヤーの状態（最小）。体力と位置を持ち、Respawn() で初期体力とリスポーン地点へ戻す。
+/// プレイヤーの状態（最小）。体力・空腹・位置を持ち、Respawn() で体力と空腹の初期値とリスポーン地点へ戻す。
 /// ダメージ源、死亡判定、リスポーンの契機は未決のため、ここでは扱わない（Issue #309）。
+/// 空腹の時間による減少、回復、飢餓ダメージ、食べ物はまだ無い（Issue #310）。
 /// </summary>
 public sealed class PlayerState
 {
     public const int InitialHealth = 20;
     public const int MaxHealthValue = 20;
 
+    // 設計 2026-12-28-player-survival-numbers 第 2 節。比較元の他のゲームの値は記憶に基づく（Web では未確認）。実機確認なし（NOT RUN）。
+    public const int InitialHunger = 20;
+    public const int MaxHungerValue = 20;
+
     /// <param name="respawnPosition">リスポーン地点。</param>
     /// <param name="inventory">保存されていたインベントリ。省略（null）のときは空。</param>
     /// <param name="health">保存されていた体力。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
-    public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null, int? health = null)
+    /// <param name="hunger">保存されていた空腹。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
+    public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null, int? health = null, int? hunger = null)
     {
         RespawnPosition = respawnPosition;
         Position = respawnPosition;
         Health = Math.Clamp(health ?? InitialHealth, 0, MaxHealthValue);
+        Hunger = Math.Clamp(hunger ?? InitialHunger, 0, MaxHungerValue);
         if (inventory != null)
         {
             foreach (var (itemId, count) in inventory)
@@ -90,6 +97,12 @@ public sealed class PlayerState
     /// <summary>体力が 0 のとき死亡とみなす。リスポーンまで true。</summary>
     public bool IsDead => Health == 0;
 
+    /// <summary>現在の空腹（満タンが最大値、0 が空）。</summary>
+    public int Hunger { get; private set; }
+
+    /// <summary>最大の空腹。</summary>
+    public int MaxHunger => MaxHungerValue;
+
     /// <summary>現在位置。</summary>
     public WorldPos Position { get; set; }
 
@@ -123,10 +136,33 @@ public sealed class PlayerState
         Health = amount >= MaxHealth - Health ? MaxHealth : Health + amount;
     }
 
-    /// <summary>体力を初期値に戻し、位置をリスポーン地点へ移す。</summary>
+    /// <summary>空腹を amount だけ減らす。0 未満にはならない。amount が 0 以下のときは何もしない。</summary>
+    public void ReduceHunger(int amount)
+    {
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        Hunger = amount >= Hunger ? 0 : Hunger - amount;
+    }
+
+    /// <summary>空腹を amount だけ回復する。最大値を超えない。amount が 0 以下のとき、および死亡中は何もしない。</summary>
+    public void RestoreHunger(int amount)
+    {
+        if (amount <= 0 || IsDead)
+        {
+            return;
+        }
+
+        Hunger = amount >= MaxHunger - Hunger ? MaxHunger : Hunger + amount;
+    }
+
+    /// <summary>体力と空腹を初期値に戻し、位置をリスポーン地点へ移す。</summary>
     public void Respawn()
     {
         Health = InitialHealth;
+        Hunger = InitialHunger;
         Position = RespawnPosition;
     }
 }
