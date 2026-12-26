@@ -605,7 +605,12 @@ public partial class Main : Node3D
         var current = new HashSet<ChunkPos>(failed);
         foreach (var pos in current)
             if (_unloadSaveFailed.Add(pos))
-                GD.PushWarning($"チャンク {pos} を解放前に保存できなかった。データを失わないよう読込を続け、再試行する。");
+            {
+                string message = $"チャンク {pos} を解放前に保存できなかった。データを失わないよう読込を続け、再試行する。";
+                GD.PushWarning(message);
+                // ログだけでは気づけないため、画面にも同じ文を出す（SaveAll と同じ表示経路）
+                _hud?.ShowMessage(message, 5.0);
+            }
         _unloadSaveFailed.IntersectWith(current);
     }
 
