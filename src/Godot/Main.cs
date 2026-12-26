@@ -408,7 +408,7 @@ public partial class Main : Node3D
         if (_artUnsavedLabel is { Visible: true } && _artSession?.IsDiscardWarned(ArtDiscardAction.Close) != true)
             _artUnsavedLabel.Visible = false;
         _ticks.Advance(delta);
-        _saveTimer += delta;
+        _saveTimer = FiniteCoordinate.Keep(_saveTimer + delta, _saveTimer);
         if (_saveTimer >= _saveIntervalSeconds)
         {
             _saveTimer = 0;
