@@ -159,10 +159,13 @@ public sealed class TerrainOneGenerator : IWorldGenerator
         int baseWz = pos.CZ * Chunk.SizeXZ;
         Span<(int x, int y, int z)> blob = stackalloc (int, int, int)[ore.Size];
 
-        for (int ocz = pos.CZ - 1; ocz <= pos.CZ + 1; ocz++)
-        for (int ocx = pos.CX - 1; ocx <= pos.CX + 1; ocx++)
+        // 範囲は long で数える。int のままだと CX + 1 が int.MaxValue のときループ変数が折り返して終わらない。
+        // int の外の隣は存在しないので飛ばす
+        for (long lz0 = Math.Max(int.MinValue, pos.CZ - 1L); lz0 <= Math.Min(int.MaxValue, pos.CZ + 1L); lz0++)
+        for (long lx0 = Math.Max(int.MinValue, pos.CX - 1L); lx0 <= Math.Min(int.MaxValue, pos.CX + 1L); lx0++)
         for (int k = 0; k < ore.Attempts; k++)
         {
+            int ocx = (int)lx0, ocz = (int)lz0;
             ulong h = Hash(seed, ocx, ocz, k, salt: 0x1F3A + (ulong)oreIndex);
             int ox = ocx * Chunk.SizeXZ + (int)(h & 15);
             int oz = ocz * Chunk.SizeXZ + (int)((h >> 4) & 15);
