@@ -34,14 +34,12 @@ public class BlockJsonInputEdgeTests
     }
 
     [Fact]
-    public void Id_DuplicateKey_WarnsAndKeepsLastValue()
+    public void Id_DuplicateKey_IsRejected()
     {
-        var notes = new List<string>();
-        var def = BlockJson.Parse("{\"id\":\"t:a\",\"id\":\"t:b\",\"color\":[1,2,3]}", out var error, null, notes);
-        Assert.NotNull(def);
-        Assert.Equal("", error);
-        Assert.Equal("t:b", def!.Name);
-        Assert.Contains(notes, n => n.Contains("キーが重複しています") && n.Contains("id"));
+        var def = BlockJson.Parse("{\"id\":\"t:a\",\"id\":\"t:b\",\"color\":[1,2,3]}", out var error);
+        Assert.Null(def);
+        Assert.Contains("キーが重複しています", error);
+        Assert.Contains("id", error);
     }
 
     // ---- behavior ----
@@ -93,14 +91,12 @@ public class BlockJsonInputEdgeTests
     }
 
     [Fact]
-    public void Color_DuplicateKey_WarnsAndKeepsLastValue()
+    public void Color_DuplicateKey_IsRejected()
     {
-        var notes = new List<string>();
-        var def = BlockJson.Parse("{\"id\":\"t:b\",\"color\":[1,2,3],\"color\":[7,8,9]}", out var error, null, notes);
-        Assert.NotNull(def);
-        Assert.Equal("", error);
-        Assert.Equal(new Color32(7, 8, 9), def!.Color);
-        Assert.Contains(notes, n => n.Contains("キーが重複しています") && n.Contains("color"));
+        var def = BlockJson.Parse("{\"id\":\"t:b\",\"color\":[1,2,3],\"color\":[7,8,9]}", out var error);
+        Assert.Null(def);
+        Assert.Contains("キーが重複しています", error);
+        Assert.Contains("color", error);
     }
 
     // ---- 未知のキー（大文字・小文字の違いも別のキーとして拒否する） ----
@@ -156,17 +152,15 @@ public class BlockJsonInputEdgeTests
         Assert.Contains(notes, n => n.Contains("name"));
     }
 
-    // ---- 重複キー（opaque は後勝ち） ----
+    // ---- 重複キー（拒否する・Issue #161） ----
 
     [Fact]
-    public void Opaque_DuplicateKey_WarnsAndKeepsLastValue()
+    public void Opaque_DuplicateKey_IsRejected()
     {
-        var notes = new List<string>();
-        var def = BlockJson.Parse(Block("\"opaque\":true,\"opaque\":false"), out var error, null, notes);
-        Assert.NotNull(def);
-        Assert.Equal("", error);
-        Assert.False(def!.IsOpaque);
-        Assert.Contains(notes, n => n.Contains("キーが重複しています") && n.Contains("opaque"));
+        var def = BlockJson.Parse(Block("\"opaque\":true,\"opaque\":false"), out var error);
+        Assert.Null(def);
+        Assert.Contains("キーが重複しています", error);
+        Assert.Contains("opaque", error);
     }
 
     // ---- 空の入力・ルートの型 ----

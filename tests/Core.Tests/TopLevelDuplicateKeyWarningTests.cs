@@ -3,43 +3,37 @@ using Xunit;
 
 namespace Core.Tests;
 
-// MOD のブロック・アイテム JSON でトップレベルのキーが重複したとき、警告を出す（#132）。
-// 読込は止めず、後の値を採用する（従来どおり）。
+// MOD のブロック・アイテム JSON でトップレベルのキーが重複したとき、拒否する（Issue #161・#163）。
+// 後勝ちで片方を黙って捨てないため。以前は警告して後勝ちだった（#132）。
 public class TopLevelDuplicateKeyWarningTests
 {
     [Fact]
-    public void BlockDuplicateMovableKey_WarnsAndKeepsLastValue()
+    public void BlockDuplicateMovableKey_IsRejected()
     {
-        var notes = new List<string>();
-        var def = BlockJson.Parse("{\"id\":\"t:b\",\"color\":[1,2,3],\"movable\":false,\"movable\":true}", out var error, null, notes);
+        var def = BlockJson.Parse("{\"id\":\"t:b\",\"color\":[1,2,3],\"movable\":false,\"movable\":true}", out var error);
 
-        Assert.NotNull(def);
-        Assert.Equal("", error);
-        Assert.True(def!.Movable); // 後勝ちの値をそのまま採用する
-        Assert.Contains(notes, n => n.Contains("キーが重複しています") && n.Contains("movable"));
+        Assert.Null(def);
+        Assert.Contains("キーが重複しています", error);
+        Assert.Contains("movable", error);
     }
 
     [Fact]
-    public void BlockDuplicateColorKey_WarnsAndKeepsLastValue()
+    public void BlockDuplicateColorKey_IsRejected()
     {
-        var notes = new List<string>();
-        var def = BlockJson.Parse("{\"id\":\"t:c\",\"color\":[1,2,3],\"color\":[4,5,6]}", out var error, null, notes);
+        var def = BlockJson.Parse("{\"id\":\"t:c\",\"color\":[1,2,3],\"color\":[4,5,6]}", out var error);
 
-        Assert.NotNull(def);
-        Assert.Equal("", error);
-        Assert.Equal(new Color32(4, 5, 6), def!.Color); // 後勝ちの値をそのまま採用する
-        Assert.Contains(notes, n => n.Contains("キーが重複しています") && n.Contains("color"));
+        Assert.Null(def);
+        Assert.Contains("キーが重複しています", error);
+        Assert.Contains("color", error);
     }
 
     [Fact]
-    public void ItemDuplicatePlacesBlockKey_WarnsAndKeepsLastValue()
+    public void ItemDuplicatePlacesBlockKey_IsRejected()
     {
-        var notes = new List<string>();
-        var raw = ItemJson.Parse("{\"id\":\"t:i\",\"places_block\":\"t:a\",\"places_block\":\"t:b\"}", out var error, notes);
+        var raw = ItemJson.Parse("{\"id\":\"t:i\",\"places_block\":\"t:a\",\"places_block\":\"t:b\"}", out var error);
 
-        Assert.NotNull(raw);
-        Assert.Equal("", error);
-        Assert.Equal("t:b", raw!.Value.PlacesBlock); // 後勝ちの値をそのまま採用する
-        Assert.Contains(notes, n => n.Contains("キーが重複しています") && n.Contains("places_block"));
+        Assert.Null(raw);
+        Assert.Contains("キーが重複しています", error);
+        Assert.Contains("places_block", error);
     }
 }

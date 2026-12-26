@@ -25,9 +25,9 @@ internal static class AnimationJson
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
             { error = JsonPath.Error("", $"未知のキーです: {unknownKey}"); return null; }
-            // トップレベルの重複キーは読込を止めず、後の値を使うことを警告する（#132）
+            // 重複したキーは後勝ちで黙って片方が消えるので拒否する（Issue #194 項目 1。ShapeJson と同じ扱い）
             if (JsonKeys.TryFindDuplicate(root, out var dupKey))
-                notes?.Add($"キーが重複しています: {dupKey}（後の値を使います）");
+            { error = JsonPath.Error("", $"キーが重複しています: {dupKey}（1 つだけ書いてください）"); return null; }
 
             if (!root.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String)
             { error = JsonPath.Error("id", "id が無いか文字列ではありません"); return null; }
