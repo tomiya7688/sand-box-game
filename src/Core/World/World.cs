@@ -182,6 +182,9 @@ public sealed class World
     internal void RestoreCell(CellChange c)
     {
         SetBlockCore(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North, floorGuard: false);
+        // 形が向き無しのとき SetBlockCore は向きを消すので、変更前に保存されていた向きを戻す（GetFacing は null のまま）。
+        if (c.BeforeFacing is { } beforeFacing)
+            GetChunk(c.Pos.Chunk)!.SetFacing(c.Pos.LocalX, c.Pos.Y, c.Pos.LocalZ, beforeFacing);
         if (c.BeforeState is { } state)
             GetChunk(c.Pos.Chunk)!.SetBehaviorState(c.Pos.LocalX, c.Pos.Y, c.Pos.LocalZ, state);
     }
