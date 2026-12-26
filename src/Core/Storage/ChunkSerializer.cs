@@ -65,14 +65,14 @@ public class ChunkSerializer
                 throw new ArgumentOutOfRangeException(nameof(chunk), "ReceivedSignal は 0..255 の範囲で指定してください。");
         }
 
-        // 向きは、向きを持つ形のブロックの分だけ書く。捨てた件数は警告 1 件にまとめる（黙って消さない。#142）
+        // 向きは、形を持つブロックの分だけ書く。形が向き無しでも書く（mod を戻したときに向きが残るように。#244）。捨てた件数は警告 1 件にまとめる（黙って消さない。#142）
         var facings = new List<KeyValuePair<int, Facing>>();
         int unsavedFacings = 0;
         foreach (var kv in chunk.Facings)
         {
             if ((uint)kv.Key >= BlockCount) throw new ArgumentOutOfRangeException(nameof(chunk), "向きの添字が範囲外です。");
             if (!Enum.IsDefined(kv.Value)) throw new ArgumentOutOfRangeException(nameof(chunk), "向きが範囲外です。");
-            if (registry.Get(chunk.Get(kv.Key % Chunk.SizeXZ, kv.Key / (Chunk.SizeXZ * Chunk.SizeXZ), kv.Key / Chunk.SizeXZ % Chunk.SizeXZ)).Shape?.HasFacing == true) facings.Add(kv);
+            if (registry.Get(chunk.Get(kv.Key % Chunk.SizeXZ, kv.Key / (Chunk.SizeXZ * Chunk.SizeXZ), kv.Key / Chunk.SizeXZ % Chunk.SizeXZ)).Shape is not null) facings.Add(kv);
             else unsavedFacings++;
         }
         if (unsavedFacings > 0)
@@ -279,7 +279,7 @@ public class ChunkSerializer
                 {
                     int facingCount = gr.ReadInt32();
                     if (facingCount < 0 || facingCount > BlockCount) return Corrupt();
-                    // 向きを持たない位置の向きは捨てる（データは変えない）。捨てた件数は警告 1 件にまとめる。
+                    // 形を持たない位置の向きは捨てる（データは変えない）。形があれば向き無しでも残す（#244）。捨てた件数は警告 1 件にまとめる。
                     int droppedFacings = 0;
                     int droppedUnknownFacings = 0;
                     var seenFacingIndices = new HashSet<int>();
@@ -296,7 +296,7 @@ public class ChunkSerializer
                         int fx = index % Chunk.SizeXZ;
                         int fz = index / Chunk.SizeXZ % Chunk.SizeXZ;
                         int fy = index / (Chunk.SizeXZ * Chunk.SizeXZ);
-                        if (registry.Get(chunk.Get(fx, fy, fz)).Shape?.HasFacing != true)
+                        if (registry.Get(chunk.Get(fx, fy, fz)).Shape is null)
                         {
                             droppedFacings++;
                             continue;

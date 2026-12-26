@@ -58,7 +58,7 @@ public class MoveBlocksTests
         f.World.MoveBlocks(One(a, b));
 
         Assert.Equal(f.Mover, f.World.GetBlock(b));
-        Assert.Equal(Facing.East, f.World.GetFacing(b));
+        Assert.Equal(Facing.East, f.C0.GetFacing(6, 5, 5));
         Assert.Equal(st, f.C0.GetBehaviorState(6, 5, 5));
     }
 
@@ -134,7 +134,7 @@ public class MoveBlocksTests
         {
             var p = new WorldPos(6 + i, 5, 5);
             Assert.Equal(f.Mover, f.World.GetBlock(p));
-            Assert.Equal(faces[i], f.World.GetFacing(p));
+            Assert.Equal(faces[i], f.C0.GetFacing(6 + i, 5, 5));
             Assert.Equal(new BlockBehaviorState("idle", i + 1, false, i), f.C0.GetBehaviorState(6 + i, 5, 5));
             Assert.True(f.Active.Contains(p));
         }
@@ -182,7 +182,7 @@ public class MoveBlocksTests
 
         Assert.Equal(f.Mover, f.World.GetBlock(a));
         Assert.Equal(f.Plain, f.World.GetBlock(b));
-        Assert.Equal(Facing.West, f.World.GetFacing(a));
+        Assert.Equal(Facing.West, f.C0.GetFacing(5, 5, 5));
         Assert.Equal(st, f.C0.GetBehaviorState(5, 5, 5));
         Assert.Null(f.C0.GetBehaviorState(6, 5, 5));
         Assert.True(f.Active.Contains(a));

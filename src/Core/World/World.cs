@@ -121,11 +121,16 @@ public sealed class World
         return chunk is null ? (ushort)0 : chunk.Get(p.LocalX, p.Y, p.LocalZ);
     }
 
-    /// <summary>向きを返す。未読込・範囲外・向き無しは null。</summary>
+    /// <summary>
+    /// 向きを返す。未読込・範囲外・向き無しは null。
+    /// 形が向き無し（HasFacing でない）なら、チャンクに向きが残っていても null（残した向きは保存と移動だけが引き継ぐ）。
+    /// </summary>
     public Facing? GetFacing(WorldPos p)
     {
         if (p.Y < 0 || p.Y >= Chunk.Height) return null;
-        return GetChunk(p.Chunk)?.GetFacing(p.LocalX, p.Y, p.LocalZ);
+        var chunk = GetChunk(p.Chunk);
+        if (chunk?.GetFacing(p.LocalX, p.Y, p.LocalZ) is not { } facing) return null;
+        return Registry.Get(chunk.Get(p.LocalX, p.Y, p.LocalZ)).Shape?.HasFacing == true ? facing : null;
     }
 
     public void SetBlock(WorldPos p, ushort id) => SetBlock(p, id, Facing.North);
@@ -177,6 +182,9 @@ public sealed class World
     internal void RestoreCell(CellChange c)
     {
         SetBlockCore(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North, floorGuard: false);
+        // 形が向き無しのとき SetBlockCore は向きを消すので、変更前に保存されていた向きを戻す（GetFacing は null のまま）。
+        if (c.BeforeFacing is { } beforeFacing)
+            GetChunk(c.Pos.Chunk)!.SetFacing(c.Pos.LocalX, c.Pos.Y, c.Pos.LocalZ, beforeFacing);
         if (c.BeforeState is { } state)
             GetChunk(c.Pos.Chunk)!.SetBehaviorState(c.Pos.LocalX, c.Pos.Y, c.Pos.LocalZ, state);
     }
@@ -286,7 +294,7 @@ public sealed class World
             src.MeshDirty = true; src.SaveDirty = true;
             dst.MeshDirty = true; dst.SaveDirty = true;
             Journal?.NoteMovedSource(from, id, facing, state);
-            Journal?.NoteMovedDestination(to, dstBeforeId, dstBeforeFacing, dstBeforeState, id, facing);
+            Journal?.NoteMovedDestination(to, dstBeforeId, dstBeforeFacing, dstBeforeState, id, GetFacing(to));
             MarkCellMeshDirty(from);
             MarkCellMeshDirty(to);
         }

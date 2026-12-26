@@ -116,7 +116,7 @@ public class BreakMoveEdgeTests
         f.World.MoveBlocks(new List<(WorldPos, WorldPos)> { (a, a) });
 
         Assert.Equal(f.Mover, f.World.GetBlock(a));
-        Assert.Equal(Facing.East, f.World.GetFacing(a));
+        Assert.Equal(Facing.East, f.C0.GetFacing(5, 5, 5));
         Assert.Equal(st, f.C0.GetBehaviorState(5, 5, 5));
         Assert.True(f.Active.Contains(a));
     }
