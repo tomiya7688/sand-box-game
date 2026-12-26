@@ -68,7 +68,7 @@ public class MesherEdgeHuntTests
         Assert.Equal(256, quads.Count(q => q.Normal.Y == -1f));
     }
 
-    // 2. 同じ石の全チャンクでも、隣が未読込（空気扱い）の境界は面が出る。内側は出ない。
+    // 2. 同じ石のチャンクが 1 つだけ（隣は未読込＝空気扱い）。境界の面は出て、チャンク内部の面は出ない。
     [Fact]
     public void MesherEdgeHunt_FullSolidChunk_NoNeighbors_BoundaryFacesOnly()
     {
@@ -156,7 +156,7 @@ public class MesherEdgeHuntTests
         Assert.Contains(glassQuads, q => q.Normal == new Vec3(-1, 0, 0) && AllVerts(q.Verts, v => v.X == 5f));
     }
 
-    // 7. 液体が横に 2 つ並ぶ → 間の面は出ない。各セルの外側 4 面 + 上面 1 枚ずつ = 8 枚。
+    // 7. 液体が横に 2 つ並ぶ → 間の面は出ない。外側の横面 6 枚 + 上面 2 枚 = 8 枚。
     [Fact]
     public void MesherEdgeHunt_TwoAdjacentLiquidCells_SharedSideSkipped()
     {
