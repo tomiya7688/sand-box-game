@@ -3,8 +3,8 @@ using Xunit;
 
 namespace Core.Tests;
 
-// gzip の末尾（フッター）切れの現在の挙動を固定する。修正はしない（Issue #412 の残り）。
-// 本体の途中で切れたものは壊れ扱い、フッターだけ切れたものは現状では受け入れる。
+// gzip の末尾（フッター）切れの扱いを固定する（Issue #412）。
+// 本体の途中で切れたものも、フッターだけ切れたものも壊れ扱いにする。
 public class GzipFooterTruncationTests
 {
     // gzip のフッターは CRC32 と ISIZE の 8 バイト
@@ -43,16 +43,15 @@ public class GzipFooterTruncationTests
     }
 
     [Fact]
-    public void TruncatedGzipFooter_IsAccepted_CurrentBehaviour()
+    public void TruncatedGzipFooter_IsRejectedAsCorrupt()
     {
-        // 現在の挙動: フッター（8 バイト）だけ切れた chunk は破損扱いにならず読み込まれる（ChunkSerializer.cs の gz.ReadByte 付近）
         var (bytes, reg, pos) = SerializeNoisyChunk();
         var cut = bytes[..^GzipFooterBytes];
 
         var result = new ChunkSerializer().Deserialize(cut, pos, reg);
 
-        Assert.False(result.Corrupt);
-        Assert.NotNull(result.Chunk);
+        Assert.True(result.Corrupt);
+        Assert.Null(result.Chunk);
     }
 
     [Fact]

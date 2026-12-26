@@ -315,8 +315,8 @@ public class ChunkSerializer
             // 余計なデータが続く場合も破損とみなす
             if (gz.ReadByte() != -1) return Corrupt();
             // GZipStream は gzip の後ろのバイトを黙って読み捨て、位置からも分からないので、
-            // gzip の終端（展開内容の CRC32 と長さ）を探し、その後ろにバイトがあれば破損とみなす
-            if (gz.HasBytesAfterTrailer(data)) return Corrupt();
+            // gzip の終端（展開内容の CRC32 と長さ）がデータの最後に無ければ破損とみなす
+            if (!gz.EndsWithTrailer(data)) return Corrupt();
 
             // 向きを持つ形のブロックに向きの行が無い場合（v1/v2、形が後から付いたブロック）は North にする。
             // チャンク全体を破損にしない。値を持たせるので、再保存で行が書かれる。
@@ -368,14 +368,14 @@ public class ChunkSerializer
             return n;
         }
 
-        // 終端が無いもの（末尾の切れ、Issue #412）は false
-        public bool HasBytesAfterTrailer(ReadOnlySpan<byte> data)
+        // 終端が無いもの（末尾の切れ、Issue #412）も false
+        public bool EndsWithTrailer(ReadOnlySpan<byte> data)
         {
             Span<byte> trailer = stackalloc byte[8];
             BinaryPrimitives.WriteUInt32LittleEndian(trailer, ~_crc);
             BinaryPrimitives.WriteUInt32LittleEndian(trailer[4..], _length);
             int at = data.IndexOf(trailer);
-            return at >= 0 && at + trailer.Length != data.Length;
+            return at >= 0 && at + trailer.Length == data.Length;
         }
 
         public override bool CanRead => true;
