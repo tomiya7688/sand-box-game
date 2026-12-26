@@ -8,9 +8,10 @@ namespace SandBox.Core;
 /// Failed は今回失敗したチャンク、GaveUp は今回の失敗で再試行を止めたチャンク（連続失敗が上限に達した）。
 /// Message は画面（HUD）に出す文。失敗が無ければ null。
 /// Warnings はログに出す警告（失敗したチャンクごとに1件、例外の型と内容を含む。保存できたが捨てた状態の警告も入る。#142）。
+/// Pending は今回の保存で試さず、ダーティなまま残したチャンクの数（上限や保存停止による。#198）。0 でなければ、ディスク上のチャンクは world.json と揃っていない。
 /// </summary>
 public sealed record AutosaveResult(IReadOnlyList<ChunkPos> Failed, IReadOnlyList<ChunkPos> GaveUp, string? Message,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings, int Pending = 0);
 
 /// <summary>
 /// 定期保存の1回分を行い、失敗を画面に出す文を組み立てる。Godot に依存しない。
@@ -52,7 +53,7 @@ public sealed class AutosaveRunner
         if (save.SaveRefusedReason is { } reason)
         {
             var text = dirty.Count == 0 ? null : retryGaveUp ? reason + "もう一度閉じると、保存せずに終了する。" : reason;
-            return new AutosaveResult(Array.Empty<ChunkPos>(), Array.Empty<ChunkPos>(), text, Array.Empty<string>());
+            return new AutosaveResult(Array.Empty<ChunkPos>(), Array.Empty<ChunkPos>(), text, Array.Empty<string>(), dirty.Count);
         }
 
         // 解放や保存で既にダーティでなくなったチャンクの記録は忘れる
@@ -103,7 +104,8 @@ public sealed class AutosaveRunner
         var message = (GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? "")
             + ((retryGaveUp ? ExitFailureMessage(otherFailed) : FailureMessage(otherFailed)) ?? "");
         if (message.Length == 0) message = null;
-        return new AutosaveResult(failed, gaveUpNow, message, warnings);
+        // 今回試さなかったダーティなチャンク（上限で次回へ持ち越した分）。world.json の判断に使う（#198）
+        return new AutosaveResult(failed, gaveUpNow, message, warnings, dirty.Count - targets.Count);
     }
 
     /// <summary>諦めたチャンクの件数を画面に残す文。件数が 0 のときは呼ばない。</summary>
