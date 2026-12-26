@@ -56,6 +56,19 @@ public class GzipFooterTruncationTests
     }
 
     [Fact]
+    public void TruncatedGzipFooterFollowedByExtraByte_IsRejectedAsCorrupt()
+    {
+        var (bytes, reg, pos) = SerializeNoisyChunk();
+        // 終端（8 バイト）の後ろ半分を切り、余分な 1 バイトを足す
+        byte[] broken = [.. bytes[..^(GzipFooterBytes / 2)], 0x00];
+
+        var result = new ChunkSerializer().Deserialize(broken, pos, reg);
+
+        Assert.True(result.Corrupt);
+        Assert.Null(result.Chunk);
+    }
+
+    [Fact]
     public void ChunkTruncatedInMiddleOfCompressedBody_IsRejectedAsCorrupt()
     {
         var (bytes, reg, pos) = SerializeNoisyChunk();
