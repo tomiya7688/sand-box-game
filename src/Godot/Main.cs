@@ -407,7 +407,14 @@ public partial class Main : Node3D
         // 保存などで警告が無効になったら、表示も消す（Issue #189）
         if (_artUnsavedLabel is { Visible: true } && _artSession?.IsDiscardWarned(ArtDiscardAction.Close) != true)
             _artUnsavedLabel.Visible = false;
+        var ticksBefore = _ticks.TickCount;
         _ticks.Advance(delta);
+        // 今フレームで進んだ分の tick ごとに、空腹の減少と死亡後の復帰カウントを 1 回ずつ進める
+        for (var t = ticksBefore; t < _ticks.TickCount; t++)
+        {
+            _playerState?.AdvanceHungerTicks(1);
+            _playerState?.TickRespawn();
+        }
         _saveTimer = FiniteCoordinate.Keep(_saveTimer + delta, _saveTimer);
         if (_saveTimer >= _saveIntervalSeconds)
         {
