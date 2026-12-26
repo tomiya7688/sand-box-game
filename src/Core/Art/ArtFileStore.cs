@@ -14,6 +14,7 @@ public sealed class ArtFileStore
 
     private readonly string _rootDirectory;
     private readonly Action<string, string> _replace;
+    private readonly Action<FileStream> _flush;
 
     // rootDirectory は絶対パス。ArtNames のテクスチャ相対パスをこの下に連結する。
     public ArtFileStore(string rootDirectory)
@@ -29,6 +30,7 @@ public sealed class ArtFileStore
         ArgumentNullException.ThrowIfNull(replace);
         _rootDirectory = rootDirectory;
         _replace = replace;
+        _flush = flush ?? (stream => stream.Flush(true));
     }
 
     // 名前が無効なら ArgumentException（ArtNames のパス組み立てが投げる）。I/O の失敗は例外にせず Ok=false で返す。
@@ -53,12 +55,12 @@ public sealed class ArtFileStore
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(jsonPath)!);
-            File.WriteAllBytes(jsonTemp, Encoding.UTF8.GetBytes(ArtProjectJson.Save(canvas)));
+            WriteDurably(jsonTemp, Encoding.UTF8.GetBytes(ArtProjectJson.Save(canvas)));
             step = "PNG を保存できません: ";
-            File.WriteAllBytes(pngTemp, PngEncoder.Encode(canvas));
+            WriteDurably(pngTemp, PngEncoder.Encode(canvas));
             if (hadPng)
             {
-                File.Copy(pngPath, pngBackup, overwrite: true);
+                WriteDurably(pngBackup, File.ReadAllBytes(pngPath));
             }
 
             tempsReady = true;
@@ -172,6 +174,14 @@ public sealed class ArtFileStore
 
         names.Sort(StringComparer.Ordinal);
         return names;
+    }
+
+    // 置き換えの前に中身をディスクまで書き切る（電源断で空や途中までのファイルが残らないように）。
+    private void WriteDurably(string path, byte[] bytes)
+    {
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        stream.Write(bytes);
+        _flush(stream);
     }
 
     // ルートからの相対パス（/ 区切り）を OS のパスにする。
