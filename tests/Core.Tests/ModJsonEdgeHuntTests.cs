@@ -326,6 +326,18 @@ public class ModJsonEdgeHuntTests
         Assert.NotEqual("", error);
     }
 
+    [Fact]
+    public void WorldGen_CavesNull_WarnsAndLoads()
+    {
+        const string json = "{\"stone\":\"base:stone\",\"water\":\"base:water\",\"water_bed\":\"base:sand\",\"sea_level\":60,\"noise_cell\":32,\"caves\":null}";
+        var notes = new List<string>();
+        var def = WorldGenJson.Parse(json, "base:default", out var error, notes);
+        Assert.NotNull(def);
+        Assert.Equal("", error);
+        Assert.Null(def!.CaveCarve);
+        Assert.Contains(notes, n => n == "caves: null は省略と同じ扱いにします");
+    }
+
     [Theory]
     [InlineData("[]")]
     [InlineData("{}")]
