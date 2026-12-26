@@ -68,6 +68,8 @@ public partial class Main : Node3D
     /// <summary>world.json の生成定義の指紋。保存のたびに書き戻す（設計 §5.2）。</summary>
     private string? _worldGeneratorFingerprint;
     private double _saveTimer;
+    /// <summary>直前の保存でダーティなチャンクが残ったか。残ったら次の定期保存は全件にする（#198）。</summary>
+    private bool _savePending;
     private bool _exitSaved;
     private GraphicsPresetId _graphics = GraphicsPresets.Default;
     private string _graphicsPath = "";
@@ -406,7 +408,7 @@ public partial class Main : Node3D
         if (_saveTimer >= _saveIntervalSeconds)
         {
             _saveTimer = 0;
-            SaveAll(MaxChunksPerPeriodicSave);
+            SaveAll(_savePending ? int.MaxValue : MaxChunksPerPeriodicSave);
         }
 
         var p = _player.GlobalPosition;
@@ -640,6 +642,7 @@ public partial class Main : Node3D
     private string? SaveAll(int maxChunks, bool retryGaveUp = false)
     {
         var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
+        _savePending = result.Pending > 0;
         foreach (var w in result.Warnings) GD.PushWarning(w);
         foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
         UpdateGaveUpLabel();
