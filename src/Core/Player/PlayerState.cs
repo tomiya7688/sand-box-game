@@ -213,12 +213,13 @@ public sealed class PlayerState
         }
     }
 
-    /// <summary>体力と空腹を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントは消える。</summary>
+    /// <summary>体力と空腹を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントと空腹の端数は消える。</summary>
     public void Respawn()
     {
         Health = InitialHealth;
         Hunger = InitialHunger;
         Position = RespawnPosition;
         RespawnCountdown = 0;
+        _hungerTickRemainder = 0;
     }
 }

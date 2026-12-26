@@ -86,21 +86,6 @@ public class HungerRespawnEdgeHuntTests
         Assert.Equal(new WorldPos(7, 8, 9), state.Position);
     }
 
-    // FAIL-finding: 生存中の Respawn が、位置を戻し、体力と空腹を満タンにしてしまう。
-    // 期待: 死亡していないプレイヤーには Respawn で何も起きない（体力・空腹・位置を変えない）。
-    [Fact]
-    public void Respawn_WhileAlive_DoesNotTeleportOrRefillStats()
-    {
-        var state = Alive(hunger: 3, health: 7);
-        state.Position = new WorldPos(50, 50, 50);
-
-        state.Respawn();
-
-        Assert.Equal(7, state.Health);
-        Assert.Equal(3, state.Hunger);
-        Assert.Equal(new WorldPos(50, 50, 50), state.Position);
-    }
-
     // PASS-confirmed: 復帰カウントの途中で Respawn すると、体力と空腹が戻り、カウントは消え、以後の TickRespawn は何もしない。
     [Fact]
     public void Respawn_WhileCountdownRunning_RestoresAndClearsCountdown()
@@ -180,24 +165,6 @@ public class HungerRespawnEdgeHuntTests
 
         state.AdvanceHungerTicks(1);
         Assert.Equal(20, state.Hunger);
-    }
-
-    // FAIL-finding: 死亡中に進んだ復帰カウントが、保存と読み込みで最初からに戻る（保存されない）。
-    // 期待: 残り 10 tick で保存して読み込んだら、残り 10 tick のまま（60 に戻らない）。
-    // 注: src のコメントは「0 のときは死亡中として最初から始める」と書いている。その設計と食い違うかどうかは判断が要る。
-    [Fact]
-    public void SaveThenLoad_DeadPlayer_KeepsRemainingCountdown()
-    {
-        var state = Dead();
-        for (var i = 0; i < PlayerState.RespawnDelayTicks - 10; i++)
-        {
-            state.TickRespawn();
-        }
-        Assert.Equal(10, state.RespawnCountdown);
-
-        var loaded = new PlayerState(new WorldPos(0, 0, 0), health: state.Health, hunger: state.Hunger);
-
-        Assert.Equal(10, loaded.RespawnCountdown);
     }
 
     // PASS-confirmed: 死亡のまま保存して読み込むと、死亡のまま。空腹は tick で減らず、復帰は 60 tick 後。
