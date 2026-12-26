@@ -16,30 +16,31 @@ public class InventoryEdgeHuntTests
     private static WorldInfo InfoWith(IReadOnlyDictionary<string, int>? inventory) =>
         new(42, 1, 2, 3, 100, Inventory: inventory);
 
-    // 期待: PlayerState.Inventory の summary「個数 0 の項目は残さない」。Inventory は公開の Dictionary なので、
-    // 外から 0 を書き込むと、その項目が残るかどうかを確かめる。
+    // 期待: PlayerState.Inventory の summary「個数 0 や負の項目は残さない」。Inventory は読み取り専用なので、
+    // IDictionary にキャストしても 0 は書けず、個数は変わらない。
     [Fact]
     public void DirectWriteZero_ToInventoryProperty_IsNotKept()
     {
         var player = new PlayerState(new WorldPos(0, 0, 0));
         player.Add(Stone, 3);
 
-        player.Inventory[Stone] = 0;
+        var writable = (IDictionary<string, int>)player.Inventory;
 
-        Assert.False(player.Inventory.ContainsKey(Stone));
-        Assert.Equal(0, player.Count(Stone));
+        Assert.Throws<NotSupportedException>(() => writable[Stone] = 0);
+        Assert.Equal(3, player.Count(Stone));
     }
 
-    // 期待: 個数は負にならない（Add の説明「個数は 1 以上」）。Inventory を外から -3 にしたあと Add(2) しても負のまま残らないこと。
+    // 期待: 負の個数は書けないので、そのあと Add(2) すると 2 になる。
     [Fact]
     public void DirectWriteNegative_ThenAdd_CountStaysNonNegative()
     {
         var player = new PlayerState(new WorldPos(0, 0, 0));
-        player.Inventory[Stone] = -3;
+        var writable = (IDictionary<string, int>)player.Inventory;
 
+        Assert.Throws<NotSupportedException>(() => writable[Stone] = -3);
         player.Add(Stone, 2);
 
-        Assert.True(player.Count(Stone) >= 0, $"個数が負のまま: {player.Count(Stone)}");
+        Assert.Equal(2, player.Count(Stone));
     }
 
     // 期待: 上限（int.MaxValue）で止まる（Add の説明「合計は int の上限で止める」）。
