@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace SandBox.Core;
 
 /// <summary>
@@ -24,6 +26,7 @@ public sealed class PlayerState
     /// <param name="hunger">保存されていた空腹。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
     public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null, int? health = null, int? hunger = null)
     {
+        Inventory = new ReadOnlyDictionary<string, int>(_inventory);
         RespawnPosition = respawnPosition;
         Position = respawnPosition;
         Health = Math.Clamp(health ?? InitialHealth, 0, MaxHealthValue);
@@ -38,16 +41,18 @@ public sealed class PlayerState
                     continue;
                 }
 
-                Inventory[itemId] = count;
+                _inventory[itemId] = count;
             }
         }
     }
 
     /// <summary>
     /// インベントリ。キーはアイテム ID（例: "base:stone_item"）、値は個数。
-    /// 個数の増減は <see cref="Add"/> と <see cref="TryTake"/> で行う。個数 0 の項目は残さない。
+    /// 読み取り専用。個数の増減は <see cref="Add"/> と <see cref="TryTake"/> だけで行う。個数 0 や負の項目は残さない。
     /// </summary>
-    public Dictionary<string, int> Inventory { get; } = new();
+    public IReadOnlyDictionary<string, int> Inventory { get; }
+
+    private readonly Dictionary<string, int> _inventory = new();
 
     /// <summary>itemId を count 個加える。count は 1 以上。合計は int の上限で止める。</summary>
     public void Add(string itemId, int count)
@@ -57,7 +62,7 @@ public sealed class PlayerState
             throw new ArgumentOutOfRangeException(nameof(count), count, "個数は 1 以上でなければならない。");
         }
 
-        Inventory[itemId] = (int)Math.Min((long)Count(itemId) + count, int.MaxValue);
+        _inventory[itemId] = (int)Math.Min((long)Count(itemId) + count, int.MaxValue);
     }
 
     /// <summary>itemId の個数。持っていなければ 0。</summary>
@@ -81,11 +86,11 @@ public sealed class PlayerState
 
         if (have == count)
         {
-            Inventory.Remove(itemId);
+            _inventory.Remove(itemId);
         }
         else
         {
-            Inventory[itemId] = have - count;
+            _inventory[itemId] = have - count;
         }
         return true;
     }
