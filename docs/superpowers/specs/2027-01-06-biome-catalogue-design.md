@@ -3,7 +3,7 @@
 状態: 設計のみ。実装・実機確認は NOT RUN。`mods/` の JSON とコードは変えていない。
 元になる文書: [拡張の設計](2026-12-30-biome-expansion-design.md)、[現実の12地点の追補](2026-12-31-biome-real-places-addendum.md)、[追加案](2027-01-02-biome-wild-design.md)。これらにあるバイオームは繰り返さない。`mods/base/biomes` にあるのは `plains` だけ。
 
-現実の地名の特徴は記憶によるもので、出典は確認していない（NOT VERIFIED）。ブロック名は `base:` を省く。`*` は `mods/base/blocks` に無いもの。K1〜K11 は上の文書の「足りない仕組み」、K12 は本書で足す（§4）。
+現実の地名は出典で確認した（8 件中 6 件 CONFIRMED、2 件 PARTLY を下の表で直した、NOT FOUND は 0 件）。細部（暑さ、風、雨の量）は未確認（NOT VERIFIED）。ブロック名は `base:` を省く。`*` は `mods/base/blocks` に無いもの。K1〜K11 は上の文書の「足りない仕組み」、K12 は本書で足す（§4）。
 
 ## 1. Approaches（作り方の案）
 
@@ -18,11 +18,11 @@
 | 大地の目 `eye_rings` | リシャット構造（モーリタニア） | gravel / sandstone、帯に terracotta と red_sand。植物なし | 削れた岩の輪が同心円に並ぶ。雨がほとんど無い砂漠 | 高い所から見ると地面が巨大な的の形をしている | K1（輪の形） |
 | 妖精の煙突 `fairy_chimneys` | カッパドキア（トルコ） | sand / sandstone、柱の笠に cobblestone。植物はまばらな leaves | 軟らかい凝灰岩が削れ、硬い岩の笠だけが残る。夏は乾き、冬は雪 | 笠をかぶった細い岩の塔の群れ | K4 |
 | 天の柱 `sky_pillars` | 張家界（中国） | grass / stone。柱の頂に oak_log と leaves | 砂岩の柱が谷から垂直に立つ。湿潤で霧が多い | 見上げる高さの柱の上に森がある | K2、K4 |
-| 棚田の山 `rice_terraces` | バナウエ（フィリピン） | grass / dirt、段に water と wheat_seed_stage_3（稲の代わり） | 山腹を手で刻んだ段に水を張る。雨季が長い | 斜面が水を張った段で縞になっている | K6、K1、K4 |
+| 棚田の山 `rice_terraces` | バナウエ（フィリピン） | grass / dirt、段に water と wheat_seed_stage_3（稲の代わり） | 山腹を手で刻んだ段に水を張る。雨の多い季節がある | 斜面が水を張った段で縞になっている | K6、K1、K4 |
 | バオバブの道 `baobab_plain` | モロンダバ（マダガスカル） | red_sand / dirt。oak_log の太い幹と頂だけの leaves | 平らな赤土。長い乾季と短い雨季 | 家より太い幹がまばらに立つ | K4 |
 | 岩積みの荒れ野 `tor_moor` | ダートムーア（イングランド） | grass / dirt。丘の頂に stone の積み岩、周りに gravel | 酸性の湿った土に花こう岩が露出する。霧と雨が多い | どの丘の頂にも岩が積み重なっている | K4 |
 | 白い高原の崖 `nullarbor` | ナラボー平原（オーストラリア） | gravel / sandstone（石灰岩の代わり）。木なし | 木の無い平らな石灰岩台地が海で切れる。暑く乾き、風が強い | 何も無い平地が突然、垂直の崖で海になる | K6 |
-| 竹の小径 `bamboo_grove` | 嵯峨野（日本） | grass / dirt。bamboo_stem* と leaves | 水はけのよい土に細い稈が密に立つ。蒸し暑い夏と穏やかな冬 | 細い緑の柱の間で視界が遮られる | K4 |
+| 竹の小径 `bamboo_grove` | 嵯峨野（日本） | grass / dirt。bamboo_stem* と leaves | 水はけのよい土に細い稈が密に立つ。蒸し暑い夏と寒い冬 | 細い緑の柱の間で視界が遮られる | K4 |
 
 天気（雨・霧・風・季節）は地形の定義では表せない。上の記述は場所の説明で、実装の対象外。
 
