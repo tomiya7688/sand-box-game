@@ -49,13 +49,14 @@ else
 fi
 export SANDBOX_ART_DIR="$ART_DIR"
 trap 'rm -rf "$DATA" "$MODS_ONLY_BASE"; [ -z "${KEEP_ART:-}" ] && rm -rf "$ART_DIR"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true' EXIT
-wait_file() { # ファイル 秒
+wait_file() { # ファイル 秒 作業名
+  # 表示は実際の原因に合わせる（Godot が途中で終了した場合は、時間切れとは言わない）。終了コードは呼び出し側が 3 にする
   local f="$1" n=$(( $2 * 10 ))
   while [ ! -e "$f" ] && [ "$n" -gt 0 ]; do
-    kill -0 "$GPID" 2>/dev/null || { echo "Godot が終了した" >&2; return 1; }
+    kill -0 "$GPID" 2>/dev/null || { echo "$3 の途中で Godot が終了した（godot.log を見る）" >&2; return 1; }
     sleep 0.1; n=$((n-1))
   done
-  [ -e "$f" ]
+  [ -e "$f" ] || { echo "$3 が時間内に終わらなかった（タイムアウト。godot.log を見る）" >&2; return 1; }
 }
 
 # user:// を一時フォルダに向け、普段のワールドを読み書きしない
@@ -64,7 +65,7 @@ XDG_DATA_HOME="$DATA" "$GODOT" --path "$ROOT" res://tools/DevKit/Godot/DevEntry.
   -- --visual-check "$SCENARIO" --out "$OUT" > "$OUT/godot.log" 2>&1 &
 GPID=$!
 
-wait_file "$OUT/ready" 90 || { echo "起動がタイムアウトした（godot.log を見る）" >&2; exit 3; }
+wait_file "$OUT/ready" 90 "起動" || exit 3
 xd mousemove 640 360
 WID="$(xdotool search --onlyvisible --class Godot 2>/dev/null | head -1 || true)"
 [ -n "$WID" ] && xdotool windowfocus "$WID" 2>/dev/null || true
@@ -98,11 +99,11 @@ for ((i = 0; i < N; i++)); do
     type) xd type --delay 80 -- "$(jq -r '.type' <<<"$step")" ;;
     snap)
       echo "$i" > "$OUT/cmd/$i"
-      wait_file "$OUT/done/$i" 60 || { echo "snap $i がタイムアウトした" >&2; exit 3; } ;;
+      wait_file "$OUT/done/$i" 60 "snap $i" || exit 3 ;;
     view)
       # 視点（位置と向き）を変える。ハーネスが移した先の描画が落ち着いてから done を書く
       echo "$i" > "$OUT/cmd/$i"
-      wait_file "$OUT/done/$i" 60 || { echo "view $i がタイムアウトした" >&2; exit 3; } ;;
+      wait_file "$OUT/done/$i" 60 "view $i" || exit 3 ;;
     *) echo "不明な手順: $step" >&2; exit 2 ;;
   esac
 done
