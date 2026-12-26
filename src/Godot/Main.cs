@@ -34,6 +34,8 @@ public partial class Main : Node3D
     private PlayerController _player = null!;
     /// <summary>操作者の状態（持ち物を含む）。起動時に world.json の Inventory を渡し、保存時にもここから持ち物を書く（消えないように）。</summary>
     private PlayerState? _playerState;
+    // 保存に使う、有限な最後のプレイヤー座標（#191）
+    private Vector3 _lastFinitePlayer;
     private TickScheduler _ticks = null!;
     private BehaviorEngine _engine = null!;
     private readonly ActiveBehaviorSet _active = new();
@@ -269,6 +271,8 @@ public partial class Main : Node3D
 
         _player = GetNode<PlayerController>("Player");
         _player.Position = playerStart;
+        // 有限な最後の座標（#191）。保存時に NaN や無限大が来ても、この値を書く
+        _lastFinitePlayer = playerStart;
         // 新しい世界は、水平の視点だと 8 マス先の地面に届かないので、30 度下を向いて始める（#287）
         if (load.Status == WorldInfoLoadStatus.Missing) _player.SetLook(0, -30);
         // places_block を持つアイテムが置くブロックを、数字キー 1 で切り替えられるようにする
@@ -663,6 +667,12 @@ public partial class Main : Node3D
         try
         {
             var p = _player.GlobalPosition;
+            // 有限でない座標は書かず、直前の有限な値を使う（#191）
+            _lastFinitePlayer = new Vector3(
+                (float)FiniteCoordinate.Keep(p.X, _lastFinitePlayer.X),
+                (float)FiniteCoordinate.Keep(p.Y, _lastFinitePlayer.Y),
+                (float)FiniteCoordinate.Keep(p.Z, _lastFinitePlayer.Z));
+            p = _lastFinitePlayer;
             var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint, Health: _playerState?.Health, Hunger: _playerState?.Hunger) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
