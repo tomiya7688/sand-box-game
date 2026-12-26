@@ -82,7 +82,12 @@ for ((i = 0; i < N; i++)); do
     click)
       b="$(jq -r '.click' <<<"$step")"; xd click "$([ "$b" = left ] && echo 1 || echo 3)" ;;
     wait) sleep "$(jq -r '.wait' <<<"$step")" ;;
-    move) xd mousemove "$(jq -r '.move[0]' <<<"$step")" "$(jq -r '.move[1]' <<<"$step")" ;;
+    move)
+      mx="$(jq -r '.move[0]' <<<"$step")"; my="$(jq -r '.move[1]' <<<"$step")"
+      # マウス取り込み中のカメラは絶対座標の移動では回らないので、先に画面中央（640,360）との差を相対移動で送る。
+      # 表示中（アートエディタ）は、続く絶対移動でカーソルが指定の座標に行く。
+      xd mousemove_relative -- $((mx - 640)) $((my - 360)); sleep 0.1
+      xd mousemove "$mx" "$my" ;;
     drag)
       # from → to を直線で動かす。"via" があれば順に経由する（範囲外へ出て戻る操作など）
       from="$(jq -r '.drag.from | "\(.[0]) \(.[1])"' <<<"$step")" || { echo "drag.from が読めない（台本の誤り）" >&2; exit 2; }
