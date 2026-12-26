@@ -44,4 +44,38 @@ public class SaveDirectionModChangeRegressionTests
         Assert.NotNull(reloaded.Chunk);
         Assert.Equal(Facing.East, reloaded.Chunk!.GetFacing(1, 1, 1));
     }
+
+    [Fact]
+    public void GetFacing_IsNull_ForShapeWithoutFacing_AfterSaveLoad_AndMoveCanBeUndone()
+    {
+        var regFacing = new BlockRegistry();
+        var stairsId = RegisterStairs(regFacing, Shape(hasFacing: true));
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.Set(1, 1, 1, stairsId);
+        chunk.SetFacing(1, 1, 1, Facing.East);
+        var ser = new ChunkSerializer();
+        var saved = ser.Serialize(chunk, regFacing);
+
+        var regNoFacing = new BlockRegistry();
+        RegisterStairs(regNoFacing, Shape(hasFacing: false));
+        var loaded = ser.Deserialize(saved, new ChunkPos(0, 0), regNoFacing).Chunk!;
+        var world = new World(regNoFacing);
+        world.AddChunk(loaded);
+        var from = new WorldPos(1, 1, 1);
+        var to = new WorldPos(2, 1, 1);
+
+        Assert.Null(world.GetFacing(from));
+        Assert.Equal(Facing.East, loaded.GetFacing(1, 1, 1)); // 保存用の向きは残る
+
+        // 向きを残したまま動かしても、取り消しは拒否されない
+        var journal = new UndoJournal();
+        world.Journal = journal;
+        journal.BeginUnit("move");
+        world.MoveBlocks(new[] { (from, to) });
+        journal.EndUnit();
+        Assert.Null(world.GetFacing(to));
+        Assert.Equal(Facing.East, loaded.GetFacing(2, 1, 1));
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        Assert.Equal(stairsId, world.GetBlock(from));
+    }
 }
