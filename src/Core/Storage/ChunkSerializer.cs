@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 
@@ -152,7 +153,7 @@ public class ChunkSerializer
         return list.ToArray();
     }
 
-    // EncodeStateName の逆。ED A0..BF xx は孤立サロゲートとして読み、それ以外は UTF-8 として読む。
+    // EncodeStateName の逆。ED A0..BF xx は孤立サロゲートとして読み、それ以外は UTF-8 として読む。不正な UTF-8 は例外（破損）。
     private static string DecodeStateName(byte[] b)
     {
         var sb = new StringBuilder(b.Length);
@@ -162,7 +163,7 @@ public class ChunkSerializer
         {
             if (b[i] == 0xED && i + 2 < b.Length && b[i + 1] is >= 0xA0 and <= 0xBF && (b[i + 2] & 0xC0) == 0x80)
             {
-                sb.Append(Encoding.UTF8.GetString(b, runStart, i - runStart));
+                sb.Append(StrictUtf8.GetString(b, runStart, i - runStart));
                 sb.Append((char)((0xD << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F)));
                 i += 3;
                 runStart = i;
@@ -172,7 +173,7 @@ public class ChunkSerializer
                 i++;
             }
         }
-        sb.Append(Encoding.UTF8.GetString(b, runStart, b.Length - runStart));
+        sb.Append(StrictUtf8.GetString(b, runStart, b.Length - runStart));
         return sb.ToString();
     }
 
@@ -215,7 +216,8 @@ public class ChunkSerializer
             }
 
             var chunk = new Chunk(pos);
-            using var gz = new GZipStream(ms, CompressionMode.Decompress, leaveOpen: true);
+            using var inflate = new GZipStream(ms, CompressionMode.Decompress, leaveOpen: true);
+            using var gz = new Crc32Stream(inflate);
             var raw = new byte[BlockCount * 2];
             gz.ReadExactly(raw);
             // 未登録の名前で空気になったセル（添字 = 座標の並びと同じ）
@@ -312,6 +314,9 @@ public class ChunkSerializer
 
             // 余計なデータが続く場合も破損とみなす
             if (gz.ReadByte() != -1) return Corrupt();
+            // GZipStream は gzip の後ろのバイトを黙って読み捨て、位置からも分からないので、
+            // gzip の終端（展開内容の CRC32 と長さ）を探し、その後ろにバイトがあれば破損とみなす
+            if (gz.HasBytesAfterTrailer(data)) return Corrupt();
 
             // 向きを持つ形のブロックに向きの行が無い場合（v1/v2、形が後から付いたブロック）は North にする。
             // チャンク全体を破損にしない。値を持たせるので、再保存で行が書かれる。
@@ -341,4 +346,46 @@ public class ChunkSerializer
     }
 
     private static LoadResult Corrupt() => new(null, Array.Empty<string>(), true);
+
+    // 読んだバイトの CRC32 と長さを数える読み取り専用の中継
+    private sealed class Crc32Stream(Stream inner) : Stream
+    {
+        private static readonly uint[] Table = Enumerable.Range(0, 256).Select(n =>
+        {
+            uint c = (uint)n;
+            for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            return c;
+        }).ToArray();
+
+        private uint _crc = uint.MaxValue;
+        private uint _length;
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int n = inner.Read(buffer, offset, count);
+            for (int i = offset; i < offset + n; i++) _crc = Table[(byte)(_crc ^ buffer[i])] ^ (_crc >> 8);
+            _length += (uint)n;
+            return n;
+        }
+
+        // 終端が無いもの（末尾の切れ、Issue #412）は false
+        public bool HasBytesAfterTrailer(ReadOnlySpan<byte> data)
+        {
+            Span<byte> trailer = stackalloc byte[8];
+            BinaryPrimitives.WriteUInt32LittleEndian(trailer, ~_crc);
+            BinaryPrimitives.WriteUInt32LittleEndian(trailer[4..], _length);
+            int at = data.IndexOf(trailer);
+            return at >= 0 && at + trailer.Length != data.Length;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }

@@ -71,6 +71,14 @@ public static class WorldInfoStore
             return new WorldInfoSaveResult(false, $"範囲外の値のため world.json を保存しない。（{invalid}）");
         }
 
+        // 対になっていないサロゲートは JSON に書くと黙って U+FFFD になるので、書かずに失敗を返す
+        if (HasUnpairedSurrogate(info.GeneratorFingerprint)
+            || (info.GeneratorRawJson == null && HasUnpairedSurrogate(info.Generator))
+            || info.Inventory?.Keys.Any(HasUnpairedSurrogate) == true)
+        {
+            return new WorldInfoSaveResult(false, "対になっていないサロゲートを含む文字列があるため、world.json を保存しない。");
+        }
+
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var tmp = path + ".tmp";
@@ -104,6 +112,18 @@ public static class WorldInfoStore
             throw;
         }
         return new WorldInfoSaveResult(true, "");
+    }
+
+    private static bool HasUnpairedSurrogate(string? s)
+    {
+        if (s == null) return false;
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (!char.IsSurrogate(s[i])) continue;
+            if (!char.IsHighSurrogate(s[i]) || i + 1 >= s.Length || !char.IsLowSurrogate(s[i + 1])) return true;
+            i++;
+        }
+        return false;
     }
 
     /// <summary>
