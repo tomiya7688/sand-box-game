@@ -15,6 +15,7 @@ public sealed class ArtFileStore
     private readonly string _rootDirectory;
     private readonly Action<string, string> _replace;
     private readonly Action<FileStream> _flush;
+    private readonly Func<string, IEnumerable<string>> _enumerateFiles;
 
     // rootDirectory は絶対パス。ArtNames のテクスチャ相対パスをこの下に連結する。
     public ArtFileStore(string rootDirectory)
@@ -24,13 +25,16 @@ public sealed class ArtFileStore
 
     // replace(元, 先) はファイルの置き換え。テストが途中の失敗を起こすために差し替える。
     // flush は書いた一時ファイルをディスクまで書き切る処理。テストが呼ばれた順序を確かめるために差し替える。
-    internal ArtFileStore(string rootDirectory, Action<string, string> replace, Action<FileStream>? flush = null)
+    // enumerateFiles(フォルダ) はフォルダの中のファイルを列挙する。テストが列挙の途中で失敗を起こすために差し替える。
+    internal ArtFileStore(string rootDirectory, Action<string, string> replace, Action<FileStream>? flush = null,
+        Func<string, IEnumerable<string>>? enumerateFiles = null)
     {
         ArgumentNullException.ThrowIfNull(rootDirectory);
         ArgumentNullException.ThrowIfNull(replace);
         _rootDirectory = rootDirectory;
         _replace = replace;
         _flush = flush ?? (stream => stream.Flush(true));
+        _enumerateFiles = enumerateFiles ?? Directory.EnumerateFiles;
     }
 
     // 名前が無効なら ArgumentException（ArtNames のパス組み立てが投げる）。I/O の失敗は例外にせず Ok=false で返す。
@@ -148,7 +152,7 @@ public sealed class ArtFileStore
 
         try
         {
-            foreach (string file in Directory.EnumerateFiles(directory))
+            foreach (string file in _enumerateFiles(directory))
             {
                 string fileName = Path.GetFileName(file);
                 if (!fileName.EndsWith(JsonSuffix, StringComparison.Ordinal))
