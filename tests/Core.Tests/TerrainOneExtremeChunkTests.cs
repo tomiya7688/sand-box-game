@@ -11,12 +11,12 @@ public class TerrainOneExtremeChunkTests
     {
         var reg = new BlockRegistry();
         ushort Reg(string name, bool solid) => reg.Register(new BlockDefinition(name, solid, new Color32(1, 1, 1)));
-        var stone = Reg("base:stone", true);
-        var dirt = Reg("base:dirt", true);
-        var grass = Reg("base:grass", true);
-        var water = Reg("base:water", false);
-        var sand = Reg("base:sand", true);
-        var iron = Reg("base:iron_ore", true);
+        var stone = Reg("test:stone", true);
+        var dirt = Reg("test:dirt", true);
+        var grass = Reg("test:grass", true);
+        var water = Reg("test:water", false);
+        var sand = Reg("test:sand", true);
+        var iron = Reg("test:iron_ore", true);
         return new TerrainOneGenerator(new TerrainOneSettings(
             Stone: stone, Dirt: dirt, Grass: grass, Water: water, Sand: sand,
             BaseHeight: 64, Amplitude: 8, NoiseCell: 32, SeaLevel: 60, FillerDepth: 3, ShoreBand: 0,
