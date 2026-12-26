@@ -5,8 +5,8 @@
 ## 共通の規則
 
 - 状態は `src/Core/Player/PlayerState.cs`（新設、Godot 非依存）に置く: 数値、所持品（アイテム名 → 個数）、リスポーン地点。保存は `players/local.json`（新設）。マルチではサーバーが持つ。
-- 条件 timer の上限は実装済みの `EffectLimits.MaxTimerTicks` = 72000 だけで、push / retract の上限は `EffectLimits.MaxTicks` = 20 のまま（`BehaviorJson.cs:301, 321`）。PlayerX/Y/Z は正常な保存のたびに（チャンク保存に失敗した回を除く。Main.cs:13-15）現在位置から書き直す（`Main.cs:647-648`。保存される値は、保存した時点の最後の位置）。
-  - Ruling: 72000 の上限はタイマー（`MaxTimerTicks`）だけに使い、プレイヤー位置（PlayerX/Y/Z）の上限としては使わない。位置は定期保存のたびに上書きする — 位置を上限で間引くと、再起動後の位置がずれるため — 間引きを入れると、再起動後の位置が最大 0.5 マスずれる。上書きを毎回にしても書き込みが少し増えるだけで、挙動は変わらない。
+- `EffectLimits.MaxTimerTicks` = 72000 は条件の `timer` だけに使う。push / retract は `EffectLimits.MaxTicks` = 20 のまま（`BehaviorJson.cs:301, 321`）。PlayerX/Y/Z は保存のたびに（チャンク保存に失敗した回を除く。Main.cs:13-15）現在位置から上書きする（`Main.cs:647-648`）。
+  - Ruling: 72000 は条件 timer（`MaxTimerTicks`）だけに使い、PlayerX/Y/Z には使わない。PlayerX/Y/Z は保存のたびに上書きする — 間引くと、再起動後の位置が最大 0.5 マスずれるため — 毎回書いても書き込みが少し増えるだけ。
 - 操作者: `BehaviorEngine.Interact(pos, player)` が操作者を一時的に覚える（保存しない）。操作者がいない遷移（timer だけ等）で、プレイヤー向けの条件か効果を含むものは採らない（`not` の中でも同じ）。
 - 効果の列は全部成功するか、何も起きないか。`take` の不足などで失敗したら、その遷移を飛ばす（push の失敗と同じ扱い）。
 - 存在しない item / stat を指す遷移は、読込時に警告して無効にする（ただで `give` されないように）。アイテムは行動定義より後に読むので、解決は読込の最後に行う（`ModLoader.cs`）。
@@ -98,19 +98,19 @@
 
 ## timer の上限と長い連鎖
 
-- 条件の `timer` は 1〜72000 ティック（`EffectLimits.MaxTimerTicks`、最大 1 時間。検査は `BehaviorJson.cs:423-424`）。72000 の上限は条件の `timer` だけに使い、push / retract の `ticks` には使わない。push / retract の `ticks` は 1〜20 ティック（`EffectLimits.MaxTicks`）のまま。
-- 決定（実装済み）: 条件の `timer` の上限だけを 72000（1 時間）に分けて上げた。push / retract の `ticks` は 20 のまま。
+- 条件の `timer` は 1〜72000 ティック（`EffectLimits.MaxTimerTicks`、最大 1 時間。検査は `BehaviorJson.cs:423-424`）。push / retract の `ticks` は `EffectLimits.MaxTicks`（1〜20 ティック）を使い、72000 は使わない。
+- 決定（実装済み）: 条件の `timer` の上限だけを 72000（1 時間）に上げた。push / retract の `ticks` は `MaxTicks`（20）のまま。
 
 ### 定数
 
 | 定数 | 値 | 対象 |
 |---|---|---|
 | `EffectLimits.MaxTicks` | 20 | push / retract の `ticks`（変更なし） |
-| `EffectLimits.MaxTimerTicks` | 72000（実装済み） | 条件 `timer` の上限（`MaxTicks` とは別の定数で、同じ値にしない）。定義は `StateEffect.cs:27`、検査は `BehaviorJson.cs:423-424` |
+| `EffectLimits.MaxTimerTicks` | 72000（実装済み） | 条件 `timer` だけ（push / retract は `MaxTicks` を使う）。定義は `StateEffect.cs:27`、検査は `BehaviorJson.cs:423-424` |
 
 ### テストの更新（実装時に行う。この設計では編集しない）
 
-- `tests/Core.Tests/DelayBlockTests.cs`（134 行目付近）は、変更後に 72001 を期待するように直す。
+- `tests/Core.Tests/DelayBlockTests.cs`（134 行目付近）は、条件 timer の 72001 が拒否されることを確かめる（実装済み）。push / retract の上限は `EffectLimitsTests.cs` で確かめる。
 
 - 待っている間は毎ティック状態が書き戻され、チャンクは保存対象になり続ける。未読込チャンクでは時間が進まない。多数の作物の負荷は NOT VERIFIED。
 
