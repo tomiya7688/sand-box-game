@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 新しいワールドは terrain-1、生成器の欄が無い既存のワールドは flat（設計 §5.1〜§5.3）。
+// 新しいワールドは terrain-2、生成器の欄が無い既存のワールドは flat（設計 §5.1〜§5.3）。
 public sealed class WorldGenWiringTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("wgwire").FullName;
@@ -12,16 +12,16 @@ public sealed class WorldGenWiringTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, true);
 
     [Fact]
-    public void NewWorldIsTerrainOneAndStaysSoAfterSave()
+    public void NewWorldIsTerrainTwoAndStaysSoAfterSave()
     {
         var first = WorldGenSelection.Choose(WorldInfoStore.Load(InfoPath));
-        Assert.Equal("terrain-1", first);
+        Assert.Equal("terrain-2", first);
         Assert.True(WorldInfoStore.Save(InfoPath, new WorldInfo(1, 0, 70, 0, 0, first, null, "abc")).Ok);
 
         var load = WorldInfoStore.Load(InfoPath);
         Assert.Empty(load.Warnings);
         Assert.Equal("abc", load.Info!.GeneratorFingerprint);
-        Assert.Equal("terrain-1", WorldGeneratorNames.Resolve(WorldGenSelection.Choose(load)));
+        Assert.Equal("terrain-2", WorldGeneratorNames.Resolve(WorldGenSelection.Choose(load)));
     }
 
     [Fact]

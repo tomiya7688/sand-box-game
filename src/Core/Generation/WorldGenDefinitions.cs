@@ -3,7 +3,9 @@ namespace SandBox.Core;
 /// <summary>worldgen の定義（mods/&lt;ns&gt;/worldgen/*.json。設計 §4）。ID は "ns:stem"。
 /// Stone は石、Water は水、WaterBed は水底と水辺の表面に使う砂（設計 §1 の 4 段）。
 /// NoiseCell は地表ノイズの格子間隔、ShoreBand は水辺の帯の幅（0 なら水面より上は全部草）。</summary>
-public sealed record WorldGenDefinition(string Id, string Stone, string Water, string WaterBed, int SeaLevel, int NoiseCell, int ShoreBand);
+/// CaveCarve は洞窟が掘ってよいブロックの名前（caves.carve）。null なら洞窟の節が無い（洞窟なし）。
+public sealed record WorldGenDefinition(string Id, string Stone, string Water, string WaterBed, int SeaLevel, int NoiseCell, int ShoreBand,
+    IReadOnlyList<string>? CaveCarve = null);
 
 /// <summary>鉱石の定義（mods/&lt;ns&gt;/ores/*.json。設計 §4・§5.5）。石だけを置き換える。ID は "ns:stem"。</summary>
 public sealed record OreDefinition(string Id, string Block, int MinY, int MaxY, int Attempts, int Size);

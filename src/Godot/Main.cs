@@ -101,13 +101,13 @@ public partial class Main : Node3D
         _ => throw new System.InvalidOperationException($"生成器「{name}」の作り方が未登録。"),
     };
 
-    /// <summary>terrain-1 の生成器・指紋・開始位置を作る。必要な定義が無ければ理由を出して null。</summary>
-    private TerrainOneStart? CreateTerrainOne(ModLoader loader)
+    /// <summary>terrain-1 / terrain-2 の生成器・指紋・開始位置を作る。必要な定義が無ければ理由を出して null。</summary>
+    private TerrainOneStart? CreateTerrainOne(ModLoader loader, string version)
     {
         var warnings = new List<string>();
         try
         {
-            var start = TerrainOneStart.Create(_registry, loader.Biomes, loader.WorldGen, loader.Ores, _seed, _worldGeneratorFingerprint, warnings);
+            var start = TerrainOneStart.Create(_registry, loader.Biomes, loader.WorldGen, loader.Ores, _seed, _worldGeneratorFingerprint, warnings, version);
             foreach (var w in warnings) GD.PushWarning(w);
             return start;
         }
@@ -192,14 +192,14 @@ public partial class Main : Node3D
                 break;
         }
 
-        // 開発用の上書き（Config）が無ければ、読込結果から生成器を選ぶ（新しいワールドだけ terrain-1。名前なし・未知は flat）
+        // 開発用の上書き（Config）が無ければ、読込結果から生成器を選ぶ（新しいワールドは terrain-2。名前なし・未知は flat）
         var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry);
         if (baseGenerator is null)
         {
             var name = WorldGenSelection.Choose(load);
-            if (name == WorldGenSelection.Terrain1)
+            if (name is WorldGenSelection.Terrain1 or WorldGenSelection.Terrain2)
             {
-                if (CreateTerrainOne(loader) is { } terrain)
+                if (CreateTerrainOne(loader, name) is { } terrain)
                 {
                     baseGenerator = terrain.Generator;
                     _worldGeneratorFingerprint = terrain.Fingerprint;

@@ -5,7 +5,8 @@ namespace SandBox.Core;
 /// <summary>worldgen 定義 JSON の読込と検証（BiomeJson と同じ扱い: 未知のキーや不正な値は定義ごと拒否する）。</summary>
 internal static class WorldGenJson
 {
-    private static readonly string[] Allowed = { "stone", "water", "water_bed", "sea_level", "noise_cell", "shore_band" };
+    private static readonly string[] Allowed = { "stone", "water", "water_bed", "sea_level", "noise_cell", "shore_band", "caves" };
+    private static readonly string[] CavesAllowed = { "carve" };
     private static readonly string[] Required = { "stone", "water", "water_bed", "sea_level", "noise_cell" };
 
     /// <summary>成功なら定義を返す。失敗なら null を返し、理由を error に入れる。id はファイル名から作った "ns:stem"。</summary>
@@ -44,7 +45,25 @@ internal static class WorldGenJson
                 if (shoreBand < 0 || shoreBand > Chunk.SizeXZ) { error = $"shore_band は 0 以上 {Chunk.SizeXZ} 以下である必要があります: {shoreBand}"; return null; }
             }
 
-            return new WorldGenDefinition(id, stone, water, waterBed, seaLevel, noiseCell, shoreBand);
+            // caves: { "carve": [ブロック名, ...] }。節が無ければ洞窟なし（null）。未知のキーや型違いは定義ごと拒否する
+            IReadOnlyList<string>? caveCarve = null;
+            if (root.TryGetProperty("caves", out var caves))
+            {
+                if (caves.ValueKind != JsonValueKind.Object) { error = "caves はオブジェクトである必要があります"; return null; }
+                if (JsonKeys.TryFindUnknown(caves, CavesAllowed, out var unknownCaves))
+                { error = $"caves に未知のキーがあります: {unknownCaves}"; return null; }
+                if (!caves.TryGetProperty("carve", out var carve) || carve.ValueKind != JsonValueKind.Array)
+                { error = "caves.carve は配列である必要があります"; return null; }
+                var list = new List<string>();
+                foreach (var el in carve.EnumerateArray())
+                {
+                    if (el.ValueKind != JsonValueKind.String) { error = "caves.carve の要素は文字列である必要があります"; return null; }
+                    list.Add(el.GetString()!);
+                }
+                caveCarve = list;
+            }
+
+            return new WorldGenDefinition(id, stone, water, waterBed, seaLevel, noiseCell, shoreBand, caveCarve);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)

@@ -21,8 +21,10 @@ public class TerrainOneTimingTests : IDisposable
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
 
-    [Fact]
-    public void RealData_AverageChunkGeneration_StaysUnderGuard()
+    [Theory]
+    [InlineData("terrain-1")]
+    [InlineData("terrain-2")]
+    public void RealData_AverageChunkGeneration_StaysUnderGuard(string version)
     {
         var root = Path.Combine(_root, "real");
         CopyDir(Path.Combine(RealModsRoot(), "base"), Path.Combine(root, "base"));
@@ -34,7 +36,7 @@ public class TerrainOneTimingTests : IDisposable
         Assert.Empty(report.Warnings);
 
         var warnings = new List<string>();
-        var start = TerrainOneStart.Create(blocks, loader.Biomes, loader.WorldGen, loader.Ores, Seed, null, warnings);
+        var start = TerrainOneStart.Create(blocks, loader.Biomes, loader.WorldGen, loader.Ores, Seed, null, warnings, version);
         Assert.Empty(warnings);
         var generator = start.Generator;
 
@@ -49,7 +51,7 @@ public class TerrainOneTimingTests : IDisposable
         sw.Stop();
 
         double average = sw.Elapsed.TotalMilliseconds / (side * side);
-        _out.WriteLine($"terrain-1 平均 {average:F3} ms/チャンク（{side * side} チャンク、目標 3 ms、歯止め {GuardMs} ms）");
+        _out.WriteLine($"{version} 平均 {average:F3} ms/チャンク（{side * side} チャンク、目標 3 ms、歯止め {GuardMs} ms）");
         Assert.True(average < GuardMs, $"平均 {average:F3} ms が歯止め {GuardMs} ms を超えた");
     }
 

@@ -85,6 +85,9 @@ public sealed class TerrainOneGenerator : IWorldGenerator
 
         // ring[x + 1, z + 1] が局所 (x, z) の地表高さ（x, z は -1 から 16 まで）
         var ring = new int[Chunk.SizeXZ + 2, Chunk.SizeXZ + 2];
+        // 掘る範囲（1 チャンクの x, z と y = MinY..高さの上端）の格子点を、このチャンクの間だけ覚える
+        var density = new CaveCarver.DensityCache(seed, baseWx, baseWx + Chunk.SizeXZ - 1, CaveCarver.MinY, Chunk.Height - 1,
+            baseWz, baseWz + Chunk.SizeXZ - 1);
         for (int z = -1; z <= Chunk.SizeXZ; z++)
         for (int x = -1; x <= Chunk.SizeXZ; x++)
             ring[x + 1, z + 1] = SurfaceHeight(seed, baseWx + x, baseWz + z);
@@ -97,14 +100,39 @@ public sealed class TerrainOneGenerator : IWorldGenerator
             for (int dx = 0; dx <= 2; dx++)
                 min3 = Math.Min(min3, ring[x + dx, z + dz]);
 
-            // 掘る範囲は MinY から 3×3 の最小高さ − SurfaceMargin まで（design §3）
-            int top = min3 - CaveCarver.SurfaceMargin;
+            // 入口の列は天井が 3×3 の最小高さ、それ以外は −SurfaceMargin（spec 2026-12-28 §5）
+            int wx = baseWx + x, wz = baseWz + z;
+            bool entrance = CaveCarver.IsEntranceColumn(seed, wx, wz, min3, _s.SeaLevel);
+            int top = entrance ? min3 : min3 - CaveCarver.SurfaceMargin;
             for (int y = CaveCarver.MinY; y <= top; y++)
             {
-                if (!CaveCarver.IsCarved(seed, baseWx + x, y, baseWz + z, min3, false)) continue;
+                if (!CaveCarver.IsCarved(density, wx, y, wz, min3, entrance)) continue;
                 if (carve.Contains(chunk.Get(x, y, z))) chunk.Set(x, y, z, 0);
             }
         }
+    }
+
+    /// <summary>周囲 3×3 列の地表（草または砂）のどれかが掘られて空気になっているか（spec 2026-12-28 §8）。
+    /// 掘るかどうかは Generate と同じ IsCarved と入口の判定で決める。洞窟なしのときは常に false。開始位置の探索に使う。</summary>
+    public bool IsSurfaceDugAround(long seed, int wx, int wz)
+    {
+        if (_s.Caves is not { } caves) return false;
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            int cx = wx + dx, cz = wz + dz;
+            int h = SurfaceHeight(seed, cx, cz);
+            int min3 = int.MaxValue;
+            for (int ez = -1; ez <= 1; ez++)
+            for (int ex = -1; ex <= 1; ex++)
+                min3 = Math.Min(min3, SurfaceHeight(seed, cx + ex, cz + ez));
+            bool entrance = CaveCarver.IsEntranceColumn(seed, cx, cz, min3, _s.SeaLevel);
+            if (!CaveCarver.IsCarved(seed, cx, h, cz, min3, entrance)) continue;
+            // 地表の種類は Generate と同じ（水辺の帯は砂、それ以外は草）
+            ushort surface = h <= _s.SeaLevel + _s.ShoreBand ? _s.Sand : _s.Grass;
+            if (caves.CarveList.Contains(surface)) return true;
+        }
+        return false;
     }
 
     /// <summary>水面の高さ（設定どおり）。開始位置の探索に使う。</summary>
