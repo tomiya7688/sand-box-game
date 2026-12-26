@@ -1,5 +1,7 @@
 # 洞窟を生成器につなぐ設計（#316）
 
+注: 洞窟の設計が [2026-12-28](2026-12-28-cave-generation-design.md) と食い違う場合は、そちらを使う。
+
 状態: 設計のみ。実装・テストは NOT RUN。Godot での接続と見た目も NOT RUN。
 [洞窟の設計](2026-12-26-cave-generation-design.md) の続きで、接続の方法が食い違う場合は本書を使う。底の規則は[世界の設計](2026-12-26-world-generation-design.md) §1。
 
