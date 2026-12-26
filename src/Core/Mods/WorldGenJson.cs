@@ -47,7 +47,7 @@ internal static class WorldGenJson
 
             // caves: { "carve": [ブロック名, ...] }。節が無ければ洞窟なし（null）。未知のキーや型違いは定義ごと拒否する
             IReadOnlyList<string>? caveCarve = null;
-            if (root.TryGetProperty("caves", out var caves))
+            if (root.TryGetProperty("caves", out var caves) && caves.ValueKind != JsonValueKind.Null)
             {
                 if (caves.ValueKind != JsonValueKind.Object) { error = "caves はオブジェクトである必要があります"; return null; }
                 if (JsonKeys.TryFindUnknown(caves, CavesAllowed, out var unknownCaves))
