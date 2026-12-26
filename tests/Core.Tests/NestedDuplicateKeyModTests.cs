@@ -25,15 +25,14 @@ public class NestedDuplicateKeyModTests
     }
 
     [Fact]
-    public void RootDuplicateKey_InAnimation_StillWarnsAndIsAccepted()
+    public void RootDuplicateKey_InAnimation_IsRejected()
     {
-        var notes = new List<string>();
         var def = AnimationJson.Parse(
             "{\"id\":\"t:a\",\"duration\":1,\"duration\":2,\"keyframes\":[{\"time\":0},{\"time\":2}]}",
-            out var error, notes);
-        Assert.NotNull(def);
-        Assert.Equal("", error);
-        Assert.Contains(notes, n => n.Contains("キーが重複しています") && n.Contains("duration"));
+            out var error);
+        Assert.Null(def);
+        Assert.Contains("キーが重複しています", error);
+        Assert.Contains("duration", error);
     }
 
     [Fact]
