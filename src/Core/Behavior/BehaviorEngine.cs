@@ -489,10 +489,16 @@ public sealed class BehaviorEngine
             case SignalAtLeastCondition s:
                 CheckSignal(s.Level, $"{defId}: 状態 {stateName} の signal_at_least");
                 break;
+            case TimerCondition t when t.Ticks < 1 || t.Ticks > EffectLimits.MaxTimerTicks:
+                throw new ArgumentException($"{defId}: 状態 {stateName} の timer は 1 以上 {EffectLimits.MaxTimerTicks} 以下の整数である必要があります。");
             case AllCondition all:
+                if (all.Items.Count == 0)
+                    throw new ArgumentException($"{defId}: 状態 {stateName} の all は空でない配列である必要があります。");
                 foreach (var i in all.Items) CheckCondition(i, defId, stateName);
                 break;
             case AnyCondition any:
+                if (any.Items.Count == 0)
+                    throw new ArgumentException($"{defId}: 状態 {stateName} の any は空でない配列である必要があります。");
                 foreach (var i in any.Items) CheckCondition(i, defId, stateName);
                 break;
             case NotCondition n:
