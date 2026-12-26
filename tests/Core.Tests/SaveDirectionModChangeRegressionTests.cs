@@ -78,4 +78,40 @@ public class SaveDirectionModChangeRegressionTests
         Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
         Assert.Equal(stairsId, world.GetBlock(from));
     }
+
+    [Fact]
+    public void StoredFacing_SurvivesBreakThenUndo_ForShapeWithoutFacing_ThenSaveAgain()
+    {
+        // 向きを持つ形で East を保存し、向き無しの形で読み込む
+        var regFacing = new BlockRegistry();
+        var stairsId = RegisterStairs(regFacing, Shape(hasFacing: true));
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.Set(1, 1, 1, stairsId);
+        chunk.SetFacing(1, 1, 1, Facing.East);
+        var ser = new ChunkSerializer();
+        var saved = ser.Serialize(chunk, regFacing);
+
+        var regNoFacing = new BlockRegistry();
+        RegisterStairs(regNoFacing, Shape(hasFacing: false));
+        var loaded = ser.Deserialize(saved, new ChunkPos(0, 0), regNoFacing).Chunk!;
+        var world = new World(regNoFacing);
+        world.AddChunk(loaded);
+        var pos = new WorldPos(1, 1, 1);
+
+        // 壊して（空気にして）から取り消す
+        var journal = new UndoJournal();
+        world.Journal = journal;
+        journal.BeginUnit("break");
+        world.SetBlock(pos, 0);
+        journal.EndUnit();
+        Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
+        Assert.Equal(stairsId, world.GetBlock(pos));
+
+        // 取り消し後に保存し直し、向き有りの形で再読込すると East が残っているはず
+        var resaved = ser.Serialize(loaded, regNoFacing);
+        var reloaded = ser.Deserialize(resaved, new ChunkPos(0, 0), regFacing);
+        Assert.False(reloaded.Corrupt);
+        Assert.NotNull(reloaded.Chunk);
+        Assert.Equal(Facing.East, reloaded.Chunk!.GetFacing(1, 1, 1));
+    }
 }
