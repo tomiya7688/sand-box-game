@@ -169,11 +169,11 @@ public sealed class ArtFileStore
         }
         catch (IOException)
         {
-            return new List<string>();
+            // 列挙の途中で失敗したら、そこまでに読めた名前は残す（一つの壊れた項目で一覧全体を空にしない）。
         }
         catch (UnauthorizedAccessException)
         {
-            return new List<string>();
+            // 上と同じ。読めた名前は残し、列挙はそこで止める。
         }
 
         names.Sort(StringComparer.Ordinal);
