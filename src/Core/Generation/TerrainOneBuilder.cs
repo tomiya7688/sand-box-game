@@ -8,6 +8,29 @@ public static class TerrainOneBuilder
     public const string BiomeId = "base:plains";
     public const string WorldGenId = "base:default";
 
+    /// <summary>洞窟が掘ってよいブロック（caves.carve）を、登録済みの ID と名前で返す（spec 2026-12-28 §6）。
+    /// 節が無い・空なら空の一覧。未登録のブロックと液体は warnings に理由を入れて外す。</summary>
+    public static IReadOnlyList<(string Name, ushort Id)> CaveCarveBlocks(BlockRegistry blocks, WorldGenDefinition wg, List<string> warnings)
+    {
+        var result = new List<(string Name, ushort Id)>();
+        if (wg.CaveCarve is null) return result;
+        foreach (var name in wg.CaveCarve)
+        {
+            if (!blocks.TryIdOf(name, out var id))
+            {
+                warnings.Add($"洞窟の掘るブロック {name} が登録されていないため外します");
+                continue;
+            }
+            if (blocks.Get(id).Liquid)
+            {
+                warnings.Add($"洞窟の掘るブロック {name} は液体のため外します");
+                continue;
+            }
+            result.Add((name, id));
+        }
+        return result;
+    }
+
     public static TerrainOneSettings Build(BlockRegistry blocks, BiomeRegistry biomes, WorldGenRegistry worldGen, OreRegistry ores,
         List<string> warnings, string biomeId = BiomeId, string worldGenId = WorldGenId)
     {

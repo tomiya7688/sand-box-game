@@ -19,7 +19,8 @@ public static class SpawnFinder
             // 同じ距離の外周だけを見る（内側は前の距離で見済み）
             if (Math.Max(Math.Abs(x), Math.Abs(z)) != d) continue;
             int h = gen.SurfaceHeightAt(seed, x, z);
-            if (h > gen.SeaLevel) return new SpawnPoint(x, h + 1, z);
+            // 周囲 3×3 の地表が掘られた列（洞窟の入口）は避ける（spec 2026-12-28 §8）
+            if (h > gen.SeaLevel && !gen.IsSurfaceDugAround(seed, x, z)) return new SpawnPoint(x, h + 1, z);
         }
         // 陸が無いときは原点の列の地表の上。地表が水面より低いと水の中に出るので、水面の上から始める
         return new SpawnPoint(0, Math.Max(gen.SurfaceHeightAt(seed, 0, 0), gen.SeaLevel) + 1, 0);

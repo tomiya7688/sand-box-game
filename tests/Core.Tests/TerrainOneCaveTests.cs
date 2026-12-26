@@ -146,14 +146,16 @@ public class TerrainOneCaveTests
 
                     for (int y = 0; y < Chunk.Height; y++)
                     {
-                        bool expectCarved = CaveCarver.IsCarved(seed, baseWx + x, y, baseWz + z, min3, false);
+                        bool entrance = CaveCarver.IsEntranceColumn(seed, baseWx + x, baseWz + z, min3, 60);
+                        bool expectCarved = CaveCarver.IsCarved(seed, baseWx + x, y, baseWz + z, min3, entrance);
                         if (expectCarved)
                         {
                             carved++;
                             Assert.Equal((ushort)0, b.Get(x, y, z));
                             // 掘る前はどの石・土・草・鉱石か（水・砂は一覧に無い）
                             ushort before = a.Get(x, y, z);
-                            Assert.True(before == ids.Stone || oreIds.Contains(before),
+                            // 入口の列では地表（草・土）も掘る（spec 2026-12-28 §5・§6）
+                            Assert.True(before == ids.Stone || before == ids.Dirt || before == ids.Grass || oreIds.Contains(before),
                                 $"carved cell at ({baseWx + x},{y},{baseWz + z}) was block {before}");
                         }
                         else

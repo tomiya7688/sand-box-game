@@ -10,10 +10,10 @@ public class WorldGenSelectionTests
         new(WorldInfoLoadStatus.Ok, new WorldInfo(1, 0, 0, 0, 0, generator));
 
     [Fact]
-    public void NewWorld_NoWorldJsonAndNoChunks_UsesTerrainOne()
+    public void NewWorld_NoWorldJsonAndNoChunks_UsesTerrainTwo()
     {
         var load = new WorldInfoLoadResult(WorldInfoLoadStatus.Missing, null);
-        Assert.Equal("terrain-1", WorldGenSelection.Choose(load));
+        Assert.Equal("terrain-2", WorldGenSelection.Choose(load));
     }
 
     [Fact]
