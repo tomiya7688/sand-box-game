@@ -40,7 +40,7 @@
 | `push <dir> limit <K> for <T>` | 向きの隣を最大 K 個、T tick で押す | 作用 `PushEffect(Dir, Limit, Fill, Ticks)` |
 | `retract <dir> pull <0\|1> for <T>` | 向きの隣を T tick で引き戻す | 作用 `RetractEffect(Dir, Clear, Pull, Ticks)` |
 
-補足: `replace <ブロック>` は `ReplaceEffect` に対応するが、6 文に含めていない（必要になれば 7 文目として足す）。`craft` も同じ扱い: 材料とレシピの ID を参照するだけの文で、レシピ本体は mod の JSON にある。6 文は「待つ・押す・引く・信号を出す」の基本の動きに絞るため、`craft` は 7 文目として後で足す。
+補足: `replace <ブロック>` は `ReplaceEffect` に対応するが、6 文に含めていない。`craft <ステーション>` も同じ扱い。`CraftEffect(Station)`（`src/Core/Behavior/StateEffect.cs:22`）が持つのはステーションの ID だけで、材料とレシピの指定は文に無い。`TryPlanCraft`（`src/Core/Behavior/EffectPlanner.cs:187-195`）が、そのステーションに一致するレシピを ID 順に調べ、最初に作れるものを選ぶ。6 文は「待つ・押す・引く・信号を出す」の基本の動きに絞るため、`replace` と `craft` はどちらも 7 文目として後で足す。どちらを 6 文から外すかは選択であり、エンジンの制限ではない。
 別件（この文書では直さない）: `src/Core/Behavior/StateEffect.cs:21` の「レシピの読込はまだ無い」の注釈は古い。後でコードの修正として直す。
 
 例（ピストン風の扉）:
