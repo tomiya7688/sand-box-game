@@ -64,8 +64,12 @@ internal static class AnimationJson
             }
 
             for (var i = 1; i < frames.Count; i++)
-                if (frames[i].Time <= frames[i - 1].Time)
+            {
+                if (frames[i].Time == frames[i - 1].Time)
+                { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", i), "time"), $"keyframes に同じ time の keyframe が重複しています（time: {frames[i].Time.ToString(System.Globalization.CultureInfo.InvariantCulture)}）"); return null; }
+                if (frames[i].Time < frames[i - 1].Time)
                 { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", i), "time"), "keyframes が time の昇順ではありません"); return null; }
+            }
             if (MathF.Abs(frames[0].Time) > Tolerance)
             { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", 0), "time"), "先頭の keyframe の time が 0 ではありません"); return null; }
             if (MathF.Abs(frames[^1].Time - duration) > Tolerance)
