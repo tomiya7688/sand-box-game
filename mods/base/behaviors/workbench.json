@@ -1,0 +1,17 @@
+{
+  "id": "base:workbench",
+  "initial": "waiting",
+  "states": {
+    "waiting": {
+      "transitions": [
+        { "when": { "player_interact": true }, "to": "crafting" }
+      ]
+    },
+    "crafting": {
+      "on_enter": [ { "craft": { "station": "base:workbench" } } ],
+      "transitions": [
+        { "when": { "timer": 1 }, "to": "waiting" }
+      ]
+    }
+  }
+}

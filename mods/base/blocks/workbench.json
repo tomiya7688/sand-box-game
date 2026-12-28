@@ -1,0 +1,7 @@
+{
+  "id": "base:workbench",
+  "opaque": true,
+  "color": [150, 105, 60],
+  "texture": "blocks",
+  "behavior": "base:workbench"
+}
