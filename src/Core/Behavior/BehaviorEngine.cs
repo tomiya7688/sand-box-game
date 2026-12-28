@@ -225,8 +225,8 @@ public sealed class BehaviorEngine
         foreach (var t in state.Transitions)
         {
             var onEnter = def.States[t.To].OnEnter;
-            // 持ち物を使う遷移は、操作者がいなければ not の中でも評価せずに飛ばす
-            if (actor is null && (UsesInventory(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect or DamageEffect or RestoreHungerEffect or SetRespawnEffect)))
+            // 操作者の持ち物・数値を使う遷移は、操作者がいなければ not の中でも評価せずに飛ばす
+            if (actor is null && (UsesActor(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect or DamageEffect or RestoreHungerEffect or SetRespawnEffect)))
                 continue;
             if (!Evaluate(t.When, next, neighbors, pos, actor, _modSeeds[def]))
                 continue;
@@ -302,17 +302,18 @@ public sealed class BehaviorEngine
         AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
         NotCondition n => !Evaluate(n.Inner, s, neighbors, pos, actor, modSeed),
         HasItemCondition has => actor!.Count(has.Item) >= has.Count,
+        StatBelowCondition sb => PlayerState.StatReaders[sb.Stat](actor!) < sb.Value,
         NeverCondition => false,
         NeighborCondition nb => MatchNeighbor(nb, neighbors),
         _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
     };
 
-    private static bool UsesInventory(Condition c) => c switch
+    private static bool UsesActor(Condition c) => c switch
     {
-        HasItemCondition => true,
-        AllCondition all => all.Items.Any(UsesInventory),
-        AnyCondition any => any.Items.Any(UsesInventory),
-        NotCondition n => UsesInventory(n.Inner),
+        HasItemCondition or StatBelowCondition => true,
+        AllCondition all => all.Items.Any(UsesActor),
+        AnyCondition any => any.Items.Any(UsesActor),
+        NotCondition n => UsesActor(n.Inner),
         _ => false,
     };
 
@@ -538,6 +539,8 @@ public sealed class BehaviorEngine
             case HasItemCondition h:
                 CheckRange(h.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の has の count");
                 break;
+            case StatBelowCondition sb when !PlayerState.StatReaders.ContainsKey(sb.Stat) || sb.Value < 0:
+                throw new ArgumentException($"{defId}: 状態 {stateName} の stat_below が不正です（stat: {sb.Stat}、値は 0 以上の整数）。");
             case ChanceCondition ch:
                 CheckRange(ch.Den, 1, EffectLimits.MaxChanceDen, "Den", $"{defId}: 状態 {stateName} の chance の den");
                 CheckRange(ch.Num, 0, ch.Den, "Num", $"{defId}: 状態 {stateName} の chance の num");

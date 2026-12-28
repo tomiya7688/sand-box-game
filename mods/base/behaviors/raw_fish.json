@@ -5,7 +5,7 @@
   "states": {
     "idle": {
       "transitions": [
-        { "when": { "all": [ { "player_interact": true }, { "has": { "item": "base:raw_fish", "count": 1 } } ] }, "to": "eaten" }
+        { "when": { "all": [ { "player_interact": true }, { "has": { "item": "base:raw_fish", "count": 1 } }, { "stat_below": { "hunger": 20 } } ] }, "to": "eaten" }
       ]
     },
     "eaten": {
