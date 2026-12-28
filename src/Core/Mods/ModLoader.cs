@@ -846,7 +846,7 @@ public class ModLoader
             BehaviorDefinition? def;
             string error;
             var notes = new List<string>();
-            try { def = BehaviorJson.Parse(text, out error, notes); }
+            try { def = BehaviorJson.Parse(text, out error, notes, Stats); }
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }

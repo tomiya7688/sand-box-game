@@ -20,7 +20,7 @@ internal static class BehaviorJson
     private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
     private static readonly string[] TransitionAllowed = { "to", "when" };
 
-    public static BehaviorDefinition? Parse(string json, out string error, List<string>? notes = null)
+    public static BehaviorDefinition? Parse(string json, out string error, List<string>? notes = null, StatRegistry? stats = null)
     {
         error = "";
         try
@@ -58,7 +58,7 @@ internal static class BehaviorJson
                 { error = JsonPath.Error("states", $"状態名が長すぎます（UTF-8 で {BehaviorDefinition.MaxStateNameBytes} バイトまで）"); return null; }
                 if (states.ContainsKey(stateName))
                 { error = JsonPath.Error(JsonPath.Prop("states", stateName), $"状態名が重複しています: {stateName}"); return null; }
-                var st = ParseState(prop.Value, stateName, JsonPath.Prop("states", stateName), notes, out error);
+                var st = ParseState(prop.Value, stateName, JsonPath.Prop("states", stateName), notes, stats, out error);
                 if (st is null) return null;
                 states[stateName] = st;
             }
@@ -199,7 +199,7 @@ internal static class BehaviorJson
         stack.Push((top.Path, null, top.Index + 1, null));
     }
 
-    private static StateDefinition? ParseState(JsonElement el, string name, string path, List<string>? notes, out string error)
+    private static StateDefinition? ParseState(JsonElement el, string name, string path, List<string>? notes, StatRegistry? stats, out string error)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, $"状態 {name} がオブジェクトではありません"); return null; }
@@ -253,14 +253,14 @@ internal static class BehaviorJson
         NoteIfNull(el, "on_enter", path, notes);
         if (el.TryGetProperty("on_enter", out var onEnterEl) && onEnterEl.ValueKind != JsonValueKind.Null)
         {
-            var parsed = ParseOnEnter(onEnterEl, JsonPath.Prop(path, "on_enter"), notes, out error);
+            var parsed = ParseOnEnter(onEnterEl, JsonPath.Prop(path, "on_enter"), notes, stats, out error);
             if (parsed is null) return null;
             onEnter = parsed;
         }
         return new StateDefinition(animation, signal, transitions) { OnEnter = onEnter };
     }
 
-    private static List<StateEffect>? ParseOnEnter(JsonElement el, string path, List<string>? notes, out string error)
+    private static List<StateEffect>? ParseOnEnter(JsonElement el, string path, List<string>? notes, StatRegistry? stats, out string error)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Array) { error = JsonPath.Error(path, "on_enter が配列ではありません"); return null; }
@@ -268,14 +268,14 @@ internal static class BehaviorJson
         var i = 0;
         foreach (var item in el.EnumerateArray())
         {
-            var effect = ParseEffect(item, JsonPath.Index(path, i++), notes, out error);
+            var effect = ParseEffect(item, JsonPath.Index(path, i++), notes, stats, out error);
             if (effect is null) return null;
             effects.Add(effect);
         }
         return effects;
     }
 
-    private static StateEffect? ParseEffect(JsonElement el, string path, List<string>? notes, out string error)
+    private static StateEffect? ParseEffect(JsonElement el, string path, List<string>? notes, StatRegistry? stats, out string error)
     {
         error = "";
         if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "作用がオブジェクトではありません"); return null; }
@@ -301,8 +301,8 @@ internal static class BehaviorJson
             case "replace": return ParseReplace(v, keyPath, out error);
             case "area_replace": return ParseAreaReplace(v, keyPath, out error);
             case "craft": return ParseCraft(v, keyPath, out error);
-            case "damage": return ParseDamage(v, keyPath, out error);
-            case "restore_hunger": return ParseRestoreHunger(v, keyPath, out error);
+            case "damage": return ParseDamage(v, keyPath, stats, out error);
+            case "restore_hunger": return ParseRestoreHunger(v, keyPath, stats, out error);
             case "set_respawn": return ParseSetRespawn(v, keyPath, out error);
             default:
                 if (!TryItemCount(v, keyPath, key, out var item, out var count, out error)) return null;
@@ -326,24 +326,24 @@ internal static class BehaviorJson
     }
 
     // damage の中身 {"amount": 1〜最大体力}。必須。
-    private static DamageEffect? ParseDamage(JsonElement v, string path, out string error)
+    private static DamageEffect? ParseDamage(JsonElement v, string path, StatRegistry? stats, out string error)
     {
         error = "";
         if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "damage がオブジェクトではありません"); return null; }
         if (JsonKeys.TryFindUnknown(v, DamageAllowed, out var unknownKey))
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
-        if (!TryRangedInt(v, path, "amount", 1, EffectLimits.MaxDamage, out var amount, out error)) return null;
+        if (!TryRangedInt(v, path, "amount", 1, StatMax(stats, PlayerStatIds.Health), out var amount, out error)) return null;
         return new DamageEffect(amount);
     }
 
     // restore_hunger の中身 {"amount": 1〜最大空腹}。必須。
-    private static RestoreHungerEffect? ParseRestoreHunger(JsonElement v, string path, out string error)
+    private static RestoreHungerEffect? ParseRestoreHunger(JsonElement v, string path, StatRegistry? stats, out string error)
     {
         error = "";
         if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "restore_hunger がオブジェクトではありません"); return null; }
         if (JsonKeys.TryFindUnknown(v, RestoreHungerAllowed, out var unknownKey))
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
-        if (!TryRangedInt(v, path, "amount", 1, EffectLimits.MaxHunger, out var amount, out error)) return null;
+        if (!TryRangedInt(v, path, "amount", 1, StatMax(stats, PlayerStatIds.Hunger), out var amount, out error)) return null;
         return new RestoreHungerEffect(amount);
     }
 
@@ -453,6 +453,10 @@ internal static class BehaviorJson
         dir = (NeighborDir)idx;
         return true;
     }
+
+    // 数値 id の最大値（登録簿の Max）。登録簿が無いときは上限を置かない（PlayerState 側で Min〜Max に丸める）。
+    private static int StatMax(StatRegistry? stats, string id) =>
+        stats is not null && stats.TryGet(id, out var def) ? def.Max : int.MaxValue;
 
     private static bool TryRangedInt(JsonElement v, string path, string key, int min, int max, out int value, out string error)
     {

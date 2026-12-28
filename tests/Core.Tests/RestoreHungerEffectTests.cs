@@ -62,7 +62,8 @@ public class RestoreHungerEffectTests
     [InlineData("\"5\"")]
     public void RestoreHungerEffect_RejectsInvalidAmount(string amountJson)
     {
-        var def = BehaviorJson.Parse(Machine(Click, RestoreHunger(amountJson)), out var error);
+        // 上限は mods/base/stats/hunger.json の max（20）から読む
+        var def = BehaviorJson.Parse(Machine(Click, RestoreHunger(amountJson)), out var error, null, StatTestSupport.Base);
 
         Assert.Null(def);
         Assert.False(string.IsNullOrEmpty(error));

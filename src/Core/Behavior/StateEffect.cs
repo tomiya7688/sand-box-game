@@ -42,10 +42,6 @@ public static class EffectLimits
     public const int MaxRespawnUp = 8;
     /// <summary>area_replace 作用の radius の上限（マス）。半径内の全マスを計画するので、立方体の一辺が 2R+1 で止まるように小さく置く。</summary>
     public const int MaxAreaRadius = 4;
-    /// <summary>damage 作用の 1 回の上限。体力の最大値（mods/base/stats/health.json の max）と同じ。1 回で必ず死ぬ値まで。</summary>
-    public const int MaxDamage = 20;
-    /// <summary>restore_hunger 作用の 1 回の上限。空腹の最大値（mods/base/stats/hunger.json の max）と同じ。</summary>
-    public const int MaxHunger = 20;
     /// <summary>条件 timer（TimerCondition）の ticks だけの上限（tick）。作用の push / retract の ticks には使わず、その上限は MaxTicks。設計: 72000（1 時間）。</summary>
     public const int MaxTimerTicks = 72000;
     public const int MaxItemCount = 9999;

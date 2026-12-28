@@ -504,10 +504,10 @@ public sealed class BehaviorEngine
                 CheckRange(ar.Radius, 1, EffectLimits.MaxAreaRadius, "Radius", $"{defId}: 状態 {stateName} の area_replace の radius");
                 break;
             case DamageEffect d:
-                CheckRange(d.Amount, 1, EffectLimits.MaxDamage, "Amount", $"{defId}: 状態 {stateName} の damage の amount");
+                CheckRange(d.Amount, 1, int.MaxValue, "Amount", $"{defId}: 状態 {stateName} の damage の amount");
                 break;
             case RestoreHungerEffect rh:
-                CheckRange(rh.Amount, 1, EffectLimits.MaxHunger, "Amount", $"{defId}: 状態 {stateName} の restore_hunger の amount");
+                CheckRange(rh.Amount, 1, int.MaxValue, "Amount", $"{defId}: 状態 {stateName} の restore_hunger の amount");
                 break;
             case SetRespawnEffect s:
                 CheckRange(s.Up, 1, EffectLimits.MaxRespawnUp, "Up", $"{defId}: 状態 {stateName} の set_respawn の up");
