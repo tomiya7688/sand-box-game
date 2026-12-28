@@ -88,6 +88,27 @@ public class SetRespawnEffectTests
         Assert.Equal(new WorldPos(P.X, P.Y + 1, P.Z), player.Position);
     }
 
+    // 基準のマスが最上段（Y=255）なら、復帰位置は世界の外（Y=256）になる。Y を丸めると基準のマス（固体）の中に復帰するので、変えない
+    [Fact]
+    public void SetRespawnEffect_AtTopOfWorld_KeepsRespawnPosition()
+    {
+        var top = new WorldPos(P.X, Chunk.Height - 1, P.Z);
+        var rig = new Rig(Machine(Click, SetRespawn("{\"up\":1}")));
+        rig.Place(top);
+        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var before = player.RespawnPosition;
+
+        rig.Engine.Interact(top, player);
+        rig.Engine.Tick();
+
+        Assert.Equal(before, player.RespawnPosition);
+
+        var warnings = new List<string>();
+        var plan = new EffectPlanner(rig.World).TryPlan(top, new StateEffect[] { new SetRespawnEffect(1) }, player, warnings);
+        Assert.Null(plan);
+        Assert.Equal(new[] { EffectPlanner.TopOfWorldRespawnWarning }, warnings);
+    }
+
     [Theory]
     [InlineData("{}")]                      // up が無い
     [InlineData("{\"up\":\"1\"}")]          // 文字列
