@@ -106,11 +106,15 @@ public partial class ArtEditorScreen : CanvasLayer
         {
             _session.SetTool(tool);
         }
+        else if (key.Keycode == Key.Z && key.ShiftPressed && ShortcutModifiers.IsPrimary(key.CtrlPressed, key.MetaPressed))
+        {
+            // Ctrl/Cmd+Shift+Z はやり直し。Shift を含むので IsPrimaryAlone の枝には入れない。
+            _session.Redo();
+        }
         else if (ShortcutModifiers.IsPrimaryAlone(key.CtrlPressed, key.MetaPressed, key.ShiftPressed, key.AltPressed, OS.GetName() == "macOS"))
         {
             switch (key.Keycode)
             {
-                case Key.Z when key.ShiftPressed: _session.Redo(); break;
                 case Key.Z: _session.Undo(); break;
                 case Key.Y: _session.Redo(); break;
                 // 名前が有効なときだけ保存する。無効なら何もせず、キーはそのまま通す。
