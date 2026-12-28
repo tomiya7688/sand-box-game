@@ -66,14 +66,14 @@ public class FacingStorageTests
     }
 
     [Fact]
-    public void Facing_SurvivesV3RoundTrip()
+    public void Facing_SurvivesRoundTrip()
     {
         var (reg, _, stairs) = Setup();
         var w = NewWorld(reg);
         w.SetBlock(new WorldPos(2, 10, 2), stairs, Facing.West);
         var ser = new ChunkSerializer();
         var bytes = ser.Serialize(w.GetChunk(new ChunkPos(0, 0))!, reg);
-        Assert.Equal(3, bytes[4]);
+        Assert.Equal(4, bytes[4]); // 版 4 で書く
         var result = ser.Deserialize(bytes, new ChunkPos(0, 0), reg);
         Assert.False(result.Corrupt);
         Assert.False(result.Chunk!.SaveDirty);
@@ -135,7 +135,7 @@ public class FacingStorageTests
         Assert.Equal("open", result.Chunk.BehaviorStates[5].CurrentState);
 
         var resaved = ser.Serialize(result.Chunk, reg);
-        Assert.Equal(3, resaved[4]);
+        Assert.Equal(4, resaved[4]); // 再保存は版 4
         var again = ser.Deserialize(resaved, new ChunkPos(0, 0), reg);
         Assert.False(again.Corrupt);
         Assert.Equal("open", again.Chunk!.BehaviorStates[5].CurrentState);

@@ -39,7 +39,7 @@ public class ChunkSerializerEdgeTests
     public void UnknownVersion_FutureNumber_IsRejectedAsCorrupt()
     {
         var bytes = ValidBytes();
-        bytes[VersionOffset] = 4; // 現在の最新は 3
+        bytes[VersionOffset] = 5; // 現在の最新は 4
 
         var result = new ChunkSerializer().Deserialize(bytes, Pos, new BlockRegistry());
 
