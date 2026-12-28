@@ -5,7 +5,7 @@ using Xunit;
 namespace Core.Tests;
 
 // Issue #72 項目 2: 向きを持つ形のブロックに向きの行が無い保存データ（古い保存、後から facing を足した mod）は、
-// North として読み込み、警告を 1 件出す。チャンク全体を破損にしない。
+// North として読み込む。警告は出さない（読むたびに出ないように）。次の保存で向きの行を書く。チャンク全体を破損にしない。
 public class ChunkSerializerFacingRecordTests
 {
     private const int DoorIndex = (5 * Chunk.SizeXZ + 5) * Chunk.SizeXZ + 5;
@@ -23,7 +23,7 @@ public class ChunkSerializerFacingRecordTests
     }
 
     [Fact]
-    public void V3DoorWithoutFacingRecord_LoadsAsNorthWithOneWarning()
+    public void V3DoorWithoutFacingRecord_LoadsAsNorthWithoutWarning()
     {
         var (reg, chunk, door) = DoorChunk();
         var ser = new ChunkSerializer();
@@ -34,7 +34,7 @@ public class ChunkSerializerFacingRecordTests
         Assert.Equal(door, result.Chunk!.Get(5, 5, 5));
         Assert.Equal(Facing.North, result.Chunk.Facings[DoorIndex]);
         Assert.Equal(Facing.North, result.Chunk.Facings[DoorIndex + 1]);
-        Assert.Single(result.Warnings);
+        Assert.Empty(result.Warnings);
     }
 
     [Theory]

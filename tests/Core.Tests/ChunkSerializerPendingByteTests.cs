@@ -24,7 +24,8 @@ public class ChunkSerializerPendingByteTests
         Assert.True(result.Corrupt);
     }
 
-    // 保存データの末尾は「pending（1 バイト）・signal（1 バイト）・向きの件数（4 バイト、0）」。向きは無いので pending は末尾から 6 バイト目。
+    // 保存データの末尾（版 4）は「pending（1 バイト）・signal（1 バイト）・看板の文字の長さ（1 バイト、0）・向きの件数（4 バイト、0）」。
+    // 向きは無いので pending は末尾から 7 バイト目。
     private static byte[] PatchPendingByte(byte[] data, byte value)
     {
         int headerLen;
@@ -48,8 +49,8 @@ public class ChunkSerializerPendingByteTests
             gz.CopyTo(outMs);
             body = outMs.ToArray();
         }
-        Assert.Equal(1, body[^6]); // 前提: 位置が合っている
-        body[^6] = value;
+        Assert.Equal(0, body[^7]); // 前提: 位置が合っている（保存は pending を常に 0 で書く。#441）
+        body[^7] = value;
 
         using var comp = new MemoryStream();
         using (var gz = new GZipStream(comp, CompressionLevel.Optimal, leaveOpen: true))

@@ -78,8 +78,6 @@ public class ChunkSerializer
         {
             if ((uint)kv.Key >= BlockCount) throw new ArgumentOutOfRangeException(nameof(chunk), "向きの添字が範囲外です。");
             if (!Enum.IsDefined(kv.Value)) throw new ArgumentOutOfRangeException(nameof(chunk), "向きが範囲外です。");
-            // 読込時に既定値（North）を補った向きは、読んだ時点で決まっているので行を書かない（再保存で行を増やさない）
-            if (chunk.DefaultedFacings.Contains(kv.Key)) continue;
             if (registry.Get(chunk.Get(kv.Key % Chunk.SizeXZ, kv.Key / (Chunk.SizeXZ * Chunk.SizeXZ), kv.Key / Chunk.SizeXZ % Chunk.SizeXZ)).Shape is not null) facings.Add(kv);
             else unsavedFacings++;
         }
@@ -339,8 +337,7 @@ public class ChunkSerializer
             if (!gz.EndsWithTrailer(data)) return Corrupt();
 
             // 向きを持つ形のブロックに向きの行が無い場合（v1/v2、形が後から付いたブロック）は North にする。
-            // チャンク全体を破損にしない。値を持たせるので、再保存で行が書かれる。
-            int defaultedFacings = 0;
+            // チャンク全体を破損にしない。警告は出さない（読むたびに出ないように）。値は Facings に持たせ、次の保存で行を書く。
             for (int qi = 0; qi < BlockCount; qi++)
             {
                 if (chunk.Facings.ContainsKey(qi)) continue;
@@ -349,12 +346,7 @@ public class ChunkSerializer
                 int qy = qi / (Chunk.SizeXZ * Chunk.SizeXZ);
                 if (registry.Get(chunk.Get(qx, qy, qz)).Shape?.HasFacing != true) continue;
                 chunk.Facings[qi] = Facing.North;
-                // 読んだ時に決まった値として記録する。再保存では行を書かない
-                chunk.DefaultedFacings.Add(qi);
-                defaultedFacings++;
             }
-            if (defaultedFacings > 0)
-                warnings.Add($"チャンク {pos} の向きの記録が無いブロック {defaultedFacings} 件を North として読み込みました。");
 
             // 読込直後は保存済みの状態。再メッシュは必要
             chunk.SaveDirty = false;

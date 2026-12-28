@@ -21,8 +21,8 @@ public class ChunkSerializerEmptyStateNameTests
         Assert.True(result.Corrupt);
     }
 
-    // 保存データの末尾は「ticks（4 バイト）・pending（1 バイト）・signal（1 バイト）・向きの件数（4 バイト、0）」。
-    // 状態名 "a" が 1 件で向きが無いので、名前の長さは末尾から 12 バイト目、名前は 11 バイト目。
+    // 保存データの末尾（版 4）は「ticks（4 バイト）・pending（1 バイト）・signal（1 バイト）・看板の文字の長さ（1 バイト、0）・向きの件数（4 バイト、0）」。
+    // 状態名 "a" が 1 件で向きが無いので、名前の長さは末尾から 13 バイト目、名前は 12 バイト目。
     private static byte[] EmptyStateName(byte[] data)
     {
         int headerLen;
@@ -46,7 +46,7 @@ public class ChunkSerializerEmptyStateNameTests
             gz.CopyTo(outMs);
             body = outMs.ToArray();
         }
-        int at = body.Length - 12;
+        int at = body.Length - 13;
         Assert.Equal(new byte[] { 1, (byte)'a' }, body[at..(at + 2)]); // 前提: 位置が合っている
         body = [.. body[..at], 0, .. body[(at + 2)..]];
 
