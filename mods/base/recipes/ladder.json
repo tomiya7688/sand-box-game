@@ -1,0 +1,6 @@
+{
+  "id": "base:ladder",
+  "station": "base:workbench",
+  "ingredients": [ { "item": "base:planks_item", "count": 7 } ],
+  "result": { "item": "base:ladder_item", "count": 3 }
+}
