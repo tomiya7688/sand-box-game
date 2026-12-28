@@ -5,8 +5,13 @@ namespace SandBox.Core;
 /// NoiseCell は地表ノイズの格子間隔、ShoreBand は水辺の帯の幅（0 なら水面より上は全部草）。</summary>
 /// CaveCarve は洞窟が掘ってよいブロックの名前（caves.carve）。null なら洞窟の節が無い（洞窟なし）。
 /// FlatSubstitutes は平らな地形の必須ブロックが欠けたときの代わり（flat_substitutes。役割 stone/dirt/grass → 代わりの ID の順）。null なら代わりを宣言していない。
+/// Surface は地形ノイズ生成器が使う地表の石・土・草の名前（surface 節）。null なら節が無い。
 public sealed record WorldGenDefinition(string Id, string Stone, string Water, string WaterBed, int SeaLevel, int NoiseCell, int ShoreBand,
-    IReadOnlyList<string>? CaveCarve = null, IReadOnlyDictionary<string, IReadOnlyList<string>>? FlatSubstitutes = null);
+    IReadOnlyList<string>? CaveCarve = null, IReadOnlyDictionary<string, IReadOnlyList<string>>? FlatSubstitutes = null,
+    SurfaceBlockNames? Surface = null);
+
+/// <summary>地表の石・土・草のブロック名（worldgen の surface 節）。C# は名前を決めず、JSON から受け取る。</summary>
+public sealed record SurfaceBlockNames(string Stone, string Dirt, string Grass);
 
 /// <summary>鉱石の定義（mods/&lt;ns&gt;/ores/*.json。設計 §4・§5.5）。石だけを置き換える。ID は "ns:stem"。</summary>
 public sealed record OreDefinition(string Id, string Block, int MinY, int MaxY, int Attempts, int Size);

@@ -27,7 +27,7 @@ public class NoiseTerrainTests
     public void SameSeedAndPosition_ProduceSameChunk()
     {
         var reg = MakeRegistry(out _, out _, out _);
-        var gen = new NoiseTerrainGenerator(reg);
+        var gen = new NoiseTerrainGenerator(reg, "base:stone", "base:dirt", "base:grass");
         var a = gen.Generate(new ChunkPos(3, 3), 12345);
         var b = gen.Generate(new ChunkPos(3, 3), 12345);
         for (int z = 0; z < Chunk.SizeXZ; z++)
@@ -40,7 +40,7 @@ public class NoiseTerrainTests
     public void DifferentSeed_ProducesDifferentTerrain()
     {
         var reg = MakeRegistry(out _, out _, out var grass);
-        var gen = new NoiseTerrainGenerator(reg);
+        var gen = new NoiseTerrainGenerator(reg, "base:stone", "base:dirt", "base:grass");
         var a = gen.Generate(new ChunkPos(3, 3), 1);
         var b = gen.Generate(new ChunkPos(3, 3), 2);
 
@@ -56,7 +56,7 @@ public class NoiseTerrainTests
     public void HeightWithinRange_ForAllColumns()
     {
         var reg = MakeRegistry(out _, out _, out var grass);
-        var gen = new NoiseTerrainGenerator(reg);
+        var gen = new NoiseTerrainGenerator(reg, "base:stone", "base:dirt", "base:grass");
 
         for (int cx = -2; cx <= 2; cx++)
         for (int cz = -2; cz <= 2; cz++)
@@ -77,7 +77,7 @@ public class NoiseTerrainTests
     {
         // 座標を無視して高さを決める実装では、1 チャンク内の草の高さが全列で同じになり、ここで落ちる
         var reg = MakeRegistry(out _, out _, out var grass);
-        var gen = new NoiseTerrainGenerator(reg);
+        var gen = new NoiseTerrainGenerator(reg, "base:stone", "base:dirt", "base:grass");
         var chunk = gen.Generate(new ChunkPos(3, 3), 12345);
 
         var distinct = new HashSet<int>();
@@ -94,7 +94,7 @@ public class NoiseTerrainTests
         // ChunkPos(0,0) の右端 (lx=15) と ChunkPos(1,0) の左端 (lx=0) は、ワールドで隣り合う列。
         // 高さの差は 2 以下でなければならない（チャンク境界で段差が出ないこと）。
         var reg = MakeRegistry(out _, out _, out var grass);
-        var gen = new NoiseTerrainGenerator(reg);
+        var gen = new NoiseTerrainGenerator(reg, "base:stone", "base:dirt", "base:grass");
         var left = gen.Generate(new ChunkPos(0, 0), 777);
         var right = gen.Generate(new ChunkPos(1, 0), 777);
 
@@ -115,6 +115,6 @@ public class NoiseTerrainTests
         reg.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
         reg.Register(new BlockDefinition("base:dirt", true, new Color32(134, 96, 67)));
 
-        Assert.Throws<InvalidOperationException>(() => new NoiseTerrainGenerator(reg));
+        Assert.Throws<InvalidOperationException>(() => new NoiseTerrainGenerator(reg, "base:stone", "base:dirt", "base:grass"));
     }
 }

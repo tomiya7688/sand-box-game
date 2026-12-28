@@ -23,18 +23,32 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
     private readonly ushort _dirt;
     private readonly ushort _grass;
 
-    public NoiseTerrainGenerator(BlockRegistry registry)
+    /// <summary>石・土・草のブロック名（worldgen の surface 節の値）。</summary>
+    public string StoneName { get; }
+    public string DirtName { get; }
+    public string GrassName { get; }
+
+    /// <summary>名前は呼び出し側が worldgen の surface 節から渡す（C# はブロック ID を決めない。Issue #529）。
+    /// 名前が空なら ArgumentException、登録されていなければ InvalidOperationException。</summary>
+    public NoiseTerrainGenerator(BlockRegistry registry, string stoneName, string dirtName, string grassName)
     {
-        _stone = Require(registry, "base:stone");
-        _dirt = Require(registry, "base:dirt");
-        _grass = Require(registry, "base:grass");
+        StoneName = stoneName;
+        DirtName = dirtName;
+        GrassName = grassName;
+        _stone = Require(registry, stoneName, nameof(stoneName), "石");
+        _dirt = Require(registry, dirtName, nameof(dirtName), "土");
+        _grass = Require(registry, grassName, nameof(grassName), "草");
     }
 
     // 本体 mod が読み込めていないと地形を作れないため、黙って 0 を使わずに明示的に失敗させる
-    private static ushort Require(BlockRegistry registry, string name) =>
-        registry.TryIdOf(name, out var id)
+    private static ushort Require(BlockRegistry registry, string name, string paramName, string role)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException($"地形生成の地表ブロック（{role}）の名前がありません。worldgen の surface 節を確認してください", paramName);
+        return registry.TryIdOf(name, out var id)
             ? id
-            : throw new InvalidOperationException($"地形生成に必要なブロックが未登録です: {name}（本体 mod の読込に失敗している可能性があります）");
+            : throw new InvalidOperationException($"地形生成に必要なブロックが未登録です: {name}（{role}。本体 mod の読込に失敗している可能性があります）");
+    }
 
     public Chunk Generate(ChunkPos pos, long seed)
     {
