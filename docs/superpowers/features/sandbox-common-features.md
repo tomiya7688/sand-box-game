@@ -63,3 +63,8 @@
 | パーティクル | 未実装 #473 | Minecraft |
 | BGM（音楽） | 未実装 #474 | Minecraft、Terraria |
 | 草の広がり（土から草へ） | 未実装 #475 | Minecraft、Terraria（上からの広がりは mods/base/behaviors/dirt.json で実装。横への広がりは未実装） |
+| ポーション（一時効果の薬） | 未実装 #0 | Minecraft、Terraria |
+| 地図（マップ） | 未実装 #0 | Minecraft、Terraria |
+| 武器と攻撃（近接・射撃） | 未実装 #0 | Minecraft、Terraria |
+| ボス（強い敵） | 未実装 #0 | Minecraft、Terraria |
+| 鍵・施錠（鍵付きのチェスト・扉） | 未実装 #0 | Minecraft、Terraria |
