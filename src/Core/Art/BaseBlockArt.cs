@@ -39,11 +39,11 @@ public static class BaseBlockArt
     private const int GrassDepthVariants = 3;
 
     // 草のパレット（明、中、中暗、暗）と根元の帯。
-    private static readonly ArtColor GrassLight = new(0x55, 0x7B, 0x2F);
-    private static readonly ArtColor GrassMid = new(0x3F, 0x71, 0x29);
-    private static readonly ArtColor GrassMidDark = new(0x2F, 0x5E, 0x22);
-    private static readonly ArtColor GrassDark = new(0x22, 0x4D, 0x1C);
-    private static readonly ArtColor GrassRoot = new(0x1C, 0x3F, 0x17);
+    private static readonly ArtColor GrassLight = new(0x44, 0x62, 0x26);
+    private static readonly ArtColor GrassMid = new(0x32, 0x5A, 0x21);
+    private static readonly ArtColor GrassMidDark = new(0x26, 0x4B, 0x1B);
+    private static readonly ArtColor GrassDark = new(0x1B, 0x3E, 0x16);
+    private static readonly ArtColor GrassRoot = new(0x16, 0x32, 0x12);
 
     // 上面の草の明るさ。上面の各成分にこの係数を掛けて四捨五入する（側面と根元は変えない）。
     private const double GrassTopScale = 0.80;
