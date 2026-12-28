@@ -206,6 +206,9 @@ public sealed class PlayerState
     // リスポーンを持つ定義で、値が Min 以下のもの。
     private bool IsStatDepleted(StatDefinition d) => d.RespawnAfter is not null && Stat(d.Id) <= d.Min;
 
+    /// <summary>復帰地点を立てる場所へ解決する関数（Issue #492）。null を返したら、復帰地点をそのまま使う（チャンク未読込など）。</summary>
+    public Func<WorldPos, WorldPos?>? RespawnResolver { get; set; }
+
     /// <summary>復帰までの残り tick。生存中は 0。保存しない。</summary>
     public int RespawnCountdown { get; private set; }
 
@@ -377,7 +380,7 @@ public sealed class PlayerState
         }
 
         RespawnIn = null;
-        Position = RespawnPosition;
+        Position = RespawnResolver?.Invoke(RespawnPosition) ?? RespawnPosition;
         RespawnCountdown = 0;
         _hungerTickRemainder = 0;
         _healthTickRemainder = 0;
