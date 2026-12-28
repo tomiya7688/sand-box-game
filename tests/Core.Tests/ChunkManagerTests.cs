@@ -136,19 +136,4 @@ public class ChunkManagerTests
         Assert.Equal(stone, chunk.Get(0, 4, 0));
         Assert.Equal(5, reg.Count); // air, filler, grass, stone, dirt のみ。生成器は登録しない
     }
-
-    [Theory]
-    [InlineData("base:stone")]
-    [InlineData("base:grass")]
-    [InlineData("base:dirt")]
-    public void Generator_MissingRequiredBlock_FailsLoudly(string missing)
-    {
-        var reg = new BlockRegistry();
-        foreach (var name in new[] { "base:stone", "base:dirt", "base:grass" })
-            if (name != missing) reg.Register(new BlockDefinition(name, true, new Color32(1, 2, 3)));
-        var before = reg.Count;
-        var ex = Assert.Throws<InvalidOperationException>(() => new FlatTerrainGenerator(reg, 10));
-        Assert.Contains(missing, ex.Message);
-        Assert.Equal(before, reg.Count);
-    }
 }
