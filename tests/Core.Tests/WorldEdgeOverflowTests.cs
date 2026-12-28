@@ -28,7 +28,7 @@ public class WorldEdgeOverflowTests
     public void Generate_ChunksTwoTwoPowThirtyOneApart_DoNotAlias()
     {
         var gen = new NoiseTerrainGenerator(MakeRegistry());
-        // 2^27 チャンク（2^31 ブロック）離れた 2 つは、折り返すと同じ座標になっていた。
+        // 1<<27 と -(1<<27)-1 は 2^28+1 チャンク離れている（差は 2^28 + 1）。折り返すと同じ座標になっていた。
         // 範囲外の側は例外になり、同じ地表にはならない。
         Assert.Throws<OverflowException>(() => gen.Generate(new ChunkPos(1 << 27, 0), 1));
         Assert.Throws<OverflowException>(() => gen.Generate(new ChunkPos(-(1 << 27) - 1, 0), 1));
