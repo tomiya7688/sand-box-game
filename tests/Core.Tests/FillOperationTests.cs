@@ -58,6 +58,36 @@ public class FillOperationTests
         Assert.Equal(0, r.ChangedCount);
     }
 
+    [Fact]
+    public void Fill_SingleCellWhereNextValueIsIntMaxValue_IsAccepted()
+    {
+        // コメントの約束: 終端の次の値（MaxX + 1）が int.MaxValue ちょうどなら通す。MaxX = int.MaxValue - 1 の 1 セルは Ok。
+        var (w, b) = Setup((int.MaxValue >> 4, 0));
+        var stone = b.IdOf("base:stone");
+        var p = new WorldPos(int.MaxValue - 1, 5, 0);
+
+        var r = FillOperation.Fill(w, p, p, FillMode.Replace, stone);
+
+        Assert.Equal(FillReason.Ok, r.Reason);
+        Assert.Equal(1, r.ChangedCount);
+        Assert.Equal(stone, w.GetBlock(p));
+    }
+
+    [Fact]
+    public void Fill_SingleCellAtIntMaxValue_IsRejectedAsTooLarge()
+    {
+        // コメントの約束: MaxX + 1 が int.MaxValue を超える（MaxX = int.MaxValue）範囲は TooLarge。1 セルでも同じ。
+        var (w, b) = Setup((int.MaxValue >> 4, 0));
+        var stone = b.IdOf("base:stone");
+        var p = new WorldPos(int.MaxValue, 5, 0);
+
+        var r = FillOperation.Fill(w, p, p, FillMode.Replace, stone);
+
+        Assert.Equal(FillReason.TooLarge, r.Reason);
+        Assert.Equal(0, r.ChangedCount);
+        Assert.Equal(0, w.GetBlock(p));
+    }
+
     /// <summary>向きの検証用に、座標から決まる向き（East / West / South の循環。North は既定値と区別できないので使わない）。</summary>
     private static Facing FacingAt(int x, int z)
     {
