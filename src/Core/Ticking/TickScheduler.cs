@@ -16,6 +16,7 @@ public sealed class TickScheduler
     public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20, long startTick = 0, BehaviorEngine? engine = null)
     {
         if (ticksPerSecond <= 0) throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
+        if (startTick < 0) throw new ArgumentOutOfRangeException(nameof(startTick)); // 負のティックは保存データに無い
         _world = world;
         _registry = registry;
         _engine = engine; // null なら動きは走らない
@@ -39,7 +40,8 @@ public sealed class TickScheduler
     /// <summary>経過時間を蓄積し、溜まった分だけ（上限あり）ティックを進める。</summary>
     public void Advance(double deltaSeconds)
     {
-        if (deltaSeconds > 0) _accumulator += deltaSeconds;
+        // 有限で正の経過時間だけ蓄積する。無限大や NaN を入れると蓄積値が壊れ、以後ティックが止まるため 0 扱いにする
+        if (double.IsFinite(deltaSeconds) && deltaSeconds > 0) _accumulator += deltaSeconds;
 
         int steps = 0;
         while (_accumulator >= _tickInterval && steps < MaxTicksPerAdvance)
@@ -56,7 +58,7 @@ public sealed class TickScheduler
 
     private void RunTick()
     {
-        TickCount++;
+        if (TickCount < long.MaxValue) TickCount++; // long の上限で折り返して負にしない（上限に留まる）
         _engine?.Tick(TickCount); // 動きの状態機械は 1 ティックに 1 回だけ進める
         if (_tickers.Count == 0) return;
 
