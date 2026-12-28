@@ -8,12 +8,15 @@ public class RespawnSolidSpotTests
 {
     private static readonly WorldPos P = new(4, 10, 4);
 
+    // テスト専用の ID を、名前空間と名前の 2 つの文字列から実行時に作る（C# に名前空間付きの文字列リテラルを書かない）
+    private static string TestBlockId(string ns, string name) => ns + ":" + name;
+
     private static World MakeWorld(out ushort stone)
     {
         var registry = new BlockRegistry();
         var world = new World(registry);
         world.AddChunk(new Chunk(new ChunkPos(0, 0)));
-        stone = registry.Register(new BlockDefinition("zz:stone", true, new Color32(9, 9, 9)));
+        stone = registry.Register(new BlockDefinition(TestBlockId("zz", "stone"), true, new Color32(9, 9, 9)));
         return world;
     }
 

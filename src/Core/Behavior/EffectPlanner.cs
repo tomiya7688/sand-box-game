@@ -142,7 +142,7 @@ public sealed class EffectPlanner
                         return null;
                     }
                     // 復帰位置は立てる場所（空気で、下が固体）にする。固体の中なら、同じ列の上へ最初の立てる場所を選ぶ（#492）。無ければ失敗
-                    var spot = RespawnSpot.Resolve(_world, new WorldPos(origin.X, origin.Y + respawn.Up, origin.Z));
+                    var spot = RespawnSpot.FindStandable(_world, new WorldPos(origin.X, origin.Y + respawn.Up, origin.Z));
                     if (spot is null)
                     {
                         warnings?.Add(NoStandableRespawnWarning);
