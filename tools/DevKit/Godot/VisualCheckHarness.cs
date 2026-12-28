@@ -40,6 +40,8 @@ public sealed partial class VisualCheckHarness : Node
     private readonly List<SnapResult> _snaps = new();
     /// <summary>画面の保存などで起きた失敗。1 つでもあれば result.json の Error に入れ、終了コード 1 にする。</summary>
     private readonly List<string> _errors = new();
+    /// <summary>地形の生成の失敗（無ければ null）。Finish で result.json の Error に入れ、合格にしない（#500）。</summary>
+    private string? _generationError;
     private string _outDirFull = "";
     private double _idleElapsed;
 
@@ -55,8 +57,9 @@ public sealed partial class VisualCheckHarness : Node
     private readonly Dictionary<string, PixelBuffer> _pastShots = new();
 
     public void Setup(VisualCheckArgs args, Scenario scenario, World world, BlockRegistry registry,
-        BehaviorEngine engine, PlayerController player)
+        BehaviorEngine engine, PlayerController player, string? generationError = null)
     {
+        _generationError = generationError;
         _args = args;
         _scenario = scenario;
         _world = world;
@@ -333,6 +336,7 @@ public sealed partial class VisualCheckHarness : Node
     private void Finish()
     {
         var errors = new List<string>(_errors);
+        if (_generationError is not null) errors.Insert(0, _generationError);
         // 台本の SnapStep が 1 つでも実行されていなければ合格にしない
         var snapped = _snaps.Select(s => s.Index).ToHashSet();
         var missing = new List<int>();

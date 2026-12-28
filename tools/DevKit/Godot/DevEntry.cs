@@ -63,8 +63,11 @@ public partial class DevEntry : Node
         }
     }
 
+    /// <summary>地形の生成に失敗したときの理由（無ければ null）。SetupVisualCheck が result.json に残す（#500）。</summary>
+    private string? _generationError;
+
     /// <summary>terrain-1 / terrain-2 の生成器を作る（seed は Main.DefaultSeed と同じ 12345。version で洞窟の有無を選ぶ）。mod は使い捨てのレジストリで読み、ブロック ID は引数の registry で引く。</summary>
-    private static IWorldGenerator CreateTerrainOne(BlockRegistry registry, string version)
+    private IWorldGenerator CreateTerrainOne(BlockRegistry registry, string version)
     {
         const long TerrainOneSeed = 12345;
         var report = new LoadReport();
@@ -75,18 +78,17 @@ public partial class DevEntry : Node
         foreach (var w in report.Warnings) GD.PushWarning(w);
 
         var warnings = new System.Collections.Generic.List<string>();
-        try
+        var created = GeneratorCreation<IWorldGenerator>.Try(
+            () => TerrainOneStart.Create(registry, loader.Biomes, loader.WorldGen, loader.Ores, TerrainOneSeed, null, warnings, version).Generator,
+            () => new EmptyWorldGenerator());
+        foreach (var w in warnings) GD.PushWarning(w);
+        if (created.Error is not null)
         {
-            var start = TerrainOneStart.Create(registry, loader.Biomes, loader.WorldGen, loader.Ores, TerrainOneSeed, null, warnings, version);
-            foreach (var w in warnings) GD.PushWarning(w);
-            return start.Generator;
+            // 空の世界に差し替えるが、失敗は result.json に残して合格にしない
+            GD.PushError(created.Error);
+            _generationError = created.Error;
         }
-        catch (System.InvalidOperationException e)
-        {
-            foreach (var w in warnings) GD.PushWarning(w);
-            GD.PushError(e.Message);
-            return new EmptyWorldGenerator();
-        }
+        return created.Generator;
     }
 
     /// <summary>確認用ハーネスを Main に足す。台本が読めなければ result.json にエラーを書いて終了する。</summary>
@@ -123,6 +125,6 @@ public partial class DevEntry : Node
 
         var harness = new VisualCheckHarness();
         main.AddChild(harness);
-        harness.Setup(args, scenario, main.World, main.Registry, main.Engine, main.Player);
+        harness.Setup(args, scenario, main.World, main.Registry, main.Engine, main.Player, _generationError);
     }
 }
