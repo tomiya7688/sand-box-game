@@ -2,7 +2,7 @@ using SandBox.Core;
 
 namespace Core.Tests;
 
-/// <summary>実 mods/base の耕地・種（水の隣で早く育つ）を、実データのまま読んで確かめる。</summary>
+/// <summary>実 mods/base の耕地・種（水の隣にあることが育つための必須条件）を、実データのまま読んで確かめる。</summary>
 public class BaseFarmlandCropTests
 {
     private static string RealModsRoot()
