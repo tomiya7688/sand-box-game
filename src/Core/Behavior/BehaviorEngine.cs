@@ -219,7 +219,7 @@ public sealed class BehaviorEngine
         {
             var onEnter = def.States[t.To].OnEnter;
             // 持ち物を使う遷移は、操作者がいなければ not の中でも評価せずに飛ばす
-            if (actor is null && (UsesInventory(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect or DamageEffect or RestoreHungerEffect)))
+            if (actor is null && (UsesInventory(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect or DamageEffect or RestoreHungerEffect or SetRespawnEffect)))
                 continue;
             if (!Evaluate(t.When, next, neighbors, pos, actor, _modSeeds[def]))
                 continue;
@@ -276,6 +276,10 @@ public sealed class BehaviorEngine
                 case RestoreHungerEdit restore:
                     // 計画は actor がいるときだけ RestoreHungerEdit を作る
                     actor!.RestoreHunger(restore.Amount);
+                    break;
+                case RespawnEdit respawn:
+                    // 計画は actor がいるときだけ RespawnEdit を作る
+                    actor!.RespawnPosition = respawn.Pos;
                     break;
             }
         }
@@ -486,6 +490,9 @@ public sealed class BehaviorEngine
                 break;
             case RestoreHungerEffect rh:
                 CheckRange(rh.Amount, 1, EffectLimits.MaxHunger, "Amount", $"{defId}: 状態 {stateName} の restore_hunger の amount");
+                break;
+            case SetRespawnEffect s:
+                CheckRange(s.Up, 1, EffectLimits.MaxRespawnUp, "Up", $"{defId}: 状態 {stateName} の set_respawn の up");
                 break;
         }
     }
