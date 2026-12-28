@@ -54,7 +54,7 @@ public static class VisualPalette
     public const float FogDensity = 0.012f;
 
     /// <summary>霧が空の色にどれだけ影響するか。第 4.b 節「霧」。</summary>
-    public const float FogSkyAffect = 0.5f;
+    public const float FogSkyAffect = 0.25f;
 
     // 第 4.e 節「後処理」表
     /// <summary>トーンマップ（Filmic）の白点。第 4.e 節。</summary>
