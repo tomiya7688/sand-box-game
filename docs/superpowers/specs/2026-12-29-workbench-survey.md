@@ -27,8 +27,8 @@
 - `src/Core/Recipes/RecipeRegistry.cs:43-44` の `All` は全レシピを ID の順（ordinal）で返す。
 - つまり「station という文字列が一致するレシピ」を ID 順に調べ、材料がそろうものを 1 件作る。
 - 距離の判定、近くにある台の一覧、複数台の組み合わせは、次の検索では見つからなかった（`src/Core/Behavior` 内のみを対象）:
-  - 実行: `grep -rniE "distance|nearby|near|within|station" src/Core/Behavior`
-  - 結果: 距離の語が出るのは `EffectPlanner.cs:176`（`CellsWithin`、area_replace 用のユークリッド距離）と `StateEffect.cs:27` だけで、どちらも台には使われていない。station の語は `StateEffect.cs:21-22`（`CraftEffect(string Station)` の定義）、`BehaviorJson.cs:294-305`（読込）、`EffectPlanner.cs:138`・`:191`・`:197` だけ。近くの台を列挙する処理は無い。
+  - 実行: `grep -rniE "distance|nearby|near|within|station" src/Core/Behavior`（`BehaviorJson.cs` は `src/Core/Behavior/BehaviorJson.cs` で、この検索に含まれる）
+  - 結果: distance / within の一致は `EffectPlanner.cs:110`（`CellsWithin(origin, area.Radius)` の呼び出し）と `EffectPlanner.cs:177`（`CellsWithin` の定義）の 2 箇所だけで、どちらも area_replace 用の範囲計算であり、台には使われていない。nearby / near の一致は無い。station の一致は `StateEffect.cs:21`（doc コメント）と `:22`（`CraftEffect(string Station)` の定義）、`BehaviorJson.cs:14`（`CraftAllowed`）、`:293`（コメント）と `:300-305`（`ParseCraft` の読込）、`EffectPlanner.cs:138`（`TryPlanCraft` の呼び出し）、`:188`（コメント）、`:191`（定義）、`:197`（`recipe.Station != station` の照合）。近くの台を列挙する処理は無い。
   - 複数台: `CraftEffect` は `Station` を 1 つだけ持つ（`StateEffect.cs:22`）。`TryPlanCraft` の呼び出しは `EffectPlanner.cs:138` の 1 箇所だけ。
 
 ## 3. 距離ベースの作業台に必要なもの（案）
