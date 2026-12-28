@@ -22,7 +22,12 @@ public static class SpawnFinder
             // 周囲 3×3 の地表が掘られた列（洞窟の入口）は避ける（spec 2026-12-28 §8）
             if (h > gen.SeaLevel && !gen.IsSurfaceDugAround(seed, x, z)) return new SpawnPoint(x, h + 1, z);
         }
-        // 陸が無いときは原点の列の地表の上。地表が水面より低いと水の中に出るので、水面の上から始める
-        return new SpawnPoint(0, Math.Max(gen.SurfaceHeightAt(seed, 0, 0), gen.SeaLevel) + 1, 0);
+        // 陸が無いときは原点の列の地表の上
+        return Surface(gen, seed);
     }
+
+    /// <summary>原点（x=0、z=0）の列の一番上の空気でないブロックの 1 マス上（設計 2026-12-28 §5）。
+    /// 地表が水面より低いと水の中に出るので、水面の上から始める。新しいワールドの初期地点を world.json に保存するときに使う。</summary>
+    public static SpawnPoint Surface(TerrainOneGenerator gen, long seed)
+        => new(0, Math.Max(gen.SurfaceHeightAt(seed, 0, 0), gen.SeaLevel) + 1, 0);
 }
