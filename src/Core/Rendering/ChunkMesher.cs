@@ -197,7 +197,8 @@ public sealed class ChunkMesher
             var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
             if (dy == 1)
             {
-                if (neighbor != 0 && (registry.Get(neighbor).Liquid || Covers(registry, animatedBlockIds, neighbor))) continue;
+                // アニメーションする液体は水として描かれないので、上の面を省いてはいけない（#489）
+                if (neighbor != 0 && ((registry.Get(neighbor).Liquid && !animatedBlockIds.Contains(neighbor)) || Covers(registry, animatedBlockIds, neighbor))) continue;
             }
             else if (neighbor == id || Covers(registry, animatedBlockIds, neighbor))
             {
