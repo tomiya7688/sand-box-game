@@ -63,8 +63,8 @@
 | パーティクル | 未実装 #473 | Minecraft |
 | BGM（音楽） | 未実装 #474 | Minecraft、Terraria |
 | 草の広がり（土から草へ） | 未実装 #475 | Minecraft、Terraria（上からの広がりは mods/base/behaviors/dirt.json で実装。横への広がりは未実装） |
-| ポーション（時間付きの一時効果） | 未実装 #522 | Minecraft、Terraria |
-| 地図 | 未実装 #523 | Minecraft、Terraria（参照は未確認） |
-| 武器と攻撃 | 未実装 #524 | Minecraft、Terraria |
-| ボス | 未実装 #525 | Minecraft、Terraria |
-| 鍵・施錠 | 未実装 #526 | Terraria（参照は未確認） |
+| ポーション（時間付きの一時効果） | 未実装 #522 | Minecraft あり / Terraria あり |
+| 地図 | 未実装 #523 | Minecraft あり / Terraria あり |
+| 武器と攻撃 | 未実装 #524 | Minecraft あり / Terraria あり |
+| ボス | 未実装 #525 | Minecraft あり / Terraria あり |
+| 鍵・施錠 | 未実装 #526 | Minecraft なし / Terraria あり |
