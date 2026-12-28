@@ -50,8 +50,9 @@ public sealed class TerrainOneGenerator : IWorldGenerator
     public Chunk Generate(ChunkPos pos, long seed)
     {
         var chunk = new Chunk(pos);
-        int baseWx = pos.CX * Chunk.SizeXZ;
-        int baseWz = pos.CZ * Chunk.SizeXZ;
+        // 世界座標は long で求める（int のままだと遠いチャンクで折り返す。#454）
+        long baseWx = pos.CX * (long)Chunk.SizeXZ;
+        long baseWz = pos.CZ * (long)Chunk.SizeXZ;
 
         var heights = new int[Chunk.SizeXZ, Chunk.SizeXZ];
         for (int z = 0; z < Chunk.SizeXZ; z++)
@@ -80,8 +81,9 @@ public sealed class TerrainOneGenerator : IWorldGenerator
     private void CarveCaves(Chunk chunk, ChunkPos pos, long seed, CaveSettings caves)
     {
         var carve = caves.CarveList.ToHashSet();
-        int baseWx = pos.CX * Chunk.SizeXZ;
-        int baseWz = pos.CZ * Chunk.SizeXZ;
+        // 座標は long で持つ。int の外のチャンクでも折り返さず、遠い座標どうしは別の地形になる（#454）
+        long baseWx = pos.CX * (long)Chunk.SizeXZ;
+        long baseWz = pos.CZ * (long)Chunk.SizeXZ;
 
         // ring[x + 1, z + 1] が局所 (x, z) の地表高さ（x, z は -1 から 16 まで）
         var ring = new int[Chunk.SizeXZ + 2, Chunk.SizeXZ + 2];
@@ -90,7 +92,7 @@ public sealed class TerrainOneGenerator : IWorldGenerator
             baseWz, baseWz + Chunk.SizeXZ - 1);
         for (int z = -1; z <= Chunk.SizeXZ; z++)
         for (int x = -1; x <= Chunk.SizeXZ; x++)
-            ring[x + 1, z + 1] = SurfaceHeight(seed, baseWx + x, baseWz + z);
+            ring[x + 1, z + 1] = SurfaceHeight(seed, (long)baseWx + x, (long)baseWz + z);
 
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)
@@ -101,7 +103,7 @@ public sealed class TerrainOneGenerator : IWorldGenerator
                 min3 = Math.Min(min3, ring[x + dx, z + dz]);
 
             // 入口の列は天井が 3×3 の最小高さ、それ以外は −SurfaceMargin（spec 2026-12-28 §5）
-            int wx = baseWx + x, wz = baseWz + z;
+            long wx = baseWx + x, wz = baseWz + z;
             bool entrance = CaveCarver.IsEntranceColumn(seed, wx, wz, min3, _s.SeaLevel);
             int top = entrance ? min3 : min3 - CaveCarver.SurfaceMargin;
             for (int y = CaveCarver.MinY; y <= top; y++)
@@ -120,7 +122,7 @@ public sealed class TerrainOneGenerator : IWorldGenerator
         for (int dz = -1; dz <= 1; dz++)
         for (int dx = -1; dx <= 1; dx++)
         {
-            int cx = wx + dx, cz = wz + dz;
+            long cx = (long)wx + dx, cz = (long)wz + dz;
             int h = SurfaceHeight(seed, cx, cz);
             int min3 = int.MaxValue;
             for (int ez = -1; ez <= 1; ez++)
@@ -139,11 +141,11 @@ public sealed class TerrainOneGenerator : IWorldGenerator
     public int SeaLevel => _s.SeaLevel;
 
     /// <summary>ワールド座標 (wx, wz) の地表の高さ（草または砂のブロックの y）。チャンクを作らずに求める。開始位置の探索に使う。</summary>
-    public int SurfaceHeightAt(long seed, int wx, int wz) => SurfaceHeight(seed, wx, wz);
+    public int SurfaceHeightAt(long seed, long wx, long wz) => SurfaceHeight(seed, wx, wz);
 
     /// <summary>地表の高さ。丸めは Math.Floor（負の側でも一貫した向きに丸まる）。
     /// チャンクの高さの外に出ないように clamp する。</summary>
-    private int SurfaceHeight(long seed, int wx, int wz)
+    private int SurfaceHeight(long seed, long wx, long wz)
     {
         double n = NoiseTerrainGenerator.ValueNoise(seed, wx, wz, _s.NoiseCell, 1);
         int h = (int)Math.Floor(_s.BaseHeight + _s.Amplitude * n);
@@ -155,9 +157,9 @@ public sealed class TerrainOneGenerator : IWorldGenerator
     private void PlaceOre(Chunk chunk, ChunkPos pos, long seed, int[,] heights, int oreIndex)
     {
         var ore = _s.Ores[oreIndex];
-        int baseWx = pos.CX * Chunk.SizeXZ;
-        int baseWz = pos.CZ * Chunk.SizeXZ;
-        Span<(int x, int y, int z)> blob = stackalloc (int, int, int)[ore.Size];
+        long baseWx = pos.CX * (long)Chunk.SizeXZ;
+        long baseWz = pos.CZ * (long)Chunk.SizeXZ;
+        Span<(long x, int y, long z)> blob = stackalloc (long, int, long)[ore.Size];
 
         // 範囲は long で数える。int のままだと CX + 1 が int.MaxValue のときループ変数が折り返して終わらない。
         // int の外の隣は存在しないので飛ばす
@@ -167,13 +169,14 @@ public sealed class TerrainOneGenerator : IWorldGenerator
         {
             int ocx = (int)lx0, ocz = (int)lz0;
             ulong h = Hash(seed, ocx, ocz, k, salt: 0x1F3A + (ulong)oreIndex);
-            int ox = ocx * Chunk.SizeXZ + (int)(h & 15);
-            int oz = ocz * Chunk.SizeXZ + (int)((h >> 4) & 15);
+            long ox = ocx * (long)Chunk.SizeXZ + (int)(h & 15);
+            long oz = ocz * (long)Chunk.SizeXZ + (int)((h >> 4) & 15);
             int oy = ore.MinY + (int)((h >> 8) % (ulong)(ore.MaxY - ore.MinY + 1));
 
             // 起点から Size-1 歩以内の random walk で塊を作る
             blob[0] = (ox, oy, oz);
-            int cx = ox, cy = oy, cz = oz;
+            long cx = ox, cz = oz;
+            int cy = oy;
             for (int i = 1; i < ore.Size; i++)
             {
                 ulong hs = Mix(h ^ ((ulong)i * 0xD1B54A32D192ED03UL));
@@ -186,12 +189,12 @@ public sealed class TerrainOneGenerator : IWorldGenerator
             {
                 var (wx, wy, wz) = blob[i];
                 if (wy < Math.Max(1, ore.MinY) || wy > ore.MaxY) continue;
-                int lx = wx - baseWx, lz = wz - baseWz;
+                long lx = wx - baseWx, lz = wz - baseWz;
                 if (lx < 0 || lx >= Chunk.SizeXZ || lz < 0 || lz >= Chunk.SizeXZ) continue;
                 // 石の中だけ（土・砂・草・水・y=0 には入れない）
                 int dirtFrom = Math.Max(1, heights[lx, lz] - _s.FillerDepth);
                 if (wy >= dirtFrom) continue;
-                if (chunk.Get(lx, wy, lz) == _s.Stone) chunk.Set(lx, wy, lz, ore.Block);
+                if (chunk.Get((int)lx, wy, (int)lz) == _s.Stone) chunk.Set((int)lx, wy, (int)lz, ore.Block);
             }
         }
     }

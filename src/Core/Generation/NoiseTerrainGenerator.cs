@@ -57,8 +57,9 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
         for (int x = 0; x < Chunk.SizeXZ; x++)
         {
             // ワールド座標で求めるため、チャンク境界をまたいで高さが連続する
-            int wx = pos.CX * Chunk.SizeXZ + x;
-            int wz = pos.CZ * Chunk.SizeXZ + z;
+            // long で求める（int のままだと 2^31 ブロック付近で折り返し、遠いチャンクが別の場所の地形と同じになる）
+            long wx = pos.CX * (long)Chunk.SizeXZ + x;
+            long wz = pos.CZ * (long)Chunk.SizeXZ + z;
             int h = SurfaceHeight(seed, wx, wz);
 
             int dirtFrom = Math.Max(0, h - DirtDepth);
@@ -71,7 +72,7 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
 
     /// <summary>地表の高さ。丸めは Math.Floor（負の側でも一貫した向きに丸まる）。
     /// 値ノイズは [-1,1] なので h は 48〜79 に収まるが、念のため [1, Height-2] に clamp する。</summary>
-    private static int SurfaceHeight(long seed, int wx, int wz)
+    private static int SurfaceHeight(long seed, long wx, long wz)
     {
         double n1 = ValueNoise(seed, wx, wz, Cell1, 1);
         double n2 = ValueNoise(seed, wx, wz, Cell2, 2);
@@ -81,12 +82,12 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
     }
 
     /// <summary>格子間隔 cell の値ノイズ。戻り値は [-1,1]。octave は格子点ハッシュの系列を分けるための番号。</summary>
-    internal static double ValueNoise(long seed, int x, int z, int cell, int octave)
+    internal static double ValueNoise(long seed, long x, long z, int cell, int octave)
     {
-        int gx = (int)Math.Floor((double)x / cell);
-        int gz = (int)Math.Floor((double)z / cell);
-        int fx = x - gx * cell;
-        int fz = z - gz * cell;
+        long gx = (long)Math.Floor((double)x / cell);
+        long gz = (long)Math.Floor((double)z / cell);
+        long fx = x - gx * cell;
+        long fz = z - gz * cell;
         double tx = Smooth((double)fx / cell);
         double tz = Smooth((double)fz / cell);
 
@@ -104,11 +105,14 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
     private static double Smooth(double t) => t * t * (3 - 2 * t);
 
     /// <summary>格子点の値 [-1,1]。シード・格子座標・オクターブから SplitMix64 風の混合で作る（プロセスをまたいで不変）。</summary>
-    private static double Lattice(long seed, int gx, int gz, int octave)
+    private static double Lattice(long seed, long gx, long gz, int octave)
     {
         unchecked
         {
-            ulong key = (ulong)(uint)gx | ((ulong)(uint)gz << 32);
+            // int に収まる格子点は従来と同じ鍵（保存済みの地形を変えない）。収まらない格子点は混ぜ直して別の鍵にする
+            ulong key = gx == (int)gx && gz == (int)gz
+                ? (ulong)(uint)(int)gx | ((ulong)(uint)(int)gz << 32)
+                : Mix((ulong)gx) ^ Mix(~(ulong)gz);
             ulong h = Mix((ulong)seed + 0x9E3779B97F4A7C15UL * (ulong)(octave + 1));
             h = Mix(h ^ key);
             // 上位 53 ビットを [0,1) に正規化し、[-1,1) に写す

@@ -30,12 +30,12 @@ public static class CaveCarver
     /// surfaceHeightMin3x3 は周囲 3×3 列の地表高さの最小値。
     /// 掘る前のブロックが一覧に入っているかは CanCarve で別に確かめる。
     /// </summary>
-    public static bool IsCarved(long seed, int x, int y, int z, int surfaceHeightMin3x3, bool entranceColumn)
+    public static bool IsCarved(long seed, long x, int y, long z, int surfaceHeightMin3x3, bool entranceColumn)
         => InRange(y, surfaceHeightMin3x3, entranceColumn)
            && (Density(seed, x, y, z) > Threshold || TunnelCarved(seed, x, y, z));
 
     /// <summary>IsCarved と同じ判定を、格子点の値を覚えておく入れ物（DensityCache）から行う。チャンクを作るときに使う。</summary>
-    internal static bool IsCarved(DensityCache cache, int x, int y, int z, int surfaceHeightMin3x3, bool entranceColumn)
+    internal static bool IsCarved(DensityCache cache, long x, int y, long z, int surfaceHeightMin3x3, bool entranceColumn)
         => InRange(y, surfaceHeightMin3x3, entranceColumn)
            && (cache.Density(x, y, z) > Threshold || TunnelCarved(cache.Seed, x, y, z));
 
@@ -69,7 +69,7 @@ public static class CaveCarver
     /// 入力はシードと座標だけで、近くの格子セルのセグメントから最短距離を求める。
     /// 掘る範囲（高さ・入口）は IsCarved が決めるので、ここでは見ない。
     /// </summary>
-    public static bool TunnelCarved(long seed, int x, int y, int z)
+    public static bool TunnelCarved(long seed, long x, int y, long z)
     {
         var gx = FloorDiv(x, TunnelCell);
         var gy = FloorDiv(y, TunnelCell);
@@ -98,7 +98,7 @@ public static class CaveCarver
     /// - TunnelPitchMax = 0.35 rad（傾きの最大）と SlopeOpenMax = 2（斜面で開口を広げる段差の上限）: 未実装。
     /// これらは #527 で mod の JSON の定数として足す。設計の全体は docs/superpowers/specs/2026-12-30-cave-tunnels-design.md §3。
     /// </summary>
-    internal static TunnelSegment TunnelSegmentOf(long seed, int gx, int gy, int gz)
+    internal static TunnelSegment TunnelSegmentOf(long seed, long gx, long gy, long gz)
     {
         double ox = (double)gx * TunnelCell;
         double oy = (double)gy * TunnelCell;
@@ -114,7 +114,7 @@ public static class CaveCarver
 
     /// <summary>世界座標 (x, y, z) の近くにあり得るセグメント（周囲 3×3×3 の格子セル）を返す。
     /// セグメントは自分の格子セルの中にあるので、2 セル以内の点は必ずこの範囲に入る。</summary>
-    internal static List<TunnelSegment> TunnelSegmentsNear(long seed, int x, int y, int z)
+    internal static List<TunnelSegment> TunnelSegmentsNear(long seed, long x, int y, long z)
     {
         var gx = FloorDiv(x, TunnelCell);
         var gy = FloorDiv(y, TunnelCell);
@@ -128,7 +128,7 @@ public static class CaveCarver
     }
 
     /// <summary>1 軸について、点 p から格子 g の区間 [g·size, g·size + size] までの距離の二乗。</summary>
-    private static double BoxDistanceSq(int g, int p, int size)
+    private static double BoxDistanceSq(long g, long p, int size)
     {
         double lo = (double)g * size;
         double hi = lo + size;
@@ -165,7 +165,7 @@ public static class CaveCarver
 
     /// <summary>入口の列か（spec 2026-12-28 §5 の 2）。surfaceHeightMin3x3 は 3×3 の地表高さの最小値 m。
     /// m が水面 + 2 以下の列は入口にしない（水に接しないため）。入口の列の天井は m（IsCarved が決める）。</summary>
-    public static bool IsEntranceColumn(long seed, int x, int z, int surfaceHeightMin3x3, int seaLevel)
+    public static bool IsEntranceColumn(long seed, long x, long z, int surfaceHeightMin3x3, int seaLevel)
     {
         if (surfaceHeightMin3x3 <= seaLevel + 2) return false;
         var n = (NoiseTerrainGenerator.ValueNoise(seed, x, z, EntranceCell, EntranceOctave) + 1) / 2;
@@ -177,7 +177,7 @@ public static class CaveCarver
         => carveList.Contains(preCarveKind);
 
     /// <summary>格子点（4 ブロックごと）の値を、世界座標の位置で三線形補間した密度（0〜1 付近）。</summary>
-    internal static double Density(long seed, int x, int y, int z)
+    internal static double Density(long seed, long x, int y, long z)
     {
         // 格子点の座標は long で作る（int.MaxValue 付近で x0 + 4 が折り返さないように）。
         long x0 = FloorDiv(x, SampleSpacing) * SampleSpacing;
@@ -233,7 +233,7 @@ public static class CaveCarver
     }
 
     /// <summary>シードと系列と格子の節から、0 以上 1 未満の値を出す。共有の乱数は使わない。</summary>
-    private static double Hash01(long seed, int octave, int i, int j, int k)
+    private static double Hash01(long seed, int octave, long i, long j, long k)
     {
         unchecked
         {
@@ -259,27 +259,28 @@ public static class CaveCarver
     }
 
     /// <summary>負の数も切り下げる整数の割り算（b は正）。</summary>
-    internal static int FloorDiv(int a, int b)
+    internal static long FloorDiv(long a, int b)
         => a >= 0 ? a / b : -((-a - 1) / b) - 1;
     /// <summary>1 回の掘る作業（チャンク 1 つ分）の格子点の値を覚える。Density と同じ値を返す（テストで確かめる）。
     /// 範囲の外は使わない（呼び出し側が掘る範囲の座標だけを渡す）。値は必要になったときに 1 つずつ作る。</summary>
     internal sealed class DensityCache
     {
         private readonly long _seed;
-        private readonly int _x0, _y0, _z0, _ny, _nz;
+        private readonly long _x0, _y0, _z0;
+        private readonly int _ny, _nz;
         private readonly double[] _values;
 
         /// <summary>座標の範囲（両端を含む）を覆う格子点の入れ物を作る。</summary>
-        public DensityCache(long seed, int minX, int maxX, int minY, int maxY, int minZ, int maxZ)
+        public DensityCache(long seed, long minX, long maxX, int minY, int maxY, long minZ, long maxZ)
         {
             _seed = seed;
             _x0 = FloorDiv(minX, SampleSpacing) * SampleSpacing;
             _y0 = FloorDiv(minY, SampleSpacing) * SampleSpacing;
             _z0 = FloorDiv(minZ, SampleSpacing) * SampleSpacing;
             // 上端は 1 格子点ぶん余分に取る（三線形補間が上の隣の点を使うため）
-            int nx = (FloorDiv(maxX, SampleSpacing) * SampleSpacing - _x0) / SampleSpacing + 2;
-            _ny = (FloorDiv(maxY, SampleSpacing) * SampleSpacing - _y0) / SampleSpacing + 2;
-            _nz = (FloorDiv(maxZ, SampleSpacing) * SampleSpacing - _z0) / SampleSpacing + 2;
+            int nx = (int)((FloorDiv(maxX, SampleSpacing) * SampleSpacing - _x0) / SampleSpacing + 2);
+            _ny = (int)((FloorDiv(maxY, SampleSpacing) * SampleSpacing - _y0) / SampleSpacing + 2);
+            _nz = (int)((FloorDiv(maxZ, SampleSpacing) * SampleSpacing - _z0) / SampleSpacing + 2);
             _values = new double[nx * _ny * _nz];
             Array.Fill(_values, double.NaN);
         }
@@ -288,7 +289,7 @@ public static class CaveCarver
         public long Seed => _seed;
 
         /// <summary>CaveCarver.Density と同じ三線形補間。格子点の値は初回だけ Sample で作る。</summary>
-        public double Density(int x, int y, int z)
+        public double Density(long x, int y, long z)
         {
             long x0 = FloorDiv(x, SampleSpacing) * SampleSpacing;
             long y0 = FloorDiv(y, SampleSpacing) * SampleSpacing;
