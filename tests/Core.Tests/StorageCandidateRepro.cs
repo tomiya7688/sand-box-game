@@ -27,40 +27,42 @@ public class StorageCandidateRepro : IDisposable
 
     // ---- 候補 1: 不正な UTF-8 が黙って U+FFFD に置き換わる（:264 の読込、:90 の保存時の再読込） ----
 
-    // 現状: 不正なバイト（0xFF）を含む world.json も、読込は Ok で通る。エラーも警告も出ない。
+    // 期待: 不正なバイト（0xFF）を含む world.json は、U+FFFD に置き換えず読めない扱いにする。
+    // 値は使わず（Info は null）、ファイルには触れない（退避も上書きもしない）。
     [Fact]
-    public void CANDIDATE1_InvalidUtf8InGenerator_LoadsOkWithReplacementChar()
+    public void CANDIDATE1_InvalidUtf8InGenerator_IsUnreadableNotReplaced()
     {
         var path = PathIn();
         var prefix = Bytes("{" + Known + ",\"Generator\":\"base:");
         var suffix = Bytes("\"}");
-        File.WriteAllBytes(path, prefix.Concat(new byte[] { 0xFF }).Concat(suffix).ToArray());
+        var original = prefix.Concat(new byte[] { 0xFF }).Concat(suffix).ToArray();
+        File.WriteAllBytes(path, original);
 
         var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
 
-        Assert.Equal(WorldInfoLoadStatus.Ok, result.Status);
-        Assert.Null(result.BackupPath);
-        Assert.Equal("base:\uFFFD", result.Info!.Generator);
-        Assert.DoesNotContain(result.Warnings, w => w.Contains("UTF-8") || w.Contains("不正"));
+        Assert.Equal(WorldInfoLoadStatus.Unreadable, result.Status);
+        Assert.Null(result.Info);
+        Assert.False(result.MayWriteWorldInfo);
+        Assert.Contains("UTF-8", result.Error);
+        Assert.Equal(original, File.ReadAllBytes(path));
     }
 
-    // 現状: 未知の項目（Note）の不正バイトは、保存時の再読込（ReadAllText）で U+FFFD になって書き戻される。
-    // 元のバイト列は残らず、保存は成功として返る。
+    // 期待: 未知の項目（Note）に不正バイトがあるファイルは、保存を失敗として返し、ファイルを書き換えない。
+    // U+FFFD に置き換えて書き戻さない。
     [Fact]
-    public void CANDIDATE1_InvalidUtf8InUnknownKey_SaveWritesReplacementCharBack()
+    public void CANDIDATE1_InvalidUtf8InUnknownKey_SaveFailsAndLeavesFileUntouched()
     {
         var path = PathIn();
         var prefix = Bytes("{" + Known + ",\"Note\":\"AB");
         var suffix = Bytes("CD\"}");
-        File.WriteAllBytes(path, prefix.Concat(new byte[] { 0xFF }).Concat(suffix).ToArray());
+        var original = prefix.Concat(new byte[] { 0xFF }).Concat(suffix).ToArray();
+        File.WriteAllBytes(path, original);
 
         var save = WorldInfoStore.Save(path, new WorldInfo(42, 1, 2, 3, 100));
 
-        Assert.True(save.Ok);
-        var after = File.ReadAllBytes(path);
-        Assert.DoesNotContain((byte)0xFF, after);
-        using var doc = JsonDocument.Parse(after);
-        Assert.Equal("AB\uFFFDCD", doc.RootElement.GetProperty("Note").GetString());
+        Assert.False(save.Ok);
+        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.False(File.Exists(path + ".tmp"));
     }
 
     // ---- 候補 2: 任意項目の型が違うと、world.json 全体が隔離され保存が止まる（:297 → :321 → :332） ----
