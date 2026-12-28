@@ -1,0 +1,18 @@
+{
+  "id": "base:furnace",
+  "interact": true,
+  "initial": "waiting",
+  "states": {
+    "waiting": {
+      "transitions": [
+        { "when": { "player_interact": true }, "to": "crafting" }
+      ]
+    },
+    "crafting": {
+      "on_enter": [ { "craft": { "station": "base:furnace" } } ],
+      "transitions": [
+        { "when": { "timer": 1 }, "to": "waiting" }
+      ]
+    }
+  }
+}
