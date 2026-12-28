@@ -165,6 +165,36 @@ public class WorldGenDataLoadTests : IDisposable
         Assert.Equal(3, settings.Ores.Count);
     }
 
+    // 実データ mods/base/ores の銅・金の値を、設計書 §5.5 の表に固定する（表と JSON がずれたら落ちる）
+    [Fact]
+    public void RealBaseOreJsonMatchesDesignTable55()
+    {
+        var root = Path.Combine(_root, "real_ores");
+        CopyDir(Path.Combine(RealModsRoot(), "base"), Path.Combine(root, "base"));
+        var report = new LoadReport();
+        var loader = new ModLoader(new BlockRegistry(), new ItemRegistry(), report, new BehaviorRegistry(),
+            new AnimationRegistry(), new StructureLibrary(), new BiomeRegistry());
+        loader.LoadMods(root);
+
+        Assert.Empty(report.Warnings);
+
+        // §5.5: 銅 | 20 | 55 | 10 | 6
+        var copper = loader.Ores.All.Single(o => o.Id == "base:copper");
+        Assert.Equal("base:copper_ore", copper.Block);
+        Assert.Equal(20, copper.MinY);
+        Assert.Equal(55, copper.MaxY);
+        Assert.Equal(10, copper.Attempts);
+        Assert.Equal(6, copper.Size);
+
+        // §5.5: 金 | 5 | 30 | 2 | 4
+        var gold = loader.Ores.All.Single(o => o.Id == "base:gold");
+        Assert.Equal("base:gold_ore", gold.Block);
+        Assert.Equal(5, gold.MinY);
+        Assert.Equal(30, gold.MaxY);
+        Assert.Equal(2, gold.Attempts);
+        Assert.Equal(4, gold.Size);
+    }
+
     private static string RealModsRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
