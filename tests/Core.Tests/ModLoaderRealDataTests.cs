@@ -196,9 +196,9 @@ public class ModLoaderRealDataTests
     public void RealMods_GrassArtNamesAreRegisteredInOrder()
     {
         var (_, blocks, _) = LoadWithLoader();
-        // base で絵を使うブロックは草と土。登録は mod ファイルの読み込み順（ファイル名順: dirt.json が grass.json より先）になり、
+        // base で絵を使うブロックは土・草・石。登録は mod ファイルの読み込み順（ファイル名順: dirt.json、grass.json、stone.json）になり、
         // 草の 3 面は上・側・下の順で続く。
-        Assert.Equal(new[] { "dirt", "grass_top", "grass_side" }, blocks.ArtTextureNames);
+        Assert.Equal(new[] { "dirt", "grass_top", "grass_side", "stone" }, blocks.ArtTextureNames);
     }
 
     [Fact]
@@ -216,7 +216,8 @@ public class ModLoaderRealDataTests
     public void RealMods_ArtUsesLeaveRoomForEditor()
     {
         var (_, blocks, _) = LoadWithLoader();
-        Assert.True(blocks.ArtTextureNames.Count <= TextureAtlasLayout.ArtCapacity - 8);
+        // 基本の絵は 4 つ（土・草の上と横・石）。残りの 7 升をエディタの絵に残す（石の絵で 1 升使うため、旧い 8 升から 7 へ）。
+        Assert.True(blocks.ArtTextureNames.Count <= TextureAtlasLayout.ArtCapacity - 7);
     }
 
     [Fact]
