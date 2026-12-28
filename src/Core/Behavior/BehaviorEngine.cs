@@ -77,9 +77,16 @@ public sealed class BehaviorEngine
         }
     }
 
-    /// <summary>このブロックの右クリックが操作（Interact）になるか。行動定義の "interact": true で決まる。動きが無いブロックは false。</summary>
-    public bool AcceptsInteract(ushort blockId) =>
-        _behaviorByBlock.TryGetValue(blockId, out var def) && def.Interact;
+    /// <summary>
+    /// このブロックの右クリックが操作（Interact）になるか。行動定義の "interact": true で決まる。動きが無いブロックは false。
+    /// interact_items を書いた定義は、持ち物（heldItemId）がその一覧にあるときだけ操作になる。持ち物が無いなら null。
+    /// </summary>
+    public bool AcceptsInteract(ushort blockId, ushort? heldItemId = null)
+    {
+        if (!_behaviorByBlock.TryGetValue(blockId, out var def) || !def.Interact) return false;
+        if (def.InteractItemNames.Count == 0) return true;
+        return heldItemId is ushort held && def.InteractItemIds.Contains(held);
+    }
 
     /// <summary>
     /// プレイヤーの右クリックを記録する。次の Tick の player_interact で使われる。

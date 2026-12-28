@@ -6,7 +6,7 @@ namespace SandBox.Core;
 internal static class BehaviorJson
 {
     private const int MaxDepth = 16;
-    private static readonly string[] Allowed = { "id", "initial", "states", "interact" };
+    private static readonly string[] Allowed = { "id", "initial", "states", "interact", "interact_items" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
     private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn" };
     private static readonly string[] ReplaceAllowed = { "block" };
@@ -88,7 +88,27 @@ internal static class BehaviorJson
                 { error = JsonPath.Error("interact", "interact は true か false である必要があります"); return null; }
             }
 
-            return new BehaviorDefinition(id!, initial, states) { Interact = interact };
+            // 省略は空（持ち物に関係なく操作）。配列の各要素は文字列の ID でなければ定義ごと捨てる。解決は ModLoader が行う
+            var interactItems = new List<string>();
+            if (root.TryGetProperty("interact_items", out var itemsEl))
+            {
+                if (itemsEl.ValueKind != JsonValueKind.Array)
+                { error = JsonPath.Error("interact_items", "interact_items は配列である必要があります"); return null; }
+                var index = 0;
+                foreach (var itemEl in itemsEl.EnumerateArray())
+                {
+                    var path = JsonPath.Index("interact_items", index);
+                    index++;
+                    if (itemEl.ValueKind != JsonValueKind.String)
+                    { error = JsonPath.Error(path, "interact_items の要素は文字列である必要があります"); return null; }
+                    var name = itemEl.GetString();
+                    if (!NamespacedId.TryParse(name, out _))
+                    { error = JsonPath.Error(path, $"interact_items の ID が不正です: {name}"); return null; }
+                    interactItems.Add(name!);
+                }
+            }
+
+            return new BehaviorDefinition(id!, initial, states) { Interact = interact, InteractItemNames = interactItems };
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)

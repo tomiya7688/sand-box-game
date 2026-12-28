@@ -103,6 +103,7 @@ public class ModLoader
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
         // has / take / give のアイテムは、全 mod のアイテムを読んでから解決する。無効にした遷移は到達判定でもたどらない
         ResolveBehaviorItems();
+        ResolveInteractItems();
         // レシピは項目の後に読む（材料と完成品の項目を解決するため）
         foreach (var mod in mods) LoadRecipes(mod, Path.Combine(mod, "recipes"));
         WarnStationMismatches();
@@ -606,6 +607,23 @@ public class ModLoader
                 };
             }
             if (fixedStates is not null) _behaviors.Replace(def with { States = fixedStates });
+        }
+    }
+
+    // interact_items の名前をアイテム ID に解決する。未知の名前は警告して捨てる。
+    // 名前が一つでもあるのに ID が一つも解決できなければ、その定義は持ち物では操作できない（空の一覧＝何でも可、にはしない）。
+    private void ResolveInteractItems()
+    {
+        foreach (var def in _behaviors.All.ToList())
+        {
+            if (def.InteractItemNames.Count == 0) continue;
+            var ids = new HashSet<ushort>();
+            foreach (var name in def.InteractItemNames)
+            {
+                if (_items.TryIdOf(name, out var id)) ids.Add(id);
+                else _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: interact_items が存在しないアイテムを指しています（この持ち物では操作できません）: {name}");
+            }
+            _behaviors.Replace(def with { InteractItemIds = ids });
         }
     }
 
