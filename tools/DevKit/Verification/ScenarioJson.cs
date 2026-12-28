@@ -33,6 +33,9 @@ public static class ScenarioJson
         try
         {
             using var doc = JsonDocument.Parse(json);
+            // System.Text.Json は重複キーを後勝ちで黙って捨てるので、ルートも入れ子も読込の前に拒否する
+            var dupError = BehaviorJson.FindDuplicateKey(json);
+            if (dupError is not null) { error = dupError; return null; }
             var scenario = ParseRoot(doc.RootElement);
             return scenario;
         }
