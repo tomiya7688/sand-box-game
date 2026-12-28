@@ -45,6 +45,12 @@ public sealed class Chunk
     /// <summary>向きを持つブロックの向き。疎に持ち、キーはブロック配列と同じチャンク内インデックス。</summary>
     public IDictionary<int, Facing> Facings { get; } = new Dictionary<int, Facing>();
 
+    /// <summary>
+    /// 読込時に既定値（North）を補った向きの位置。読んだ時に決まった値なので、再保存では向きの行を書き足さない。
+    /// SetFacing / ClearFacing で書き換えたら消す。
+    /// </summary>
+    internal HashSet<int> DefaultedFacings { get; } = new();
+
     private static int Index(int lx, int y, int lz)
     {
         if ((uint)lx >= SizeXZ) throw new ArgumentOutOfRangeException(nameof(lx));
@@ -90,10 +96,17 @@ public sealed class Chunk
     /// <summary>向きを書き込む。保存対象なので SaveDirty を立てる。</summary>
     public void SetFacing(int lx, int y, int lz, Facing facing)
     {
-        Facings[Index(lx, y, lz)] = facing;
+        int idx = Index(lx, y, lz);
+        Facings[idx] = facing;
+        DefaultedFacings.Remove(idx);
         SaveDirty = true;
     }
 
     /// <summary>その位置の向きを消す。</summary>
-    public void ClearFacing(int lx, int y, int lz) => Facings.Remove(Index(lx, y, lz));
+    public void ClearFacing(int lx, int y, int lz)
+    {
+        int idx = Index(lx, y, lz);
+        Facings.Remove(idx);
+        DefaultedFacings.Remove(idx);
+    }
 }
