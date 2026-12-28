@@ -41,15 +41,16 @@ class GateBadInput(unittest.TestCase):
     def gate(self, stdin):
         return run([sys.executable, "-I", str(GATE)], stdin=stdin, env=self.env)
 
-    def test_empty_stdin_is_rejected(self):
+    def test_empty_stdin_passes_with_warning(self):
+        # 予算ゲートは予算の確認であり、フックの配管ではない。入力が読めないときは通し、警告だけ出す（#494）。
         r = self.gate("")
-        self.assertNotEqual(r.returncode, 0, "空の入力を成功にしている")
-        self.assertTrue(r.stderr.strip(), "理由が標準エラーに無い")
+        self.assertEqual(r.returncode, 0, "空の入力で Agent 呼び出しを止めている")
+        self.assertIn("予算の判定ができないため、この呼び出しは通します", r.stderr)
 
-    def test_invalid_json_is_rejected(self):
+    def test_invalid_json_passes_with_warning(self):
         r = self.gate("not json")
-        self.assertNotEqual(r.returncode, 0, "壊れた JSON を成功にしている")
-        self.assertTrue(r.stderr.strip(), "理由が標準エラーに無い")
+        self.assertEqual(r.returncode, 0, "読めない入力で Agent 呼び出しを止めている")
+        self.assertIn("予算の判定ができないため、この呼び出しは通します", r.stderr)
 
     def test_json_array_is_rejected_without_traceback(self):
         r = self.gate("[1, 2]")
