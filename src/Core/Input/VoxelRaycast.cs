@@ -16,22 +16,34 @@ public static class VoxelRaycast
     /// </summary>
     public static RayHit? Cast(World world, Vec3 origin, Vec3 direction, float maxDistance, Func<ushort, bool> isSolid)
     {
-        float len = MathF.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z);
-        // NaN・ゼロベクトル・無限大の方向は「当たりなし」にする（#152）。
-        // 無限大・NaN の最大距離と、有限でない始点も「当たりなし」にする（無限ループと不定の Floor を防ぐ）。
-        if (float.IsNaN(len) || len == 0f || !float.IsFinite(len) || maxDistance <= 0f || !float.IsFinite(maxDistance)) return null;
+        // 無限大・NaN の最大距離は「当たりなし」にする（無限ループを防ぐ）。
+        if (!float.IsFinite(maxDistance)) return null;
+        // NaN・無限大の方向成分と、有限でない始点は「当たりなし」にする（#152）。
+        if (!float.IsFinite(direction.X) || !float.IsFinite(direction.Y) || !float.IsFinite(direction.Z)) return null;
         if (!float.IsFinite(origin.X) || !float.IsFinite(origin.Y) || !float.IsFinite(origin.Z)) return null;
-        float dx = direction.X / len, dy = direction.Y / len, dz = direction.Z / len;
+
+        // 長さは最大成分で割ってから求める。二乗すると 1e-25 は 0 に、1e20 は無限大に丸まるため（#453）。
+        float m = MathF.Max(MathF.Abs(direction.X), MathF.Max(MathF.Abs(direction.Y), MathF.Abs(direction.Z)));
+        if (m == 0f) return null;
+        float sx = direction.X / m, sy = direction.Y / m, sz = direction.Z / m;
+        float len = MathF.Sqrt(sx * sx + sy * sy + sz * sz);
+        float dx = sx / len, dy = sy / len, dz = sz / len;
+
+        // 始点の座標が int の範囲外だと (int) への変換が不定になるため、範囲外は当たりなしにする（#453）。
+        if (!FitsInt(origin.X) || !FitsInt(origin.Y) || !FitsInt(origin.Z)) return null;
 
         int x = (int)MathF.Floor(origin.X);
         int y = (int)MathF.Floor(origin.Y);
         int z = (int)MathF.Floor(origin.Z);
 
+        // R6: 始点が固体の内部なら、最大距離によらずそのブロックを返す（#453）。
         if (isSolid(world.GetBlock(new WorldPos(x, y, z))))
         {
             var p = new WorldPos(x, y, z);
             return new RayHit(p, p);
         }
+
+        if (maxDistance <= 0f) return null;
 
         int stepX = Math.Sign(dx), stepY = Math.Sign(dy), stepZ = Math.Sign(dz);
         // 各軸で次のブロック境界に達するまでのレイ上の距離と、1ブロック進むごとの増分
@@ -45,15 +57,15 @@ public static class VoxelRaycast
             float t;
             if (tMaxX <= tMaxY && tMaxX <= tMaxZ)
             {
-                t = tMaxX; x += stepX; tMaxX += tDeltaX;
+                t = tMaxX; if (!TryStep(ref x, stepX)) return null; tMaxX += tDeltaX;
             }
             else if (tMaxY <= tMaxZ)
             {
-                t = tMaxY; y += stepY; tMaxY += tDeltaY;
+                t = tMaxY; if (!TryStep(ref y, stepY)) return null; tMaxY += tDeltaY;
             }
             else
             {
-                t = tMaxZ; z += stepZ; tMaxZ += tDeltaZ;
+                t = tMaxZ; if (!TryStep(ref z, stepZ)) return null; tMaxZ += tDeltaZ;
             }
 
             if (t > maxDistance) return null;
@@ -66,7 +78,20 @@ public static class VoxelRaycast
     private static float Boundary(float o, int cell, float d, int step)
     {
         if (step == 0) return float.PositiveInfinity;
-        float next = step > 0 ? cell + 1 : cell;
-        return (next - o) / d;
+        // int の端（int.MaxValue）で +1 がラップしないよう double で計算する（#453）。
+        double next = step > 0 ? (double)cell + 1 : cell;
+        return (float)((next - o) / d);
     }
+
+    /// <summary>セルの座標を 1 つ進める。int の範囲を出る場合は false（ワールドの外）。</summary>
+    private static bool TryStep(ref int cell, int step)
+    {
+        long next = (long)cell + step;
+        if (next < int.MinValue || next > int.MaxValue) return false;
+        cell = (int)next;
+        return true;
+    }
+
+    /// <summary>床の値が int の範囲に入るか（(int) キャストが安全か）。</summary>
+    private static bool FitsInt(float v) => v >= -2147483648f && v < 2147483648f;
 }
