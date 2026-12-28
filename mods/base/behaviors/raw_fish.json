@@ -1,0 +1,18 @@
+{
+  "id": "base:raw_fish",
+  "interact": true,
+  "initial": "idle",
+  "states": {
+    "idle": {
+      "transitions": [
+        { "when": { "all": [ { "player_interact": true }, { "has": { "item": "base:raw_fish", "count": 1 } } ] }, "to": "eaten" }
+      ]
+    },
+    "eaten": {
+      "on_enter": [ { "take": { "item": "base:raw_fish", "count": 1 } }, { "restore_hunger": { "amount": 2 } } ],
+      "transitions": [
+        { "when": { "timer": 1 }, "to": "idle" }
+      ]
+    }
+  }
+}
