@@ -6,7 +6,7 @@ namespace SandBox.Core;
 internal static class BehaviorJson
 {
     private const int MaxDepth = 16;
-    private static readonly string[] Allowed = { "id", "initial", "states" };
+    private static readonly string[] Allowed = { "id", "initial", "states", "interact" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
     private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "craft", "damage", "restore_hunger", "set_respawn" };
     private static readonly string[] ReplaceAllowed = { "block" };
@@ -78,7 +78,16 @@ internal static class BehaviorJson
                 }
             }
 
-            return new BehaviorDefinition(id!, initial, states);
+            // 省略は false（右クリックは設置）。true / false 以外の値は誤りとして定義ごと捨てる
+            var interact = false;
+            if (root.TryGetProperty("interact", out var interactEl))
+            {
+                if (interactEl.ValueKind == JsonValueKind.True) interact = true;
+                else if (interactEl.ValueKind != JsonValueKind.False)
+                { error = JsonPath.Error("interact", "interact は true か false である必要があります"); return null; }
+            }
+
+            return new BehaviorDefinition(id!, initial, states) { Interact = interact };
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)

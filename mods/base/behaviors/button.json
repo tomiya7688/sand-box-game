@@ -1,5 +1,6 @@
 {
   "id": "base:button",
+  "interact": true,
   "initial": "idle",
   "states": {
     "idle": {

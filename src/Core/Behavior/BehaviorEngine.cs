@@ -77,6 +77,10 @@ public sealed class BehaviorEngine
         }
     }
 
+    /// <summary>このブロックの右クリックが操作（Interact）になるか。行動定義の "interact": true で決まる。動きが無いブロックは false。</summary>
+    public bool AcceptsInteract(ushort blockId) =>
+        _behaviorByBlock.TryGetValue(blockId, out var def) && def.Interact;
+
     /// <summary>
     /// プレイヤーの右クリックを記録する。次の Tick の player_interact で使われる。
     /// 動きを持たないブロックや未読込チャンクでは何もしない。

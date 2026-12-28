@@ -1,5 +1,6 @@
 {
   "id": "base:bread",
+  "interact": true,
   "initial": "idle",
   "states": {
     "idle": {

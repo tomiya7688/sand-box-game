@@ -1,5 +1,6 @@
 {
   "id": "base:lever",
+  "interact": true,
   "initial": "off",
   "states": {
     "off": {
