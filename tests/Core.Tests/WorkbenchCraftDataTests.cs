@@ -45,4 +45,32 @@ public class WorkbenchCraftDataTests
         Assert.Equal("base:workbench", def!.Station);
         Assert.DoesNotContain(report.Warnings, w => w.Contains("planks.json"));
     }
+
+    [Fact]
+    public void SlabRecipe_ParsesWithWorkbenchStation_AndSpecCounts()
+    {
+        var (report, items, recipes) = Load();
+
+        Assert.True(recipes.TryGet("base:slab", out var def), "レシピ base:slab が読み込まれていません");
+        Assert.Equal("base:workbench", def!.Station);
+        Assert.True(items.TryIdOf("base:stone_item", out var stone));
+        Assert.True(items.TryIdOf("base:slab_item", out var slab));
+        Assert.Equal(new[] { new RecipeIngredient(stone, 3) }, def.Ingredients);
+        Assert.Equal(new RecipeIngredient(slab, 6), def.Result);
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("slab.json"));
+    }
+
+    [Fact]
+    public void LadderRecipe_ParsesWithWorkbenchStation_AndSpecCounts()
+    {
+        var (report, items, recipes) = Load();
+
+        Assert.True(recipes.TryGet("base:ladder", out var def), "レシピ base:ladder が読み込まれていません");
+        Assert.Equal("base:workbench", def!.Station);
+        Assert.True(items.TryIdOf("base:planks_item", out var planks));
+        Assert.True(items.TryIdOf("base:ladder_item", out var ladder));
+        Assert.Equal(new[] { new RecipeIngredient(planks, 7) }, def.Ingredients);
+        Assert.Equal(new RecipeIngredient(ladder, 3), def.Result);
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("ladder.json"));
+    }
 }
