@@ -5,8 +5,8 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 保存層（src/Core/Storage/WorldInfoStore.cs）の候補の再現テスト。直さない。
-// 各テストは「現状の動き」を期待値にする。直すべき動きを期待値にはしていない。
+// 保存層（src/Core/Storage/WorldInfoStore.cs）の候補の再現テスト。候補 1・3 は直していない。
+// 候補 1・3 のテストは「現状の動き」を期待値にする。候補 2 は直したので、直した後の動きを期待値にする。
 // 名前に CANDIDATE を含むものは、候補どおりの動きを再現できたもの。
 public class StorageCandidateRepro : IDisposable
 {
@@ -63,28 +63,53 @@ public class StorageCandidateRepro : IDisposable
         Assert.Equal("AB\uFFFDCD", doc.RootElement.GetProperty("Note").GetString());
     }
 
-    // ---- 候補 2: 任意項目の型が違うと、world.json 全体が隔離され保存が止まる（:297 → :321 → :332） ----
+    // ---- 候補 2（直した）: 型が違う任意項目だけを既定値で扱い、警告を出す。必須項目の型違いは隔離する ----
 
-    // 現状: Health が文字列（"full"）だと Deserialize が失敗し、ファイルは退避されて Unreadable になる。
-    [Fact]
-    public void CANDIDATE2_OptionalHealthWrongType_QuarantinesWholeFileAndUnreadable()
+    [Theory]
+    [InlineData("Health", "\"full\"")]
+    [InlineData("Health", "1.5")]
+    [InlineData("Health", "99999999999")]
+    [InlineData("Hunger", "\"low\"")]
+    [InlineData("Hunger", "{}")]
+    [InlineData("GeneratorFingerprint", "123")]
+    [InlineData("Inventory", "\"none\"")]
+    [InlineData("Inventory", "[1]")]
+    [InlineData("Inventory", "{\"base:stone_item\":\"many\"}")]
+    [InlineData("Inventory", "{\"base:stone_item\":null}")]
+    public void CANDIDATE2_OptionalWrongType_LoadsWithDefaultAndWarns(string field, string value)
     {
         var path = PathIn();
-        File.WriteAllText(path, "{" + Known + ",\"Health\":\"full\"}");
+        var text = "{" + Known + ",\"" + field + "\":" + value + "}";
+        File.WriteAllText(path, text);
 
         var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
 
-        Assert.Equal(WorldInfoLoadStatus.Unreadable, result.Status);
-        Assert.Null(result.Info);
-        Assert.NotNull(result.BackupPath);
-        Assert.False(File.Exists(path));
-        Assert.True(File.Exists(result.BackupPath));
-        Assert.False(result.MayWriteWorldInfo);
+        Assert.Equal(WorldInfoLoadStatus.Ok, result.Status);
+        Assert.Equal(new WorldInfo(42, 1, 2, 3, 100), result.Info);
+        Assert.Contains(result.Warnings, w => w.Contains(field));
+        Assert.Null(result.BackupPath);
+        Assert.True(result.MayWriteWorldInfo);
+        Assert.Equal(text, File.ReadAllText(path)); // 読込はファイルを変えない
     }
 
-    // 現状: 隔離された後は、定期保存（SaveIfAllowed）が world.json を書かずに null を返す（保存が止まる）。
+    // 他の任意項目は、そのまま読める
     [Fact]
-    public void CANDIDATE2_OptionalHealthWrongType_SaveIfAllowedDoesNotWrite()
+    public void CANDIDATE2_OptionalWrongType_KeepsOtherOptionalFields()
+    {
+        var path = PathIn();
+        File.WriteAllText(path, "{" + Known + ",\"Health\":\"full\",\"Hunger\":7,\"Inventory\":{\"base:stone_item\":2}}");
+
+        var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
+
+        Assert.Null(result.Info!.Health);
+        Assert.Equal(7, result.Info.Hunger);
+        Assert.Equal(2, result.Info.Inventory!["base:stone_item"]);
+        Assert.Single(result.Warnings);
+    }
+
+    // 保存は止まらない。値が null のまま保存すれば、元の値は残る（#442）
+    [Fact]
+    public void CANDIDATE2_OptionalWrongType_SaveIfAllowedWrites()
     {
         var path = PathIn();
         File.WriteAllText(path, "{" + Known + ",\"Hunger\":\"low\"}");
@@ -93,8 +118,32 @@ public class StorageCandidateRepro : IDisposable
 
         var saved = WorldInfoStore.SaveIfAllowed(path, result.Status, new WorldInfo(42, 1, 2, 3, 101), chunks, 0);
 
-        Assert.Null(saved);
+        Assert.True(saved!.Ok);
+        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(101, doc.RootElement.GetProperty("TickCount").GetInt64());
+        Assert.Equal("low", doc.RootElement.GetProperty("Hunger").GetString());
+    }
+
+    // 必須項目の型違いは、今まで通り隔離する
+    [Theory]
+    [InlineData("Seed")]
+    [InlineData("PlayerX")]
+    [InlineData("PlayerY")]
+    [InlineData("PlayerZ")]
+    [InlineData("TickCount")]
+    public void CANDIDATE2_RequiredWrongType_QuarantinesAndUnreadable(string field)
+    {
+        var path = PathIn();
+        var parts = Known.Split(',').Select(p => p.StartsWith("\"" + field + "\"") ? "\"" + field + "\":\"x\"" : p);
+        File.WriteAllText(path, "{" + string.Join(",", parts) + ",\"Health\":\"full\"}");
+
+        var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
+
+        Assert.Equal(WorldInfoLoadStatus.Unreadable, result.Status);
+        Assert.Null(result.Info);
+        Assert.NotNull(result.BackupPath);
         Assert.False(File.Exists(path));
+        Assert.False(result.MayWriteWorldInfo);
     }
 
     // ---- 候補 3: インベントリの検査が下限だけ（:379）。上限と鍵の有効性を見ていない ----

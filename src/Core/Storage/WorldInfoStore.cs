@@ -294,6 +294,8 @@ public static class WorldInfoStore
                 {
                     return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, tickError);
                 }
+                // 型が違う任意項目は、世界全体を読めない扱いにせず、外して既定値にする（元のファイルは変えない）
+                normalized = DropWrongTypeOptionalFields(normalized, out var typeWarnings);
                 var info = JsonSerializer.Deserialize<WorldInfo>(normalized);
                 if (info != null)
                 {
@@ -302,9 +304,9 @@ public static class WorldInfoStore
                     if (invalid == null)
                     {
                         // 未知の生成器名は警告のみ。flat で起動するが、info（world.json の値）は変えない
-                        var warnings = info.Generator is { } g && !WorldGeneratorNames.IsKnown(g)
-                            ? new[] { $"world.json の Generator「{g}」は未知の生成器のため flat で起動する。world.json の値は書き換えない。" }
-                            : Array.Empty<string>();
+                        var warnings = typeWarnings;
+                        if (info.Generator is { } g && !WorldGeneratorNames.IsKnown(g))
+                            warnings.Add($"world.json の Generator「{g}」は未知の生成器のため flat で起動する。world.json の値は書き換えない。");
                         // 文字列でない Generator（数値など）は原文を持たせ、保存時に文字列へ変えない
                         info = info with { GeneratorRawJson = NonStringGeneratorRaw(text) };
                         return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info) { Warnings = warnings };
@@ -451,6 +453,50 @@ public static class WorldInfoStore
 
     /// <summary>WorldInfo の必須項目（<see cref="WorldInfo"/> の各プロパティ名）。</summary>
     private static readonly string[] RequiredFields = { "Seed", "PlayerX", "PlayerY", "PlayerZ", "TickCount" };
+
+    /// <summary>
+    /// 型が違う任意項目（Inventory / GeneratorFingerprint / Health / Hunger）を除いた JSON を返し、除いた項目ごとの警告を warnings に入れる。
+    /// null は型違いにしない。Generator はどの型でも読める。必須項目（<see cref="RequiredFields"/>）はここでは扱わず、
+    /// 型が違えば後段の Deserialize が失敗して隔離される。除くものが無ければ元の JSON を返す。
+    /// </summary>
+    private static string DropWrongTypeOptionalFields(string json, out List<string> warnings)
+    {
+        warnings = new List<string>();
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return json;
+
+        var dropped = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var p in doc.RootElement.EnumerateObject())
+        {
+            var v = p.Value;
+            var ok = v.ValueKind == JsonValueKind.Null || p.Name switch
+            {
+                nameof(WorldInfo.Health) or nameof(WorldInfo.Hunger) => IsInt32(v),
+                nameof(WorldInfo.GeneratorFingerprint) => v.ValueKind == JsonValueKind.String,
+                nameof(WorldInfo.Inventory) => v.ValueKind == JsonValueKind.Object && v.EnumerateObject().All(e => IsInt32(e.Value)),
+                _ => true,
+            };
+            if (ok) continue;
+            dropped.Add(p.Name);
+            warnings.Add($"world.json の {p.Name} の型が違うため、既定値で扱う。");
+        }
+        if (dropped.Count == 0) return json;
+
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var p in doc.RootElement.EnumerateObject().Where(p => !dropped.Contains(p.Name)))
+            {
+                writer.WritePropertyName(p.Name);
+                writer.WriteRawValue(p.Value.GetRawText());
+            }
+            writer.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private static bool IsInt32(JsonElement v) => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out _);
 
     /// <summary>
     /// ルートと入れ子のオブジェクトのどこかに同じキーが 2 つ以上あれば、そのキー名を返す。無ければ null（Issue #102、#406）。
