@@ -90,6 +90,9 @@ public static class GraphicsPresets
         if (!(p.RenderScale >= RenderScaleMin && p.RenderScale <= RenderScaleMax))
             errors.Add($"RenderScale は {RenderScaleMin}〜{RenderScaleMax} の範囲で指定してください（現在 {p.RenderScale}）。");
 
+        if (!(p.ShadowMaxDistance > 0f && float.IsFinite(p.ShadowMaxDistance)))
+            errors.Add($"ShadowMaxDistance は 0 より大きく有限の値で指定してください（現在 {p.ShadowMaxDistance}）。");
+
         if (p.MaxRebuildPerFrame < PerFrameMin || p.MaxRebuildPerFrame > PerFrameMax)
             errors.Add($"MaxRebuildPerFrame は {PerFrameMin}〜{PerFrameMax} の範囲で指定してください（現在 {p.MaxRebuildPerFrame}）。");
 
