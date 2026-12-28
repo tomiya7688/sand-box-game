@@ -20,7 +20,7 @@ public static class SpawnFinder
             if (Math.Max(Math.Abs(x), Math.Abs(z)) != d) continue;
             int h = gen.SurfaceHeightAt(seed, x, z);
             // 周囲 3×3 の地表が掘られた列（洞窟の入口）は避ける（spec 2026-12-28 §8）
-            if (h > gen.SeaLevel && !gen.IsSurfaceDugAround(seed, x, z)) return new SpawnPoint(x, h + 1, z);
+            if (h > gen.SeaLevel && !gen.IsSurfaceDugAround(seed, x, z)) return new SpawnPoint(x, ClampToWorld(h + 1), z);
         }
         // 陸が無いときは原点の列の地表の上
         return Surface(gen, seed);
@@ -29,5 +29,8 @@ public static class SpawnFinder
     /// <summary>原点（x=0、z=0）の列の一番上の空気でないブロックの 1 マス上（設計 2026-12-28 §5）。
     /// 地表が水面より低いと水の中に出るので、水面の上から始める。新しいワールドの初期地点を world.json に保存するときに使う。</summary>
     public static SpawnPoint Surface(TerrainOneGenerator gen, long seed)
-        => new(0, Math.Max(gen.SurfaceHeightAt(seed, 0, 0), gen.SeaLevel) + 1, 0);
+        => new(0, ClampToWorld(Math.Max(gen.SurfaceHeightAt(seed, 0, 0), gen.SeaLevel) + 1), 0);
+
+    /// <summary>出現の Y を世界の範囲（0 〜 Chunk.Height - 1）に収める。水面が最上段にあると 1 マス上が範囲外になるため（#515）。</summary>
+    private static int ClampToWorld(int y) => Math.Min(y, Chunk.Height - 1);
 }
