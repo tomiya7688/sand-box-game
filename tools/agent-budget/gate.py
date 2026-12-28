@@ -84,9 +84,9 @@ def main() -> int:
     try:
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
-        # 予算ゲートは予算の確認であり、フックの配管ではない。入力が読めないときは通し、警告だけ出す（#494）。
-        sys.stderr.write("予算ゲート: フックの入力が空か、JSON として読めません。予算の判定ができないため、この呼び出しは通します。\n")
-        return 0
+        # fail closed: 入力が読めないと予算を判定できないので、Agent 呼び出しは通さない（#494）。
+        sys.stderr.write("予算ゲート: フックの入力が空か、JSON として読めません。予算の判定ができないため、この Agent 呼び出しは止めます。\n")
+        return 2
     if not isinstance(payload, dict):
         sys.stderr.write("予算ゲート: フックの入力が JSON のオブジェクトではありません。起動を止めます。\n")
         return 2
