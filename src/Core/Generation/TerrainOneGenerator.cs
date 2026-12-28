@@ -157,9 +157,9 @@ public sealed class TerrainOneGenerator : IWorldGenerator
     private void PlaceOre(Chunk chunk, ChunkPos pos, long seed, int[,] heights, int oreIndex)
     {
         var ore = _s.Ores[oreIndex];
-        int baseWx = pos.CX * Chunk.SizeXZ;
-        int baseWz = pos.CZ * Chunk.SizeXZ;
-        Span<(int x, int y, int z)> blob = stackalloc (int, int, int)[ore.Size];
+        long baseWx = (long)pos.CX * Chunk.SizeXZ;
+        long baseWz = (long)pos.CZ * Chunk.SizeXZ;
+        Span<(long x, int y, long z)> blob = stackalloc (long, int, long)[ore.Size];
 
         // 範囲は long で数える。int のままだと CX + 1 が int.MaxValue のときループ変数が折り返して終わらない。
         // int の外の隣は存在しないので飛ばす
@@ -169,13 +169,17 @@ public sealed class TerrainOneGenerator : IWorldGenerator
         {
             int ocx = (int)lx0, ocz = (int)lz0;
             ulong h = Hash(seed, ocx, ocz, k, salt: 0x1F3A + (ulong)oreIndex);
-            int ox = ocx * Chunk.SizeXZ + (int)(h & 15);
-            int oz = ocz * Chunk.SizeXZ + (int)((h >> 4) & 15);
+            // 座標は long で持つ。int のままだと、int の上限付近の起点（CX * 16 が 2^31 を超える）や
+            // 塊の歩きが int を超えたとき、折り返して中心のチャンクの端（lx=15 付近）へ写り込む。
+            // int の外の座標は下の lx / lz の範囲判定で落ちる
+            long ox = (long)ocx * Chunk.SizeXZ + (int)(h & 15);
+            long oz = (long)ocz * Chunk.SizeXZ + (int)((h >> 4) & 15);
             int oy = ore.MinY + (int)((h >> 8) % (ulong)(ore.MaxY - ore.MinY + 1));
 
             // 起点から Size-1 歩以内の random walk で塊を作る
             blob[0] = (ox, oy, oz);
-            int cx = ox, cy = oy, cz = oz;
+            long cx = ox, cz = oz;
+            int cy = oy;
             for (int i = 1; i < ore.Size; i++)
             {
                 ulong hs = Mix(h ^ ((ulong)i * 0xD1B54A32D192ED03UL));
@@ -188,12 +192,14 @@ public sealed class TerrainOneGenerator : IWorldGenerator
             {
                 var (wx, wy, wz) = blob[i];
                 if (wy < Math.Max(1, ore.MinY) || wy > ore.MaxY) continue;
-                int lx = wx - baseWx, lz = wz - baseWz;
+                // 差は long で求める。チャンクの外（int の外を含む）はここで落ちる
+                long lx = wx - baseWx, lz = wz - baseWz;
                 if (lx < 0 || lx >= Chunk.SizeXZ || lz < 0 || lz >= Chunk.SizeXZ) continue;
+                int ilx = (int)lx, ilz = (int)lz;
                 // 石の中だけ（土・砂・草・水・y=0 には入れない）
-                int dirtFrom = Math.Max(1, heights[lx, lz] - _s.FillerDepth);
+                int dirtFrom = Math.Max(1, heights[ilx, ilz] - _s.FillerDepth);
                 if (wy >= dirtFrom) continue;
-                if (chunk.Get(lx, wy, lz) == _s.Stone) chunk.Set(lx, wy, lz, ore.Block);
+                if (chunk.Get(ilx, wy, ilz) == _s.Stone) chunk.Set(ilx, wy, ilz, ore.Block);
             }
         }
     }
