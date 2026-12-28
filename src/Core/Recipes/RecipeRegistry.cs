@@ -14,9 +14,18 @@ public class RecipeRegistry
     /// <summary>登録済みレシピ数。</summary>
     public int Count => _byId.Count;
 
-    /// <summary>定義を登録する。ID が重複していれば例外。</summary>
+    /// <summary>定義を登録する。ID が重複する、材料が無い、完成品の個数が 0 以下、材料の個数が 0 以下のいずれかなら例外。</summary>
     public void Register(RecipeDefinition def)
     {
+        if (def.Ingredients.Count == 0)
+            throw new InvalidOperationException($"レシピに材料がありません: {def.Id}");
+        if (def.Result.Count < 1)
+            throw new InvalidOperationException($"レシピの完成品は 1 個以上が必要です: {def.Id}（個数 {def.Result.Count}）");
+        foreach (var ingredient in def.Ingredients)
+        {
+            if (ingredient.Count < 1)
+                throw new InvalidOperationException($"レシピの材料の個数は 1 以上が必要です: {def.Id}（項目 {ingredient.Item}、個数 {ingredient.Count}）");
+        }
         if (!_byId.TryAdd(def.Id, def))
             throw new InvalidOperationException($"レシピ ID が重複しています: {def.Id}");
     }
