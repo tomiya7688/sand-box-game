@@ -15,7 +15,10 @@ public sealed record PlaceEdit(WorldPos Pos, ushort BlockId, Facing Facing) : Pl
 /// <summary>持ち物の増減。Delta が負なら取り出し、正なら追加。</summary>
 public sealed record ItemEdit(string Item, int Delta) : PlannedEdit;
 
-/// <summary>作用（push / retract / take / give）を、ワールドも持ち物も書き換えずに計画する。</summary>
+/// <summary>操作者の体力を減らす。量は正の値のみ（ReduceHealth に渡す）。</summary>
+public sealed record DamageEdit(int Amount) : PlannedEdit;
+
+/// <summary>作用（push / retract / take / give / damage）を、ワールドも持ち物も書き換えずに計画する。</summary>
 public sealed class EffectPlanner
 {
     private readonly World _world;
@@ -69,6 +72,12 @@ public sealed class EffectPlanner
                     var held = counts.TryGetValue(give.Item, out var g) ? g : actor.Count(give.Item);
                     counts[give.Item] = (int)Math.Min((long)held + give.Count, int.MaxValue);
                     edits.Add(new ItemEdit(give.Item, give.Count));
+                    break;
+                case DamageEffect damage:
+                    // 操作者がいなければ体力を減らす相手がいないので計画しない。0 以下の量も計画しない
+                    if (actor is null) return null;
+                    if (damage.Amount <= 0) return null;
+                    edits.Add(new DamageEdit(damage.Amount));
                     break;
             }
         }
