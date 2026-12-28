@@ -31,11 +31,123 @@ public static class CaveCarver
     /// 掘る前のブロックが一覧に入っているかは CanCarve で別に確かめる。
     /// </summary>
     public static bool IsCarved(long seed, int x, int y, int z, int surfaceHeightMin3x3, bool entranceColumn)
-        => InRange(y, surfaceHeightMin3x3, entranceColumn) && Density(seed, x, y, z) > Threshold;
+        => InRange(y, surfaceHeightMin3x3, entranceColumn)
+           && (Density(seed, x, y, z) > Threshold || TunnelCarved(seed, x, y, z));
 
     /// <summary>IsCarved と同じ判定を、格子点の値を覚えておく入れ物（DensityCache）から行う。チャンクを作るときに使う。</summary>
     internal static bool IsCarved(DensityCache cache, int x, int y, int z, int surfaceHeightMin3x3, bool entranceColumn)
-        => InRange(y, surfaceHeightMin3x3, entranceColumn) && cache.Density(x, y, z) > Threshold;
+        => InRange(y, surfaceHeightMin3x3, entranceColumn)
+           && (cache.Density(x, y, z) > Threshold || TunnelCarved(cache.Seed, x, y, z));
+
+    /// <summary>トンネルの格子間隔（ブロック）。1 つの格子セルに折れ線（セグメント）を 1 本置く。
+    /// 未実装（設計書 2026-12-30 cave-tunnels §3 との差）:
+    /// 設計書の TunnelCellXZ = 96 は、まだ C# の定数になっていない。コードは TunnelCell = 32 を使う。
+    /// 設計書の TunnelSearchCells = 2 は、まだ定数になっていない。コードは周囲 ±1 セルを探す。
+    /// 半径 2・セル 32 なら ±1 で足りるので、結果は変わらない。
+    /// これらの数値を mod の JSON の定数へ移す作業は #527 で行う。設計の全体は同じ設計書の §3。
+    /// </summary>
+    private const int TunnelCell = 32;
+
+    /// <summary>トンネルの系列（格子端点の座標に 201〜206 を使う）。地形・洞窟・入口の系列（1, 2, 101）と分ける。
+    /// 未実装（設計書 §3 との差）: 設計書の TunnelStartChance = 0.5、TunnelSegments = 6、
+    /// TunnelSegLenMin/Max = 10/20 はまだ C# の定数になっていない（詳細は TunnelSegmentOf を参照）。
+    /// 数値の移し替えは #527 で行う。設計の全体は同じ設計書の §3。
+    /// </summary>
+    private const int TunnelOctave = 201;
+
+    /// <summary>トンネルの半径（セル）。設計書（2026-12-30 cave-tunnels §2）の 2 セル。
+    /// 未実装（設計書 §3 との差）: 設計書の TunnelRadiusMin = 2 / TunnelRadiusMax = 3 は未実装。
+    /// コードは半径を 2.0 に固定している（ランダムな半径は無い）。
+    /// 設定へ移すのは #527 で行う。設計の全体は同じ設計書の §3。</summary>
+    internal const double TunnelRadius = 2.0;
+
+    /// <summary>格子セルごとのトンネルの折れ線（端点 A〜B）。端点はそのセルの中にある。</summary>
+    internal readonly record struct TunnelSegment(double AX, double AY, double AZ, double BX, double BY, double BZ);
+
+    /// <summary>
+    /// 世界座標 (x, y, z) がトンネルの半径内にあるか（設計書 2026-12-30 cave-tunnels §2）。
+    /// 入力はシードと座標だけで、近くの格子セルのセグメントから最短距離を求める。
+    /// 掘る範囲（高さ・入口）は IsCarved が決めるので、ここでは見ない。
+    /// </summary>
+    public static bool TunnelCarved(long seed, int x, int y, int z)
+    {
+        var gx = FloorDiv(x, TunnelCell);
+        var gy = FloorDiv(y, TunnelCell);
+        var gz = FloorDiv(z, TunnelCell);
+        var r2 = TunnelRadius * TunnelRadius;
+        for (var dx = -1; dx <= 1; dx++)
+        for (var dy = -1; dy <= 1; dy++)
+        for (var dz = -1; dz <= 1; dz++)
+        {
+            // セグメントは自分の格子セルの箱の中にある。箱までの距離が半径を超えるなら、
+            // ハッシュを作らずに飛ばす（結果は変わらない。地形生成の時間を抑えるため）。
+            if (BoxDistanceSq(gx + dx, x, TunnelCell) + BoxDistanceSq(gy + dy, y, TunnelCell)
+                + BoxDistanceSq(gz + dz, z, TunnelCell) > r2) continue;
+            var segment = TunnelSegmentOf(seed, gx + dx, gy + dy, gz + dz);
+            if (TunnelDistanceSq(segment, x, y, z) <= r2) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>格子セル (gx, gy, gz) のトンネルの折れ線を、シードと格子番号だけから作る。
+    /// 簡略化（1 セル 1 本）: 設計書 §3 の次の値は未実装で、このメソッドは常に 1 本だけ返す。
+    /// - TunnelStartChance = 0.5（セルにウォークを出す確率）: 未実装。どのセルにも必ず 1 本ある。
+    /// - TunnelSegments = 6（ウォークの区間の最大数）と TunnelSegLenMin/Max = 10/20（区間の長さ）: 未実装。
+    ///   ここでは端点を格子セルの中の 2 点として取るだけで、区間の数と長さは決めていない。
+    /// - TunnelPitchMax = 0.35 rad（傾きの最大）と SlopeOpenMax = 2（斜面で開口を広げる段差の上限）: 未実装。
+    /// これらは #527 で mod の JSON の定数として足す。設計の全体は docs/superpowers/specs/2026-12-30-cave-tunnels-design.md §3。
+    /// </summary>
+    internal static TunnelSegment TunnelSegmentOf(long seed, int gx, int gy, int gz)
+    {
+        double ox = (double)gx * TunnelCell;
+        double oy = (double)gy * TunnelCell;
+        double oz = (double)gz * TunnelCell;
+        return new TunnelSegment(
+            ox + Hash01(seed, TunnelOctave, gx, gy, gz) * TunnelCell,
+            oy + Hash01(seed, TunnelOctave + 1, gx, gy, gz) * TunnelCell,
+            oz + Hash01(seed, TunnelOctave + 2, gx, gy, gz) * TunnelCell,
+            ox + Hash01(seed, TunnelOctave + 3, gx, gy, gz) * TunnelCell,
+            oy + Hash01(seed, TunnelOctave + 4, gx, gy, gz) * TunnelCell,
+            oz + Hash01(seed, TunnelOctave + 5, gx, gy, gz) * TunnelCell);
+    }
+
+    /// <summary>世界座標 (x, y, z) の近くにあり得るセグメント（周囲 3×3×3 の格子セル）を返す。
+    /// セグメントは自分の格子セルの中にあるので、2 セル以内の点は必ずこの範囲に入る。</summary>
+    internal static List<TunnelSegment> TunnelSegmentsNear(long seed, int x, int y, int z)
+    {
+        var gx = FloorDiv(x, TunnelCell);
+        var gy = FloorDiv(y, TunnelCell);
+        var gz = FloorDiv(z, TunnelCell);
+        var list = new List<TunnelSegment>(27);
+        for (var dx = -1; dx <= 1; dx++)
+        for (var dy = -1; dy <= 1; dy++)
+        for (var dz = -1; dz <= 1; dz++)
+            list.Add(TunnelSegmentOf(seed, gx + dx, gy + dy, gz + dz));
+        return list;
+    }
+
+    /// <summary>1 軸について、点 p から格子 g の区間 [g·size, g·size + size] までの距離の二乗。</summary>
+    private static double BoxDistanceSq(int g, int p, int size)
+    {
+        double lo = (double)g * size;
+        double hi = lo + size;
+        var d = p < lo ? lo - p : p > hi ? p - hi : 0.0;
+        return d * d;
+    }
+
+    /// <summary>点 (px, py, pz) から折れ線 s までの距離の二乗。</summary>
+    internal static double TunnelDistanceSq(TunnelSegment s, double px, double py, double pz)
+    {
+        double dx = s.BX - s.AX, dy = s.BY - s.AY, dz = s.BZ - s.AZ;
+        var len2 = dx * dx + dy * dy + dz * dz;
+        var t = len2 > 0 ? ((px - s.AX) * dx + (py - s.AY) * dy + (pz - s.AZ) * dz) / len2 : 0.0;
+        t = Math.Clamp(t, 0.0, 1.0);
+        var qx = s.AX + t * dx - px;
+        var qy = s.AY + t * dy - py;
+        var qz = s.AZ + t * dz - pz;
+        return qx * qx + qy * qy + qz * qz;
+    }
 
     /// <summary>掘る高さの範囲（MinY ≤ y ≤ 天井）。</summary>
     private static bool InRange(int y, int surfaceHeightMin3x3, bool entranceColumn)
@@ -171,6 +283,9 @@ public static class CaveCarver
             _values = new double[nx * _ny * _nz];
             Array.Fill(_values, double.NaN);
         }
+
+        /// <summary>この入れ物のシード（トンネルの判定に使う）。</summary>
+        public long Seed => _seed;
 
         /// <summary>CaveCarver.Density と同じ三線形補間。格子点の値は初回だけ Sample で作る。</summary>
         public double Density(int x, int y, int z)
