@@ -103,12 +103,15 @@ def main() -> int:
     if cands:
         msg = (f"並列: {active}/{TARGET} 件。あと {need} 件を出す必要がある。"
                "候補（.superpowers/backlog.md の「- [ ]」）から選んで、"
-               "バックグラウンドの Agent として並列に出すこと。\n"
+               "バックグラウンドの Agent として並列に出すこと。"
+               "変更を伴う作業は、作業ごとに worktree（git worktree add --detach .claude/worktrees/<名前> origin/main）で行う。"
+               "worktree の作成は常に許可されている（CLAUDE.md 第 1 節）。許可を求めない。\n"
                + "\n".join(cands[:need + 4]))
     else:
         msg = (f"並列: {active}/{TARGET} 件。候補が無い。"
                "設計、バグ探し、既存ゲームとの比較、機能案、ブロックの種類と見た目を探し、"
-               f"backlog.md に「- [ ]」で足してから、{need} 件を出すこと。")
+               f"backlog.md に「- [ ]」で足してから、{need} 件を出すこと。"
+               "変更を伴う作業は worktree で行う（作成は常に許可。CLAUDE.md 第 1 節）。")
 
     if stop_active:
         print(msg + "\n（再試行のため、今回は止めずに通す。次の作業で必ず満たすこと）",
