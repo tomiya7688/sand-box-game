@@ -34,7 +34,7 @@
 - 基本は `haiku`。判断が要るものだけ 1 段上げる。`opus` は特に複雑な作業だけに使う。
 - `haiku` の実装者には、コードを全部書いてある brief だけを渡す。判断を要するものは `sonnet` 以上にする。
 - モデルの変更は、ユーザーが指示したときに限る（この表が正）。
-- **使用割合の強制**: `.claude/settings.json` の PreToolUse フック（matcher: `Agent`）が `tools/agent-budget/gate.py` を通す。目安は haiku 70 / sonnet 25 / opus 5（呼び出し回数）。haiku は常に許可。sonnet / opus は、目安の割合（sonnet 25%、opus 5%。余裕なし）を超えると拒否される。haiku の使用が目安を超えても、sonnet / opus の上限は下がらない。拒否されたら haiku で起動し直す。どうしても必要なら説明の先頭に `[plan]` `[design]` `[fix]` `[review-large]`（sonnet）または `[opus-complex]`（opus）を付ける。台帳は `.superpowers/agent-budget.log`（git 管理外）。
+- **使用割合の強制**: `.claude/settings.json` の PreToolUse フック（matcher: `Agent`）が `tools/agent-budget/gate.py` を通す。目安は haiku 90 / sonnet 10 / opus 0（呼び出し回数。使用量の都合で変更。opus は停止中で、接頭辞でも通さない）。haiku は常に許可。sonnet / opus は、目安の割合（sonnet 25%、opus 5%。余裕なし）を超えると拒否される。haiku の使用が目安を超えても、sonnet / opus の上限は下がらない。拒否されたら haiku で起動し直す。どうしても必要なら説明の先頭に `[plan]` `[design]` `[fix]` `[review-large]`（sonnet）または `[opus-complex]`（opus）を付ける。台帳は `.superpowers/agent-budget.log`（git 管理外）。
 
 ## 3. 台帳と記録
 
@@ -84,7 +84,7 @@
 - sonnet（`implementer-sonnet`）: 複雑な設計や判断。haiku が同じ作業で2回失敗した場合。
 - opus（`implementer-opus`）: 特に専門的な作業や特に複雑な設計。
 - 使用量を抑える: 実装以外は直接の1〜2回の操作で済むならサブエージェントを起動しない。同じ調査を重ねて頼まない。依頼文は対象と返答の上限を絞る。
-- このプロジェクトの基準: デザイン重視（ゲーム設計の比重が大きい）。呼び出し回数の目安 haiku 70 / sonnet 25 / opus 5。ゲームのルール・進行・バランス・体験の設計と評価は sonnet、中核ループや全体構成を決める特に複雑な設計は opus。決まった仕様の実装・データ追加・調査は haiku。
+- このプロジェクトの基準: デザイン重視（ゲーム設計の比重が大きい）。呼び出し回数の目安 haiku 90 / sonnet 10 / opus 0（使用量の都合）。ゲームのルール・進行・バランス・体験の設計と評価は sonnet、中核ループや全体構成を決める特に複雑な設計は opus。決まった仕様の実装・データ追加・調査は haiku。
 
 ## 8b. 機能とブロックの追加方法（利用者の指示）
 

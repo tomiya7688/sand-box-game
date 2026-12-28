@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """サブエージェント起動の予算ゲート（PreToolUse フック, matcher: Agent）。
 
-CLAUDE.md §2 の使用割合（呼び出し回数の目安）: haiku 70 / sonnet 25 / opus 5。
+CLAUDE.md §2 の使用割合（呼び出し回数の目安）: haiku 90 / sonnet 10 / opus 0（使用量の都合で変更）。
 - haiku は常に許可する（目安より多い分には問題ない、という指示どおり）。
 - sonnet / opus は、目安の割合に余裕（sonnet 5 点、opus 2 点）を足した上限を超えると拒否する。
   ただし、役割の接頭辞がある起動は上限の判定を受けない（計画の作成・設計・修正・大きな差分のレビュー・複雑な作業）。
@@ -15,12 +15,12 @@ import os
 import sys
 from datetime import datetime, timezone
 
-TARGET = {"haiku": 0.70, "sonnet": 0.25, "opus": 0.05}
+TARGET = {"haiku": 0.90, "sonnet": 0.10, "opus": 0.0}
 MARGIN = {"haiku": 1.0, "sonnet": 0.0, "opus": 0.0}  # 余裕なし: 目安をそのまま上限にする（必ず守らせる）
 MIN_SAMPLE = 10  # これ未満の件数では割合で止めない（序盤の偏りを避ける）
 SANCTIONED = {
     "sonnet": ("[plan]", "[design]", "[fix]", "[review-large]"),
-    "opus": ("[opus-complex]",),
+    "opus": (),  # opus は使用停止中。接頭辞でも通さない
 }
 
 
@@ -48,6 +48,8 @@ def read_counts() -> dict:
 def decide(model: str, description: str, counts: dict) -> tuple[bool, str]:
     if model == "haiku":
         return True, ""
+    if TARGET[model] == 0:
+        return False, f"{model} は使用停止中です（使用量の都合で割合 0）。haiku か sonnet で起動してください。"
     if model not in TARGET:
         return False, (
             "モデルを明示してください（haiku / sonnet / opus）。省略すると、このセッションの"
