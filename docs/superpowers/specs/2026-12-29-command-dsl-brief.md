@@ -40,7 +40,8 @@
 | `push <dir> limit <K> for <T>` | 向きの隣を最大 K 個、T tick で押す | 作用 `PushEffect(Dir, Limit, Fill, Ticks)` |
 | `retract <dir> pull <0\|1> for <T>` | 向きの隣を T tick で引き戻す | 作用 `RetractEffect(Dir, Clear, Pull, Ticks)` |
 
-補足: `replace <ブロック>` は `ReplaceEffect` に対応するが、6 文に含めていない（必要になれば 7 文目として足す）。
+補足: `replace <ブロック>` は `ReplaceEffect` に対応するが、6 文に含めていない（必要になれば 7 文目として足す）。`craft` も同じ扱い: 材料とレシピの ID を参照するだけの文で、レシピ本体は mod の JSON にある。6 文は「待つ・押す・引く・信号を出す」の基本の動きに絞るため、`craft` は 7 文目として後で足す。
+別件（この文書では直さない）: `src/Core/Behavior/StateEffect.cs:21` の「レシピの読込はまだ無い」の注釈は古い。後でコードの修正として直す。
 
 例（ピストン風の扉）:
 
@@ -65,7 +66,7 @@ JSON だけで足りる（既存の仕組みに変換するだけ）:
 - 手順の途中で「分岐」を書くこと（`if` の入れ子）。現状は遷移の上から順の評価だけ。
 - 数値の変数（カウンタ）。現状は持たない（スコアボードに当たる仕組みがない）。
 - アニメーションのキーフレーム形式。仕様書 §5 で未決のまま。DSL で滑らかな動きを書くなら先に決める。
-- `CraftEffect` は実行時の処理が未実装（レシピの読込がまだ無い）。DSL からは使えない。
+- 注: `CraftEffect` は実行される（`src/Core/Behavior/EffectPlanner.cs:135-139` の作用の分岐、`TryPlanCraft` は `:191`）。レシピは `src/Core/Mods/ModLoader.cs:858` で読み込まれ、`tests/Core.Tests/CraftPlanTests.cs` で確かめている。新しい仕組みは要らない。DSL の 6 文には入れない（理由は (c) の補足）。
 
 注意: 仕様書 2026-12-10 の §2.4 の条件一覧は、現在のコードより少ない。コードには `NeighborCondition`、`HasItemCondition`、`StatCondition`、`ChanceCondition`、`NotCondition` などがある。DSL の文法を決める前に、仕様書をコードに合わせて直す必要がある。
 
