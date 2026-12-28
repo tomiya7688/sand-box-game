@@ -285,11 +285,11 @@ public sealed class BehaviorEngine
                     break;
                 case DamageEdit damage:
                     // 計画は actor がいるときだけ DamageEdit を作る
-                    actor!.AddStat(PlayerStatIds.Health, -damage.Amount);
+                    actor!.AddStat(damage.Stat, -damage.Amount);
                     break;
                 case RestoreHungerEdit restore:
                     // 計画は actor がいるときだけ RestoreHungerEdit を作る
-                    actor!.AddStat(PlayerStatIds.Hunger, restore.Amount);
+                    actor!.AddStat(restore.Stat, restore.Amount);
                     break;
                 case RespawnEdit respawn:
                     // 計画は actor がいるときだけ RespawnEdit を作る

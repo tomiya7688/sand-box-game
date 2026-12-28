@@ -9,7 +9,7 @@
       ]
     },
     "eaten": {
-      "on_enter": [ { "take": { "item": "base:cooked_fish", "count": 1 } }, { "restore_hunger": { "amount": 8 } } ],
+      "on_enter": [ { "take": { "item": "base:cooked_fish", "count": 1 } }, { "restore_hunger": { "stat": "hunger", "amount": 8 } } ],
       "transitions": [
         { "when": { "timer": 1 }, "to": "idle" }
       ]

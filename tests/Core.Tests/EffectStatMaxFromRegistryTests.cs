@@ -20,8 +20,8 @@ public class EffectStatMaxFromRegistryTests
         "{\"id\":\"zz:m\",\"initial\":\"idle\",\"states\":{\"idle\":{\"on_enter\":[" + effect + "],"
         + "\"transitions\":[{\"when\":{\"timer\":1},\"to\":\"idle\"}]}}}";
 
-    private static string Damage(int amount) => OnEnter("{\"damage\":{\"amount\":" + amount + "}}");
-    private static string Restore(int amount) => OnEnter("{\"restore_hunger\":{\"amount\":" + amount + "}}");
+    private static string Damage(int amount) => OnEnter("{\"damage\":{\"stat\":\"health\",\"amount\":" + amount + "}}");
+    private static string Restore(int amount) => OnEnter("{\"restore_hunger\":{\"stat\":\"hunger\",\"amount\":" + amount + "}}");
 
     [Fact]
     public void DamageAmount_AcceptsHealthMaxFromRegistry()

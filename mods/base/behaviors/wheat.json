@@ -9,7 +9,7 @@
       ]
     },
     "eaten": {
-      "on_enter": [ { "take": { "item": "base:wheat", "count": 1 } }, { "restore_hunger": { "amount": 3 } } ],
+      "on_enter": [ { "take": { "item": "base:wheat", "count": 1 } }, { "restore_hunger": { "stat": "hunger", "amount": 3 } } ],
       "transitions": [
         { "when": { "timer": 1 }, "to": "idle" }
       ]

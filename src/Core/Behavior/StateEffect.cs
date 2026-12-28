@@ -27,11 +27,11 @@ public sealed record SetRespawnEffect(int Up) : StateEffect;
 /// <summary>このブロックの置かれたマスから Radius 以内（ユークリッド距離）の全マスを、Block（ブロック名）のブロックに置き換える。ロックされた床のマスは飛ばす。ID への解決は実行時。</summary>
 public sealed record AreaReplaceEffect(int Radius, string Block) : StateEffect;
 
-/// <summary>操作したプレイヤーの体力を Amount だけ減らす。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。0 になれば死亡する。</summary>
-public sealed record DamageEffect(int Amount) : StateEffect;
+/// <summary>操作したプレイヤーの数値 Stat（行動定義の "stat"、mods の stats の ID）を Amount だけ減らす。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。0 になれば死亡する。</summary>
+public sealed record DamageEffect(string Stat, int Amount) : StateEffect;
 
-/// <summary>操作したプレイヤーの空腹を Amount だけ回復する。最大値を超えない。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。</summary>
-public sealed record RestoreHungerEffect(int Amount) : StateEffect;
+/// <summary>操作したプレイヤーの数値 Stat（行動定義の "stat"）を Amount だけ回復する。定義の最大値を超えない。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。</summary>
+public sealed record RestoreHungerEffect(string Stat, int Amount) : StateEffect;
 
 /// <summary>作用の上限値。</summary>
 public static class EffectLimits

@@ -13,8 +13,8 @@ internal static class BehaviorJson
     private static readonly string[] AreaReplaceAllowed = { "radius", "block" };
     private static readonly string[] CraftAllowed = { "station" };
     private static readonly string[] ItemCountAllowed = { "item", "count" };
-    private static readonly string[] DamageAllowed = { "amount" };
-    private static readonly string[] RestoreHungerAllowed = { "amount" };
+    private static readonly string[] DamageAllowed = { "stat", "amount" };
+    private static readonly string[] RestoreHungerAllowed = { "stat", "amount" };
     private static readonly string[] SetRespawnAllowed = { "up" };
     private static readonly string[] PushAllowed = { "dir", "limit", "fill", "ticks" };
     private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
@@ -325,26 +325,26 @@ internal static class BehaviorJson
         return new CraftEffect(station);
     }
 
-    // damage の中身 {"amount": 1〜最大体力}。必須。
+    // damage の中身 {"stat": 数値の ID, "amount": 1〜その数値の max}。両方必須。
     private static DamageEffect? ParseDamage(JsonElement v, string path, StatRegistry? stats, out string error)
     {
         error = "";
         if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "damage がオブジェクトではありません"); return null; }
         if (JsonKeys.TryFindUnknown(v, DamageAllowed, out var unknownKey))
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
-        if (!TryRangedInt(v, path, "amount", 1, StatMax(stats, PlayerStatIds.Health), out var amount, out error)) return null;
-        return new DamageEffect(amount);
+        if (!TryStatAmount(v, path, stats, out var stat, out var amount, out error)) return null;
+        return new DamageEffect(stat, amount);
     }
 
-    // restore_hunger の中身 {"amount": 1〜最大空腹}。必須。
+    // restore_hunger の中身 {"stat": 数値の ID, "amount": 1〜その数値の max}。両方必須。
     private static RestoreHungerEffect? ParseRestoreHunger(JsonElement v, string path, StatRegistry? stats, out string error)
     {
         error = "";
         if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "restore_hunger がオブジェクトではありません"); return null; }
         if (JsonKeys.TryFindUnknown(v, RestoreHungerAllowed, out var unknownKey))
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
-        if (!TryRangedInt(v, path, "amount", 1, StatMax(stats, PlayerStatIds.Hunger), out var amount, out error)) return null;
-        return new RestoreHungerEffect(amount);
+        if (!TryStatAmount(v, path, stats, out var stat, out var amount, out error)) return null;
+        return new RestoreHungerEffect(stat, amount);
     }
 
     // set_respawn の中身 {"up": 1〜最大の高さ}。up は必須。
@@ -454,9 +454,23 @@ internal static class BehaviorJson
         return true;
     }
 
-    // 数値 id の最大値（登録簿の Max）。登録簿が無いときは上限を置かない（PlayerState 側で Min〜Max に丸める）。
-    private static int StatMax(StatRegistry? stats, string id) =>
-        stats is not null && stats.TryGet(id, out var def) ? def.Max : int.MaxValue;
+    // stat（数値の ID）と amount（1〜その数値の Max）を読む。登録簿が無いときは ID の検査と上限を省く（PlayerState 側で Min〜Max に丸める）。
+    private static bool TryStatAmount(JsonElement v, string path, StatRegistry? stats, out string stat, out int amount, out string error)
+    {
+        stat = "";
+        amount = 0;
+        var statPath = JsonPath.Prop(path, "stat");
+        if (!v.TryGetProperty("stat", out var statEl) || statEl.ValueKind != JsonValueKind.String || statEl.GetString() is not { Length: > 0 } name)
+        { error = JsonPath.Error(statPath, "stat が無いか文字列ではありません"); return false; }
+        stat = name;
+        var max = int.MaxValue;
+        if (stats is not null)
+        {
+            if (!stats.TryGet(stat, out var def)) { error = JsonPath.Error(statPath, $"未知の stat です: {stat}"); return false; }
+            max = def.Max;
+        }
+        return TryRangedInt(v, path, "amount", 1, max, out amount, out error);
+    }
 
     private static bool TryRangedInt(JsonElement v, string path, string key, int min, int max, out int value, out string error)
     {

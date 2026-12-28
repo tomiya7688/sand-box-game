@@ -9,7 +9,7 @@ public class DamageEffectTests
     private static readonly WorldPos P = new(4, 10, 4);
     private const string Click = "{\"player_interact\":true}";
 
-    private static string Damage(int amount) => "{\"damage\":{\"amount\":" + amount + "}}";
+    private static string Damage(int amount) => "{\"damage\":{\"stat\":\"health\",\"amount\":" + amount + "}}";
 
     // idle -(when)-> done(on_enter) -(timer 1)-> idle
     private static string Machine(string when, params string[] onEnter) =>
@@ -53,7 +53,7 @@ public class DamageEffectTests
     {
         var def = Parse(Machine(Click, Damage(3)));
 
-        Assert.Equal(new[] { new DamageEffect(3) }, def.States["done"].OnEnter);
+        Assert.Equal(new[] { new DamageEffect("health", 3) }, def.States["done"].OnEnter);
     }
 
     [Fact]

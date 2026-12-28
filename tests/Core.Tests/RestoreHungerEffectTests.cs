@@ -9,7 +9,7 @@ public class RestoreHungerEffectTests
     private static readonly WorldPos P = new(4, 10, 4);
     private const string Click = "{\"player_interact\":true}";
 
-    private static string RestoreHunger(string amountJson) => "{\"restore_hunger\":{\"amount\":" + amountJson + "}}";
+    private static string RestoreHunger(string amountJson) => "{\"restore_hunger\":{\"stat\":\"hunger\",\"amount\":" + amountJson + "}}";
 
     // idle -(when)-> done(on_enter) -(timer 1)-> idle
     private static string Machine(string when, params string[] onEnter) =>
@@ -53,7 +53,7 @@ public class RestoreHungerEffectTests
     {
         var def = Parse(Machine(Click, RestoreHunger("5")));
 
-        Assert.Equal(new[] { new RestoreHungerEffect(5) }, def.States["done"].OnEnter);
+        Assert.Equal(new[] { new RestoreHungerEffect("hunger", 5) }, def.States["done"].OnEnter);
     }
 
     [Theory]

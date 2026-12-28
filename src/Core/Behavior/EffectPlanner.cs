@@ -16,10 +16,10 @@ public sealed record PlaceEdit(WorldPos Pos, ushort BlockId, Facing Facing) : Pl
 public sealed record ItemEdit(string Item, int Delta) : PlannedEdit;
 
 /// <summary>操作者の体力を減らす。量は正の値のみ（体力の数値に -量 を加える）。</summary>
-public sealed record DamageEdit(int Amount) : PlannedEdit;
+public sealed record DamageEdit(string Stat, int Amount) : PlannedEdit;
 
 /// <summary>操作者の空腹を回復する。量は正の値のみ（空腹の数値に 量 を加える）。</summary>
-public sealed record RestoreHungerEdit(int Amount) : PlannedEdit;
+public sealed record RestoreHungerEdit(string Stat, int Amount) : PlannedEdit;
 
 /// <summary>操作者のリスポーン地点を Pos にする。</summary>
 public sealed record RespawnEdit(WorldPos Pos) : PlannedEdit;
@@ -123,13 +123,13 @@ public sealed class EffectPlanner
                     // 操作者がいなければ体力を減らす相手がいないので計画しない。0 以下の量も計画しない
                     if (actor is null) return null;
                     if (damage.Amount <= 0) return null;
-                    edits.Add(new DamageEdit(damage.Amount));
+                    edits.Add(new DamageEdit(damage.Stat, damage.Amount));
                     break;
                 case RestoreHungerEffect restore:
                     // 操作者がいなければ空腹を回復する相手がいないので計画しない。0 以下の量も計画しない
                     if (actor is null) return null;
                     if (restore.Amount <= 0) return null;
-                    edits.Add(new RestoreHungerEdit(restore.Amount));
+                    edits.Add(new RestoreHungerEdit(restore.Stat, restore.Amount));
                     break;
                 case SetRespawnEffect respawn:
                     // 操作者がいなければ地点を書き換える相手がいないので計画しない。範囲外の高さも計画しない
