@@ -18,6 +18,9 @@ public sealed record TakeEffect(string Item, int Count) : StateEffect;
 /// <summary>操作したプレイヤーの持ち物に Item を Count 個加える。</summary>
 public sealed record GiveEffect(string Item, int Count) : StateEffect;
 
+/// <summary>操作したプレイヤーの持ち物で、Station（作業台の種類の ID）に一致するレシピを 1 件作る。レシピの読込はまだ無いので、実行時の処理は未実装。</summary>
+public sealed record CraftEffect(string Station) : StateEffect;
+
 /// <summary>作用の上限値。</summary>
 public static class EffectLimits
 {
