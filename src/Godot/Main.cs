@@ -690,6 +690,21 @@ public partial class Main : Node3D
         return final;
     }
 
+    /// <summary>
+    /// world.json に書く数値（体力・空腹は Health / Hunger の欄に入るので除く）。登録された数値のすべてを、ID → 値で返す（#310 の保存）。
+    /// </summary>
+    private IReadOnlyDictionary<string, int>? OtherStatsForSave()
+    {
+        if (_playerState is null) return null;
+        var stats = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var def in _statDefs.All)
+        {
+            if (def.Id is PlayerStatIds.Health or PlayerStatIds.Hunger) continue;
+            stats[def.Id] = _playerState.Stat(def.Id);
+        }
+        return stats.Count == 0 ? null : stats;
+    }
+
     /// <summary>world.json を保存する。失敗や、チャンクの失敗で書かなかった場合は true（ログには残す）。書けない状態なら何もせず false。</summary>
     private bool SaveWorldInfo(AutosaveResult result)
     {
@@ -704,7 +719,7 @@ public partial class Main : Node3D
             p = _lastFinitePlayer;
             var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint, Health: _playerState?.Stat(PlayerStatIds.Health), Hunger: _playerState?.Stat(PlayerStatIds.Hunger),
                 SpawnX: _playerState?.RespawnPosition.X, SpawnY: _playerState?.RespawnPosition.Y, SpawnZ: _playerState?.RespawnPosition.Z,
-                RespawnCountdown: _playerState is { IsDead: true } dead ? dead.RespawnCountdown : null, WorldTime: _dayCycle.TimeOfDay) { GeneratorRawJson = _worldGeneratorRaw };
+                RespawnCountdown: _playerState is { IsDead: true } dead ? dead.RespawnCountdown : null, WorldTime: _dayCycle.TimeOfDay, OtherStats: OtherStatsForSave()) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;

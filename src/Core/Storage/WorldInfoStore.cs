@@ -89,7 +89,7 @@ public static class WorldInfoStore
         var tmp = path + ".tmp";
         try
         {
-            var json = JsonSerializer.Serialize(ToFile(info));
+            var json = SerializeFile(info);
             if (File.Exists(path))
             {
                 string existing;
@@ -166,11 +166,12 @@ public static class WorldInfoStore
             if (info.SpawnY == null) nullOptional.Add(nameof(WorldInfo.SpawnY));
             if (info.SpawnZ == null) nullOptional.Add(nameof(WorldInfo.SpawnZ));
             if (info.RespawnCountdown == null) nullOptional.Add(nameof(WorldInfo.RespawnCountdown));
+            using var current = JsonDocument.Parse(json);
+            // 今回の保存で書く欄（登録された数値を含む）は、既存の同じキーより新しい値を使う
             var unknown = old.RootElement.EnumerateObject()
-                .Where(p => !known.Contains(p.Name) || nullOptional.Contains(p.Name)).ToList();
+                .Where(p => (!known.Contains(p.Name) || nullOptional.Contains(p.Name)) && !current.RootElement.TryGetProperty(p.Name, out _)).ToList();
             if (unknown.Count == 0) return json;
 
-            using var current = JsonDocument.Parse(json);
             using var buffer = new MemoryStream();
             using (var writer = new Utf8JsonWriter(buffer))
             {
@@ -340,7 +341,7 @@ public static class WorldInfoStore
                             ? new[] { $"world.json の Generator「{g}」は未知の生成器のため flat で起動する。world.json の値は書き換えない。" }
                             : Array.Empty<string>();
                         // 文字列でない Generator（数値など）は原文を持たせ、保存時に文字列へ変えない
-                        info = info with { GeneratorRawJson = NonStringGeneratorRaw(text) };
+                        info = info with { GeneratorRawJson = NonStringGeneratorRaw(text), OtherStats = ReadOtherStats(text) };
                         return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info) { Warnings = warnings };
                     }
                     error = $"world.json の値が範囲外。（{invalid}）";
@@ -599,6 +600,39 @@ public static class WorldInfoStore
         if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
         if (!doc.RootElement.TryGetProperty("Generator", out var g) || g.ValueKind == JsonValueKind.String) return null;
         return g.GetRawText();
+    }
+
+    /// <summary>
+    /// 保存する JSON の文字列。OtherStats（体力・空腹以外の登録された数値）は、ID をキーにしてルート直下に書く。
+    /// 既知の欄と同じ名前の ID は書かない（既知の欄を優先する）。OtherStats が無ければ従来どおり。
+    /// </summary>
+    private static string SerializeFile(WorldInfo info)
+    {
+        if (info.OtherStats is not { Count: > 0 } other) return JsonSerializer.Serialize(ToFile(info));
+        var node = JsonSerializer.SerializeToNode(ToFile(info))!.AsObject();
+        foreach (var (id, value) in other.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            if (!node.ContainsKey(id)) node[id] = value;
+        }
+        return node.ToJsonString();
+    }
+
+    /// <summary>
+    /// 読んだ JSON のルート直下にある、既知の欄以外の整数（登録された数値の候補）を ID → 値で返す。無ければ null。
+    /// 体力と空腹の欄（Health / Hunger）は既知の欄なので含めない。
+    /// </summary>
+    private static IReadOnlyDictionary<string, int>? ReadOtherStats(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+        var known = typeof(WorldInfoFile).GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var stats = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var p in doc.RootElement.EnumerateObject())
+        {
+            if (known.Contains(p.Name) || p.Value.ValueKind != JsonValueKind.Number || !p.Value.TryGetInt32(out var v)) continue;
+            stats[p.Name] = v;
+        }
+        return stats.Count == 0 ? null : stats;
     }
 
     /// <summary>保存する形。Generator は元の JSON 値（文字列・数値など）をそのまま書く。</summary>

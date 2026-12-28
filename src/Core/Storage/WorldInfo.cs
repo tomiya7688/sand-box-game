@@ -10,6 +10,7 @@ namespace SandBox.Core;
 /// GeneratorFingerprint（生成定義の指紋。設計 §5.2）も任意項目。古いビルドで保存すると欄は消える。
 /// Health（プレイヤーの体力）も任意項目。省略時は null で、読む側は初期値を使う。範囲外は <see cref="PlayerState"/> が丸める。
 /// Hunger（プレイヤーの空腹）も任意項目で、扱いは Health と同じ。
+/// OtherStats（体力・空腹以外の登録された数値。ID → 値）は任意項目で、world.json のルート直下に ID をキーにして書く（読込では既知の欄以外の整数を拾う）。
 /// SpawnX / SpawnY / SpawnZ（リスポーン地点。2027-01-06-bed-time-design §2）も任意項目。3 つそろったときだけ <see cref="Spawn"/> になり、
 /// そろっていなければ null で、読む側は初期地点を使う。
 /// WorldTime（昼夜の時刻、0..DayLength-1）は任意項目で、省略時は 0。
@@ -25,7 +26,8 @@ public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnY = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnZ = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RespawnCountdown = null,
-    int WorldTime = 0)
+    int WorldTime = 0,
+    [property: JsonIgnore] IReadOnlyDictionary<string, int>? OtherStats = null)
 {
     /// <summary>
     /// 保存された数値（<see cref="PlayerState"/> へ渡す ID → 値）。旧の Health / Hunger の欄を <see cref="PlayerStatIds"/> の ID に変える。
@@ -33,11 +35,15 @@ public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double
     /// </summary>
     public static IReadOnlyDictionary<string, int>? SavedStats(WorldInfo? info)
     {
-        if (info is null || (info.Health is null && info.Hunger is null)) return null;
+        if (info is null) return null;
         var stats = new Dictionary<string, int>(StringComparer.Ordinal);
         if (info.Health is { } health) stats[PlayerStatIds.Health] = health;
         if (info.Hunger is { } hunger) stats[PlayerStatIds.Hunger] = hunger;
-        return stats;
+        if (info.OtherStats is { } other)
+        {
+            foreach (var (id, value) in other) stats.TryAdd(id, value);
+        }
+        return stats.Count == 0 ? null : stats;
     }
 
     /// <summary>
