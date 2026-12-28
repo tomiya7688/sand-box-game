@@ -105,6 +105,7 @@ public class ModLoader
         ResolveBehaviorItems();
         // レシピは項目の後に読む（材料と完成品の項目を解決するため）
         foreach (var mod in mods) LoadRecipes(mod, Path.Combine(mod, "recipes"));
+        WarnStationMismatches();
         WarnUnreachableStates();
         foreach (var mod in mods) LoadBiomes(mod, Path.Combine(mod, "biomes"));
         foreach (var mod in mods) LoadWorldGen(mod, Path.Combine(mod, "worldgen"));
@@ -780,6 +781,34 @@ public class ModLoader
                 _recipeFiles[r.Id] = file;
             }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}{DuplicateKeptNote(_recipeFiles, r.Id)}"); }
+        }
+    }
+
+    // レシピの station と、作業台の craft（CraftEffect）の station を照合する。合わないものは読込を止めず、警告だけ出す。
+    private void WarnStationMismatches()
+    {
+        var craftStations = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var def in _behaviors.All)
+            foreach (var state in def.States.Values)
+                foreach (var effect in state.OnEnter)
+                    if (effect is CraftEffect craft) craftStations.Add(craft.Station);
+        var recipeStations = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var recipe in _recipes.All) recipeStations.Add(recipe.Station);
+
+        foreach (var recipe in _recipes.All)
+            if (!craftStations.Contains(recipe.Station))
+            {
+                var file = _recipeFiles.GetValueOrDefault(recipe.Id, "");
+                _report.Warn($"{file}: レシピ {recipe.Id} の作業台 {recipe.Station} に一致する craft がどの行動定義にもありません。このレシピは作られません");
+            }
+
+        foreach (var def in _behaviors.All)
+        {
+            var warned = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var state in def.States.Values)
+                foreach (var effect in state.OnEnter)
+                    if (effect is CraftEffect craft && !recipeStations.Contains(craft.Station) && warned.Add(craft.Station))
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: craft の作業台 {craft.Station} に一致するレシピがありません。この作業台では何も作られません");
         }
     }
 
