@@ -278,7 +278,10 @@ public partial class Main : Node3D
         // places_block を持つアイテムが置くブロックを、数字キー 1 で切り替えられるようにする
         var placeable = ItemBarSlots.FromItems(Enumerable.Range(0, _items.Count).Select(i => _items.Get((ushort)i).PlacesBlock));
         // 操作者（持ち物の has / take / give の対象）。世界の開始位置をリスポーン地点にし、保存済みの持ち物を渡す（#394）
-        _playerState = new PlayerState(new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z)), load.Info?.Inventory, load.Info?.Health, load.Info?.Hunger);
+        // リスポーン地点は world.json の SpawnX/Y/Z（保存されていれば）、無ければ開始位置（旧ワールド）
+        var startTile = new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z));
+        _playerState = new PlayerState(startTile, load.Info?.Inventory, load.Info?.Health, load.Info?.Hunger);
+        if (load.Info?.Spawn is { } savedSpawn) _playerState.RespawnPosition = savedSpawn;
         _player.Setup(_world, _registry, _engine, placeable, _playerState);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
         _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
@@ -681,7 +684,8 @@ public partial class Main : Node3D
                 (float)FiniteCoordinate.Keep(p.Y, _lastFinitePlayer.Y),
                 (float)FiniteCoordinate.Keep(p.Z, _lastFinitePlayer.Z));
             p = _lastFinitePlayer;
-            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint, Health: _playerState?.Health, Hunger: _playerState?.Hunger) { GeneratorRawJson = _worldGeneratorRaw };
+            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint, Health: _playerState?.Health, Hunger: _playerState?.Hunger,
+                SpawnX: _playerState?.RespawnPosition.X, SpawnY: _playerState?.RespawnPosition.Y, SpawnZ: _playerState?.RespawnPosition.Z) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;

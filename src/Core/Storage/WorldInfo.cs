@@ -10,6 +10,8 @@ namespace SandBox.Core;
 /// GeneratorFingerprint（生成定義の指紋。設計 §5.2）も任意項目。古いビルドで保存すると欄は消える。
 /// Health（プレイヤーの体力）も任意項目。省略時は null で、読む側は初期値を使う。範囲外は <see cref="PlayerState"/> が丸める。
 /// Hunger（プレイヤーの空腹）も任意項目で、扱いは Health と同じ。
+/// SpawnX / SpawnY / SpawnZ（リスポーン地点。2027-01-06-bed-time-design §2）も任意項目。3 つそろったときだけ <see cref="Spawn"/> になり、
+/// そろっていなければ null で、読む側は初期地点を使う。
 /// </summary>
 public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double PlayerZ, long TickCount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -17,8 +19,17 @@ public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? Inventory = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GeneratorFingerprint = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Health = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Hunger = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Hunger = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnX = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnY = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnZ = null)
 {
+    /// <summary>
+    /// 保存されたリスポーン地点。SpawnX / SpawnY / SpawnZ が 3 つそろっているときだけ値を返し、無ければ null。
+    /// </summary>
+    [JsonIgnore]
+    public WorldPos? Spawn => SpawnX is { } x && SpawnY is { } y && SpawnZ is { } z ? new WorldPos(x, y, z) : null;
+
     /// <summary>
     /// 読んだ "Generator" が文字列でなかったときの JSON 原文（例: <c>123</c>、<c>null</c>）。保存時はこの原文をそのまま書く。
     /// 文字列か無ければ null。Generator（名前）とは別に持つので、数値が文字列に変わらない。
