@@ -77,7 +77,7 @@
 - Terraria: 作業台の近くでクラフト画面から一覧を選んで作る。
 
 - Ruling: 最小版はレシピ 1 件。作業台の右クリック 1 回で、小麦 3 個からパン 1 個（+5）。1 回につき 1 個、作成の待ちは無し（状態を戻す timer は 1 ティック） — 量は Minecraft、並べる画面が無いので操作は 1 クリック — レシピが 2 件以上になると選べないので、選択画面と一緒に作り直す。
-- 注（timer の上限）: `EffectLimits.MaxTimerTicks = 72000` は条件 `timer` 専用（`src/Core/Behavior/BehaviorJson.cs` の 424 行付近、`BehaviorEngine.cs` の 492 行付近で検査）。作用の `push` / `retract` の ticks は別の定数 `EffectLimits.MaxTicks = 20` を使う（`src/Core/Behavior/StateEffect.cs` の 25〜27 行）。
+- 注（timer の上限）: `EffectLimits.MaxTimerTicks = 72000` は条件 `timer` 専用の上限で、timer 以外の上限は今の値のまま変えない（`src/Core/Behavior/BehaviorJson.cs` の 424 行付近、`BehaviorEngine.cs` の 492 行付近で検査）。作用の `push` / `retract` の ticks は別の定数 `EffectLimits.MaxTicks = 20` を使う（`src/Core/Behavior/StateEffect.cs` の 25〜27 行）。
 - Ruling: 小麦が 3 個未満なら何も消費しない — 材料を失う事故を防ぐ — 不足の通知が無いので、分かりにくければ表示を足す。
 - Ruling: 作業台とベッドは、当面は材料なしでアイテムバーから置く — 木と羊毛の入手手段が無い — 入手手段ができたらレシピを足す。
 
