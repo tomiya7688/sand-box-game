@@ -4,11 +4,13 @@ using System.Text;
 
 namespace SandBox.Core;
 
-/// <summary>チャンクのバイナリ形式（SBCH v3、v1 と v2 も読める）への変換。</summary>
+/// <summary>チャンクのバイナリ形式（SBCH v4、v1 から v3 も読める）への変換。</summary>
 public class ChunkSerializer
 {
     private static readonly byte[] Magic = "SBCH"u8.ToArray();
-    private const byte Version = 3;
+    private const byte Version = 4;
+    // 看板の文字の上限（バイト数）。読込の確保を抑える。検査（SignText.Validate）より十分大きい
+    private const int MaxSignTextBytes = 4096;
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     private const int MaxStateNameBytes = BehaviorDefinition.MaxStateNameBytes;
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;
@@ -64,6 +66,9 @@ public class ChunkSerializer
                 throw new ArgumentOutOfRangeException(nameof(chunk), "状態名が長すぎます。");
             if (st.ReceivedSignal is < 0 or > 255)
                 throw new ArgumentOutOfRangeException(nameof(chunk), "ReceivedSignal は 0..255 の範囲で指定してください。");
+            if (st.SignText is null) throw new ArgumentNullException(nameof(chunk), "SignText が null です。");
+            if (Encoding.UTF8.GetByteCount(st.SignText) > MaxSignTextBytes)
+                throw new ArgumentOutOfRangeException(nameof(chunk), "看板の文字が長すぎます。");
         }
 
         // 向きは、形を持つブロックの分だけ書く。形が向き無しでも書く（mod を戻したときに向きが残るように。#244）。捨てた件数は警告 1 件にまとめる（黙って消さない。#142）
@@ -73,6 +78,8 @@ public class ChunkSerializer
         {
             if ((uint)kv.Key >= BlockCount) throw new ArgumentOutOfRangeException(nameof(chunk), "向きの添字が範囲外です。");
             if (!Enum.IsDefined(kv.Value)) throw new ArgumentOutOfRangeException(nameof(chunk), "向きが範囲外です。");
+            // 読込時に既定値（North）を補った向きは、読んだ時点で決まっているので行を書かない（再保存で行を増やさない）
+            if (chunk.DefaultedFacings.Contains(kv.Key)) continue;
             if (registry.Get(chunk.Get(kv.Key % Chunk.SizeXZ, kv.Key / (Chunk.SizeXZ * Chunk.SizeXZ), kv.Key / Chunk.SizeXZ % Chunk.SizeXZ)).Shape is not null) facings.Add(kv);
             else unsavedFacings++;
         }
@@ -101,8 +108,11 @@ public class ChunkSerializer
                 w.Write(index);
                 WriteStateName(w, st.CurrentState);
                 w.Write(st.TicksInState);
-                w.Write((byte)(st.InteractPending ? 1 : 0));
+                // 保留の操作は保存しない（操作者を保存しないため。読込でも捨てる。#441）。欄は常に 0 を書く
+                w.Write((byte)0);
                 w.Write((byte)st.ReceivedSignal);
+                // 看板の文字（v4）。空でも長さ 0 で必ず書く
+                WriteStateName(w, st.SignText);
             }
 
             // 向き（バージョン 3）
@@ -187,7 +197,7 @@ public class ChunkSerializer
 
             if (!r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) return Corrupt();
             var version = r.ReadByte();
-            if (version is < 1 or > 3) return Corrupt();
+            if (version is < 1 or > 4) return Corrupt();
             var pos = new ChunkPos(r.ReadInt32(), r.ReadInt32());
             if (pos != expected) return Corrupt();
 
@@ -265,13 +275,23 @@ public class ChunkSerializer
                     byte pendingByte = gr.ReadByte();
                     if (pendingByte > 1) return Corrupt();
                     int signal = gr.ReadByte();
+                    // 看板の文字（v4 以降のみ。v3 以前は空）。長さを先に検証してから読む
+                    string signText = "";
+                    if (version >= 4)
+                    {
+                        int signLen = gr.Read7BitEncodedInt();
+                        if (signLen < 0 || signLen > MaxSignTextBytes) return Corrupt();
+                        var signBytes = new byte[signLen];
+                        gr.BaseStream.ReadExactly(signBytes);
+                        signText = DecodeStateName(signBytes);
+                    }
                     // 同じインデックスの重複は破損とみなす
                     if (chunk.BehaviorStates.ContainsKey(index) || droppedUnknownStateIndices.Contains(index)) return Corrupt();
                     // 未登録の名前で空気になったセルの状態は残さない（再保存でも書かない）
                     if (unknownCell[index]) { droppedUnknownStates++; droppedUnknownStateIndices.Add(index); continue; }
                     // 保存された保留の操作は読み込みで捨てる（Issue #441）。操作者は保存しないため、
                     // 操作者のいない保留は残すと次の Tick で意味のない遷移を起こす。0/1 の検査（上）は残す。
-                    chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, false, signal);
+                    chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, false, signal, signText);
                 }
                 if (droppedUnknownStates > 0)
                     warnings.Add($"チャンク {pos} の未登録のブロックの位置にある動きの状態を {droppedUnknownStates} 件捨てて読み込みました。");
@@ -329,6 +349,8 @@ public class ChunkSerializer
                 int qy = qi / (Chunk.SizeXZ * Chunk.SizeXZ);
                 if (registry.Get(chunk.Get(qx, qy, qz)).Shape?.HasFacing != true) continue;
                 chunk.Facings[qi] = Facing.North;
+                // 読んだ時に決まった値として記録する。再保存では行を書かない
+                chunk.DefaultedFacings.Add(qi);
                 defaultedFacings++;
             }
             if (defaultedFacings > 0)
