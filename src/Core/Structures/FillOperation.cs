@@ -106,7 +106,8 @@ public static class FillOperation
             Math.Min(a.Y, b.Y), Math.Max(a.Y, b.Y),
             Math.Min(a.Z, b.Z), Math.Max(a.Z, b.Z));
 
-        public long Volume => ((long)MaxX - MinX + 1) * ((long)MaxY - MinY + 1) * ((long)MaxZ - MinZ + 1);
+        // 各辺は最大 2^32 セルなので、3 辺の積は最大 2^96 になり long では溢れる。Int128 なら真の体積をそのまま比べられる。
+        public Int128 Volume => (Int128)((long)MaxX - MinX + 1) * ((long)MaxY - MinY + 1) * ((long)MaxZ - MinZ + 1);
     }
 
     /// <summary>セルが形の中に入るか。hollow は箱の面に触れるセル、outline は 2 軸以上で箱の端に触れるセル（辺）。</summary>
