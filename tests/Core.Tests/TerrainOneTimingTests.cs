@@ -7,8 +7,13 @@ using Xunit.Abstractions;
 
 namespace Core.Tests;
 
+// 時間計測を他のテストクラスと並列に走らせないための collection。並列で走ると生成が約 32 ms まで遅くなるため、単独で走らせる。
+[CollectionDefinition("terrain-timing", DisableParallelization = true)]
+public sealed class TerrainTimingCollection { }
+
 // terrain-1 の 1 チャンク生成時間の歯止め（設計 §3 の目標は 3 ms）。
 // 実データ mods/base で作り、遅い環境で落ちない上限（30 ms＝目標の 10 倍）だけを確かめる。達成の判定ではない。
+[Collection("terrain-timing")]
 public class TerrainOneTimingTests : IDisposable
 {
     private const long Seed = 12345;
