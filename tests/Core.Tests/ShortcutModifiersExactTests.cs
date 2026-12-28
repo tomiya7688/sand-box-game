@@ -7,7 +7,7 @@ namespace Core.Tests;
 // Win+Z・Ctrl+Shift+Z・Ctrl+2・Ctrl+Q などで誤反応しないことを固定する。
 public class ShortcutModifiersExactTests
 {
-    // 元に戻す（Z）: Windows/Linux は Ctrl だけ、macOS は Command か Ctrl だけ。Shift・Alt が加わると反応しない。
+    // 元に戻す（Z）: Windows/Linux は Ctrl だけ、macOS は Command だけ（#238）。Shift・Alt が加わると反応しない。
     [Theory]
     // Windows/Linux
     [InlineData(true, false, false, false, false, true)]   // Ctrl+Z
@@ -18,7 +18,7 @@ public class ShortcutModifiersExactTests
     [InlineData(false, false, false, false, false, false)] // Z だけ
     // macOS
     [InlineData(false, true, false, false, true, true)]    // Command+Z
-    [InlineData(true, false, false, false, true, true)]    // Ctrl+Z
+    [InlineData(true, false, false, false, true, false)]   // Ctrl+Z（macOS では反応しない。#238）
     [InlineData(true, true, false, false, true, false)]    // Ctrl+Command+Z
     [InlineData(false, true, true, false, true, false)]    // Command+Shift+Z は元に戻さない
     public void IsPrimaryAlone_accepts_only_the_exact_primary_modifier(bool ctrl, bool meta, bool shift, bool alt, bool isMac, bool expected)
