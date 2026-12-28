@@ -108,6 +108,15 @@ public class PlayerHealthSliceTests
         Assert.Equal(7, WorldInfoStore.Load(path).Info!.Health);
     });
 
+    // #451: 死亡中の復帰の残り tick が world.json を通って読み戻せる。
+    [Fact]
+    public void WorldInfo_RespawnCountdown_RoundTrips() => WithPath(path =>
+    {
+        Assert.True(WorldInfoStore.Save(path, new WorldInfo(1, 0, 0, 0, 0, Health: 0, RespawnCountdown: 50)).Ok);
+
+        Assert.Equal(50, WorldInfoStore.Load(path).Info!.RespawnCountdown);
+    });
+
     private static void WithPath(Action<string> test)
     {
         var dir = Directory.CreateTempSubdirectory("health-").FullName;

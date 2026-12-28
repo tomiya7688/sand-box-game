@@ -167,6 +167,24 @@ public class HungerRespawnEdgeHuntTests
         Assert.Equal(20, state.Hunger);
     }
 
+    // FAIL-finding (#451): 死亡中に 10 tick 進めて保存し読み込むと、残りのカウント（50）が 60 に戻る。
+    // 期待: 読み込み後の復帰までの残り tick は、保存した値（50）のまま。
+    [Fact]
+    public void SaveThenLoad_DeadPlayer_KeepsRemainingCountdown()
+    {
+        var state = Dead(hunger: 12);
+        for (var i = 0; i < 10; i++)
+        {
+            state.TickRespawn();
+        }
+        var savedCountdown = state.RespawnCountdown;
+        Assert.Equal(PlayerState.RespawnDelayTicks - 10, savedCountdown);
+
+        var loaded = new PlayerState(new WorldPos(3, 4, 5), health: state.Health, hunger: state.Hunger, respawnCountdown: savedCountdown);
+
+        Assert.Equal(savedCountdown, loaded.RespawnCountdown);
+    }
+
     // PASS-confirmed: 死亡のまま保存して読み込むと、死亡のまま。空腹は tick で減らず、復帰は 60 tick 後。
     [Fact]
     public void SaveThenLoad_DeadPlayer_StaysDeadAndRespawnsAfterFullDelay()
