@@ -82,6 +82,8 @@ internal static class RecipeJson
         if (el.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "オブジェクトではありません"); return false; }
         if (JsonKeys.TryFindUnknown(el, ItemCountAllowed, out var unknownKey))
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return false; }
+        if (JsonKeys.TryFindDuplicate(el, out var dupKey))
+        { error = JsonPath.Error(path, $"キーが重複しています: {dupKey}（1 つだけ書いてください）"); return false; }
 
         var itemPath = JsonPath.Prop(path, "item");
         if (!el.TryGetProperty("item", out var itemEl) || itemEl.ValueKind != JsonValueKind.String)
