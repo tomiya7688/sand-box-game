@@ -117,4 +117,31 @@ public class NoiseTerrainTests
 
         Assert.Throws<InvalidOperationException>(() => new NoiseTerrainGenerator(reg, "base:stone", "base:dirt", "base:grass"));
     }
+
+    [Fact]
+    public void NoiseTerrain_CarvesCavesBelowSurface()
+    {
+        // 地表の下の石の層に、洞窟の空気が 1 つ以上あること。y=0 は常に石（掘らない）。
+        var reg = MakeRegistry(out var stone, out _, out var grass);
+        var gen = new NoiseTerrainGenerator(reg, "base:stone", "base:dirt", "base:grass");
+
+        int carvedBelowSurface = 0;
+        for (int cz = -1; cz <= 1; cz++)
+        for (int cx = -1; cx <= 1; cx++)
+        {
+            var chunk = gen.Generate(new ChunkPos(cx, cz), 12345);
+            for (int z = 0; z < Chunk.SizeXZ; z++)
+            for (int x = 0; x < Chunk.SizeXZ; x++)
+            {
+                Assert.Equal(stone, chunk.Get(x, 0, z));
+
+                // 土の層（h-3〜h-1）より下が、掘る前の石の層
+                int top = TopGrassY(chunk, x, z, grass);
+                for (int y = 1; y < top - 3; y++)
+                    if (chunk.Get(x, y, z) == 0) carvedBelowSurface++;
+            }
+        }
+
+        Assert.True(carvedBelowSurface > 0, "地表の下に洞窟の空気が 1 つも無い（掘る処理が入っていない）");
+    }
 }

@@ -66,7 +66,46 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
             for (int y = dirtFrom; y < h; y++) chunk.Set(x, y, z, _dirt);
             chunk.Set(x, h, z, _grass);
         }
+
+        // 洞窟は石・土・草の層を作った後に掘る（TerrainOneGenerator と同じ順序）
+        CarveCaves(chunk, pos, seed);
         return chunk;
+    }
+
+    /// <summary>洞窟を掘る（TerrainOneGenerator.CarveCaves と同じ判定）。地表高さは外周 1 列を含む 18×18 で求め、
+    /// 3×3 の最小値を CaveCarver.IsCarved に渡す。入口はまだ無いので entranceColumn は false（地表は掘らない）。
+    /// 掘るのは石・土・草のブロックだけ。y=0 は CaveCarver.MinY 未満なので掘らない。</summary>
+    private void CarveCaves(Chunk chunk, ChunkPos pos, long seed)
+    {
+        int baseWx = pos.CX * Chunk.SizeXZ;
+        int baseWz = pos.CZ * Chunk.SizeXZ;
+
+        // ring[x + 1, z + 1] が局所 (x, z) の地表高さ（x, z は -1 から 16 まで）
+        var ring = new int[Chunk.SizeXZ + 2, Chunk.SizeXZ + 2];
+        var density = new CaveCarver.DensityCache(seed, baseWx, baseWx + Chunk.SizeXZ - 1, CaveCarver.MinY, Chunk.Height - 1,
+            baseWz, baseWz + Chunk.SizeXZ - 1);
+        for (int z = -1; z <= Chunk.SizeXZ; z++)
+        for (int x = -1; x <= Chunk.SizeXZ; x++)
+            ring[x + 1, z + 1] = SurfaceHeight(seed, baseWx + x, baseWz + z);
+
+        for (int z = 0; z < Chunk.SizeXZ; z++)
+        for (int x = 0; x < Chunk.SizeXZ; x++)
+        {
+            int min3 = int.MaxValue;
+            for (int dz = 0; dz <= 2; dz++)
+            for (int dx = 0; dx <= 2; dx++)
+                min3 = Math.Min(min3, ring[x + dx, z + dz]);
+
+            // 入口なしの列: 天井は 3×3 の最小高さ − SurfaceMargin（地表を残す）
+            int wx = baseWx + x, wz = baseWz + z;
+            int top = min3 - CaveCarver.SurfaceMargin;
+            for (int y = CaveCarver.MinY; y <= top; y++)
+            {
+                if (!CaveCarver.IsCarved(density, wx, y, wz, min3, entranceColumn: false)) continue;
+                ushort id = chunk.Get(x, y, z);
+                if (id == _stone || id == _dirt || id == _grass) chunk.Set(x, y, z, 0);
+            }
+        }
     }
 
     /// <summary>地表の高さ。丸めは Math.Floor（負の側でも一貫した向きに丸まる）。
