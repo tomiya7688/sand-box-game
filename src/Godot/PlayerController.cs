@@ -140,36 +140,36 @@ public partial class PlayerController : Camera3D
             }
             else if (button.ButtonIndex == MouseButton.Middle) PickBlock();
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false } digit && SlotOfKey(digit.Keycode) is int slot)
+        else if (@event is InputEventKey { Pressed: true, Echo: false } digit && ShortcutModifiers.IsNoModifier(digit.CtrlPressed, digit.MetaPressed, digit.ShiftPressed, digit.AltPressed) && SlotOfKey(digit.Keycode) is int slot)
         {
             SelectSlot(slot);
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key2 })
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key2 } key2 && ShortcutModifiers.IsNoModifier(key2.CtrlPressed, key2.MetaPressed, key2.ShiftPressed, key2.AltPressed))
         {
             _selection.ToggleMode();
             _materialLine = null;
             _showMessage(_selection.Active ? "構造物モード: オン" : "構造物モード: オフ");
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Tab } && _selection.Active)
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Tab } tab && ShortcutModifiers.IsNoModifier(tab.CtrlPressed, tab.MetaPressed, tab.ShiftPressed, tab.AltPressed) && _selection.Active)
         {
             _selection.Cycle(_library?.Entries.Count ?? 0);
             ShowSelection();
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.R } && _selection.Active)
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.R } rKey && ShortcutModifiers.IsNoModifier(rKey.CtrlPressed, rKey.MetaPressed, rKey.ShiftPressed, rKey.AltPressed) && _selection.Active)
         {
             _selection.Rotate();
             ShowSelection();
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key3 } && _selection.Active)
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key3 } key3 && ShortcutModifiers.IsNoModifier(key3.CtrlPressed, key3.MetaPressed, key3.ShiftPressed, key3.AltPressed) && _selection.Active)
         {
             PushCorner();
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q })
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q } qKey && ShortcutModifiers.IsNoModifier(qKey.CtrlPressed, qKey.MetaPressed, qKey.ShiftPressed, qKey.AltPressed))
         {
             bool on = _preview.Toggle();
             _showMessage($"置く位置の予告: {(on ? "オン" : "オフ")}");
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Z } undoKey && ShortcutModifiers.IsPrimary(undoKey.CtrlPressed, undoKey.MetaPressed))
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Z } undoKey && ShortcutModifiers.IsPrimaryAlone(undoKey.CtrlPressed, undoKey.MetaPressed, undoKey.ShiftPressed, undoKey.AltPressed, OS.GetName() == "macOS"))
         {
             UndoLast();
         }
