@@ -127,4 +127,33 @@ public class AreaReplaceEffectTests
         // 床の中身は変わらない（置換の計画に入っていない）
         Assert.Equal(r.Stone, r.World.GetBlock(new WorldPos(4, 0, 4)));
     }
+
+    // replace の ReplaceEffect_UnknownBlock_WarnsAndIsDropped と同じ扱い（警告 1 件・作用を捨てる）
+    [Fact]
+    public void AreaReplace_UnknownBlock_WarnsAndIsDropped()
+    {
+        var tmp = Path.Combine(Path.GetTempPath(), "area_replace_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var dir = Path.Combine(tmp, "m", "behaviors");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "d.json"),
+                "{ \"id\": \"m:d\", \"initial\": \"idle\", \"states\": {"
+                + " \"idle\": { \"transitions\": [{ \"when\": { \"timer\": 1 }, \"to\": \"done\" }] },"
+                + " \"done\": { \"on_enter\": [ " + Area(1, "t:nope") + " ] } } }");
+            var report = new LoadReport();
+            var behaviors = new BehaviorRegistry();
+            new ModLoader(new BlockRegistry(), new ItemRegistry(), report, behaviors, new AnimationRegistry()).LoadMods(tmp);
+
+            var w = Assert.Single(report.Warnings);
+            Assert.Contains("states.done.on_enter[0].area_replace.block", w);
+            Assert.Contains("t:nope", w);
+            Assert.True(behaviors.TryGet("m:d", out var def));
+            Assert.Empty(def!.States["done"].OnEnter);
+        }
+        finally
+        {
+            if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+        }
+    }
 }

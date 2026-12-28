@@ -73,7 +73,7 @@ public sealed class EffectPlanner
                 case AreaReplaceEffect area:
                     // 起点は replace と同じく、ロックされた床なら計画ごと失敗させる（#435）
                     if (IsLockedFloor(origin, overlay)) return null;
-                    // 存在しないブロックなら何もしない（replace と同じ扱い）
+                    // 読込時に存在しないブロックは捨てているので、ここで見つからなければ何もしない（replace と同じ扱い）
                     if (_world.Registry.TryIdOf(area.Block, out var areaId))
                     {
                         // 起点以外は、読込済みで、ロックされた床でないマスだけ置き換える（床は飛ばす）

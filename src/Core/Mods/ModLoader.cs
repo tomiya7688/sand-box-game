@@ -545,6 +545,12 @@ public class ModLoader
                         dropped.Add(i);
                         continue;
                     }
+                    if (effect is AreaReplaceEffect { Block: var areaBlock } && !_blocks.TryIdOf(areaBlock, out _))
+                    {
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {effectWhere}.area_replace.block が存在しないブロックを指しています: {areaBlock}。この作用は捨てます");
+                        dropped.Add(i);
+                        continue;
+                    }
                     if (effect is PushEffect { Fill: { } fill } push && !_blocks.TryIdOf(fill, out _))
                     {
                         _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {effectWhere}.push.fill が存在しないブロックを指しています: {fill}");
