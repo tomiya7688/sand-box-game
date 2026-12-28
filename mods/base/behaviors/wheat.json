@@ -1,0 +1,18 @@
+{
+  "id": "base:wheat",
+  "interact": true,
+  "initial": "idle",
+  "states": {
+    "idle": {
+      "transitions": [
+        { "when": { "all": [ { "player_interact": true }, { "has": { "item": "base:wheat", "count": 1 } } ] }, "to": "eaten" }
+      ]
+    },
+    "eaten": {
+      "on_enter": [ { "take": { "item": "base:wheat", "count": 1 } }, { "restore_hunger": { "amount": 3 } } ],
+      "transitions": [
+        { "when": { "timer": 1 }, "to": "idle" }
+      ]
+    }
+  }
+}
