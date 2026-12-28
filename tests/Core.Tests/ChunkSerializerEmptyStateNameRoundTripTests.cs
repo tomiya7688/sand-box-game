@@ -14,7 +14,7 @@ public class ChunkSerializerEmptyStateNameRoundTripTests
         var chunk = new Chunk(new ChunkPos(0, 0));
         chunk.BehaviorStates[0] = new BlockBehaviorState("", 0, false, 0);
 
-        var ex = Assert.Throws<ArgumentException>(() => new ChunkSerializer().Serialize(chunk, reg));
+        var ex = Assert.Throws<ChunkNotSavableException>(() => new ChunkSerializer().Serialize(chunk, reg));
 
         Assert.Contains("状態名が空", ex.Message);
     }

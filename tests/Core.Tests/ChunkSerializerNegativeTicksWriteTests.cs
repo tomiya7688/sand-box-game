@@ -7,7 +7,7 @@ namespace Core.Tests;
 public class ChunkSerializerNegativeTicksWriteTests
 {
     [Fact]
-    public void Serialize_NegativeTicksInState_ThrowsArgumentOutOfRange()
+    public void Serialize_NegativeTicksInState_ThrowsChunkNotSavable()
     {
         var reg = new BlockRegistry();
         var stone = reg.Register(new BlockDefinition("t:stone", true, default));
@@ -15,6 +15,6 @@ public class ChunkSerializerNegativeTicksWriteTests
         chunk.Set(0, 0, 0, stone);
         chunk.BehaviorStates[0] = new BlockBehaviorState("idle", -1, false, 0);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ChunkSerializer().Serialize(chunk, reg));
+        Assert.Throws<ChunkNotSavableException>(() => new ChunkSerializer().Serialize(chunk, reg));
     }
 }

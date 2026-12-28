@@ -61,17 +61,17 @@ public class ChunkSerializer
             if (st.CurrentState is null) throw new ArgumentNullException(nameof(chunk), "CurrentState が null です。");
             // 読込側は長さ 0 の状態名を破損にするので、そのようなファイルは書かない（#445）
             if (st.CurrentState.Length == 0)
-                throw new ArgumentException("状態名が空（長さ 0）の動きの状態は保存できません。", nameof(chunk));
+                throw new ChunkNotSavableException("状態名が空（長さ 0）の動きの状態は保存できません。");
             if (Encoding.UTF8.GetByteCount(st.CurrentState) > MaxStateNameBytes)
-                throw new ArgumentOutOfRangeException(nameof(chunk), "状態名が長すぎます。");
+                throw new ChunkNotSavableException("状態名が長すぎます。");
             if (st.ReceivedSignal is < 0 or > 255)
                 throw new ArgumentOutOfRangeException(nameof(chunk), "ReceivedSignal は 0..255 の範囲で指定してください。");
             // 読込側は負の経過 tick を破損にするので、そのようなファイルは書かない（#491）
             if (st.TicksInState < 0)
-                throw new ArgumentOutOfRangeException(nameof(chunk), "TicksInState は 0 以上で指定してください。");
+                throw new ChunkNotSavableException("TicksInState は 0 以上で指定してください。");
             if (st.SignText is null) throw new ArgumentNullException(nameof(chunk), "SignText が null です。");
             if (Encoding.UTF8.GetByteCount(st.SignText) > MaxSignTextBytes)
-                throw new ArgumentOutOfRangeException(nameof(chunk), "看板の文字が長すぎます。");
+                throw new ChunkNotSavableException("看板の文字が長すぎます。");
         }
 
         // 向きは、形を持つブロックの分だけ書く。形が向き無しでも書く（mod を戻したときに向きが残るように。#244）。捨てた件数は警告 1 件にまとめる（黙って消さない。#142）

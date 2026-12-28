@@ -80,7 +80,7 @@ public class FinalFixTests2 : IDisposable
         chunk.SetBehaviorState(0, 0, 0, new BlockBehaviorState(new string('a', BehaviorDefinition.MaxStateNameBytes), 0, false, 0));
         new ChunkSerializer().Serialize(chunk, reg);
         chunk.SetBehaviorState(0, 0, 0, new BlockBehaviorState(new string('a', BehaviorDefinition.MaxStateNameBytes + 1), 0, false, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ChunkSerializer().Serialize(chunk, reg));
+        Assert.Throws<ChunkNotSavableException>(() => new ChunkSerializer().Serialize(chunk, reg));
     }
 
     private static (BlockRegistry reg, World world, Chunk good, Chunk bad) TwoChunks()
