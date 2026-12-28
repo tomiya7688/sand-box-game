@@ -52,6 +52,8 @@ internal static class WorldGenJson
                 if (caves.ValueKind != JsonValueKind.Object) { error = "caves はオブジェクトである必要があります"; return null; }
                 if (JsonKeys.TryFindUnknown(caves, CavesAllowed, out var unknownCaves))
                 { error = $"caves に未知のキーがあります: {unknownCaves}"; return null; }
+                if (JsonKeys.TryFindDuplicate(caves, out var dupCaves))
+                { error = $"caves にキーが重複しています: {dupCaves}（1 つだけ書いてください）"; return null; }
                 if (!caves.TryGetProperty("carve", out var carve) || carve.ValueKind != JsonValueKind.Array)
                 { error = "caves.carve は配列である必要があります"; return null; }
                 var list = new List<string>();
