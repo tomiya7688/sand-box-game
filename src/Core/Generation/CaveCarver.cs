@@ -67,9 +67,10 @@ public static class CaveCarver
     /// <summary>格子点（4 ブロックごと）の値を、世界座標の位置で三線形補間した密度（0〜1 付近）。</summary>
     internal static double Density(long seed, int x, int y, int z)
     {
-        var x0 = FloorDiv(x, SampleSpacing) * SampleSpacing;
-        var y0 = FloorDiv(y, SampleSpacing) * SampleSpacing;
-        var z0 = FloorDiv(z, SampleSpacing) * SampleSpacing;
+        // 格子点の座標は long で作る（int.MaxValue 付近で x0 + 4 が折り返さないように）。
+        long x0 = FloorDiv(x, SampleSpacing) * SampleSpacing;
+        long y0 = FloorDiv(y, SampleSpacing) * SampleSpacing;
+        long z0 = FloorDiv(z, SampleSpacing) * SampleSpacing;
         var tx = (double)(x - x0) / SampleSpacing;
         var ty = (double)(y - y0) / SampleSpacing;
         var tz = (double)(z - z0) / SampleSpacing;
@@ -174,9 +175,9 @@ public static class CaveCarver
         /// <summary>CaveCarver.Density と同じ三線形補間。格子点の値は初回だけ Sample で作る。</summary>
         public double Density(int x, int y, int z)
         {
-            var x0 = FloorDiv(x, SampleSpacing) * SampleSpacing;
-            var y0 = FloorDiv(y, SampleSpacing) * SampleSpacing;
-            var z0 = FloorDiv(z, SampleSpacing) * SampleSpacing;
+            long x0 = FloorDiv(x, SampleSpacing) * SampleSpacing;
+            long y0 = FloorDiv(y, SampleSpacing) * SampleSpacing;
+            long z0 = FloorDiv(z, SampleSpacing) * SampleSpacing;
             var tx = (double)(x - x0) / SampleSpacing;
             var ty = (double)(y - y0) / SampleSpacing;
             var tz = (double)(z - z0) / SampleSpacing;
@@ -192,9 +193,10 @@ public static class CaveCarver
             return sum;
         }
 
-        private double Node(int px, int py, int pz)
+        private double Node(long px, long py, long pz)
         {
-            int i = ((px - _x0) / SampleSpacing * _ny + (py - _y0) / SampleSpacing) * _nz + (pz - _z0) / SampleSpacing;
+            long li = ((px - _x0) / SampleSpacing * _ny + (py - _y0) / SampleSpacing) * _nz + (pz - _z0) / SampleSpacing;
+            int i = (int)li;
             var v = _values[i];
             if (double.IsNaN(v)) _values[i] = v = Sample(_seed, px, py, pz);
             return v;
