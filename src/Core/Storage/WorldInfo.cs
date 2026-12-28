@@ -12,6 +12,7 @@ namespace SandBox.Core;
 /// Hunger（プレイヤーの空腹）も任意項目で、扱いは Health と同じ。
 /// SpawnX / SpawnY / SpawnZ（リスポーン地点。2027-01-06-bed-time-design §2）も任意項目。3 つそろったときだけ <see cref="Spawn"/> になり、
 /// そろっていなければ null で、読む側は初期地点を使う。
+/// WorldTime（昼夜の時刻、0..DayLength-1）は任意項目で、省略時は 0。
 /// </summary>
 public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double PlayerZ, long TickCount,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -23,7 +24,8 @@ public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnX = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnY = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnZ = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RespawnCountdown = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RespawnCountdown = null,
+    int WorldTime = 0)
 {
     /// <summary>
     /// 保存されたリスポーン地点。SpawnX / SpawnY / SpawnZ が 3 つそろっているときだけ値を返し、無ければ null。

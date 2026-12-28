@@ -34,6 +34,8 @@ public partial class Main : Node3D
     private PlayerController _player = null!;
     /// <summary>操作者の状態（持ち物を含む）。起動時に world.json の Inventory を渡し、保存時にもここから持ち物を書く（消えないように）。</summary>
     private PlayerState? _playerState;
+    // 昼夜の時刻（世界の値）。world.json の WorldTime で保存・復元し、ゲームの 1 tick ごとに進める
+    private DayCycle _dayCycle = new();
     // 保存に使う、有限な最後のプレイヤー座標（#191）
     private Vector3 _lastFinitePlayer;
     private TickScheduler _ticks = null!;
@@ -185,6 +187,7 @@ public partial class Main : Node3D
                 foreach (var w in load.Warnings) GD.PushWarning(w);
                 playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
                 startTick = info.TickCount;
+                _dayCycle = new DayCycle(info.WorldTime);
                 break;
             case WorldInfoLoadStatus.Missing:
                 foreach (var w in load.Warnings) GD.PushWarning(w);
@@ -428,6 +431,7 @@ public partial class Main : Node3D
             _playerState?.AdvanceHungerTicks(1);
             _playerState?.TickRespawn();
             _playerState?.AdvanceHealthTicks(1);
+            _dayCycle.Advance(1);
         }
         _saveTimer = FiniteCoordinate.Keep(_saveTimer + delta, _saveTimer);
         if (_saveTimer >= _saveIntervalSeconds)
@@ -696,7 +700,7 @@ public partial class Main : Node3D
             p = _lastFinitePlayer;
             var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint, Health: _playerState?.Health, Hunger: _playerState?.Hunger,
                 SpawnX: _playerState?.RespawnPosition.X, SpawnY: _playerState?.RespawnPosition.Y, SpawnZ: _playerState?.RespawnPosition.Z,
-                RespawnCountdown: _playerState?.Health == 0 ? _playerState.RespawnCountdown : null) { GeneratorRawJson = _worldGeneratorRaw };
+                RespawnCountdown: _playerState?.Health == 0 ? _playerState.RespawnCountdown : null, WorldTime: _dayCycle.TimeOfDay) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;
