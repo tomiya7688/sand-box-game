@@ -70,6 +70,8 @@ public class ConditionJsonTests : IDisposable
     [InlineData("""{"neighbor":{"dir":"front","state":""}}""", "when.neighbor.state")]
     [InlineData("""{"neighbor":{"dir":"front","state":"a","colour":1}}""", "when.neighbor: 未知のキーです: colour")]
     [InlineData("""{"not":{"timer":1},"timer":2}""", "条件のキーが複数あります")]
+    [InlineData("""{"timer":-1}""", "when.timer: timer は 1 以上")]
+    [InlineData("""{}""", "transitions[0].when: 条件のキーがありません")]
     public void InvalidConditions_DropDefinitionWithPath(string when, string expected)
     {
         var (report, reg) = Load(when);
