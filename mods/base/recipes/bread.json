@@ -1,0 +1,6 @@
+{
+  "id": "base:bread",
+  "station": "base:workbench",
+  "ingredients": [ { "item": "base:wheat", "count": 3 } ],
+  "result": { "item": "base:bread", "count": 1 }
+}
