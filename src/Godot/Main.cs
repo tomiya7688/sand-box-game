@@ -409,11 +409,12 @@ public partial class Main : Node3D
             _artUnsavedLabel.Visible = false;
         var ticksBefore = _ticks.TickCount;
         _ticks.Advance(delta);
-        // 今フレームで進んだ分の tick ごとに、空腹の減少と死亡後の復帰カウントを 1 回ずつ進める
+        // 今フレームで進んだ分の tick ごとに、空腹の減少、死亡後の復帰カウント、体力の変化を 1 回ずつ進める
         for (var t = ticksBefore; t < _ticks.TickCount; t++)
         {
             _playerState?.AdvanceHungerTicks(1);
             _playerState?.TickRespawn();
+            _playerState?.AdvanceHealthTicks(1);
         }
         _saveTimer = FiniteCoordinate.Keep(_saveTimer + delta, _saveTimer);
         if (_saveTimer >= _saveIntervalSeconds)

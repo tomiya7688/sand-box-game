@@ -1,0 +1,155 @@
+using SandBox.Core;
+using Xunit;
+
+namespace Core.Tests;
+
+/// <summary>
+/// 空腹による体力の変化（Issue #309）。空腹 0 の間は 80 ticks ごとに -1、18 以上の間は +1。
+/// 出典は docs/superpowers/specs/2026-12-28-player-survival-numbers-design.md の Ruling（飢餓ダメージ、回復の速さ）。
+/// </summary>
+public class HealthTickTests
+{
+    private static PlayerState NewPlayer(int? health = null, int? hunger = null) =>
+        new(new WorldPos(0, 0, 0), health: health, hunger: hunger);
+
+    [Theory]
+    [InlineData(79, 20)]
+    [InlineData(80, 19)]
+    [InlineData(160, 18)]
+    public void Starving_LosesOneHealthPer80Ticks(int ticks, int expected)
+    {
+        var state = NewPlayer(hunger: 0);
+
+        state.AdvanceHealthTicks(ticks);
+
+        Assert.Equal(expected, state.Health);
+    }
+
+    [Theory]
+    [InlineData(18, 11)]
+    [InlineData(20, 11)]
+    [InlineData(17, 10)]
+    [InlineData(1, 10)]
+    public void Health_RecoversOnlyWhenHungerIsAtLeast18(int hunger, int expected)
+    {
+        var state = NewPlayer(health: 10, hunger: hunger);
+
+        state.AdvanceHealthTicks(80);
+
+        Assert.Equal(expected, state.Health);
+        Assert.Equal(hunger, state.Hunger);
+    }
+
+    [Fact]
+    public void Remainder_CarriesOverAcrossCalls()
+    {
+        var state = NewPlayer(hunger: 0);
+
+        for (var i = 0; i < 80; i++) state.AdvanceHealthTicks(1);
+
+        Assert.Equal(19, state.Health);
+    }
+
+    [Fact]
+    public void Recovery_DoesNotExceedMaxHealth()
+    {
+        var state = NewPlayer(health: 19);
+
+        state.AdvanceHealthTicks(int.MaxValue);
+
+        Assert.Equal(20, state.Health);
+    }
+
+    [Fact]
+    public void FullHealth_DoesNotStoreTicksForLaterRecovery()
+    {
+        var state = NewPlayer();
+        state.AdvanceHealthTicks(79);
+        state.ReduceHealth(5);
+
+        state.AdvanceHealthTicks(1);
+
+        Assert.Equal(15, state.Health);
+    }
+
+    [Fact]
+    public void SwitchingFromStarvingToRecovering_StartsCountingFromZero()
+    {
+        var state = NewPlayer(health: 10, hunger: 0);
+        state.AdvanceHealthTicks(79);
+        state.RestoreHunger(20);
+
+        state.AdvanceHealthTicks(1);
+        Assert.Equal(10, state.Health);
+
+        state.AdvanceHealthTicks(79);
+        Assert.Equal(11, state.Health);
+    }
+
+    [Fact]
+    public void LeavingStarvation_ClearsTheRemainder()
+    {
+        var state = NewPlayer(hunger: 0);
+        state.AdvanceHealthTicks(79);
+        state.RestoreHunger(10);
+        state.AdvanceHealthTicks(1);
+        state.ReduceHunger(10);
+
+        state.AdvanceHealthTicks(79);
+
+        Assert.Equal(20, state.Health);
+    }
+
+    [Fact]
+    public void Starvation_KillsAndStartsRespawnCountdown()
+    {
+        var state = NewPlayer(health: 1, hunger: 0);
+
+        state.AdvanceHealthTicks(80);
+
+        Assert.True(state.IsDead);
+        Assert.Equal(PlayerState.RespawnDelayTicks, state.RespawnCountdown);
+    }
+
+    [Fact]
+    public void Dead_DoesNotAdvance_AndRespawnClearsTheRemainder()
+    {
+        var state = NewPlayer(hunger: 0);
+        state.AdvanceHealthTicks(79);
+        state.ReduceHealth(20);
+
+        state.AdvanceHealthTicks(800);
+        Assert.True(state.IsDead);
+        Assert.Equal(PlayerState.RespawnDelayTicks, state.RespawnCountdown);
+
+        state.Respawn();
+        state.ReduceHunger(20);
+        state.AdvanceHealthTicks(79);
+
+        Assert.Equal(20, state.Health);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-80)]
+    [InlineData(int.MinValue)]
+    public void NonPositiveTicks_DoNothing(int ticks)
+    {
+        var state = NewPlayer(hunger: 0);
+
+        state.AdvanceHealthTicks(ticks);
+
+        Assert.Equal(20, state.Health);
+    }
+
+    [Fact]
+    public void Main_AdvancesHealthEveryTick()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var source = MainSaveGateWiringTests.Code(File.ReadAllText(Path.Combine(dir!.FullName, "src", "Godot", "Main.cs")));
+
+        Assert.Matches(@"_playerState\?\.AdvanceHealthTicks\(1\);", source);
+    }
+}
