@@ -30,7 +30,7 @@ public class VisualPaletteTests
     [InlineData("SkyHorizon", 247, 222, 186)]
     [InlineData("GroundHorizon", 226, 200, 168)]
     [InlineData("GroundBottom", 150, 140, 120)]
-    [InlineData("Fog", 238, 214, 182)]
+    [InlineData("Fog", 212, 188, 169)]
     [InlineData("Sun", 255, 236, 204)]
     [InlineData("Ambient", 176, 188, 208)]
     [InlineData("WaterShallow", 132, 204, 196)]

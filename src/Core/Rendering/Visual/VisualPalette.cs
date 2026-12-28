@@ -25,7 +25,7 @@ public static class VisualPalette
     public static readonly Rgb8 GroundBottom = new(150, 140, 120);
 
     /// <summary>距離霧（sky_horizon より少し深い）。第 4.b 節 fog。</summary>
-    public static readonly Rgb8 Fog = new(238, 214, 182);
+    public static readonly Rgb8 Fog = new(212, 188, 169);
 
     /// <summary>太陽光（暖かい白）。第 4.a 節「太陽」の色。</summary>
     public static readonly Rgb8 Sun = new(255, 236, 204);
