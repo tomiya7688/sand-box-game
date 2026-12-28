@@ -74,6 +74,16 @@ public class ChunkSerializer
                 throw new ChunkNotSavableException("看板の文字が長すぎます。");
         }
 
+        // 辞書の名前は BinaryWriter.Write(string) で書くと、対になっていないサロゲートが黙って U+FFFD になる。読込側は厳密に読むので元に戻らない。書かずに拒否する（#443）
+        foreach (var n in names)
+        {
+            try { StrictUtf8.GetByteCount(n); }
+            catch (EncoderFallbackException)
+            {
+                throw new ChunkNotSavableException("ブロック名に対になっていないサロゲートがあるため、チャンクを保存できません。");
+            }
+        }
+
         // 向きは、形を持つブロックの分だけ書く。形が向き無しでも書く（mod を戻したときに向きが残るように。#244）。捨てた件数は警告 1 件にまとめる（黙って消さない。#142）
         var facings = new List<KeyValuePair<int, Facing>>();
         int unsavedFacings = 0;
