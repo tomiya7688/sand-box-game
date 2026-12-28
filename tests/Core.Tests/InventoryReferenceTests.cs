@@ -64,6 +64,18 @@ public class InventoryReferenceTests : IDisposable
     }
 
     [Fact]
+    public void InventoryCondition_UnknownItemInAny_OnlyThatBranchIsFalse()
+    {
+        // any の中の未知アイテムの has は、その枝だけ偽。もう一方の枝（右クリック）は有効なまま残る。
+        var (report, def) = Load("{\"any\":[{\"has\":{\"item\":\"z:nope\",\"count\":1}}," + Click + "]}", "");
+        Assert.Single(report.Warnings, w => w.Contains("z:nope"));
+        var any = Assert.IsType<AnyCondition>(def.States["a"].Transitions[0].When);
+        Assert.Equal(2, any.Items.Count);
+        Assert.IsType<NeverCondition>(any.Items[0]);
+        Assert.IsType<PlayerInteractCondition>(any.Items[1]);
+    }
+
+    [Fact]
     public void InventoryEffect_NonClickTransition_Warns()
     {
         var (report, _) = Load("{\"timer\":1}", "{\"give\":{\"item\":\"z:log\",\"count\":1}}");

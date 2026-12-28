@@ -624,19 +624,29 @@ public class ModLoader
                 {
                     var t = state.Transitions[i];
                     var where = $"states.{name}.transitions[{i}]";
-                    var items = ConditionItems(t.When).Concat(def.States[t.To].OnEnter.Select(e => e switch
+                    var effectItems = def.States[t.To].OnEnter.Select(e => e switch
                     {
                         TakeEffect take => take.Item,
                         GiveEffect give => give.Item,
                         _ => null,
-                    }).OfType<string>()).Distinct().ToList();
+                    }).OfType<string>().ToList();
+                    var items = ConditionItems(t.When).Concat(effectItems).Distinct().ToList();
                     if (items.Count == 0) continue;
                     var unknown = items.Where(x => !_items.TryIdOf(x, out _)).ToList();
-                    if (unknown.Count > 0)
+                    // any の枝の has だけは、その枝を偽にして他の枝を生かす。それ以外（トップレベル・all・not の中・作用）は遷移ごと止める。
+                    var strictUnknown = ConditionItemsOutsideAny(t.When).Concat(effectItems)
+                        .Where(x => !_items.TryIdOf(x, out _)).ToList();
+                    if (strictUnknown.Count > 0)
                     {
                         _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: 存在しないアイテムを指すため、この遷移は起きません: {string.Join("、", unknown)}");
                         fixedTransitions ??= new List<Transition>(state.Transitions);
                         fixedTransitions[i] = t with { When = new NeverCondition() };
+                    }
+                    else if (unknown.Count > 0)
+                    {
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: 存在しないアイテムを指す any の枝は、この枝だけ起きません: {string.Join("、", unknown)}");
+                        fixedTransitions ??= new List<Transition>(state.Transitions);
+                        fixedTransitions[i] = t with { When = FalseUnknownHasInAny(t.When, underAny: false) };
                     }
                     else if (!RequiresInteract(t.When))
                     {
@@ -659,6 +669,38 @@ public class ModLoader
         NotCondition not => ConditionItems(not.Inner),
         _ => Enumerable.Empty<string>(),
     };
+
+    // any の直下の枝の中を除いて、アイテムを数える（not の中は除かない）。
+    private static IEnumerable<string> ConditionItemsOutsideAny(Condition c) => c switch
+    {
+        HasItemCondition has => new[] { has.Item },
+        AllCondition all => all.Items.SelectMany(ConditionItemsOutsideAny),
+        AnyCondition => Enumerable.Empty<string>(),
+        NotCondition not => ConditionItems(not.Inner),
+        _ => Enumerable.Empty<string>(),
+    };
+
+    // any の枝（not の外）にある、存在しないアイテムの has を偽の葉（NeverCondition）に置き換える。
+    private Condition FalseUnknownHasInAny(Condition c, bool underAny)
+    {
+        switch (c)
+        {
+            case HasItemCondition has when underAny && !_items.TryIdOf(has.Item, out _):
+                return new NeverCondition();
+            case AllCondition all:
+            {
+                var items = all.Items.Select(x => FalseUnknownHasInAny(x, underAny)).ToList();
+                return items.Zip(all.Items).All(p => ReferenceEquals(p.First, p.Second)) ? c : new AllCondition(items);
+            }
+            case AnyCondition any:
+            {
+                var items = any.Items.Select(x => FalseUnknownHasInAny(x, true)).ToList();
+                return items.Zip(any.Items).All(p => ReferenceEquals(p.First, p.Second)) ? c : new AnyCondition(items);
+            }
+            default:
+                return c;
+        }
+    }
 
     // 右クリックなしでは真にならない条件か。
     private static bool RequiresInteract(Condition c) => c switch
