@@ -52,6 +52,7 @@ public static class ScenarioJson
     private static Scenario ParseRoot(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object) throw Fail("", "ルートがオブジェクトではありません");
+        CheckDuplicateKeys(root, "");
         CheckKeys(root, RootAllowed, "");
 
         if (!root.TryGetProperty("name", out var nameEl) || nameEl.ValueKind != JsonValueKind.String
@@ -143,6 +144,7 @@ public static class ScenarioJson
     private static ScenarioSetup ParseSetup(JsonElement el)
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail("setup", "setup がオブジェクトではありません");
+        CheckDuplicateKeys(el, "setup");
         CheckKeys(el, SetupAllowed, "setup");
 
         var px = 8.0; var py = 12.0; var pz = 8.0;
@@ -185,6 +187,7 @@ public static class ScenarioJson
     private static void ParseSetupBlock(JsonElement el, string path, List<SetupBlock> blocks, ref int fillCells)
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "ブロックの指定がオブジェクトではありません");
+        CheckDuplicateKeys(el, path);
         CheckKeys(el, BlockAllowed, path);
 
         var block = RequireId(el, "block", path);
@@ -239,6 +242,7 @@ public static class ScenarioJson
     private static ScenarioStep ParseStep(JsonElement el, string path, HashSet<string> names)
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "ステップがオブジェクトではありません");
+        CheckDuplicateKeys(el, path);
 
         var kinds = new[] { "key", "click", "wait", "snap", "move", "drag", "type", "view" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
         if (kinds.Length != 1)
@@ -345,6 +349,7 @@ public static class ScenarioJson
     private static Expectation ParseExpectation(JsonElement el, string path, HashSet<string> names)
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "expect の要素がオブジェクトではありません");
+        CheckDuplicateKeys(el, path);
         var kinds = ExpectKinds.Where(k => el.TryGetProperty(k, out _)).ToArray();
         if (kinds.Length != 1) throw Fail(path, "expect の要素は 1 種類だけ指定してください");
 
@@ -653,6 +658,13 @@ public static class ScenarioJson
     }
 
     private static ScenarioFormatException Fail(string path, string message) => new(JsonPath.Error(path, message));
+
+    // System.Text.Json は重複キーを後勝ちで黙って捨てるため、キー名つきで拒否する（JsonKeys を使う）。
+    private static void CheckDuplicateKeys(JsonElement obj, string path)
+    {
+        if (JsonKeys.TryFindDuplicate(obj, out var dup))
+            throw Fail(path, $"キーが重複しています: {dup}");
+    }
 
     /// <summary>台本の誤りを、場所つきの文で運ぶ内部用の例外。Parse の外へは出さない。</summary>
     private sealed class ScenarioFormatException : Exception
