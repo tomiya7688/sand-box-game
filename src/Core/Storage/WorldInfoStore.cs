@@ -87,7 +87,14 @@ public static class WorldInfoStore
             var json = JsonSerializer.Serialize(ToFile(info));
             if (File.Exists(path))
             {
-                var merged = KeepUnknownKeys(File.ReadAllText(path), json, info);
+                string existing;
+                try { existing = ReadStrictUtf8(path); }
+                // 不正な UTF-8 を U+FFFD に置き換えて書き戻すと、元のバイト列が黙って失われる。書かずに失敗を返す
+                catch (DecoderFallbackException)
+                {
+                    return new WorldInfoSaveResult(false, "既存の world.json に UTF-8 として不正なバイトがあるため保存しない。ファイルを修正する。");
+                }
+                var merged = KeepUnknownKeys(existing, json, info);
                 if (merged == null)
                     return new WorldInfoSaveResult(false, "既存のファイルの未知のキーを残せないため world.json を保存しない。ファイルを修正する。");
                 json = merged;
@@ -261,7 +268,13 @@ public static class WorldInfoStore
         string error;
         try
         {
-            var text = File.ReadAllText(path);
+            string text;
+            try { text = ReadStrictUtf8(path); }
+            // 不正な UTF-8 を U+FFFD に置き換えると、値が黙って別の文字に変わる。値は使わず、ファイルにも触れない
+            catch (DecoderFallbackException)
+            {
+                return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, "world.json に UTF-8 として不正なバイトがある。置き換えずに読まない。");
+            }
             // 同じキーが重複していたら、後勝ちで Seed などを黙って変えず読めない扱いにする（Issue #102）。
             // 元のファイルには触れない（退避も上書きもしない）
             var duplicate = FindDuplicateKey(text);
@@ -495,6 +508,18 @@ public static class WorldInfoStore
     /// ルート直下のキーに、名前を読めないもの（孤立サロゲート）があれば true（Issue #433）。
     /// 入れ子のキーは <see cref="FindDuplicateKeyIn"/> で飛ばすだけなので、ここでは見ない。
     /// </summary>
+    /// <summary>
+    /// UTF-8 として厳密に読む（不正なバイトは <see cref="DecoderFallbackException"/>）。
+    /// File.ReadAllText と同じく先頭の BOM は外す。
+    /// </summary>
+    private static string ReadStrictUtf8(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        var start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+        return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)
+            .GetString(bytes, start, bytes.Length - start);
+    }
+
     private static bool HasUnreadableRootKey(string json)
     {
         using var doc = JsonDocument.Parse(json);
