@@ -78,4 +78,18 @@ public class JsonErrorPathTests : IDisposable
         var warning = Assert.Single(report.Warnings);
         Assert.EndsWith("duration: duration は正の数である必要があります", warning);
     }
+
+    [Theory]
+    [InlineData("\"1\"", "duration: duration は数値である必要があります")]
+    [InlineData("0", "duration: duration は正の数である必要があります")]
+    [InlineData("-1", "duration: duration は正の数である必要があります")]
+    [InlineData("1e39", "duration: duration が扱える範囲を超えています")]
+    public void AnimationDuration_NamesTheActualProblem(string durationLiteral, string expected)
+    {
+        Write("animations", "x.json", "{\"id\":\"t:x\",\"duration\":" + durationLiteral + ",\"keyframes\":[{\"time\":0}]}");
+        var report = new LoadReport();
+        new ModLoader(new BlockRegistry(), new ItemRegistry(), report, new BehaviorRegistry(), new AnimationRegistry()).LoadMods(_tmp);
+        var warning = Assert.Single(report.Warnings);
+        Assert.EndsWith(expected, warning);
+    }
 }

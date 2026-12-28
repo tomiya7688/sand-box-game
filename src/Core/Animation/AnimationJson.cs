@@ -34,7 +34,12 @@ internal static class AnimationJson
             var id = idEl.GetString();
             if (!NamespacedId.TryParse(id, out _)) { error = JsonPath.Error("id", $"不正な ID です: {id}"); return null; }
 
-            if (!root.TryGetProperty("duration", out var durEl) || !TryFloat(durEl, out var duration) || duration <= 0f)
+            // 型・範囲・符号の誤りを区別して伝える（Issue #194 項目 3）
+            if (!root.TryGetProperty("duration", out var durEl) || durEl.ValueKind != JsonValueKind.Number)
+            { error = JsonPath.Error("duration", "duration は数値である必要があります"); return null; }
+            if (!TryFloat(durEl, out var duration))
+            { error = JsonPath.Error("duration", "duration が扱える範囲を超えています"); return null; }
+            if (duration <= 0f)
             { error = JsonPath.Error("duration", "duration は正の数である必要があります"); return null; }
 
             // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
