@@ -62,4 +62,4 @@
 | タイトル画面、ワールド選択 | 未実装 #472 | Minecraft、Luanti |
 | パーティクル | 未実装 #473 | Minecraft（NOT VERIFIED） |
 | BGM（音楽） | 未実装 #474 | Minecraft、Terraria（NOT VERIFIED） |
-| 草の広がり（土から草へ） | 未実装 #475 | Minecraft、Terraria |
+| 草の広がり（土から草へ） | 実装済 | Minecraft、Terraria（mods/base/behaviors/dirt.json、tests/Core.Tests/BaseGrassSpreadTests.cs） |
