@@ -5,5 +5,10 @@
   "sea_level": 60,
   "noise_cell": 32,
   "shore_band": 0,
-  "caves": { "carve": ["base:stone", "base:dirt", "base:grass"] }
+  "caves": { "carve": ["base:stone", "base:dirt", "base:grass"] },
+  "flat_substitutes": {
+    "stone": ["base:dirt", "base:grass"],
+    "dirt": ["base:stone", "base:grass"],
+    "grass": ["base:dirt", "base:stone"]
+  }
 }
