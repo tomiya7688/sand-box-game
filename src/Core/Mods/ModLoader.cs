@@ -107,6 +107,7 @@ public class ModLoader
         foreach (var mod in mods) LoadRecipes(mod, Path.Combine(mod, "recipes"));
         WarnStationMismatches();
         WarnUnreachableStates();
+        // バイオーム・worldgen・鉱石が参照するブロック名は、ブロックを全部読んだ後に照合する（LoadBiomes などの中で WarnMissingBlock）
         foreach (var mod in mods) LoadBiomes(mod, Path.Combine(mod, "biomes"));
         foreach (var mod in mods) LoadWorldGen(mod, Path.Combine(mod, "worldgen"));
         foreach (var mod in mods) LoadOres(mod, Path.Combine(mod, "ores"));
@@ -142,6 +143,8 @@ public class ModLoader
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            WarnMissingBlock(file, "バイオーム " + def.Id, def.Top);
+            WarnMissingBlock(file, "バイオーム " + def.Id, def.Filler);
             try { _biomes.Register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
@@ -150,18 +153,31 @@ public class ModLoader
     // mods/<ns>/worldgen/<stem>.json → "<ns>:<stem>"（LoadBiomes と同じ扱い）
     private void LoadWorldGen(string modDir, string dir)
     {
-        LoadDefinitions(modDir, dir, "worldgen", WorldGenJson.Parse, WorldGen.Register);
+        LoadDefinitions(modDir, dir, "worldgen", WorldGenJson.Parse, WorldGen.Register, (def, file) =>
+        {
+            WarnMissingBlock(file, "worldgen " + def.Id, def.Stone);
+            WarnMissingBlock(file, "worldgen " + def.Id, def.Water);
+            WarnMissingBlock(file, "worldgen " + def.Id, def.WaterBed);
+        });
     }
 
-    // mods/<ns>/ores/<stem>.json → "<ns>:<stem>"。ブロックの存在は地形生成で照合する
+    // mods/<ns>/ores/<stem>.json → "<ns>:<stem>"。ブロックの存在は読み込み時に照合する（WarnMissingBlock）
     private void LoadOres(string modDir, string dir)
     {
-        LoadDefinitions(modDir, dir, "鉱石", OreJson.Parse, Ores.Register);
+        LoadDefinitions(modDir, dir, "鉱石", OreJson.Parse, Ores.Register, (def, file) => WarnMissingBlock(file, "鉱石 " + def.Id, def.Block));
+    }
+
+    // 地形生成が使うブロック名（鉱石・worldgen・バイオーム）が登録されていなければ警告にする。
+    // 地形生成は、欠けた鉱石を置かず、欠けた石・水・地表は例外で止まる。読み込み時に分かるよう、ここで検査する。
+    private void WarnMissingBlock(string file, string owner, string blockName)
+    {
+        if (!_blocks.TryIdOf(blockName, out _))
+            _report.Warn($"{file}: {owner} が存在しないブロック {blockName} を指しています");
     }
 
     private delegate T? DefinitionParser<T>(string json, string id, out string error, List<string> notes) where T : class;
 
-    private void LoadDefinitions<T>(string modDir, string dir, string kind, DefinitionParser<T> parse, Action<T> register) where T : class
+    private void LoadDefinitions<T>(string modDir, string dir, string kind, DefinitionParser<T> parse, Action<T> register, Action<T, string>? check = null) where T : class
     {
         var modName = Path.GetFileName(modDir);
         if (!IsValidNamespace(modName))
@@ -187,6 +203,7 @@ public class ModLoader
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            check?.Invoke(def, file);
             try { register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }

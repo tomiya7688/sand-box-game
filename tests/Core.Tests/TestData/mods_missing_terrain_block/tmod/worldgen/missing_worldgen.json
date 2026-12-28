@@ -1,0 +1,8 @@
+{
+  "stone": "tmod:no_such_stone",
+  "water": "tmod:no_such_water",
+  "water_bed": "tmod:no_such_sand",
+  "sea_level": 60,
+  "noise_cell": 32,
+  "shore_band": 0
+}
