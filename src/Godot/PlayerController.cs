@@ -278,7 +278,9 @@ public partial class PlayerController : Camera3D
         var entry = _selection.Active && _preview.Enabled && _world is not null && _library is not null
             ? _selection.Selected(_library.Entries)
             : null;
-        if (entry is null || PlaceTarget() is not { } target)
+        // 右クリックが操作になる対象（interact を宣言したブロック）の上では予告を出さない（#482、RightClickRule と同じ判定）
+        if (entry is null || PlaceTarget() is not { } target
+            || !RightClickRule.ShowsStructurePreview(HasTarget(), InteractUnderCursor()))
         {
             _ghost.HideGhost();
             _ghostRefusal = null;

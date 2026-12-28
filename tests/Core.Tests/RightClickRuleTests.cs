@@ -19,6 +19,19 @@ public class RightClickRuleTests
     }
 
     [Fact]
+    public void StructurePreview_IsHiddenOnInteractTarget()
+    {
+        // 操作できるブロックの上では、右クリックは操作になるので構造物の予告を出さない（#482）。
+        Assert.False(RightClickRule.ShowsStructurePreview(hasTarget: true, acceptsInteract: true));
+    }
+
+    [Fact]
+    public void StructurePreview_IsShownOnPlainTarget()
+    {
+        Assert.True(RightClickRule.ShowsStructurePreview(hasTarget: true, acceptsInteract: false));
+    }
+
+    [Fact]
     public void NoTarget_Places()
     {
         // 視線の先に何も当たらないときは設置する（操作できるブロックは無い）。
