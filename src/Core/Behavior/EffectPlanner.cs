@@ -39,11 +39,16 @@ public sealed class EffectPlanner
         _recipes = recipes ?? new RecipeRegistry();
     }
 
+    /// <summary>set_respawn が世界の上端を超えるときの警告。復帰位置は変えない。</summary>
+    public const string TopOfWorldRespawnWarning =
+        "set_respawn: 復帰位置が世界の上端（Y=255）を超えるため、復帰位置を変えません（基準のマスの上が無い）";
+
     /// <summary>
     /// 作用を順に計画する。1 つでも失敗すれば null。成功なら（空でもよい）編集の列。ワールドも持ち物も一切書き換えない。
     /// actor は take / give の対象。null なら take / give は失敗する。
+    /// warnings を渡すと、失敗の理由（例: set_respawn が上端を超える）を追記する。
     /// </summary>
-    public IReadOnlyList<PlannedEdit>? TryPlan(WorldPos origin, IReadOnlyList<StateEffect> effects, PlayerState? actor = null)
+    public IReadOnlyList<PlannedEdit>? TryPlan(WorldPos origin, IReadOnlyList<StateEffect> effects, PlayerState? actor = null, List<string>? warnings = null)
     {
         // この計画の中で増減した後の個数
         var counts = new Dictionary<string, int>();
@@ -123,6 +128,12 @@ public sealed class EffectPlanner
                     // 操作者がいなければ地点を書き換える相手がいないので計画しない。範囲外の高さも計画しない
                     if (actor is null) return null;
                     if (respawn.Up < 1 || respawn.Up > EffectLimits.MaxRespawnUp) return null;
+                    // 復帰位置が世界の外（上端を超える）なら、Y を丸めず失敗させる。丸めると基準のマス（固体）の中に復帰するため
+                    if (origin.Y + respawn.Up > Chunk.Height - 1)
+                    {
+                        warnings?.Add(TopOfWorldRespawnWarning);
+                        return null;
+                    }
                     edits.Add(new RespawnEdit(new WorldPos(origin.X, origin.Y + respawn.Up, origin.Z)));
                     break;
             }
