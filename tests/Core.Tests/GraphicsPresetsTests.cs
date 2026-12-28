@@ -148,4 +148,14 @@ public class GraphicsPresetsTests
     [InlineData(2048, true)]
     public void Validate_ShadowAtlasSize_Boundaries(int value, bool valid)
         => AssertOnly(Medium() with { ShadowAtlasSize = value }, "ShadowAtlasSize", valid);
+
+    [Theory]
+    [InlineData(-1f, false)]
+    [InlineData(0f, false)]
+    [InlineData(0.01f, true)]
+    [InlineData(64f, true)]
+    [InlineData(float.NaN, false)]
+    [InlineData(float.PositiveInfinity, false)]
+    public void Validate_ShadowMaxDistance_Boundaries(float value, bool valid)
+        => AssertOnly(Medium() with { ShadowMaxDistance = value }, "ShadowMaxDistance", valid);
 }
