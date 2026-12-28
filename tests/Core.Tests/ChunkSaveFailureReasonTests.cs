@@ -34,7 +34,7 @@ public class ChunkSaveFailureReasonTests : IDisposable
     {
         var save = new WorldSaveService(_dir, s =>
         {
-            if (((FileStream)s).Name.Contains("chunk_0_0")) throw new InvalidOperationException("injected-371");
+            if (((FileStream)s).Name.Contains("chunk_0_0")) throw new IOException("injected-371");
         });
         var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
@@ -49,7 +49,7 @@ public class ChunkSaveFailureReasonTests : IDisposable
         Assert.Contains(new ChunkPos(0, 0), failed);
         var one = Assert.Single(reported);
         Assert.Equal(new ChunkPos(0, 0), one.Pos);
-        var inner = Assert.IsType<InvalidOperationException>(one.Error);
+        var inner = Assert.IsType<IOException>(one.Error);
         Assert.Equal("injected-371", inner.Message);
     }
 
@@ -58,7 +58,7 @@ public class ChunkSaveFailureReasonTests : IDisposable
     {
         var save = new WorldSaveService(_dir, s =>
         {
-            if (((FileStream)s).Name.Contains("chunk_0_0")) throw new InvalidOperationException("injected-371");
+            if (((FileStream)s).Name.Contains("chunk_0_0")) throw new IOException("injected-371");
         });
         var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
@@ -73,7 +73,7 @@ public class ChunkSaveFailureReasonTests : IDisposable
         Assert.Contains(new ChunkPos(0, 0), failed);
         var one = Assert.Single(reported);
         Assert.Equal(new ChunkPos(0, 0), one.Pos);
-        Assert.IsType<InvalidOperationException>(one.Error);
+        Assert.IsType<IOException>(one.Error);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class ChunkSaveFailureReasonTests : IDisposable
         bool fail = true;
         var save = new WorldSaveService(_dir, s =>
         {
-            if (fail && ((FileStream)s).Name.Contains("chunk_0_0")) throw new InvalidOperationException("injected-371");
+            if (fail && ((FileStream)s).Name.Contains("chunk_0_0")) throw new IOException("injected-371");
         });
         var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
@@ -112,7 +112,7 @@ public class ChunkSaveFailureReasonTests : IDisposable
     {
         var save = new WorldSaveService(_dir, s =>
         {
-            if (((FileStream)s).Name.Contains("chunk_0_0")) throw new InvalidOperationException("injected-371");
+            if (((FileStream)s).Name.Contains("chunk_0_0")) throw new IOException("injected-371");
         });
         var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
