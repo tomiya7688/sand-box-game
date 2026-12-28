@@ -8,10 +8,11 @@ internal static class BehaviorJson
     private const int MaxDepth = 16;
     private static readonly string[] Allowed = { "id", "initial", "states" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
-    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "craft" };
+    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "craft", "damage" };
     private static readonly string[] ReplaceAllowed = { "block" };
     private static readonly string[] CraftAllowed = { "station" };
     private static readonly string[] ItemCountAllowed = { "item", "count" };
+    private static readonly string[] DamageAllowed = { "amount" };
     private static readonly string[] PushAllowed = { "dir", "limit", "fill", "ticks" };
     private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
     private static readonly string[] TransitionAllowed = { "to", "when" };
@@ -267,6 +268,7 @@ internal static class BehaviorJson
             case "retract": return ParseRetract(v, keyPath, notes, out error);
             case "replace": return ParseReplace(v, keyPath, out error);
             case "craft": return ParseCraft(v, keyPath, out error);
+            case "damage": return ParseDamage(v, keyPath, out error);
             default:
                 if (!TryItemCount(v, keyPath, key, out var item, out var count, out error)) return null;
                 return key == "take" ? new TakeEffect(item, count) : new GiveEffect(item, count);
@@ -286,6 +288,17 @@ internal static class BehaviorJson
         var station = stationEl.GetString()!;
         if (!NamespacedId.TryParse(station, out _)) { error = JsonPath.Error(stationPath, $"不正な ID です: {station}"); return null; }
         return new CraftEffect(station);
+    }
+
+    // damage の中身 {"amount": 1〜最大体力}。必須。
+    private static DamageEffect? ParseDamage(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "damage がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, DamageAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        if (!TryRangedInt(v, path, "amount", 1, EffectLimits.MaxDamage, out var amount, out error)) return null;
+        return new DamageEffect(amount);
     }
 
     // has / take / give の中身 {"item": ID, "count": 1〜9999}。どちらも必須。

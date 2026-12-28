@@ -219,7 +219,7 @@ public sealed class BehaviorEngine
         {
             var onEnter = def.States[t.To].OnEnter;
             // 持ち物を使う遷移は、操作者がいなければ not の中でも評価せずに飛ばす
-            if (actor is null && (UsesInventory(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect)))
+            if (actor is null && (UsesInventory(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect or DamageEffect)))
                 continue;
             if (!Evaluate(t.When, next, neighbors, pos, actor, _modSeeds[def]))
                 continue;
@@ -268,6 +268,10 @@ public sealed class BehaviorEngine
                     // 計画は actor がいるときだけ ItemEdit を作る
                     if (item.Delta > 0) actor!.Add(item.Item, item.Delta);
                     else actor!.TryTake(item.Item, -item.Delta);
+                    break;
+                case DamageEdit damage:
+                    // 計画は actor がいるときだけ DamageEdit を作る
+                    actor!.ReduceHealth(damage.Amount);
                     break;
             }
         }
@@ -472,6 +476,9 @@ public sealed class BehaviorEngine
                 break;
             case GiveEffect g:
                 CheckRange(g.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の give の count");
+                break;
+            case DamageEffect d:
+                CheckRange(d.Amount, 1, EffectLimits.MaxDamage, "Amount", $"{defId}: 状態 {stateName} の damage の amount");
                 break;
         }
     }
