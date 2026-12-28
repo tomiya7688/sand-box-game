@@ -1,10 +1,12 @@
 {
   "id": "base:dirt",
+  "interact": true,
   "initial": "idle",
   "states": {
     "idle": {
       "transitions": [
-        { "when": { "neighbor": { "dir": "up", "block": "base:grass" } }, "to": "growing" }
+        { "when": { "neighbor": { "dir": "up", "block": "base:grass" } }, "to": "growing" },
+        { "when": { "player_interact": true }, "to": "tilled" }
       ]
     },
     "growing": {
@@ -17,6 +19,12 @@
       "transitions": [],
       "on_enter": [
         { "replace": { "block": "base:grass" } }
+      ]
+    },
+    "tilled": {
+      "transitions": [],
+      "on_enter": [
+        { "replace": { "block": "base:farmland" } }
       ]
     }
   }

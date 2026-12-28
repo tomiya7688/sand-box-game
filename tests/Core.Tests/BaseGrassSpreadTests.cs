@@ -39,8 +39,8 @@ public class BaseGrassSpreadTests
         // 待機: 真上が草になったら成長を始める
         Assert.Equal("idle", def.Initial);
         var idle = def.States["idle"].Transitions;
-        Assert.Equal(grassAbove, Assert.Single(idle).When);
-        Assert.Equal("growing", Assert.Single(idle).To);
+        var toGrowing = Assert.Single(idle, t => t.When.Equals(grassAbove));
+        Assert.Equal("growing", toGrowing.To);
 
         // 成長: 60 tick（小麦の 1 段階と同じ）経つと広がる。真上の草が無くなったら待機に戻る
         var growing = def.States["growing"].Transitions;
