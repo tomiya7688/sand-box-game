@@ -1,0 +1,10 @@
+{ "id": "base:fire", "initial": "burning", "states": {
+  "burning": { "transitions": [{ "when": { "any": [
+      { "timer": 100 },
+      { "neighbor": { "dir": "up", "block": "base:water" } },
+      { "neighbor": { "dir": "down", "block": "base:water" } },
+      { "neighbor": { "dir": "north", "block": "base:water" } },
+      { "neighbor": { "dir": "east", "block": "base:water" } },
+      { "neighbor": { "dir": "south", "block": "base:water" } },
+      { "neighbor": { "dir": "west", "block": "base:water" } }] }, "to": "out" }] },
+  "out": { "on_enter": [{ "replace": { "block": "base:air" } }] } } }
