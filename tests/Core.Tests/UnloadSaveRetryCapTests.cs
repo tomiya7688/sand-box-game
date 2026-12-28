@@ -48,14 +48,78 @@ public class UnloadSaveRetryCapTests : IDisposable
         mgr.Update(new ChunkPos(0, 0), 100);
         _world.SetBlock(new WorldPos(3, 20, 4), _stone); // チャンク (0,0) を編集済みにする
 
-        // 中心を遠くへ移したまま 6 フレーム回す。(0,0) は範囲外になり続ける
+        // 中心を遠くへ移したまま上限+1 フレーム回す。(0,0) は範囲外になり続ける
+        int cap = AutosaveRunner.DefaultMaxConsecutiveFailures;
         IReadOnlyList<ChunkPos> failed = Array.Empty<ChunkPos>();
-        for (int frame = 0; frame < 6; frame++)
+        for (int frame = 0; frame < cap + 1; frame++)
             failed = mgr.Update(new ChunkPos(10, 0), 0);
 
-        Assert.Equal(5, attempts);                                   // 上限を超えて再試行しない
+        Assert.Equal(cap, attempts);                                 // 上限を超えて再試行しない
         Assert.Contains(new ChunkPos(0, 0), failed);                 // 失敗として報告は続く（警告は呼び出し側が 1 回出す）
         Assert.NotNull(_world.GetChunk(new ChunkPos(0, 0)));         // 読み込んだまま残す
         Assert.True(_world.GetChunk(new ChunkPos(0, 0))!.SaveDirty); // 編集内容は保持される
+    }
+
+    [Fact]
+    public void Update_ChunkCleanedByAutosaveAfterCap_RetriesUnloadSaveOnNextEdit()
+    {
+        int attempts = 0;
+        var save = new WorldSaveService(_dir, s =>
+        {
+            if (((FileStream)s).Name.Contains("chunk_0_0"))
+            {
+                attempts++;
+                throw new IOException("injected");
+            }
+        });
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: save, registry: _reg);
+        int cap = AutosaveRunner.DefaultMaxConsecutiveFailures;
+        mgr.Update(new ChunkPos(0, 0), 100);
+        _world.SetBlock(new WorldPos(3, 20, 4), _stone);
+
+        // (a) 上限まで解放前の保存を失敗させる
+        for (int frame = 0; frame < cap + 1; frame++)
+            mgr.Update(new ChunkPos(10, 0), 0);
+        Assert.Equal(cap, attempts);
+
+        // (b) 定期保存（AutosaveRunner）が成功した状態を再現する。チャンクは読み込まれたまま残る
+        _world.GetChunk(new ChunkPos(0, 0))!.SaveDirty = false;
+
+        // (c) 範囲内へ戻して Update する。清潔になったチャンクの連続失敗の記録は消える
+        mgr.Update(new ChunkPos(0, 0), 0);
+
+        // (d) 再び編集する
+        _world.SetBlock(new WorldPos(5, 20, 5), _stone);
+
+        // (e) 範囲外へ移して解放する。解放前の保存がもう一度試される
+        mgr.Update(new ChunkPos(10, 0), 0);
+        Assert.Equal(cap + 1, attempts);
+    }
+
+    [Fact]
+    public void Update_FailingSaveAlone_DoesNotResetCount_StopsAtCap()
+    {
+        int attempts = 0;
+        var save = new WorldSaveService(_dir, s =>
+        {
+            if (((FileStream)s).Name.Contains("chunk_0_0"))
+            {
+                attempts++;
+                throw new IOException("injected");
+            }
+        });
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: save, registry: _reg);
+        int cap = AutosaveRunner.DefaultMaxConsecutiveFailures;
+        mgr.Update(new ChunkPos(0, 0), 100);
+        _world.SetBlock(new WorldPos(3, 20, 4), _stone);
+
+        // 失敗だけでは連続失敗の数は戻らず、上限に達したら以後は試さない
+        for (int frame = 0; frame < cap + 5; frame++)
+            mgr.Update(new ChunkPos(10, 0), 0);
+
+        Assert.Equal(cap, attempts);
+        Assert.True(_world.GetChunk(new ChunkPos(0, 0))!.SaveDirty);
     }
 }

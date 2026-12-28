@@ -180,12 +180,16 @@ public sealed class ChunkManager
         if (_saveFailureReported.Add(pos)) OnSaveFailed?.Invoke(pos, e);
     }
 
-    // World から外れた位置の通知記録を捨てる。残すと、同じ位置を読み直して次に起きた本物の失敗が通知されない（#371）
+    // World から外れた位置の通知記録を捨てる。残すと、同じ位置を読み直して次に起きた本物の失敗が通知されない（#371）。
+    // 連続失敗の記録は、外れた位置と、もう保存すべきものが無い（清潔な）チャンクから消す。
+    // 清潔なチャンクは AutosaveRunner などで保存されていることがあり、残すと次の編集の解放前保存を飛ばしてしまう
     private void ForgetUnloadedSaveFailures()
     {
         _saveFailureReported.RemoveWhere(p => _world.GetChunk(p) is null);
-        foreach (var p in _unloadSaveStreak.Keys.Where(p => _world.GetChunk(p) is null).ToList())
-            _unloadSaveStreak.Remove(p);
+        if (_unloadSaveStreak.Count == 0) return;
+        foreach (var p in _unloadSaveStreak.Keys.ToList())
+            if (_world.GetChunk(p) is not { } c || !c.SaveDirty)
+                _unloadSaveStreak.Remove(p);
     }
 
     private Chunk GenerateOrEmpty(ChunkPos pos)
