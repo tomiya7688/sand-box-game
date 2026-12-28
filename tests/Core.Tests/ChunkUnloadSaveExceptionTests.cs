@@ -71,6 +71,66 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
         Assert.False(_world.GetChunk(new ChunkPos(1, 0))!.SaveDirty);
     }
 
+    // 形式で保存できない動きの状態（状態名が空）を入れて、ChunkSerializer の拒否を本物の経路で起こす（#445）
+    private void MakeNotSavable(ChunkPos pos) =>
+        _world.GetChunk(pos)!.SetBehaviorState(3, 20, 4, new BlockBehaviorState("", 0, false, 0));
+
+    [Fact]
+    public void Update_NotSavableChunk_DoesNotStopUnloadAndReportsFailure()
+    {
+        var reported = new List<(ChunkPos Pos, Exception Error)>();
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: new WorldSaveService(_dir), registry: _reg);
+        mgr.OnSaveFailed += (p, e) => reported.Add((p, e));
+        mgr.Update(new ChunkPos(0, 0), 100);
+        MakeNotSavable(new ChunkPos(0, 0));
+
+        var failed = mgr.Update(new ChunkPos(10, 0), 0);
+
+        Assert.Contains(new ChunkPos(0, 0), failed);
+        Assert.NotNull(_world.GetChunk(new ChunkPos(0, 0)));    // 保存できないので読み込んだまま残す
+        Assert.Null(_world.GetChunk(new ChunkPos(1, 0)));       // 他の範囲外チャンクは解放される
+        var single = Assert.Single(reported);
+        Assert.Equal(new ChunkPos(0, 0), single.Pos);
+        Assert.IsType<ChunkNotSavableException>(single.Error);
+    }
+
+    [Fact]
+    public void SaveDirtyChunks_NotSavableChunk_ReportsFailureAndContinues()
+    {
+        var reported = new List<(ChunkPos Pos, Exception Error)>();
+        var save = new WorldSaveService(_dir);
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: save, registry: _reg);
+        mgr.OnSaveFailed += (p, e) => reported.Add((p, e));
+        mgr.Update(new ChunkPos(0, 0), 100);
+        MakeNotSavable(new ChunkPos(0, 0));                      // (0,0) は保存できない
+        _world.SetBlock(new WorldPos(20, 20, 4), _stone);        // (1,0) は保存に成功するはず
+
+        var failed = mgr.SaveDirtyChunks(save, _reg);
+
+        Assert.Contains(new ChunkPos(0, 0), failed);
+        Assert.True(_world.GetChunk(new ChunkPos(0, 0))!.SaveDirty);
+        Assert.False(_world.GetChunk(new ChunkPos(1, 0))!.SaveDirty);
+        var single = Assert.Single(reported);
+        Assert.Equal(new ChunkPos(0, 0), single.Pos);
+        Assert.IsType<ChunkNotSavableException>(single.Error);
+    }
+
+    [Fact]
+    public void SaveDirtyChunks_ProgrammingError_PropagatesInsteadOfBeingSwallowed()
+    {
+        // #371: ArgumentException の派生（範囲外）はバグなので、チャンク単位の失敗として握りつぶさず伝える
+        var save = new WorldSaveService(_dir);
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: save, registry: _reg);
+        mgr.Update(new ChunkPos(0, 0), 100);
+        _world.GetChunk(new ChunkPos(0, 0))!.BehaviorStates[-1] = new BlockBehaviorState("closed", 0, false, 0);
+        _world.GetChunk(new ChunkPos(0, 0))!.SaveDirty = true;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => mgr.SaveDirtyChunks(save, _reg));
+    }
+
     [Fact]
     public void RemoveChunk_DropsItsBehaviorPositionsFromActiveSet()
     {

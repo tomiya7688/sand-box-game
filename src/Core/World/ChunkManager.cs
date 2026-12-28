@@ -154,10 +154,10 @@ public sealed class ChunkManager
     }
 
     // 保存で想定される失敗だけを、チャンク単位の失敗として扱う（#371）。
-    // ディスクや権限の I/O 例外と、ChunkSerializer が保存できない内容を拒否する ArgumentException（#445, #491）。
-    // それ以外（InvalidOperation、NullReference など）はバグなので握りつぶさず呼び出し側へ伝える。
+    // ディスクや権限の I/O 例外と、ChunkSerializer が形式で保存できない内容を拒否する ChunkNotSavableException（#445, #491）。
+    // それ以外（ArgumentOutOfRange、ArgumentNull、InvalidOperation、NullReference など）はバグなので握りつぶさず呼び出し側へ伝える。
     private static bool IsSaveIoException(Exception e) =>
-        e is IOException || e is UnauthorizedAccessException || e is ArgumentException;
+        e is IOException or UnauthorizedAccessException or ChunkNotSavableException;
 
     private void ReportSaveFailure(ChunkPos pos, Exception e)
     {
