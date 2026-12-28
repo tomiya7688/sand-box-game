@@ -47,7 +47,9 @@ public class ProceduralTileTests
     [InlineData("flat")]
     public void Generate_SamePatternAndSeed_SameBytes(string pattern)
     {
-        Assert.Equal(Gen(pattern, 42), Gen(pattern, 42));
+        byte[] first = Gen(pattern, 42);
+        _ = Gen(pattern, 7); // 別の種を間に生成しても、同じ種の結果は変わらない（隠れた状態が無いこと）
+        Assert.Equal(first, Gen(pattern, 42));
     }
 
     [Fact]

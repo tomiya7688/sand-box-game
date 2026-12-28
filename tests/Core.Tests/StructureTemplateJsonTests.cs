@@ -254,7 +254,8 @@ public class StructureTemplateJsonTests
     {
         var t = ParseOk(V);
 
-        Assert.Equal(StructureTemplateJson.Serialize(t), StructureTemplateJson.Serialize(t));
+        // 同じ JSON から作り直したテンプレートを出力しても、同じ文字列になる
+        Assert.Equal(StructureTemplateJson.Serialize(t), StructureTemplateJson.Serialize(ParseOk(V)));
     }
 
     [Fact]

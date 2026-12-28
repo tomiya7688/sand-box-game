@@ -135,22 +135,69 @@ public class ArtCanvasStrokeGuardTests
     {
         var (canvas, stroke) = OpenStroke();
         stroke.End();
+        canvas.Paint(1, 1, Red); // 変化を見るための下準備（layer2 の (1,1) を赤に）
+        if (operation == "SelectLayer")
+        {
+            canvas.SelectLayer("layer1"); // 選択の変化を見るため、先に別のレイヤーを選ぶ
+        }
+        if (operation == "SetLayerVisible")
+        {
+            canvas.SetLayerVisible(false, "layer2"); // 表示の変化を見るため、先に非表示にする
+        }
 
         Apply(canvas, operation);
+
+        // 操作の結果（書き込み後の値、または変更後の状態）を確かめる
+        switch (operation)
+        {
+            case "Paint":
+                Assert.Equal(Blue, canvas.SampleLayer("layer2", 1, 1));
+                break;
+            case "Erase":
+                Assert.Equal(ArtColor.Transparent, canvas.SampleLayer("layer2", 1, 1));
+                break;
+            case "Fill":
+                Assert.Equal(Blue, canvas.SampleLayer("layer2", 1, 1));
+                Assert.Equal(ArtColor.Transparent, canvas.SampleLayer("layer2", 0, 0));
+                break;
+            case "AddLayer":
+                Assert.Contains("layer3", canvas.LayerNames);
+                break;
+            case "RemoveLayer":
+                Assert.Equal(new[] { "layer1" }, canvas.LayerNames);
+                break;
+            case "RenameLayer":
+                Assert.Equal(new[] { "layer1", "renamed" }, canvas.LayerNames);
+                break;
+            case "MoveLayer":
+                Assert.Equal(new[] { "layer2", "layer1" }, canvas.LayerNames);
+                break;
+            case "SetLayerVisible":
+                Assert.True(canvas.IsLayerVisible("layer2"));
+                break;
+            case "SelectLayer":
+                Assert.Equal("layer2", canvas.ActiveLayerName);
+                break;
+            default:
+                throw new ArgumentException($"未知の操作: {operation}", nameof(operation));
+        }
     }
 
     [Fact]
     public void ReadOnlyCalls_DuringOpenStroke_StillWork()
     {
         var (canvas, stroke) = OpenStroke();
+        int undoBefore = canvas.UndoCount;
 
-        _ = canvas.Sample(0, 0);
-        _ = canvas.SampleLayer("layer1", 0, 0);
-        _ = canvas.CompositeRgba();
-        _ = canvas.CompositePixel(0, 0);
-        _ = canvas.IsLayerVisible();
-        _ = canvas.LayerNames;
-        _ = canvas.ActiveLayerName;
+        // 白紙のキャンバスなので、読み取りの値は透明・既定の状態になる
+        Assert.Equal(ArtColor.Transparent, canvas.Sample(0, 0));
+        Assert.Equal(ArtColor.Transparent, canvas.SampleLayer("layer1", 0, 0));
+        Assert.Equal(new byte[16 * 16 * 4], canvas.CompositeRgba());
+        Assert.Equal(ArtColor.Transparent, canvas.CompositePixel(0, 0));
+        Assert.True(canvas.IsLayerVisible());
+        Assert.Equal(new[] { "layer1", "layer2" }, canvas.LayerNames);
+        Assert.Equal("layer2", canvas.ActiveLayerName);
+        Assert.Equal(undoBefore, canvas.UndoCount);
 
         stroke.End();
     }

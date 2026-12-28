@@ -22,7 +22,6 @@ public class StructureLibraryTests
         lib.AddMod(Entry("amod:a", true));
 
         Assert.Equal(new[] { "user:a", "user:b", "amod:a", "amod:y", "zmod:x" }, lib.Entries.Select(e => e.Id));
-        Assert.Equal(lib.Entries.Select(e => e.Id), lib.Entries.Select(e => e.Id));
     }
 
     [Fact]

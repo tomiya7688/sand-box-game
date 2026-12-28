@@ -33,7 +33,9 @@ public class SpawnFinderTests
     public void SameSeed_GivesSameSpawn()
     {
         var gen = Gen();
-        Assert.Equal(SpawnFinder.Find(gen, 777), SpawnFinder.Find(gen, 777));
+        SpawnPoint first = SpawnFinder.Find(gen, 777);
+        // 同じ条件で作り直した別の生成器にも、同じ種なら同じ出現位置が出る
+        Assert.Equal(first, SpawnFinder.Find(Gen(), 777));
     }
 
     [Fact]
