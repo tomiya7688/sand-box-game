@@ -60,7 +60,8 @@ public static class StructurePlacer
         // 順序: OutOfHeight -> ChunkNotLoaded -> Blocked -> UnknownBlock -> InvalidFacing。
         var rejection = Scan(cells, positions, p => p.Y < 0 || p.Y >= Chunk.Height, _ => null, PlaceReason.OutOfHeight)
             ?? Scan(cells, positions, p => world.GetChunk(p.Chunk) is not { ReadOnly: false }, _ => null, PlaceReason.ChunkNotLoaded)
-            ?? Scan(cells, positions, p => IsBlocked(world, rotated, p, out _), p => BlockNameAt(world, p), PlaceReason.Blocked)
+            // 底の保護が有効な床（y=0 の非空気）は、置換可能な石でも書けないので Blocked として事前に拒否する（Issue #516）。
+            ?? Scan(cells, positions, p => world.IsFloorLocked(p) || IsBlocked(world, rotated, p, out _), p => BlockNameAt(world, p), PlaceReason.Blocked)
             ?? ScanUnknown(cells, positions, registry)
             ?? (invalidFacing.Count == 0 ? null : FacingRejection(template, quarterTurns, origin, invalidFacing));
         if (rejection is not null) return (rejection, null);
