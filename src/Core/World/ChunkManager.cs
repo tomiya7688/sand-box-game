@@ -70,7 +70,7 @@ public sealed class ChunkManager
 
     /// <summary>
     /// 半径内のチャンクを読み込み、半径外のチャンクを解放する。
-    /// 解放前の保存で例外が起きたチャンクは、データを失わないよう
+    /// 解放前の保存で I/O 例外が起きたチャンクは、データを失わないよう
     /// 読み込んだまま残し（SaveDirty も残る）、その位置を一覧で返す（空なら全て成功）。次回の Update で再試行する。
     /// </summary>
     public IReadOnlyList<ChunkPos> Update(ChunkPos center, int maxGeneratePerFrame)
@@ -101,10 +101,10 @@ public sealed class ChunkManager
             // 編集済みのチャンクは解放前に保存する。失敗したら解放しない
             if (_save != null && c.SaveDirty)
             {
-                // どの例外でも、そのチャンクだけ失敗として扱う（解放と他の保存を止めない。SaveDirty は残る。#277）
+                // 保存の I/O 例外だけ、そのチャンクを失敗として扱う（SaveDirty は残る）。それ以外はバグなので伝える（#371）
                 IReadOnlyList<string> warnings;
                 try { warnings = _save.SaveChunk(c, _registry); }
-                catch (Exception e) { failed.Add(c.Pos); ReportSaveFailure(c.Pos, e); continue; }
+                catch (Exception e) when (IsSaveIoException(e)) { failed.Add(c.Pos); ReportSaveFailure(c.Pos, e); continue; }
                 foreach (var w in warnings) OnSaveWarning?.Invoke(w);
                 // 保存できたら、次の読込はファイルから行えるので生成器を呼んでよい
                 _generateFailed.Remove(c.Pos);
@@ -142,16 +142,22 @@ public sealed class ChunkManager
         if (targets.Count > 0) _saveCursor = targets[^1].Pos;
         foreach (var c in targets)
         {
-            // どの例外でも、そのチャンクだけ失敗として次へ進む（SaveDirty は残る。#277）
+            // I/O 例外だけ、そのチャンクを失敗として次へ進む（SaveDirty は残る）。それ以外はバグなので伝える（#371）
             IReadOnlyList<string> warnings;
             try { warnings = save.SaveChunk(c, registry); }
-            catch (Exception e) { failed.Add(c.Pos); ReportSaveFailure(c.Pos, e); continue; }
+            catch (Exception e) when (IsSaveIoException(e)) { failed.Add(c.Pos); ReportSaveFailure(c.Pos, e); continue; }
             _generateFailed.Remove(c.Pos);
             _saveFailureReported.Remove(c.Pos);
             foreach (var w in warnings) OnSaveWarning?.Invoke(w);
         }
         return failed;
     }
+
+    // 保存で想定される失敗だけを、チャンク単位の失敗として扱う（#371）。
+    // ディスクや権限の I/O 例外と、ChunkSerializer が保存できない内容を拒否する ArgumentException（#445, #491）。
+    // それ以外（InvalidOperation、NullReference など）はバグなので握りつぶさず呼び出し側へ伝える。
+    private static bool IsSaveIoException(Exception e) =>
+        e is IOException || e is UnauthorizedAccessException || e is ArgumentException;
 
     private void ReportSaveFailure(ChunkPos pos, Exception e)
     {
