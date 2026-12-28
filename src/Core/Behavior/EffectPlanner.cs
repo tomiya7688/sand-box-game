@@ -129,6 +129,8 @@ public sealed class EffectPlanner
                     // 0 以下の個数は計画しない（負の付与は TryTake に化けて黙って失敗するため）（#466）
                     if (give.Count <= 0) return null;
                     var held = counts.TryGetValue(give.Item, out var g) ? g : actor.Count(give.Item);
+                    // 上限（EffectLimits.MaxItemCount）を超える付与は計画しない（一部だけ入れることもしない）
+                    if ((long)held + give.Count > EffectLimits.MaxItemCount) return null;
                     counts[give.Item] = (int)Math.Min((long)held + give.Count, int.MaxValue);
                     edits.Add(new ItemEdit(give.Item, give.Count));
                     break;
@@ -215,6 +217,8 @@ public sealed class EffectPlanner
             // 材料を減らした後の完成品の個数が int の上限を超えるなら作らない（材料も失わない）
             var consumedResult = ingredients.Where(i => i.Name == resultName).Sum(i => (long)i.Count);
             if (Held(resultName) - consumedResult + resultCount > int.MaxValue) continue;
+            // 完成品を入れた後の個数が上限（EffectLimits.MaxItemCount）を超えるなら作らない（材料も失わない）
+            if (Held(resultName) - consumedResult + resultCount > EffectLimits.MaxItemCount) continue;
 
             foreach (var (name, total) in totals)
             {

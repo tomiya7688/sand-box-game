@@ -252,11 +252,12 @@ public class InventoryMechanismTests
     }
 
     [Fact]
-    public void InventoryEffect_GiveClampsTotal()
+    public void InventoryEffect_GiveOverLimitIsRefused()
     {
+        // 上限（EffectLimits.MaxItemCount）を超える付与は丸ごと拒否し、個数は変わらない
         var player = Player();
         player.Add(Plank, int.MaxValue - 1);
         Clicked(Machine(Click, Give(Plank, 9999)), player);
-        Assert.Equal(int.MaxValue, player.Count(Plank));
+        Assert.Equal(int.MaxValue - 1, player.Count(Plank));
     }
 }
