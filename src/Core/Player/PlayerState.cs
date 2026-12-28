@@ -132,6 +132,14 @@ public sealed class PlayerState
     /// <summary>最大の空腹。</summary>
     public int MaxHunger => MaxHungerValue;
 
+    /// <summary>条件 stat_below で名前を指定できる操作者の数値。名前から値を読む。</summary>
+    public static readonly IReadOnlyDictionary<string, Func<PlayerState, int>> StatReaders =
+        new Dictionary<string, Func<PlayerState, int>>(StringComparer.Ordinal)
+        {
+            ["health"] = p => p.Health,
+            ["hunger"] = p => p.Hunger,
+        };
+
     /// <summary>現在位置。</summary>
     public WorldPos Position { get; set; }
 

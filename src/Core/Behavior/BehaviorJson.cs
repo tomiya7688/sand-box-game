@@ -456,7 +456,7 @@ internal static class BehaviorJson
         return true;
     }
 
-    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor", "chance", "has" };
+    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor", "chance", "has", "stat_below" };
     private static readonly string[] NeighborAllowed = { "dir", "block", "state" };
     private static readonly string[] ChanceAllowed = { "num", "den" };
 
@@ -528,6 +528,8 @@ internal static class BehaviorJson
                     ? new HasItemCondition(hasItem, hasCount) : null;
             case "neighbor":
                 return ParseNeighbor(v, keyPath, notes, out error);
+            case "stat_below":
+                return ParseStatBelow(v, keyPath, out error);
             default:
                 if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() == 0)
                 { error = JsonPath.Error(keyPath, $"{key} は空でない配列である必要があります"); return null; }
@@ -551,6 +553,22 @@ internal static class BehaviorJson
     }
 
     private static readonly string[] DirNames = { "north", "east", "south", "west", "up", "down", "front", "back", "left", "right" };
+
+    // stat_below の中身 {"<stat>": N}。stat は 1 つだけ指定し、PlayerState.StatReaders の名前である必要がある。N は 0 以上の整数。
+    private static StatBelowCondition? ParseStatBelow(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "stat_below がオブジェクトではありません"); return null; }
+        var props = v.EnumerateObject().ToList();
+        if (props.Count != 1) { error = JsonPath.Error(path, "stat_below は stat 名を 1 つだけ持つオブジェクトである必要があります"); return null; }
+        var stat = props[0].Name;
+        var statPath = JsonPath.Prop(path, stat);
+        if (!PlayerState.StatReaders.ContainsKey(stat))
+        { error = JsonPath.Error(statPath, $"未知の stat です: {stat}"); return null; }
+        if (props[0].Value.ValueKind != JsonValueKind.Number || !props[0].Value.TryGetInt32(out var value) || value < 0)
+        { error = JsonPath.Error(statPath, "stat_below の値は 0 以上の整数である必要があります"); return null; }
+        return new StatBelowCondition(stat, value);
+    }
 
     private static NeighborCondition? ParseNeighbor(JsonElement v, string path, List<string>? notes, out string error)
     {
