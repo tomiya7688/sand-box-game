@@ -11,12 +11,12 @@ public static class ShortcutModifiers
 
     /// <summary>
     /// 主修飾キーだけが押されているとき true（Shift・Alt は無いこと）。
-    /// Windows/Linux は Ctrl のみ（Win キー＝Meta は除外）。macOS は Command か Ctrl のどちらか一方。
+    /// Windows/Linux は Ctrl のみ（Win キー＝Meta は除外）。macOS は Command のみ（Ctrl は反応しない。#238）。
     /// </summary>
     public static bool IsPrimaryAlone(bool ctrl, bool meta, bool shift, bool alt, bool isMac)
     {
         if (shift || alt) return false;
-        return isMac ? ctrl != meta : ctrl && !meta;
+        return isMac ? meta && !ctrl : ctrl && !meta;
     }
 
     /// <summary>修飾キーが 1 つも押されていないとき true（素のキーだけのショートカット用）。</summary>
