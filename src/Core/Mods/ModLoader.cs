@@ -327,7 +327,13 @@ public class ModLoader
             var dupWarnings = new Dictionary<string, string>(StringComparer.Ordinal);
             if (def.Faces is not null) def = def with { Faces = ResolveFaces(file, def, mods, facePaths, dupWarnings) };
             // 有効な面の絵が 3 面とも揃っていれば texture は描画に使われない（BlockFace は 3 つだけ）。使わない texture は絵の升を数えないよう捨てる。
-            if (def.Faces is { Top: not null, Side: not null, Bottom: not null }) def = def with { Texture = null };
+            if (def.Faces is { Top: not null, Side: not null, Bottom: not null })
+            {
+                // 面が揃っていても texture の未知のパターンは書き間違いなので警告する（描画には使わないが、後の検査は通らないため先に行う）。
+                if (def.Texture is { } unused && !TextureAtlasLayout.IsArt(unused) && !TextureAtlasLayout.IsKnown(unused))
+                    _report.Warn($"{file}: texture が未知のパターンです: {unused}");
+                def = def with { Texture = null };
+            }
             string? artName = null;
             string? artPath = null;
             if (def.Texture is { } tx && TextureAtlasLayout.IsArt(tx))
