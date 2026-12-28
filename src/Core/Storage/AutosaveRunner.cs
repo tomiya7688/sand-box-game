@@ -53,7 +53,9 @@ public sealed class AutosaveRunner
         if (save.SaveRefusedReason is { } reason)
         {
             var text = dirty.Count == 0 ? null : retryGaveUp ? reason + "もう一度閉じると、保存せずに終了する。" : reason;
-            return new AutosaveResult(Array.Empty<ChunkPos>(), Array.Empty<ChunkPos>(), text, Array.Empty<string>(), dirty.Count);
+            // 諦めたチャンクは通常の保存では試さないので、持ち越しに数えない（通常の経路と同じ条件。#495）
+            int refusedPending = dirty.Count(c => retryGaveUp || !_gaveUp.Contains(c.Pos));
+            return new AutosaveResult(Array.Empty<ChunkPos>(), Array.Empty<ChunkPos>(), text, Array.Empty<string>(), refusedPending);
         }
 
         // 解放や保存で既にダーティでなくなったチャンクの記録は忘れる
