@@ -39,12 +39,14 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
     public Chunk Generate(ChunkPos pos, long seed)
     {
         var chunk = new Chunk(pos);
+        // 原点は checked で求める（範囲外のチャンクは OverflowException。黙って折り返さない）
+        var origin = pos.ToWorldOrigin();
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)
         {
             // ワールド座標で求めるため、チャンク境界をまたいで高さが連続する
-            int wx = pos.CX * Chunk.SizeXZ + x;
-            int wz = pos.CZ * Chunk.SizeXZ + z;
+            int wx = origin.X + x;
+            int wz = origin.Z + z;
             int h = SurfaceHeight(seed, wx, wz);
 
             int dirtFrom = Math.Max(0, h - DirtDepth);

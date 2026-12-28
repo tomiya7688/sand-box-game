@@ -50,8 +50,10 @@ public sealed class TerrainOneGenerator : IWorldGenerator
     public Chunk Generate(ChunkPos pos, long seed)
     {
         var chunk = new Chunk(pos);
-        int baseWx = pos.CX * Chunk.SizeXZ;
-        int baseWz = pos.CZ * Chunk.SizeXZ;
+        // 原点は checked で求める（範囲外のチャンクは OverflowException。黙って折り返さない）
+        var origin = pos.ToWorldOrigin();
+        int baseWx = origin.X;
+        int baseWz = origin.Z;
 
         var heights = new int[Chunk.SizeXZ, Chunk.SizeXZ];
         for (int z = 0; z < Chunk.SizeXZ; z++)

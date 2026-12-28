@@ -23,10 +23,21 @@ public class TerrainOneExtremeChunkTests
             Ores: new[] { new TerrainOre(iron, MinY: 5, MaxY: 50, Attempts: 8, Size: 6) }));
     }
 
+    // Issue #454: 原点（CX * 16）が int の範囲を超えるチャンクは、折り返さずに OverflowException で拒否する
     [Theory]
     [InlineData(int.MaxValue - 1, 0)]
     [InlineData(0, int.MaxValue - 1)]
-    public async Task Generate_near_int_max_chunk_finishes_and_heights_are_in_range(int cx, int cz)
+    public void Generate_chunk_beyond_int_range_is_refused(int cx, int cz)
+    {
+        var gen = MakeGenerator();
+        Assert.Throws<OverflowException>(() => gen.Generate(new ChunkPos(cx, cz), 12345L));
+    }
+
+    // 原点が int の範囲に収まる最大のチャンク（CX * 16 + 15 == int.MaxValue）は、時間内に終わって高さが範囲内
+    [Theory]
+    [InlineData((int.MaxValue - 15) / 16, 0)]
+    [InlineData(0, (int.MaxValue - 15) / 16)]
+    public async Task Generate_largest_in_range_chunk_finishes_and_heights_are_in_range(int cx, int cz)
     {
         var gen = MakeGenerator();
         Chunk? chunk = null;
