@@ -30,7 +30,7 @@ public class ShortcutModifiersMetaTests
         Assert.NotNull(dir);
         var code = MainSaveGateWiringTests.Code(File.ReadAllText(Path.Combine(dir!.FullName, "src", "Godot", file)));
 
-        var pattern = @"ShortcutModifiers\.IsPrimary\(\s*" + variable + @"\.CtrlPressed,\s*" + variable + @"\.MetaPressed\s*\)";
+        var pattern = @"ShortcutModifiers\.IsPrimaryAlone\(\s*" + variable + @"\.CtrlPressed,\s*" + variable + @"\.MetaPressed,\s*" + variable + @"\.ShiftPressed,\s*" + variable + @"\.AltPressed,\s*OS\.GetName\(\)\s*==\s*""macOS""\s*\)";
         Assert.Matches(pattern, code);
     }
 }

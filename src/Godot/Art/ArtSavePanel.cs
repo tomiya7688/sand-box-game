@@ -36,7 +36,7 @@ public partial class ArtSavePanel : VBoxContainer
         // LineEdit が先に受けると文字として入る環境があり、_UnhandledKeyInput まで届かないため、ここで受ける。
         nameField.GuiInput += @event =>
         {
-            if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.S } saveKey && ShortcutModifiers.IsPrimary(saveKey.CtrlPressed, saveKey.MetaPressed))
+            if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.S } saveKey && ShortcutModifiers.IsPrimaryAlone(saveKey.CtrlPressed, saveKey.MetaPressed, saveKey.ShiftPressed, saveKey.AltPressed, OS.GetName() == "macOS"))
             {
                 TrySave();
                 nameField.AcceptEvent();

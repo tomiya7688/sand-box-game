@@ -23,7 +23,7 @@ public class UndoWiringTests
         // 起動時に Undo の履歴を World に付ける
         Assert.Matches(@"_world\.Journal\s*=\s*new\s+UndoJournal\(\s*\)\s*;", main);
         // Ctrl+Z（主修飾キー付き）で UndoLast を呼ぶ
-        Assert.Matches(@"Keycode:\s*Key\.Z\s*\}\s*undoKey\s*&&\s*ShortcutModifiers\.IsPrimary\(\s*undoKey\.CtrlPressed,\s*undoKey\.MetaPressed\s*\)\s*\)\s*\{\s*UndoLast\(\)\s*;", player);
+        Assert.Matches(@"Keycode:\s*Key\.Z\s*\}\s*undoKey\s*&&\s*ShortcutModifiers\.IsPrimaryAlone\(\s*undoKey\.CtrlPressed,\s*undoKey\.MetaPressed,\s*undoKey\.ShiftPressed,\s*undoKey\.AltPressed,\s*OS\.GetName\(\)\s*==\s*""macOS""\s*\)\s*\)\s*\{\s*UndoLast\(\)\s*;", player);
         // UndoLast は World の Journal で Undo する
         Assert.Matches(@"private\s+void\s+UndoLast\(\)\s*\{[\s\S]{0,200}?journal\.Undo\(_world\)", player);
     }

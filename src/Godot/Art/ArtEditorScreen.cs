@@ -106,7 +106,7 @@ public partial class ArtEditorScreen : CanvasLayer
         {
             _session.SetTool(tool);
         }
-        else if (ShortcutModifiers.IsPrimary(key.CtrlPressed, key.MetaPressed))
+        else if (ShortcutModifiers.IsPrimaryAlone(key.CtrlPressed, key.MetaPressed, key.ShiftPressed, key.AltPressed, OS.GetName() == "macOS"))
         {
             switch (key.Keycode)
             {
