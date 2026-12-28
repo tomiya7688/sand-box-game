@@ -74,17 +74,21 @@ public sealed class MotionTracker
         var expired = new List<MotionRecord>();
         foreach (var r in _records)
         {
-            if (currentTick >= r.StartTick + r.Ticks)
+            if (IsExpired(r, currentTick))
                 expired.Add(r);
         }
 
         if (expired.Count == 0)
             return expired;
 
-        _records.RemoveAll(r => currentTick >= r.StartTick + r.Ticks);
+        _records.RemoveAll(r => IsExpired(r, currentTick));
         Version++;
         return expired;
     }
+
+    // StartTick + Ticks は上限付近で折り返すため、差の比較で判定する（StartTick と currentTick は 0 以上）
+    private static bool IsExpired(MotionRecord r, long currentTick)
+        => currentTick - r.StartTick >= r.Ticks;
 
     /// <summary>From か To が chunk に含まれる記録を捨て、捨てた数を返す。</summary>
     public int RemoveChunk(ChunkPos chunk)
