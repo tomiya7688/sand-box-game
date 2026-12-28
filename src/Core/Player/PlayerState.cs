@@ -111,8 +111,8 @@ public sealed class PlayerState
         return true;
     }
 
-    /// <summary>リスポーン地点。</summary>
-    public WorldPos RespawnPosition { get; }
+    /// <summary>リスポーン地点。set_respawn の作用が書き換える（Issue #314）。</summary>
+    public WorldPos RespawnPosition { get; set; }
 
     /// <summary>現在の体力。</summary>
     public int Health { get; private set; }
