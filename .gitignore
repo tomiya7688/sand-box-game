@@ -8,3 +8,6 @@ tests/visual/out/
 
 __pycache__/
 .claude/worktrees/
+
+# 作業中の検査ログ（追跡しない）
+*.log
