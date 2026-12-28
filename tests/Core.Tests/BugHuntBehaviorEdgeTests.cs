@@ -44,8 +44,8 @@ public class BugHuntBehaviorEdgeTests
 
         var plan = rig.Planner.TryPlan(P, new StateEffect[] { new CraftEffect(Bench) }, actor);
 
-        if (plan is not null)
-            Assert.DoesNotContain(plan, e => e is ItemEdit { Delta: 0 });
+        Assert.NotNull(plan);
+        Assert.DoesNotContain(plan, e => e is ItemEdit { Delta: 0 });
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public class BugHuntBehaviorEdgeTests
 
         var plan = rig.Planner.TryPlan(P, new StateEffect[] { new CraftEffect(Bench) }, actor);
 
-        if (plan is not null)
-            Assert.DoesNotContain(plan, e => e is ItemEdit { Delta: 0 });
+        Assert.NotNull(plan);
+        Assert.DoesNotContain(plan, e => e is ItemEdit { Delta: 0 });
     }
 
     [Fact]
