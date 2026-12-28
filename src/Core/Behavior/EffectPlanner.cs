@@ -24,7 +24,10 @@ public sealed record RestoreHungerEdit(int Amount) : PlannedEdit;
 /// <summary>操作者のリスポーン地点を Pos にする。</summary>
 public sealed record RespawnEdit(WorldPos Pos) : PlannedEdit;
 
-/// <summary>作用（push / retract / take / give / damage / set_respawn）を、ワールドも持ち物も書き換えずに計画する。</summary>
+/// <summary>世界の時刻を Time にする（set_time）。適用はエンジンに渡された時刻の書き換え先が行う。</summary>
+public sealed record TimeEdit(int Time) : PlannedEdit;
+
+/// <summary>作用（push / retract / take / give / damage / set_respawn / set_time）を、ワールドも持ち物も書き換えずに計画する。</summary>
 public sealed class EffectPlanner
 {
     private readonly World _world;
@@ -130,6 +133,11 @@ public sealed class EffectPlanner
                     if (actor is null) return null;
                     if (restore.Amount <= 0) return null;
                     edits.Add(new RestoreHungerEdit(restore.Amount));
+                    break;
+                case SetTimeEffect time:
+                    // 世界の値なので操作者はいらない。範囲外も計画しない（JSON の読込で弾くが、直接組んだ定義も受け付けない）
+                    if (time.Time < 0 || time.Time > EffectLimits.MaxTimeOfDay) return null;
+                    edits.Add(new TimeEdit(time.Time));
                     break;
                 case SetRespawnEffect respawn:
                     // 操作者がいなければ地点を書き換える相手がいないので計画しない。範囲外の高さも計画しない

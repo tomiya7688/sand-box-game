@@ -33,6 +33,9 @@ public sealed record DamageEffect(int Amount) : StateEffect;
 /// <summary>操作したプレイヤーの空腹を Amount だけ回復する。最大値を超えない。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。</summary>
 public sealed record RestoreHungerEffect(int Amount) : StateEffect;
 
+/// <summary>世界の時刻（昼夜、0..DayLength-1）を Time にする。操作者は不要（ワールドの値を書き換える）。</summary>
+public sealed record SetTimeEffect(int Time) : StateEffect;
+
 /// <summary>作用の上限値。</summary>
 public static class EffectLimits
 {
@@ -40,6 +43,8 @@ public static class EffectLimits
     public const int MaxTicks = 20;
     /// <summary>set_respawn 作用の up の上限（マス）。</summary>
     public const int MaxRespawnUp = 8;
+    /// <summary>set_time 作用の time の上限（時刻の最後のティック）。下限は 0。</summary>
+    public const int MaxTimeOfDay = DayCycle.DayLength - 1;
     /// <summary>area_replace 作用の radius の上限（マス）。半径内の全マスを計画するので、立方体の一辺が 2R+1 で止まるように小さく置く。</summary>
     public const int MaxAreaRadius = 4;
     /// <summary>damage 作用の 1 回の上限。最大体力と同じ（1 回で必ず死ぬ値まで）。</summary>

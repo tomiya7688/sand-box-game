@@ -19,6 +19,8 @@ public sealed class BehaviorEngine
     private readonly IReadOnlyDictionary<ushort, BehaviorDefinition> _behaviorByBlock;
     private readonly ActiveBehaviorSet _active;
     private readonly EffectPlanner _planner;
+    // set_time 作用で時刻を書き換える先。null なら set_time は何もしない（時刻を持たない世界）
+    private readonly Action<int>? _setTimeOfDay;
     // chance 条件の乱数の種。同じ種・同じ位置・同じティックなら必ず同じ結果になる
     private readonly long _seed;
     // 定義ごとの modSeed（定義 ID の固定ハッシュ）
@@ -45,20 +47,22 @@ public sealed class BehaviorEngine
     /// </summary>
     public long TickCount { get; private set; }
 
-    /// <summary>items / recipes は効果 craft（レシピの材料と完成品）に使う。省くと craft は何も作れない。</summary>
+    /// <summary>items / recipes は効果 craft（レシピの材料と完成品）に使う。省くと craft は何も作れない。setTimeOfDay は効果 set_time の書き込み先。</summary>
     public BehaviorEngine(
         World world,
         IReadOnlyDictionary<ushort, BehaviorDefinition> behaviorByBlock,
         ActiveBehaviorSet active,
         long seed,
         ItemRegistry? items = null,
-        RecipeRegistry? recipes = null)
+        RecipeRegistry? recipes = null,
+        Action<int>? setTimeOfDay = null)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
         _planner = new EffectPlanner(_world, items, recipes);
         _seed = seed;
+        _setTimeOfDay = setTimeOfDay;
 
         // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
         foreach (var def in _behaviorByBlock.Values)
@@ -295,6 +299,9 @@ public sealed class BehaviorEngine
                     // 計画は actor がいるときだけ RespawnEdit を作る
                     actor!.RespawnPosition = respawn.Pos;
                     break;
+                case TimeEdit time:
+                    _setTimeOfDay?.Invoke(time.Time);
+                    break;
             }
         }
     }
@@ -511,6 +518,9 @@ public sealed class BehaviorEngine
                 break;
             case SetRespawnEffect s:
                 CheckRange(s.Up, 1, EffectLimits.MaxRespawnUp, "Up", $"{defId}: 状態 {stateName} の set_respawn の up");
+                break;
+            case SetTimeEffect st:
+                CheckRange(st.Time, 0, EffectLimits.MaxTimeOfDay, "Time", $"{defId}: 状態 {stateName} の set_time の time");
                 break;
         }
     }

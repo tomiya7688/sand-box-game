@@ -275,7 +275,7 @@ public partial class Main : Node3D
         // いずれかの状態にアニメーションを持つブロックをメッシュから外し、ノードで描く
         _animatedBlockIds.Clear();
         _animatedBlockIds.UnionWith(AnimatedBlocks.Compute(_behaviorByBlock, _animations));
-        _engine = new BehaviorEngine(_world, _behaviorByBlock, _active, _seed, _items, loader.Recipes);
+        _engine = new BehaviorEngine(_world, _behaviorByBlock, _active, _seed, _items, loader.Recipes, t => _dayCycle.SetTime(t));
         _ticks = new TickScheduler(_world, _registry, startTick: startTick, engine: _engine);
 
         SetupGraphics();

@@ -21,6 +21,12 @@ public sealed class DayCycle
         TimeOfDay = (int)((((long)TimeOfDay + ticks) % DayLength + DayLength) % DayLength);
     }
 
+    /// <summary>時刻を timeOfDay にする（set_time 作用）。0..DayLength-1 に丸める。</summary>
+    public void SetTime(int timeOfDay)
+    {
+        TimeOfDay = ((timeOfDay % DayLength) + DayLength) % DayLength;
+    }
+
     /// <summary>夜か。入力は負の値や DayLength 以上でも、0..DayLength-1 に丸めてから判定する。</summary>
     public static bool IsNight(int timeOfDay)
     {

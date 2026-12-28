@@ -8,7 +8,7 @@ internal static class BehaviorJson
     private const int MaxDepth = 16;
     private static readonly string[] Allowed = { "id", "initial", "states", "interact", "interact_items" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
-    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn" };
+    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn", "set_time" };
     private static readonly string[] ReplaceAllowed = { "block" };
     private static readonly string[] AreaReplaceAllowed = { "radius", "block" };
     private static readonly string[] CraftAllowed = { "station" };
@@ -16,6 +16,7 @@ internal static class BehaviorJson
     private static readonly string[] DamageAllowed = { "amount" };
     private static readonly string[] RestoreHungerAllowed = { "amount" };
     private static readonly string[] SetRespawnAllowed = { "up" };
+    private static readonly string[] SetTimeAllowed = { "time" };
     private static readonly string[] PushAllowed = { "dir", "limit", "fill", "ticks" };
     private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
     private static readonly string[] TransitionAllowed = { "to", "when" };
@@ -304,6 +305,7 @@ internal static class BehaviorJson
             case "damage": return ParseDamage(v, keyPath, out error);
             case "restore_hunger": return ParseRestoreHunger(v, keyPath, out error);
             case "set_respawn": return ParseSetRespawn(v, keyPath, out error);
+            case "set_time": return ParseSetTime(v, keyPath, out error);
             default:
                 if (!TryItemCount(v, keyPath, key, out var item, out var count, out error)) return null;
                 return key == "take" ? new TakeEffect(item, count) : new GiveEffect(item, count);
@@ -356,6 +358,17 @@ internal static class BehaviorJson
         { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
         if (!TryRangedInt(v, path, "up", 1, EffectLimits.MaxRespawnUp, out var up, out error)) return null;
         return new SetRespawnEffect(up);
+    }
+
+    // set_time の中身 {"time": 0〜23999}。time は必須。
+    private static SetTimeEffect? ParseSetTime(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "set_time がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, SetTimeAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        if (!TryRangedInt(v, path, "time", 0, EffectLimits.MaxTimeOfDay, out var time, out error)) return null;
+        return new SetTimeEffect(time);
     }
 
     // has / take / give の中身 {"item": ID, "count": 1〜9999}。どちらも必須。
