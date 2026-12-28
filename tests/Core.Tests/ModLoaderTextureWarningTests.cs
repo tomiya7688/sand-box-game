@@ -48,4 +48,19 @@ public class ModLoaderTextureWarningTests : IDisposable
         Assert.Contains("marble", w);
         Assert.True(blocks.TryIdOf("sample:z", out _));
     }
+
+    // #481: 面（textures）が 3 つとも揃うと texture は描画に使われない。黙って捨てず、警告で原因を示す
+    [Fact]
+    public void KnownTexture_WithValidFaces_WarnsThatTextureIsUnused()
+    {
+        PutPng("sample", "ft");
+        PutPng("sample", "fs");
+        PutPng("sample", "fd");
+        Put("sample", "blocks", "z.json", """{ "id": "sample:z", "opaque": true, "color": [1, 2, 3], "texture": "grain", "textures": { "top": "art:ft", "side": "art:fs", "bottom": "art:fd" } }""");
+        var (report, blocks) = Load();
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("texture", w);
+        Assert.Contains("grain", w);
+        Assert.True(blocks.TryIdOf("sample:z", out _));
+    }
 }

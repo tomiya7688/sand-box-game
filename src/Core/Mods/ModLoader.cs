@@ -349,6 +349,9 @@ public class ModLoader
                 // 面が揃っていても texture の未知のパターンは書き間違いなので警告する（描画には使わないが、後の検査は通らないため先に行う）。
                 if (def.Texture is { } unused && !TextureAtlasLayout.IsArt(unused) && !TextureAtlasLayout.IsKnown(unused))
                     _report.Warn($"{file}: texture が未知のパターンです: {unused}");
+                // 未知でない texture も使われないので、黙って捨てず理由を警告する（#481）。未知の場合は上の警告だけにする
+                else if (def.Texture is { } ignored)
+                    _report.Warn($"{file}: textures の 3 面がそろっているため texture は使われません: {ignored}");
                 def = def with { Texture = null };
             }
             string? artName = null;

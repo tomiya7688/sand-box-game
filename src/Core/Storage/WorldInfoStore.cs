@@ -70,6 +70,11 @@ public static class WorldInfoStore
         {
             return new WorldInfoSaveResult(false, $"範囲外の値のため world.json を保存しない。（{invalid}）");
         }
+        // 一部だけの地点は、次回の Load で拒否されるので書かずに失敗を返す（#481）
+        if (FindPartialSpawn(info) is { } partialSave)
+        {
+            return new WorldInfoSaveResult(false, $"リスポーン地点が一部だけのため world.json を保存しない。（{partialSave}）");
+        }
 
         // 対になっていないサロゲートは JSON に書くと黙って U+FFFD になるので、書かずに失敗を返す
         if (HasUnpairedSurrogate(info.GeneratorFingerprint)
@@ -313,6 +318,11 @@ public static class WorldInfoStore
                 var info = JsonSerializer.Deserialize<WorldInfo>(normalized);
                 if (info != null)
                 {
+                    // リスポーン地点が一部だけ（SpawnX のみ など）なら、黙って無視せず読めないものとして扱う（#481）
+                    if (FindPartialSpawn(info) is { } partialSpawn)
+                    {
+                        return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, $"world.json のリスポーン地点が一部だけ。（{partialSpawn}）");
+                    }
                     // 値が範囲外（負の tick、極端な座標）なら、黙って受け入れず読めないものとして扱う
                     var invalid = FindInvalidValue(info);
                     if (invalid == null)
@@ -384,6 +394,18 @@ public static class WorldInfoStore
 
     /// <summary>座標の絶対値の上限。これを超える座標は読めないものとして扱う。</summary>
     private const double MaxAbsCoordinate = 30000000;
+
+    /// <summary>
+    /// SpawnX / SpawnY / SpawnZ が一部だけ書かれていれば、足りない項目を示す理由（ログ用）を返す。
+    /// 3 つともそろっている、または 3 つとも無い（null）なら null。
+    /// </summary>
+    private static string? FindPartialSpawn(WorldInfo info)
+    {
+        var present = new[] { info.SpawnX is not null, info.SpawnY is not null, info.SpawnZ is not null };
+        if (present.All(p => p) || present.All(p => !p)) return null;
+        var missing = new[] { "SpawnX", "SpawnY", "SpawnZ" }.Where((_, i) => !present[i]);
+        return "足りない項目: " + string.Join(", ", missing) + "。3 つそろえるか、3 つとも省いてください。";
+    }
 
     /// <summary>
     /// 値の範囲が不正なら理由（ログ用）を返す。問題なければ null。
