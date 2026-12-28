@@ -20,7 +20,11 @@ public class WorldGenDataLoadTests : IDisposable
 
     private static ModLoader NewLoader(LoadReport report, out WorldGenRegistry worldGen, out OreRegistry ores, out BiomeRegistry biomes)
     {
-        var loader = new ModLoader(new BlockRegistry(), new ItemRegistry(), report, new BehaviorRegistry(),
+        // 定義が参照するブロックを登録しておく（読み込み時にブロック参照を検査するため）
+        var blocks = new BlockRegistry();
+        foreach (var name in new[] { "base:stone", "base:water", "base:sand", "base:iron_ore" })
+            blocks.Register(new BlockDefinition(name, true, default));
+        var loader = new ModLoader(blocks, new ItemRegistry(), report, new BehaviorRegistry(),
             new AnimationRegistry(), new StructureLibrary(), biomes = new BiomeRegistry());
         worldGen = loader.WorldGen;
         ores = loader.Ores;

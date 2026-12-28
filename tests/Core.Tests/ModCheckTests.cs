@@ -83,4 +83,19 @@ public class ModCheckTests
         Assert.Equal(0, code);
         Assert.Contains("問題はありません", output);
     }
+
+    [Fact]
+    public void Run_MissingTerrainBlocks_ReturnsOneAndNamesEachDefinition()
+    {
+        var (code, output) = Run(Data("mods_missing_terrain_block"));
+
+        Assert.Equal(1, code);
+        var lines = Lines(output);
+        Assert.Contains(lines, l => l.StartsWith("警告: ") && l.Contains("tmod:missing_ore") && l.Contains("tmod:no_such_ore_block"));
+        Assert.Contains(lines, l => l.StartsWith("警告: ") && l.Contains("tmod:missing_worldgen") && l.Contains("tmod:no_such_stone"));
+        Assert.Contains(lines, l => l.StartsWith("警告: ") && l.Contains("tmod:missing_worldgen") && l.Contains("tmod:no_such_water"));
+        Assert.Contains(lines, l => l.StartsWith("警告: ") && l.Contains("tmod:missing_worldgen") && l.Contains("tmod:no_such_sand"));
+        Assert.Contains(lines, l => l.StartsWith("警告: ") && l.Contains("tmod:missing_biome") && l.Contains("tmod:no_such_top"));
+        Assert.Contains(lines, l => l.StartsWith("警告: ") && l.Contains("tmod:missing_biome") && l.Contains("tmod:no_such_filler"));
+    }
 }
