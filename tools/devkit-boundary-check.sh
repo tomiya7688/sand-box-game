@@ -11,7 +11,12 @@ bad=0
 # git grep の結果を HITS に入れる。終了 1 は「該当なし」（空）。それ以外の失敗は道具の失敗として exit 2
 # （|| true で握りつぶすと、git が壊れていても「違反なし」で合格になる）。
 hits_of() {
-  local rc=0
+  local rc=0 path="${*: -1}"
+  # 検査対象のパスが無いと git grep は「該当なし」を返し、違反なしで通ってしまう（#494）。
+  if [ ! -e "$ROOT/$path" ]; then
+    echo "検査対象のパスが無い: $path（$ROOT）。名前が変わったか、場所が違う可能性があります" >&2
+    exit 2
+  fi
   HITS="$(git -C "$ROOT" grep "$@")" || rc=$?
   if [ "$rc" -eq 1 ]; then HITS=""
   elif [ "$rc" -ne 0 ]; then echo "git grep が失敗した（終了 $rc）" >&2; exit 2

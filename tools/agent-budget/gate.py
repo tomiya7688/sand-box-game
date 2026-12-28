@@ -48,13 +48,13 @@ def read_counts() -> dict:
 def decide(model: str, description: str, counts: dict) -> tuple[bool, str]:
     if model == "haiku":
         return True, ""
-    if TARGET[model] == 0:
-        return False, f"{model} は使用停止中です（使用量の都合で割合 0）。haiku か sonnet で起動してください。"
     if model not in TARGET:
         return False, (
-            "モデルを明示してください（haiku / sonnet / opus）。省略すると、このセッションの"
-            "最も高価なモデルが継承されます（CLAUDE.md §2）。"
+            f"モデル指定が不明です（{model or '省略'}）。haiku / sonnet / opus のいずれかを明示してください。"
+            "省略すると、このセッションの最も高価なモデルが継承されます（CLAUDE.md §2）。"
         )
+    if TARGET[model] == 0:
+        return False, f"{model} は使用停止中です（使用量の都合で割合 0）。haiku か sonnet で起動してください。"
     if description.startswith(SANCTIONED[model]):
         return True, ""
     total = sum(counts.values())
