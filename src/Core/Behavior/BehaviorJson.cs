@@ -8,8 +8,9 @@ internal static class BehaviorJson
     private const int MaxDepth = 16;
     private static readonly string[] Allowed = { "id", "initial", "states", "interact" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
-    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "craft", "damage", "restore_hunger", "set_respawn" };
+    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn" };
     private static readonly string[] ReplaceAllowed = { "block" };
+    private static readonly string[] AreaReplaceAllowed = { "radius", "block" };
     private static readonly string[] CraftAllowed = { "station" };
     private static readonly string[] ItemCountAllowed = { "item", "count" };
     private static readonly string[] DamageAllowed = { "amount" };
@@ -278,6 +279,7 @@ internal static class BehaviorJson
             case "push": return ParsePush(v, keyPath, notes, out error);
             case "retract": return ParseRetract(v, keyPath, notes, out error);
             case "replace": return ParseReplace(v, keyPath, out error);
+            case "area_replace": return ParseAreaReplace(v, keyPath, out error);
             case "craft": return ParseCraft(v, keyPath, out error);
             case "damage": return ParseDamage(v, keyPath, out error);
             case "restore_hunger": return ParseRestoreHunger(v, keyPath, out error);
@@ -400,6 +402,22 @@ internal static class BehaviorJson
         var block = blockEl.GetString()!;
         if (!NamespacedId.TryParse(block, out _)) { error = JsonPath.Error(blockPath, $"不正な ID です: {block}"); return null; }
         return new ReplaceEffect(block);
+    }
+
+    // area_replace の中身 {"radius": 1〜最大半径, "block": ID}。どちらも必須。空気は "base:air"（replace と同じ）。
+    private static AreaReplaceEffect? ParseAreaReplace(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "area_replace がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, AreaReplaceAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        if (!TryRangedInt(v, path, "radius", 1, EffectLimits.MaxAreaRadius, out var radius, out error)) return null;
+        var blockPath = JsonPath.Prop(path, "block");
+        if (!v.TryGetProperty("block", out var blockEl) || blockEl.ValueKind != JsonValueKind.String)
+        { error = JsonPath.Error(blockPath, "block が無いか文字列ではありません"); return null; }
+        var block = blockEl.GetString()!;
+        if (!NamespacedId.TryParse(block, out _)) { error = JsonPath.Error(blockPath, $"不正な ID です: {block}"); return null; }
+        return new AreaReplaceEffect(radius, block);
     }
 
     private static bool TryEffectDir(JsonElement v, string path, out NeighborDir dir, out string error)
