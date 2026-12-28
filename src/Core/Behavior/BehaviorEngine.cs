@@ -492,6 +492,9 @@ public sealed class BehaviorEngine
             case GiveEffect g:
                 CheckRange(g.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の give の count");
                 break;
+            case AreaReplaceEffect ar:
+                CheckRange(ar.Radius, 1, EffectLimits.MaxAreaRadius, "Radius", $"{defId}: 状態 {stateName} の area_replace の radius");
+                break;
             case DamageEffect d:
                 CheckRange(d.Amount, 1, EffectLimits.MaxDamage, "Amount", $"{defId}: 状態 {stateName} の damage の amount");
                 break;

@@ -24,6 +24,9 @@ public sealed record CraftEffect(string Station) : StateEffect;
 /// <summary>操作したプレイヤーのリスポーン地点を、このブロックの位置から Up マス上にする。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。</summary>
 public sealed record SetRespawnEffect(int Up) : StateEffect;
 
+/// <summary>このブロックの置かれたマスから Radius 以内（ユークリッド距離）の全マスを、Block（ブロック名）のブロックに置き換える。ロックされた床のマスは飛ばす。ID への解決は実行時。</summary>
+public sealed record AreaReplaceEffect(int Radius, string Block) : StateEffect;
+
 /// <summary>操作したプレイヤーの体力を Amount だけ減らす。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。0 になれば死亡する。</summary>
 public sealed record DamageEffect(int Amount) : StateEffect;
 
@@ -37,6 +40,8 @@ public static class EffectLimits
     public const int MaxTicks = 20;
     /// <summary>set_respawn 作用の up の上限（マス）。</summary>
     public const int MaxRespawnUp = 8;
+    /// <summary>area_replace 作用の radius の上限（マス）。半径内の全マスを計画するので、立方体の一辺が 2R+1 で止まるように小さく置く。</summary>
+    public const int MaxAreaRadius = 4;
     /// <summary>damage 作用の 1 回の上限。最大体力と同じ（1 回で必ず死ぬ値まで）。</summary>
     public const int MaxDamage = PlayerState.MaxHealthValue;
     /// <summary>restore_hunger 作用の 1 回の上限。最大空腹と同じ。</summary>

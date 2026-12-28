@@ -70,6 +70,21 @@ public sealed class EffectPlanner
                         overlay[origin] = targetId;
                     }
                     break;
+                case AreaReplaceEffect area:
+                    // 起点は replace と同じく、ロックされた床なら計画ごと失敗させる（#435）
+                    if (IsLockedFloor(origin, overlay)) return null;
+                    // 存在しないブロックなら何もしない（replace と同じ扱い）
+                    if (_world.Registry.TryIdOf(area.Block, out var areaId))
+                    {
+                        // 起点以外は、読込済みで、ロックされた床でないマスだけ置き換える（床は飛ばす）
+                        foreach (var cell in CellsWithin(origin, area.Radius))
+                        {
+                            if (!IsLoaded(cell) || IsLockedFloor(cell, overlay)) continue;
+                            edits.Add(new PlaceEdit(cell, areaId, facing));
+                            overlay[cell] = areaId;
+                        }
+                    }
+                    break;
                 case TakeEffect take:
                     if (actor is null) return null;
                     // 0 以下の個数は計画しない（負は取り出しが追加に化け、0 は 0 の編集を残すため）（#466）
@@ -113,6 +128,17 @@ public sealed class EffectPlanner
             }
         }
         return edits;
+    }
+
+    /// <summary>中心から Radius 以内（ユークリッド距離）の全マス。中心を含む。順序は x, y, z の順で決まる（計画を毎回同じにするため）。</summary>
+    private static IEnumerable<WorldPos> CellsWithin(WorldPos center, int radius)
+    {
+        var r2 = radius * radius;
+        for (var dx = -radius; dx <= radius; dx++)
+        for (var dy = -radius; dy <= radius; dy++)
+        for (var dz = -radius; dz <= radius; dz++)
+            if (dx * dx + dy * dy + dz * dz <= r2)
+                yield return new WorldPos(center.X + dx, center.Y + dy, center.Z + dz);
     }
 
     /// <summary>
