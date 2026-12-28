@@ -158,6 +158,7 @@ public static class WorldInfoStore
             if (info.SpawnX == null) nullOptional.Add(nameof(WorldInfo.SpawnX));
             if (info.SpawnY == null) nullOptional.Add(nameof(WorldInfo.SpawnY));
             if (info.SpawnZ == null) nullOptional.Add(nameof(WorldInfo.SpawnZ));
+            if (info.RespawnCountdown == null) nullOptional.Add(nameof(WorldInfo.RespawnCountdown));
             var unknown = old.RootElement.EnumerateObject()
                 .Where(p => !known.Contains(p.Name) || nullOptional.Contains(p.Name)).ToList();
             if (unknown.Count == 0) return json;
@@ -602,7 +603,8 @@ public static class WorldInfoStore
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Hunger,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnX,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnY,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnZ);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnZ,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RespawnCountdown);
 
     /// <summary>WorldInfo を保存する形に変える。原文があれば原文を、無ければ名前を文字列として書く。</summary>
     private static WorldInfoFile ToFile(WorldInfo info)
@@ -617,6 +619,6 @@ public static class WorldInfoStore
         {
             generator = JsonSerializer.SerializeToElement(info.Generator);
         }
-        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory, info.GeneratorFingerprint, info.Health, info.Hunger, info.SpawnX, info.SpawnY, info.SpawnZ);
+        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory, info.GeneratorFingerprint, info.Health, info.Hunger, info.SpawnX, info.SpawnY, info.SpawnZ, info.RespawnCountdown);
     }
 }

@@ -43,13 +43,14 @@ public sealed class PlayerState
     /// <param name="bedSpawn">保存されていたベッドの地点。省略（null）のときは無し。</param>
     /// <param name="health">旧の体力（ライブ呼び出し元と既存テスト用）。省略（null）のときは初期値。範囲外は 0〜最大に丸める。0 のときは死亡中として、復帰のカウントを最初から始める。</param>
     /// <param name="hunger">旧の空腹（ライブ呼び出し元と既存テスト用）。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
+    /// <param name="respawnCountdown">保存されていた復帰までの残り tick（#451）。体力 0 のときだけ使い、省略（null）や範囲外は 1〜<see cref="RespawnDelayTicks"/> に丸める。省略時は最初から数える。</param>
     /// <remarks>
     /// 旧の health / hunger を位置引数の 3, 4 番目に置くオーバーロードは、既存の呼び出し（引数 1 つだけ）と曖昧になるため作らない（CS0121）。
-    /// health / hunger は末尾の名前付き引数として残す。
+    /// health / hunger / respawnCountdown は末尾の名前付き引数として残す。
     /// </remarks>
     public PlayerState(WorldPos worldSpawn, IReadOnlyDictionary<string, int>? inventory = null,
         StatRegistry? statDefs = null, IReadOnlyDictionary<string, int>? savedStats = null, WorldPos? bedSpawn = null,
-        int? health = null, int? hunger = null)
+        int? health = null, int? hunger = null, int? respawnCountdown = null)
     {
         Inventory = new ReadOnlyDictionary<string, int>(_inventory);
         Stats = new ReadOnlyDictionary<string, int>(_stats);
@@ -75,7 +76,7 @@ public sealed class PlayerState
             }
         }
 
-        RespawnCountdown = Health == 0 ? RespawnDelayTicks : 0;
+        RespawnCountdown = Health == 0 ? Math.Clamp(respawnCountdown ?? RespawnDelayTicks, 1, RespawnDelayTicks) : 0;
         if (inventory != null)
         {
             foreach (var (itemId, count) in inventory)
