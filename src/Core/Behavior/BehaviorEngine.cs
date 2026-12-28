@@ -45,16 +45,19 @@ public sealed class BehaviorEngine
     /// </summary>
     public long TickCount { get; private set; }
 
+    /// <summary>items / recipes は効果 craft（レシピの材料と完成品）に使う。省くと craft は何も作れない。</summary>
     public BehaviorEngine(
         World world,
         IReadOnlyDictionary<ushort, BehaviorDefinition> behaviorByBlock,
         ActiveBehaviorSet active,
-        long seed)
+        long seed,
+        ItemRegistry? items = null,
+        RecipeRegistry? recipes = null)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
-        _planner = new EffectPlanner(_world);
+        _planner = new EffectPlanner(_world, items, recipes);
         _seed = seed;
 
         // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
