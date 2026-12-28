@@ -27,11 +27,11 @@ public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double
     /// <summary>
     /// 保存されたリスポーン地点。SpawnX / SpawnY / SpawnZ が 3 つそろっているときだけ値を返し、無ければ null。
     /// </summary>
-    /// <summary>新しいワールドの world.json。初期地点（原点の地表の上）を SpawnX/Y/Z に入れる。旧ワールドは <see cref="WorldInfo"/> の既定（欄なし）のまま読む。</summary>
-    public static WorldInfo ForNewWorld(TerrainOneGenerator gen, long seed, double playerX, double playerY, double playerZ,
+    /// <summary>新しいワールドの world.json。プレイヤーが実際に出発する地点（<see cref="SpawnFinder.Find"/> の結果）を SpawnX/Y/Z に入れる。
+    /// 旧ワールドは <see cref="WorldInfo"/> の既定（欄なし）のまま読む。</summary>
+    public static WorldInfo ForNewWorld(SpawnPoint spawn, long seed, double playerX, double playerY, double playerZ,
         string? generator, string? fingerprint)
     {
-        var spawn = SpawnFinder.Surface(gen, seed);
         return new WorldInfo(seed, playerX, playerY, playerZ, 0, generator, GeneratorFingerprint: fingerprint,
             SpawnX: spawn.X, SpawnY: spawn.Y, SpawnZ: spawn.Z);
     }

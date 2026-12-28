@@ -195,7 +195,7 @@ public partial class Main : Node3D
         }
 
         // 新しいワールドの地形生成器（初期地点の保存に使う）。terrain-1 / terrain-2 のときだけ入る
-        TerrainOneGenerator? newWorldGen = null;
+        SpawnPoint? newWorldSpawn = null;
         // 開発用の上書き（Config）が無ければ、読込結果から生成器を選ぶ（新しいワールドは terrain-2。名前なし・未知は flat）
         var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry);
         if (baseGenerator is null)
@@ -209,7 +209,7 @@ public partial class Main : Node3D
                     _worldGeneratorFingerprint = terrain.Fingerprint;
                     if (load.Status == WorldInfoLoadStatus.Missing)
                     {
-                        newWorldGen = terrain.Generator;
+                        newWorldSpawn = terrain.Spawn;
                         _worldGenerator = name;
                         // 目の高さは、flat の開始位置（地表の 4 上）と同じにする
                         playerStart = new Vector3(terrain.Spawn.X + 0.5f, terrain.Spawn.Y + 3, terrain.Spawn.Z + 0.5f);
@@ -234,12 +234,12 @@ public partial class Main : Node3D
         {
             try
             {
-                // 初期地点（原点の地表の上）を SpawnX/Y/Z に保存する。地形が無い（開発用の上書き）ときは保存しない
-                var created = newWorldGen is null
-                    ? WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0,
-                        _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint))
-                    : WorldInfoStore.Save(_worldInfoPath, WorldInfo.ForNewWorld(newWorldGen, _seed, playerStart.X, playerStart.Y, playerStart.Z,
-                        _worldGenerator, _worldGeneratorFingerprint));
+                // 出発点（SpawnFinder の結果）を SpawnX/Y/Z に保存する。地形が無い（開発用の上書き）ときは保存しない
+                var created = newWorldSpawn is { } spawn
+                    ? WorldInfoStore.Save(_worldInfoPath, WorldInfo.ForNewWorld(spawn, _seed, playerStart.X, playerStart.Y, playerStart.Z,
+                        _worldGenerator, _worldGeneratorFingerprint))
+                    : WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0,
+                        _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint));
                 if (!created.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {created.Error}");
             }
             catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }

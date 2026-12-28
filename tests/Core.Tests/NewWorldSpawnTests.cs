@@ -33,7 +33,7 @@ public class NewWorldSpawnTests : IDisposable
         var expected = SpawnFinder.Surface(gen, 4242);
         Assert.Equal(new SpawnPoint(0, 71, 0), expected);
 
-        var info = WorldInfo.ForNewWorld(gen, 4242, 0.5, 74, 0.5, "terrain-1", "fp");
+        var info = WorldInfo.ForNewWorld(expected, 4242, 0.5, 74, 0.5, "terrain-1", "fp");
 
         Assert.Equal(expected.X, info.SpawnX);
         Assert.Equal(expected.Y, info.SpawnY);
@@ -48,6 +48,29 @@ public class NewWorldSpawnTests : IDisposable
 
         var loaded = WorldInfoStore.Load(InfoPath);
         Assert.Equal(new WorldPos(0, 71, 0), loaded.Info!.Spawn);
+    }
+
+    [Fact]
+    public void NewWorld_OriginIsWater_SavedSpawnEqualsSpawnFinderStart()
+    {
+        // 原点の列が水の seed を探す（陸は近くにある）。見つからなければ条件を満たす seed まで走査する
+        var gen = Gen(baseHeight: 60, amplitude: 30);
+        long seed = -1;
+        for (long s = 1; s <= 500 && seed < 0; s++)
+        {
+            if (gen.SurfaceHeightAt(s, 0, 0) <= gen.SeaLevel && SpawnFinder.Find(gen, s) != SpawnFinder.Surface(gen, s))
+                seed = s;
+        }
+        Assert.True(seed > 0, "原点が水で陸が近い seed が見つからない");
+
+        var start = SpawnFinder.Find(gen, seed);
+        Assert.True(start.Y > gen.SeaLevel, "開始位置は水面より高い陸の上であること");
+
+        var info = WorldInfo.ForNewWorld(start, seed, 0.5, 74, 0.5, "terrain-1", "fp");
+
+        Assert.Equal(start.X, info.SpawnX);
+        Assert.Equal(start.Y, info.SpawnY);
+        Assert.Equal(start.Z, info.SpawnZ);
     }
 
     [Fact]
