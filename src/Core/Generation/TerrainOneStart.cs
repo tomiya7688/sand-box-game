@@ -30,7 +30,9 @@ public sealed record TerrainOneStart(TerrainOneGenerator Generator, string Finge
         }
 
         var generator = new TerrainOneGenerator(settings);
-        var current = GeneratorFingerprint.Compute(biome, wg, ores.All, caveNames);
+        // Build が警告を出し済み。指紋には、地形に実際に置く鉱石だけを入れる（#485）
+        var placed = TerrainOneBuilder.PlaceableOres(blocks, ores, new List<string>());
+        var current = GeneratorFingerprint.Compute(biome, wg, placed, caveNames);
         if (GeneratorFingerprint.Mismatch(storedFingerprint, current) is { } warning) warnings.Add(warning);
         return new TerrainOneStart(generator, storedFingerprint ?? current, SpawnFinder.Find(generator, seed));
     }

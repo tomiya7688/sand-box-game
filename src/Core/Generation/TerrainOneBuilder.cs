@@ -44,13 +44,9 @@ public static class TerrainOneBuilder
             : throw new InvalidOperationException($"terrain-1 に必要なブロックがありません: {name}");
 
         var oreList = new List<TerrainOre>();
-        foreach (var o in ores.All) // ID の序数順。先の鉱石が石を取る
+        foreach (var o in PlaceableOres(blocks, ores, warnings)) // ID の序数順。先の鉱石が石を取る（ブロックは PlaceableOres で確認済み）
         {
-            if (!blocks.TryIdOf(o.Block, out var block))
-            {
-                warnings.Add($"鉱石 {o.Id} のブロック {o.Block} がないため置きません");
-                continue;
-            }
+            blocks.TryIdOf(o.Block, out var block);
             oreList.Add(new TerrainOre(block, o.MinY, o.MaxY, o.Attempts, o.Size));
         }
 
@@ -58,5 +54,22 @@ public static class TerrainOneBuilder
             Stone: Id(wg.Stone), Dirt: Id(biome.Filler), Grass: Id(biome.Top), Water: Id(wg.Water), Sand: Id(wg.WaterBed),
             BaseHeight: biome.BaseHeight, Amplitude: biome.Amplitude, NoiseCell: wg.NoiseCell, SeaLevel: wg.SeaLevel,
             FillerDepth: biome.FillerDepth, ShoreBand: wg.ShoreBand, Ores: oreList);
+    }
+
+    /// <summary>地形に置く鉱石（ID の序数順）。ブロックが登録されていない鉱石は外し、warnings に名前を入れる。
+    /// Build と指紋（TerrainOneStart）は、この同じ一覧を使う（#485）。</summary>
+    public static IReadOnlyList<OreDefinition> PlaceableOres(BlockRegistry blocks, OreRegistry ores, List<string> warnings)
+    {
+        var result = new List<OreDefinition>();
+        foreach (var o in ores.All)
+        {
+            if (!blocks.TryIdOf(o.Block, out _))
+            {
+                warnings.Add($"鉱石 {o.Id} のブロック {o.Block} がないため置きません");
+                continue;
+            }
+            result.Add(o);
+        }
+        return result;
     }
 }
