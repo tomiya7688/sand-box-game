@@ -71,6 +71,21 @@ public class SetRespawnEffectTests
     }
 
     [Fact]
+    public void SetRespawnEffect_AtTopOfWorld_ClampsYToTopCell()
+    {
+        // 基準のマスが最上段（Y=255）で up=1 のとき、256 にはせず最上段の 255 に収める（#488）
+        var top = new WorldPos(P.X, Chunk.Height - 1, P.Z);
+        var rig = new Rig(Machine(Click, SetRespawn("{\"up\":1}")));
+        rig.Place(top);
+        var player = new PlayerState(new WorldPos(0, 0, 0));
+
+        rig.Engine.Interact(top, player);
+        rig.Engine.Tick();
+
+        Assert.Equal(new WorldPos(top.X, Chunk.Height - 1, top.Z), player.RespawnPosition);
+    }
+
+    [Fact]
     public void SetRespawnEffect_AfterDeath_RespawnsAtNewPositionWithInitialHealth()
     {
         var rig = new Rig(Machine(Click, SetRespawn("{\"up\":1}")));

@@ -123,7 +123,8 @@ public sealed class EffectPlanner
                     // 操作者がいなければ地点を書き換える相手がいないので計画しない。範囲外の高さも計画しない
                     if (actor is null) return null;
                     if (respawn.Up < 1 || respawn.Up > EffectLimits.MaxRespawnUp) return null;
-                    edits.Add(new RespawnEdit(new WorldPos(origin.X, origin.Y + respawn.Up, origin.Z)));
+                    // ワールドの上端（Chunk.Height - 1）を超えないよう、最上段のマスに収める（#488）
+                    edits.Add(new RespawnEdit(new WorldPos(origin.X, Math.Min(origin.Y + respawn.Up, Chunk.Height - 1), origin.Z)));
                     break;
             }
         }
