@@ -74,8 +74,8 @@ class FeatureChecklistBadInput(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def check(self):
-        return run([sys.executable, "-I", str(self.tmp / "tools/feature-checklist/check.py")], stdin="")
+    def check(self, stdin=""):
+        return run([sys.executable, "-I", str(self.tmp / "tools/feature-checklist/check.py")], stdin=stdin)
 
     def test_missing_document_is_rejected(self):
         r = self.check()
@@ -87,6 +87,13 @@ class FeatureChecklistBadInput(unittest.TestCase):
         r = self.check()
         self.assertNotEqual(r.returncode, 0, "行が 1 つも無い一覧を成功にしている")
         self.assertTrue(r.stderr.strip())
+
+    def test_document_without_rows_passes_with_warning_on_stop_retry(self):
+        # 停止の再試行（stop_hook_active）では、他の停止検査と同じく一度だけ通し、警告を出す（#494）。
+        self.doc.write_text("# none\n", encoding="utf-8")
+        r = self.check(stdin='{"stop_hook_active": true}')
+        self.assertEqual(r.returncode, 0, "再試行なのに行の無い一覧で止め続けている")
+        self.assertTrue(r.stderr.strip(), "警告が標準エラーに無い")
 
     def test_header_only_table_is_rejected(self):
         self.doc.write_text("| 機能 | 状態 |\n|---|---|\n", encoding="utf-8")

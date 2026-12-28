@@ -34,7 +34,12 @@ def main():
     items = list(rows(DOC.read_text(encoding="utf-8")))
     if not items:
         # 行が 1 つも読めない一覧を「0 件・エラー無し」で通すと、未調査の機能を見落とす（#494）。
-        print(f"普通の機能の一覧に行が無い（見出しだけ、または表の書式が違う）: {DOC}。", file=sys.stderr)
+        msg = f"普通の機能の一覧に行が無い（見出しだけ、または表の書式が違う）: {DOC}。"
+        if stop_active:
+            # 停止の再試行は一度だけ通す（他の停止検査と同じ規則）。次の作業で必ず直すこと。
+            print(msg + "\n（再試行のため今回は通す。次の作業で必ず解消すること）", file=sys.stderr)
+            return 0
+        print(msg, file=sys.stderr)
         return 2
     todo = [f for f, s in items if s == "未調査"]
     bad = [(f, s) for f, s in items if not ALLOWED.match(s)]
