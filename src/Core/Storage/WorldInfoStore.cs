@@ -99,6 +99,13 @@ public static class WorldInfoStore
                 {
                     return new WorldInfoSaveResult(false, "既存の world.json に UTF-8 として不正なバイトがあるため保存しない。ファイルを修正する。");
                 }
+                // Load と同じく、ルートや入れ子に同じキーが 2 つあるファイルは読めないものとして扱い、上書きしない（Issue #102）。
+                // 壊れた JSON は FindDuplicateKey では判定できないので、下の KeepUnknownKeys が従来どおり拒否する
+                string? duplicate;
+                try { duplicate = FindDuplicateKey(existing); }
+                catch (JsonException) { duplicate = null; }
+                if (duplicate != null)
+                    return new WorldInfoSaveResult(false, $"既存の world.json のキー {duplicate} が重複している。上書きしない（元のファイルには触れない）。");
                 var merged = KeepUnknownKeys(existing, json, info);
                 if (merged == null)
                     return new WorldInfoSaveResult(false, "既存のファイルの未知のキーを残せないため world.json を保存しない。ファイルを修正する。");
