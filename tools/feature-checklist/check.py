@@ -32,6 +32,10 @@ def main():
         print(f"普通の機能の一覧が無い: {DOC}（CLAUDE.md 8c）。ファイルを戻すか、場所を直してください。", file=sys.stderr)
         return 2
     items = list(rows(DOC.read_text(encoding="utf-8")))
+    if not items:
+        # 行が 1 つも読めない一覧を「0 件・エラー無し」で通すと、未調査の機能を見落とす（#494）。
+        print(f"普通の機能の一覧に行が無い（見出しだけ、または表の書式が違う）: {DOC}。", file=sys.stderr)
+        return 2
     todo = [f for f, s in items if s == "未調査"]
     bad = [(f, s) for f, s in items if not ALLOWED.match(s)]
     print(f"機能: {len(items)} 件、未調査: {len(todo)} 件、書式エラー: {len(bad)} 件")

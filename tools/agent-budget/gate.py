@@ -84,8 +84,16 @@ def main() -> int:
     try:
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
-        return 0  # 入力が読めないときは止めない（フックの障害で作業を止めないため）
+        # 入力が空・壊れているときは通さない。0 で通すと、予算の確認が無いまま起動できてしまう（#494）。
+        sys.stderr.write("予算ゲート: フックの入力が空か、JSON として読めません。起動を止めます。\n")
+        return 2
+    if not isinstance(payload, dict):
+        sys.stderr.write("予算ゲート: フックの入力が JSON のオブジェクトではありません。起動を止めます。\n")
+        return 2
     tool_input = payload.get("tool_input") or {}
+    if not isinstance(tool_input, dict):
+        sys.stderr.write("予算ゲート: tool_input が JSON のオブジェクトではありません。起動を止めます。\n")
+        return 2
     model = str(tool_input.get("model") or "").strip().lower()
     description = str(tool_input.get("description") or "").strip()
     ok, reason = decide(model, description, read_counts())
