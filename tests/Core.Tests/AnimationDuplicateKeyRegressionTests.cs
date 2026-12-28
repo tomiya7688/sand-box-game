@@ -18,4 +18,31 @@ public class AnimationDuplicateKeyRegressionTests
         Assert.Contains("キーが重複しています", error);
         Assert.Contains("duration", error);
     }
+
+    // Issue #194: 同じ時刻の keyframe は「昇順でない」ではなく「重複」と報告し、時刻を名前に含める。
+    [Fact]
+    public void KeyframesWithSameTime_ReportDuplicate_NotAscending()
+    {
+        var def = AnimationJson.Parse(
+            "{\"id\":\"t:a\",\"duration\":1,\"keyframes\":[{\"time\":0},{\"time\":0.5},{\"time\":0.5},{\"time\":1}]}",
+            out var error);
+
+        Assert.Null(def);
+        Assert.Contains("重複", error);
+        Assert.Contains("0.5", error);
+        Assert.DoesNotContain("昇順", error);
+    }
+
+    // 本当に順序が逆のときは、従来どおり「昇順」と報告する。
+    [Fact]
+    public void KeyframesOutOfOrder_StillReportAscending()
+    {
+        var def = AnimationJson.Parse(
+            "{\"id\":\"t:a\",\"duration\":1,\"keyframes\":[{\"time\":0},{\"time\":0.8},{\"time\":0.4},{\"time\":1}]}",
+            out var error);
+
+        Assert.Null(def);
+        Assert.Contains("昇順", error);
+        Assert.DoesNotContain("重複", error);
+    }
 }
