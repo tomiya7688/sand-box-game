@@ -134,7 +134,8 @@ public partial class PlayerController : Camera3D
             if (button.ButtonIndex == MouseButton.Left) EditBlock(place: false);
             else if (button.ButtonIndex == MouseButton.Right)
             {
-                if (_selection.Active) PlaceStructure();
+                // 操作できるブロックの上では操作を優先する（#482）。それ以外の構造物モードは構造物を置く
+                if (_selection.Active && RightClickRule.Decide(HasTarget(), InteractUnderCursor()) == RightClickAction.Place) PlaceStructure();
                 else EditBlock(place: true);
             }
             else if (button.ButtonIndex == MouseButton.Middle) PickBlock();
@@ -422,6 +423,16 @@ public partial class PlayerController : Camera3D
     {
         if (_library is null) return;
         _showMessage(_selection.Describe(_library.Entries));
+    }
+
+    /// <summary>視線の先に何かブロックが当たっているか。</summary>
+    private bool HasTarget() => RaycastLook() is not null;
+
+    /// <summary>視線の先のブロックが操作できる（interact を宣言している）か。</summary>
+    private bool InteractUnderCursor()
+    {
+        if (_world is null || _engine is null || RaycastLook() is not { } h) return false;
+        return _engine.AcceptsInteract(_world.GetBlock(h.Block));
     }
 
     /// <summary>設置先のマス。視線が何にも当たらない、または視点がブロック内（Adjacent == Block）なら null。</summary>
