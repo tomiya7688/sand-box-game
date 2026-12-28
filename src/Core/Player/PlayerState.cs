@@ -36,19 +36,24 @@ public sealed class PlayerState
     // 空腹の減少に届かなかった tick 数。保存しない（読み込み後は 0 から数え直す）。
     private int _hungerTickRemainder;
 
-    /// <param name="respawnPosition">リスポーン地点。</param>
+    /// <param name="worldSpawn">世界の出発地点（最初のリスポーン地点）。</param>
     /// <param name="inventory">保存されていたインベントリ。省略（null）のときは空。</param>
-    /// <param name="health">保存されていた体力。省略（null）のときは初期値。範囲外は 0〜最大に丸める。0 のときは死亡中として、復帰のカウントを最初から始める。</param>
-    /// <param name="hunger">保存されていた空腹。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
     /// <param name="statDefs">数値の定義。省略（null）のときは定義なし（数値は空で、死亡しない）。</param>
     /// <param name="savedStats">保存されていた数値。定義のある ID は 定義の範囲に丸める。定義の無い ID はそのまま残す。</param>
     /// <param name="bedSpawn">保存されていたベッドの地点。省略（null）のときは無し。</param>
-    public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null, int? health = null, int? hunger = null,
-        StatRegistry? statDefs = null, IReadOnlyDictionary<string, int>? savedStats = null, WorldPos? bedSpawn = null)
+    /// <param name="health">旧の体力（ライブ呼び出し元と既存テスト用）。省略（null）のときは初期値。範囲外は 0〜最大に丸める。0 のときは死亡中として、復帰のカウントを最初から始める。</param>
+    /// <param name="hunger">旧の空腹（ライブ呼び出し元と既存テスト用）。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
+    /// <remarks>
+    /// 旧の health / hunger を位置引数の 3, 4 番目に置くオーバーロードは、既存の呼び出し（引数 1 つだけ）と曖昧になるため作らない（CS0121）。
+    /// health / hunger は末尾の名前付き引数として残す。
+    /// </remarks>
+    public PlayerState(WorldPos worldSpawn, IReadOnlyDictionary<string, int>? inventory = null,
+        StatRegistry? statDefs = null, IReadOnlyDictionary<string, int>? savedStats = null, WorldPos? bedSpawn = null,
+        int? health = null, int? hunger = null)
     {
         Inventory = new ReadOnlyDictionary<string, int>(_inventory);
         Stats = new ReadOnlyDictionary<string, int>(_stats);
-        WorldSpawn = respawnPosition;
+        WorldSpawn = worldSpawn;
         BedSpawn = bedSpawn;
         Position = RespawnPosition;
         Health = Math.Clamp(health ?? InitialHealth, 0, MaxHealthValue);
