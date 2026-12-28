@@ -205,20 +205,43 @@ public static class ScenarioJson
 
         if (hasPos)
         {
-            var pos = ParseVec3Int(posEl, JsonPath.Prop(path, "pos"));
+            var posPath = JsonPath.Prop(path, "pos");
+            var pos = ParseVec3Int(posEl, posPath);
+            if (pos.Y < 0 || pos.Y > Chunk.Height - 1)
+                throw Fail(posPath, $"pos の y は 0〜{Chunk.Height - 1} の範囲で指定してください: {pos.Y}");
             blocks.Add(new SetupBlock(block, pos, facing));
             return;
         }
 
-        var (min, max) = ParseFill(fillEl, JsonPath.Prop(path, "fill"));
-        var cells = ((long)max.X - min.X + 1) * ((long)max.Y - min.Y + 1) * ((long)max.Z - min.Z + 1);
-        if (fillCells + cells > MaxFillCells)
-            throw Fail(JsonPath.Prop(path, "fill"), $"fill で置くマスの合計が {MaxFillCells} を超えています");
+        var fillPath = JsonPath.Prop(path, "fill");
+        var (min, max) = ParseFill(fillEl, fillPath);
+        // マス数の上限を先に検査する（高さの検査より前。範囲が大きすぎる台本は上限の理由で落とす）
+        var cells = FillCellCount(min, max, fillCells);
+        if (cells < 0)
+            throw Fail(fillPath, $"fill で置くマスの合計が {MaxFillCells} を超えています");
+        if (min.Y < 0 || max.Y > Chunk.Height - 1)
+            throw Fail(fillPath, $"fill の y1 と y2 は 0〜{Chunk.Height - 1} の範囲で指定してください: {min.Y}〜{max.Y}");
         fillCells += (int)cells;
-        for (var x = min.X; x <= max.X; x++)
-            for (var y = min.Y; y <= max.Y; y++)
-                for (var z = min.Z; z <= max.Z; z++)
-                    blocks.Add(new SetupBlock(block, new WorldPos(x, y, z), facing));
+        // 数えるのは long。int.MaxValue を境界に持つ範囲で ++ が折り返して終わらなくなるのを防ぐ（max を超えても止まる）。
+        for (long x = min.X; x <= max.X; x++)
+            for (long y = min.Y; y <= max.Y; y++)
+                for (long z = min.Z; z <= max.Z; z++)
+                    blocks.Add(new SetupBlock(block, new WorldPos((int)x, (int)y, (int)z), facing));
+    }
+
+    /// <summary>
+    /// 両端を含む範囲のマス数を数える。上限（filledSoFar を足して MaxFillCells）を超えたら -1 を返す。
+    /// 各軸を掛けるたびに検査するので、積は上限の約 2^32 倍までしか膨らまず、long でも折り返さない。
+    /// </summary>
+    private static long FillCellCount(WorldPos min, WorldPos max, int filledSoFar)
+    {
+        long cells = 1;
+        foreach (var width in new long[] { (long)max.X - min.X + 1, (long)max.Y - min.Y + 1, (long)max.Z - min.Z + 1 })
+        {
+            cells *= width;
+            if (filledSoFar + cells > MaxFillCells) return -1;
+        }
+        return cells;
     }
 
     /// <summary>[x1,y1,z1,x2,y2,z2] を読む。両端を含む範囲で、各軸で min &lt;= max である必要がある。</summary>
