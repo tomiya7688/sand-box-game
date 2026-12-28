@@ -5,8 +5,8 @@ namespace SandBox.Core;
 /// <summary>
 /// プレイヤーの状態（最小）。体力・空腹・位置を持ち、Respawn() で体力と空腹の初期値とリスポーン地点へ戻す。
 /// 体力 0 で死亡し、<see cref="TickRespawn"/> を <see cref="RespawnDelayTicks"/> 回呼ぶと復帰する（Issue #309）。
-/// ダメージ源と、ワールドの tick からの呼び出しはまだ無い。
-/// 空腹は <see cref="AdvanceHungerTicks"/> で tick により減る。回復、飢餓ダメージ、食べ物はまだ無い（Issue #310）。
+/// 空腹は <see cref="AdvanceHungerTicks"/> で tick により減る（Issue #310）。
+/// 体力は <see cref="AdvanceHealthTicks"/> で、空腹が 0 の間は減り（今ある唯一のダメージ源）、18 以上の間は回復する。食べ物はまだ無い。
 /// </summary>
 public sealed class PlayerState
 {
@@ -22,6 +22,16 @@ public sealed class PlayerState
 
     /// <summary>空腹が 1 下がるまでの tick 数。設計 2026-12-28-player-survival-numbers 第 2 節。</summary>
     public const int HungerTicksPerPoint = 1200;
+
+    /// <summary>飢餓ダメージと自然回復で体力が 1 変わるまでの tick 数。設計 2026-12-28-player-survival-numbers の飢餓ダメージと回復の速さ。</summary>
+    public const int HealthTicksPerPoint = 80;
+
+    /// <summary>自然回復が起きる空腹の下限。</summary>
+    public const int RegenHungerThreshold = 18;
+
+    // 体力の変化に届かなかった tick 数と、その向き（-1 は飢餓、+1 は回復、0 は変化なし）。保存しない。
+    private int _healthTickRemainder;
+    private int _healthTickDirection;
 
     // 空腹の減少に届かなかった tick 数。保存しない（読み込み後は 0 から数え直す）。
     private int _hungerTickRemainder;
@@ -187,6 +197,44 @@ public sealed class PlayerState
         ReduceHunger((int)Math.Min(points, int.MaxValue));
     }
 
+    /// <summary>
+    /// 経過した tick 数を加え、80 ticks ごとに体力を 1 変える。空腹が 0 なら <see cref="ReduceHealth"/>、
+    /// <see cref="RegenHungerThreshold"/> 以上で体力が減っていれば <see cref="RestoreHealth"/>。回復で空腹は減らない。
+    /// 端数は次の呼び出しへ持ち越すが、条件が外れるか向きが変わると捨てる。向きは呼び出し時点の空腹で決める。
+    /// ticks が 0 以下のとき、および死亡中は何もしない。
+    /// </summary>
+    public void AdvanceHealthTicks(int ticks)
+    {
+        if (ticks <= 0 || IsDead)
+        {
+            return;
+        }
+
+        var direction = Hunger == 0 ? -1 : Hunger >= RegenHungerThreshold && Health < MaxHealth ? 1 : 0;
+        if (direction != _healthTickDirection)
+        {
+            _healthTickDirection = direction;
+            _healthTickRemainder = 0;
+        }
+
+        if (direction == 0)
+        {
+            return;
+        }
+
+        long total = (long)_healthTickRemainder + ticks;
+        var points = (int)(total / HealthTicksPerPoint);
+        _healthTickRemainder = (int)(total % HealthTicksPerPoint);
+        if (direction < 0)
+        {
+            ReduceHealth(points);
+        }
+        else
+        {
+            RestoreHealth(points);
+        }
+    }
+
     /// <summary>空腹を amount だけ回復する。最大値を超えない。amount が 0 以下のとき、および死亡中は何もしない。</summary>
     public void RestoreHunger(int amount)
     {
@@ -213,7 +261,7 @@ public sealed class PlayerState
         }
     }
 
-    /// <summary>体力と空腹を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントと空腹の端数は消える。</summary>
+    /// <summary>体力と空腹を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントと、空腹と体力の tick の端数は消える。</summary>
     public void Respawn()
     {
         Health = InitialHealth;
@@ -221,5 +269,7 @@ public sealed class PlayerState
         Position = RespawnPosition;
         RespawnCountdown = 0;
         _hungerTickRemainder = 0;
+        _healthTickRemainder = 0;
+        _healthTickDirection = 0;
     }
 }
