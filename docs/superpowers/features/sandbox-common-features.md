@@ -48,18 +48,18 @@
 | 写真（スクリーンショット） | 未実装 #317 | Minecraft |
 | マルチプレイ | 未実装 #318 | 全作品 |
 | コマンドの DSL（動きを書く言語） | 未実装 #319 | 全作品（マイクラのコマンドブロック） |
-| 釣り | 未実装 #332 | Minecraft、Terraria（NOT VERIFIED） |
-| 看板（文字を書く） | 未実装 #333 | Minecraft、Terraria（NOT VERIFIED） |
-| 乗り物（ボート・トロッコ） | 未実装 #334 | Minecraft、Terraria、Starbound（NOT VERIFIED） |
-| 支えを失ったブロックが落ちる | 未実装 #335 | Minecraft、Terraria（NOT VERIFIED） |
-| 隣のブロックで形が変わる（柵・ガラス板） | 未実装 #336 | Minecraft、Terraria（NOT VERIFIED） |
-| レバー・感圧板による配線 | 未実装 #337 | Minecraft、Terraria（NOT VERIFIED） |
+| 釣り | 未実装 #332 | Minecraft、Terraria |
+| 看板（文字を書く） | 未実装 #333 | Minecraft、Terraria（src/Core/Text/SignText.cs は文字の検査のみ。看板ブロックは無し） |
+| 乗り物（ボート・トロッコ） | 未実装 #334 | Minecraft、Terraria（トロッコのみ。Terraria はボートの記載なし） |
+| 支えを失ったブロックが落ちる | 未実装 #335 | Minecraft、Terraria |
+| 隣のブロックで形が変わる（柵・ガラス板） | 未実装 #336 | Minecraft（Terraria は記載なし） |
+| レバー・感圧板による配線 | 未実装 #337 | Minecraft、Terraria（レバーとボタンは mods/base/behaviors/lever.json、button.json で実装済み。感圧板は無し） |
 | 落下ダメージ | 未実装 #467 | Minecraft、Terraria |
 | かまど | 未実装 #468 | Minecraft、Terraria |
 | バケツ（液体をすくう、置く） | 未実装 #469 | Minecraft、Terraria |
 | 爆発物（TNT など） | 未実装 #470 | Minecraft、Terraria |
 | 防具 | 未実装 #471 | Minecraft、Terraria |
 | タイトル画面、ワールド選択 | 未実装 #472 | Minecraft、Luanti |
-| パーティクル | 未実装 #473 | Minecraft（NOT VERIFIED） |
-| BGM（音楽） | 未実装 #474 | Minecraft、Terraria（NOT VERIFIED） |
+| パーティクル | 未実装 #473 | Minecraft |
+| BGM（音楽） | 未実装 #474 | Minecraft、Terraria |
 | 草の広がり（土から草へ） | 未実装 #475 | Minecraft、Terraria（上からの広がりは mods/base/behaviors/dirt.json で実装。横への広がりは未実装） |
