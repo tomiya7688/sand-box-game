@@ -20,6 +20,14 @@ public class FlatTerrainMissingBlockTests
         return reg;
     }
 
+    /// <summary>mods/base/worldgen/default.json の flat_substitutes と同じ内容。</summary>
+    private static IReadOnlyDictionary<string, IReadOnlyList<string>> Subs() => new Dictionary<string, IReadOnlyList<string>>
+    {
+        ["stone"] = new[] { "base:dirt", "base:grass" },
+        ["dirt"] = new[] { "base:stone", "base:grass" },
+        ["grass"] = new[] { "base:dirt", "base:stone" },
+    };
+
     /// <summary>欠けたブロックに対する代わりのブロック（Issue #366 の決まり）。</summary>
     private static string Replacement(string missing) => missing switch
     {
@@ -38,7 +46,7 @@ public class FlatTerrainMissingBlockTests
         var reg = RegistryWithout(missing);
         var report = new LoadReport();
 
-        var ok = FlatTerrainGenerator.TryCreate(reg, 10, report, out var gen);
+        var ok = FlatTerrainGenerator.TryCreate(reg, 10, Subs(), report, out var gen);
 
         Assert.True(ok);
         Assert.NotNull(gen);
@@ -58,7 +66,7 @@ public class FlatTerrainMissingBlockTests
         // 代わりのブロックを使う層だけ置き換え、それ以外は元のブロックのまま
         ushort Expect(string name) => reg.IdOf(name == missing ? fallback : name);
 
-        var chunk = new FlatTerrainGenerator(reg, 10).Generate(new ChunkPos(0, 0), 1);
+        var chunk = new FlatTerrainGenerator(reg, 10, Subs()).Generate(new ChunkPos(0, 0), 1);
 
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)
@@ -76,7 +84,7 @@ public class FlatTerrainMissingBlockTests
         var reg = RegistryWithout();
         var report = new LoadReport();
 
-        var ok = FlatTerrainGenerator.TryCreate(reg, 10, report, out var gen);
+        var ok = FlatTerrainGenerator.TryCreate(reg, 10, Subs(), report, out var gen);
 
         Assert.True(ok);
         Assert.NotNull(gen);
@@ -89,7 +97,7 @@ public class FlatTerrainMissingBlockTests
         var reg = RegistryWithout(Required);
         var report = new LoadReport();
 
-        var ok = FlatTerrainGenerator.TryCreate(reg, 10, report, out var gen);
+        var ok = FlatTerrainGenerator.TryCreate(reg, 10, Subs(), report, out var gen);
 
         Assert.False(ok);
         Assert.Null(gen);

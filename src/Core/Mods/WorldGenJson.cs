@@ -5,8 +5,9 @@ namespace SandBox.Core;
 /// <summary>worldgen 定義 JSON の読込と検証（BiomeJson と同じ扱い: 未知のキーや不正な値は定義ごと拒否する）。</summary>
 internal static class WorldGenJson
 {
-    private static readonly string[] Allowed = { "stone", "water", "water_bed", "sea_level", "noise_cell", "shore_band", "caves" };
+    private static readonly string[] Allowed = { "stone", "water", "water_bed", "sea_level", "noise_cell", "shore_band", "caves", "flat_substitutes" };
     private static readonly string[] CavesAllowed = { "carve" };
+    private static readonly string[] SubstituteRoles = { "stone", "dirt", "grass" };
     private static readonly string[] Required = { "stone", "water", "water_bed", "sea_level", "noise_cell" };
 
     /// <summary>成功なら定義を返す。失敗なら null を返し、理由を error に入れる。id はファイル名から作った "ns:stem"。</summary>
@@ -65,7 +66,32 @@ internal static class WorldGenJson
                 caveCarve = list;
             }
 
-            return new WorldGenDefinition(id, stone, water, waterBed, seaLevel, noiseCell, shoreBand, caveCarve);
+            // flat_substitutes: { "stone": [ID, ...], "dirt": [...], "grass": [...] }。節が無ければ代わりなし（null）。
+            // 役割名と ID の形だけを検査する。ID が登録されているかは読込側（平らな地形の生成器）で確かめる
+            IReadOnlyDictionary<string, IReadOnlyList<string>>? flatSubstitutes = null;
+            if (root.TryGetProperty("flat_substitutes", out var subs) && subs.ValueKind != JsonValueKind.Null)
+            {
+                if (subs.ValueKind != JsonValueKind.Object) { error = "flat_substitutes はオブジェクトである必要があります"; return null; }
+                if (JsonKeys.TryFindUnknown(subs, SubstituteRoles, out var unknownRole))
+                { error = $"flat_substitutes に未知の役割があります: {unknownRole}（stone・dirt・grass のどれか）"; return null; }
+                if (JsonKeys.TryFindDuplicate(subs, out var dupRole))
+                { error = $"flat_substitutes にキーが重複しています: {dupRole}（1 つだけ書いてください）"; return null; }
+                var map = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+                foreach (var role in subs.EnumerateObject())
+                {
+                    if (role.Value.ValueKind != JsonValueKind.Array) { error = $"flat_substitutes.{role.Name} は配列である必要があります"; return null; }
+                    var ids = new List<string>();
+                    foreach (var el in role.Value.EnumerateArray())
+                    {
+                        if (el.ValueKind != JsonValueKind.String) { error = $"flat_substitutes.{role.Name} の要素は文字列である必要があります"; return null; }
+                        ids.Add(el.GetString()!);
+                    }
+                    map[role.Name] = ids;
+                }
+                flatSubstitutes = map;
+            }
+
+            return new WorldGenDefinition(id, stone, water, waterBed, seaLevel, noiseCell, shoreBand, caveCarve, flatSubstitutes);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)

@@ -97,9 +97,10 @@ public partial class Main : Node3D
     public PlayerController Player => _player;
 
     /// <summary><see cref="WorldGeneratorNames.Resolve"/> が返す名前に対応する生成器を作る。</summary>
-    private IWorldGenerator? CreateGenerator(string name, LoadReport report) => name switch
+    private IWorldGenerator? CreateGenerator(string name, LoadReport report, WorldGenRegistry worldGen) => name switch
     {
-        WorldGeneratorNames.Flat => FlatTerrainGenerator.TryCreate(_registry, SurfaceY, report, out var flat) ? flat : null,
+        WorldGeneratorNames.Flat => FlatTerrainGenerator.TryCreate(_registry, SurfaceY,
+            worldGen.TryGet(TerrainOneBuilder.WorldGenId, out var wg) ? wg.FlatSubstitutes : null, report, out var flat) ? flat : null,
         _ => throw new System.InvalidOperationException($"生成器「{name}」の作り方が未登録。"),
     };
 
@@ -218,7 +219,7 @@ public partial class Main : Node3D
             }
             else
             {
-                baseGenerator = CreateGenerator(name, report);
+                baseGenerator = CreateGenerator(name, report, loader.WorldGen);
             }
         }
         if (baseGenerator is null)

@@ -1,76 +1,96 @@
 namespace SandBox.Core;
 
-/// <summary>平らな地形を作る生成器。乱数を使わないためシードは無視する。base:stone・base:dirt・base:grass は読込済みレジストリから引く。
+/// <summary>平らな地形を作る生成器。乱数を使わないためシードは無視する。石・土・草の ID は読込済みレジストリから引く。
 /// 層: 地表（SurfaceY）が草、その下 3 層が土、さらに下が石。SurfaceY=8 なら y=0〜4 が石、y=5〜7 が土、y=8 が草。
-/// 必須ブロックが欠けたときの代わり（Issue #366。空気は地面に使わない）:
-///   草 → 土、次に石 ／ 土 → 石、次に草 ／ 石 → 土、次に草。
-/// 代わりを使ったときは <see cref="LoadReport"/> に警告を残す。3 つとも無いときは起動できない（TryCreate は false）。</summary>
+/// 必須ブロックが欠けたときの代わりは mod の worldgen JSON（flat_substitutes）から受け取る（Issue #366。C# は ID を決めない）。
+/// JSON に代わりが無ければ、その役割で起動できない旨を報告して例外にする（空気では埋めない）。
+/// 代わりを使ったときは <see cref="Report"/> に警告を残す。</summary>
 public sealed class FlatTerrainGenerator : IWorldGenerator
 {
     /// <summary>地表の草の直下から石までの土の層の厚さ（SurfaceY=8 のとき y=5〜7）。</summary>
     private const int DirtDepth = 3;
+
+    /// <summary>役割（flat_substitutes のキー）と、その役割の既定の ID。既定の ID は本体 mod の命名に合わせた検索名。</summary>
+    private static readonly (string Role, string Name)[] Roles =
+    {
+        ("stone", "base:stone"),
+        ("dirt", "base:dirt"),
+        ("grass", "base:grass"),
+    };
 
     private readonly int _surfaceY;
     private readonly ushort _stone;
     private readonly ushort _dirt;
     private readonly ushort _grass;
 
-    /// <summary>この生成器が必要とするブロック名と、欠けたときの代わりの順（Issue #366 の決まり）。</summary>
-    private static readonly IReadOnlyList<(string Name, string[] Fallbacks)> RequiredBlocks = new (string, string[])[]
-    {
-        ("base:stone", new[] { "base:dirt", "base:grass" }),
-        ("base:dirt", new[] { "base:stone", "base:grass" }),
-        ("base:grass", new[] { "base:dirt", "base:stone" }),
-    };
+    /// <summary>代わりを使ったときの警告などを残す。報告を省いた直接構築でも、ここに残る（黙って代わりを使わない）。</summary>
+    public LoadReport Report { get; }
 
     /// <summary>
-    /// 報告を省くと警告は書かない。必須ブロックが欠けても代わりで起動する。
-    /// 3 つとも無いときだけ例外にする（TryCreate を使えば例外にならない）。
+    /// 必須ブロックを解決して生成器を作る。欠けたものは substitutes（役割 → 代わりの ID の順）で埋め、代わりを使った旨を <see cref="Report"/> に書く。
+    /// 代わりも無い役割が 1 つでもあれば、欠けた役割をすべて挙げた例外を投げる（空気では起動しない）。
     /// </summary>
-    public FlatTerrainGenerator(BlockRegistry registry, int surfaceY, LoadReport? report = null)
+    public FlatTerrainGenerator(BlockRegistry registry, int surfaceY, IReadOnlyDictionary<string, IReadOnlyList<string>>? substitutes = null, LoadReport? report = null)
     {
         if (surfaceY < 0 || surfaceY >= Chunk.Height)
             throw new ArgumentOutOfRangeException(nameof(surfaceY));
         _surfaceY = surfaceY;
-        _stone = Resolve(registry, "base:stone", report);
-        _dirt = Resolve(registry, "base:dirt", report);
-        _grass = Resolve(registry, "base:grass", report);
+        Report = report ?? new LoadReport();
+
+        var ids = new Dictionary<string, ushort>(StringComparer.Ordinal);
+        var unresolved = new List<string>();
+        foreach (var (role, name) in Roles)
+        {
+            if (TryResolve(registry, substitutes, role, name, Report, out var id)) ids[role] = id;
+            else unresolved.Add(name);
+        }
+        if (unresolved.Count > 0)
+            throw new InvalidOperationException(
+                $"地形生成に必要なブロックが未登録で、代わりもありません: {string.Join("、", unresolved)}（本体 mod の読込に失敗している可能性があります。worldgen の flat_substitutes も確認してください）");
+
+        _stone = ids["stone"];
+        _dirt = ids["dirt"];
+        _grass = ids["grass"];
     }
 
     /// <summary>
-    /// 生成器を作って true を返す。必須ブロックが 1 つでも代わりで埋まるなら起動し、代わりを使った旨を警告に書く。
-    /// 1 つも代わりが無いブロックがあれば生成器を作らず false を返し、そのブロックごとに警告を書く。
+    /// 生成器を作って true を返す。欠けた役割が代わりで埋まるなら起動し、代わりを使った旨を警告に書く。
+    /// 代わりも無い役割があれば生成器を作らず false を返し、その役割ごとに警告を書く（例外にしない）。
     /// </summary>
-    public static bool TryCreate(BlockRegistry registry, int surfaceY, LoadReport report, out FlatTerrainGenerator? generator)
+    public static bool TryCreate(BlockRegistry registry, int surfaceY, IReadOnlyDictionary<string, IReadOnlyList<string>>? substitutes, LoadReport report, out FlatTerrainGenerator? generator)
     {
         generator = null;
         bool resolvable = true;
-        foreach (var (name, fallbacks) in RequiredBlocks)
+        foreach (var (role, name) in Roles)
         {
-            if (registry.TryIdOf(name, out _) || fallbacks.Any(f => registry.TryIdOf(f, out _))) continue;
+            if (TryResolve(registry, substitutes, role, name, null, out _)) continue;
             resolvable = false;
             report.Warn($"地形生成に必要なブロックが未登録で、代わりもありません: {name}（本体 mod の読込に失敗している可能性があります）");
         }
         if (!resolvable) return false;
-        generator = new FlatTerrainGenerator(registry, surfaceY, report);
+        generator = new FlatTerrainGenerator(registry, surfaceY, substitutes, report);
         return true;
     }
 
-    /// <summary>名前のブロック ID を返す。無ければ決まった代わりを使い、報告があれば警告を書く。代わりも無ければ例外。</summary>
-    private static ushort Resolve(BlockRegistry registry, string name, LoadReport? report)
+    /// <summary>
+    /// 役割の名前のブロック ID を返す。無ければ JSON の代わりの順に最初に登録済みのものを使う。
+    /// 代わりを使うときは report に警告を書く（report が null なら書かない。TryCreate の事前確認用）。
+    /// </summary>
+    private static bool TryResolve(BlockRegistry registry, IReadOnlyDictionary<string, IReadOnlyList<string>>? substitutes,
+        string role, string name, LoadReport? report, out ushort id)
     {
-        if (registry.TryIdOf(name, out var id)) return id;
-        foreach (var (required, fallbacks) in RequiredBlocks)
+        if (registry.TryIdOf(name, out id)) return true;
+        if (substitutes is not null && substitutes.TryGetValue(role, out var list))
         {
-            if (required != name) continue;
-            foreach (var fallback in fallbacks)
+            foreach (var fallback in list)
             {
                 if (!registry.TryIdOf(fallback, out id)) continue;
                 report?.Warn($"地形生成に必要なブロック {name} が未登録のため、代わりに {fallback} を使います（本体 mod の読込に失敗している可能性があります）");
-                return id;
+                return true;
             }
         }
-        throw new InvalidOperationException($"地形生成に必要なブロックが未登録で、代わりもありません: {name}（本体 mod の読込に失敗している可能性があります）");
+        id = 0;
+        return false;
     }
 
     public Chunk Generate(ChunkPos pos, long seed)
