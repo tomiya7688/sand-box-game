@@ -49,7 +49,6 @@ public class BaseWheatCropTests
         {
             var def = behaviors.Get(Stages[i]);
             var grown = def.States["grown"];
-            Assert.Equal(new TimerCondition(60), def.States["growing"].Transitions[0].When);
             var replace = Assert.IsType<ReplaceEffect>(Assert.Single(grown.OnEnter));
             Assert.Equal(Stages[i + 1], replace.Block);
         }

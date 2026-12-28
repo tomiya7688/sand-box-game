@@ -4,7 +4,13 @@
   "states": {
     "growing": {
       "transitions": [
-        { "when": { "timer": 60 }, "to": "grown" }
+        { "when": { "all": [
+            { "timer": 60 },
+            { "any": [
+              { "neighbor": { "dir": "north", "block": "base:water" } },
+              { "neighbor": { "dir": "east", "block": "base:water" } },
+              { "neighbor": { "dir": "south", "block": "base:water" } },
+              { "neighbor": { "dir": "west", "block": "base:water" } }] }] }, "to": "grown" }
       ]
     },
     "grown": {
