@@ -1,6 +1,7 @@
 {
   "id": "base:dirt",
   "interact": true,
+  "interact_items": ["base:wheat_seed_item"],
   "initial": "idle",
   "states": {
     "idle": {
