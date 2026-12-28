@@ -611,7 +611,8 @@ public static class WorldInfoStore
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnX,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnY,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnZ,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RespawnCountdown);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RespawnCountdown,
+        int WorldTime);
 
     /// <summary>WorldInfo を保存する形に変える。原文があれば原文を、無ければ名前を文字列として書く。</summary>
     private static WorldInfoFile ToFile(WorldInfo info)
@@ -626,6 +627,6 @@ public static class WorldInfoStore
         {
             generator = JsonSerializer.SerializeToElement(info.Generator);
         }
-        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory, info.GeneratorFingerprint, info.Health, info.Hunger, info.SpawnX, info.SpawnY, info.SpawnZ, info.RespawnCountdown);
+        return new WorldInfoFile(info.Seed, info.PlayerX, info.PlayerY, info.PlayerZ, info.TickCount, generator, info.Inventory, info.GeneratorFingerprint, info.Health, info.Hunger, info.SpawnX, info.SpawnY, info.SpawnZ, info.RespawnCountdown, info.WorldTime);
     }
 }
