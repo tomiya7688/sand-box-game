@@ -287,7 +287,7 @@ public partial class Main : Node3D
         // 操作者（持ち物の has / take / give の対象）。世界の開始位置をリスポーン地点にし、保存済みの持ち物を渡す（#394）
         // リスポーン地点は world.json の SpawnX/Y/Z（保存されていれば）、無ければ開始位置（旧ワールド）
         var startTile = new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z));
-        _playerState = new PlayerState(startTile, load.Info?.Inventory, load.Info?.Health, load.Info?.Hunger);
+        _playerState = new PlayerState(startTile, load.Info?.Inventory, health: load.Info?.Health, hunger: load.Info?.Hunger);
         if (load.Info?.Spawn is { } savedSpawn) _playerState.RespawnPosition = savedSpawn;
         _player.Setup(_world, _registry, _engine, placeable, _playerState);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
