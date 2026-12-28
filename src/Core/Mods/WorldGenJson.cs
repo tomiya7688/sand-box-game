@@ -5,8 +5,9 @@ namespace SandBox.Core;
 /// <summary>worldgen 定義 JSON の読込と検証（BiomeJson と同じ扱い: 未知のキーや不正な値は定義ごと拒否する）。</summary>
 internal static class WorldGenJson
 {
-    private static readonly string[] Allowed = { "stone", "water", "water_bed", "sea_level", "noise_cell", "shore_band", "caves", "flat_substitutes" };
+    private static readonly string[] Allowed = { "stone", "water", "water_bed", "sea_level", "noise_cell", "shore_band", "caves", "flat_substitutes", "surface" };
     private static readonly string[] CavesAllowed = { "carve" };
+    private static readonly string[] SurfaceAllowed = { "stone", "dirt", "grass" };
     private static readonly string[] SubstituteRoles = { "stone", "dirt", "grass" };
     private static readonly string[] Required = { "stone", "water", "water_bed", "sea_level", "noise_cell" };
 
@@ -91,7 +92,27 @@ internal static class WorldGenJson
                 flatSubstitutes = map;
             }
 
-            return new WorldGenDefinition(id, stone, water, waterBed, seaLevel, noiseCell, shoreBand, caveCarve, flatSubstitutes);
+            // surface: { "stone": ID, "dirt": ID, "grass": ID }。節が無ければ null。地形ノイズ生成器の地表の名前に使う。
+            // ID の形だけを検査する。登録されているかは生成器を作るとき（レジストリと照合して）確かめる
+            SurfaceBlockNames? surface = null;
+            if (root.TryGetProperty("surface", out var sf) && sf.ValueKind != JsonValueKind.Null)
+            {
+                if (sf.ValueKind != JsonValueKind.Object) { error = "surface はオブジェクトである必要があります"; return null; }
+                if (JsonKeys.TryFindUnknown(sf, SurfaceAllowed, out var unknownSurface))
+                { error = $"surface に未知のキーがあります: {unknownSurface}（stone・dirt・grass のどれか）"; return null; }
+                if (JsonKeys.TryFindDuplicate(sf, out var dupSurface))
+                { error = $"surface にキーが重複しています: {dupSurface}（1 つだけ書いてください）"; return null; }
+                foreach (var key in SurfaceAllowed)
+                {
+                    if (!BiomeJson.Present(sf, key)) { error = $"surface.{key} がありません"; return null; }
+                }
+                if (!BiomeJson.TryId(sf, "stone", out var sStone, out error)) return null;
+                if (!BiomeJson.TryId(sf, "dirt", out var sDirt, out error)) return null;
+                if (!BiomeJson.TryId(sf, "grass", out var sGrass, out error)) return null;
+                surface = new SurfaceBlockNames(sStone, sDirt, sGrass);
+            }
+
+            return new WorldGenDefinition(id, stone, water, waterBed, seaLevel, noiseCell, shoreBand, caveCarve, flatSubstitutes, surface);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
