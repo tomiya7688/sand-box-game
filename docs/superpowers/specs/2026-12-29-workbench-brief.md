@@ -6,9 +6,9 @@
 ## 1. #308 が求めていること
 
 - 作業台を 1 種置き、そこでレシピに従って品物を作れること。
-- レシピと作業台を mod の JSON で足せること（8b の方針）。
+- レシピと作業台を mod の JSON で足せる見込み（未確認）。Issue #308 は「できる見込み（未確認）」とし、一般的な「近くの設備」の仕組みを前提にしている。8b の方針に沿う。
 - 最小版は「作業台 1 種とレシピ数件」。
-- 既存ゲームの調査（Minecraft の 3x3、Terraria の近くの設備、DQB2 の設備ごとのレシピ、Luanti の格子）から、形の一致や「近くの設備」を将来の候補として挙げている。
+- 既存ゲームの調査（Minecraft の 3x3、Terraria の近くの設備、DQB2 の設備ごとのレシピ、Luanti の格子）を調べている。形の一致や「近くの設備」は調査の対象として挙がるが、Issue は候補を指定していない。
 
 ## 2. 今のレシピの仕組み（コードで確認済み）
 
@@ -20,14 +20,14 @@
 - 表せないこと: 形（格子）、作業台を複数同時に使うこと、近くの設備の判定、習得（解放）条件。
 - 既存の JSON: `mods/base/recipes/` に planks、ladder、bread、slab、smelt_stone。作業台は `mods/base/blocks/workbench.json` と `mods/base/behaviors/workbench.json`（操作で `crafting` に入り、`craft` を行い、タイマーで戻る）。
 
-注: `src/Core/Behavior/StateEffect.cs` の `CraftEffect` の注釈「レシピの読込はまだ無い」は古い。今は読込と実行の両方がある。直すのは別の小さな作業。
+注: `src/Core/Behavior/StateEffect.cs:21` の `CraftEffect`（同 `:22`）の注釈「レシピの読込はまだ無い」は古い。今は読込（`src/Core/Mods/ModLoader.cs:865` 付近）と実行（`src/Core/Behavior/EffectPlanner.cs:135`）の両方がある。直すのは別の小さな作業。
 
 ## 3. 「近くの設備」は今の JSON で足りるか
 
 - 作業台を操作したとき、クラフトはその作業台のブロックの状態で動く。だから「作業台の近くで作る」は今の仕組みで成り立つ。
 - 足りないのは次の 2 つだけ:
   - 作業台を 2 種以上（例: かまどと作業台）同時に使うレシピ。今の `station` は 1 つの名前しか持てない。
-  - 作業台の周りの一定の範囲から設備を探すこと。`NeighborCondition` は向きの 1 マス隣しか見ない。範囲を指定する仕組みは無い。
+  - 作業台の周りの一定の範囲から設備を探すこと。`NeighborCondition`（`src/Core/Behavior/Condition.cs:28`）は向き・ブロック・状態しか持たず、範囲を指定する項目は無い。
 
 ## 4. 最小版: 新しい C# は要らない
 
