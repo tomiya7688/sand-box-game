@@ -196,7 +196,9 @@ public sealed class EffectPlanner
         {
             if (recipe.Station != station) continue;
 
+            // 個数 0 の材料行は何も動かさないので、計画にも判定にも入れない（0 の持ち物編集を残さない）
             var ingredients = recipe.Ingredients
+                .Where(i => i.Count > 0)
                 .Select(i => (Name: _items.Get(i.Item).Name, Count: i.Count))
                 .ToList();
             var resultName = _items.Get(recipe.Result.Item).Name;
@@ -220,8 +222,12 @@ public sealed class EffectPlanner
                 counts[name] = Held(name) - (int)total;
                 edits.Add(new ItemEdit(name, -(int)total));
             }
-            counts[resultName] = Held(resultName) + resultCount;
-            edits.Add(new ItemEdit(resultName, resultCount));
+            // 完成品の個数が 0 なら何も付与しない（0 の付与編集を残さない）
+            if (resultCount > 0)
+            {
+                counts[resultName] = Held(resultName) + resultCount;
+                edits.Add(new ItemEdit(resultName, resultCount));
+            }
             return true;
         }
         return false;
