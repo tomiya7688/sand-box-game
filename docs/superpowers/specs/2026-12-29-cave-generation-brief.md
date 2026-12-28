@@ -40,12 +40,10 @@
 - 理由: #316 の最小版は既に入っていて、テストも揃っている。JSON 化は指紋と版の変更を伴うため、今は持ち込まない。
 - Ruling: 閾値などは C# の定数のまま使う — 検査済みの関数を変えずに済ませる — 間違っていた場合の費用: 後で JSON に移すとき、指紋と版の移行を足す。
 - 次にやること: 3 シードで空洞の割合（3〜15%）を実行で確かめる。Release で 1 チャンクの中央値（目標 3 ms）を測る。どちらも未実施（NOT RUN）。
-- Ruling: 洞窟の数値は定数のまま — 地形の JSON 化の仕組みがまだ無いため — 間違っていた場合は、worldgen の数値を mod JSON に移す仕組みを足して差し替える
-
 
 ## 5. 次の確認（この brief の範囲外）
 
 - `dotnet test` でのテスト結果を記録する（未実施）。
 - Godot での見た目（入口の口、洞窟の形）は未確認（NOT RUN）。スクリーンショットで確かめる。
 - 敵・資源の配置（#316 の後半）は別の Issue にする。
-- 既知の逸脱（CLAUDE.md §8b）: 洞窟の数値（`CaveCarver` の Threshold、MinY、SurfaceMargin、CellXZ、CellY、SampleSpacing、入口）は C# の定数のまま。mod JSON から調整できるようにするのは、worldgen の数値を JSON に出す仕組みを足してから（今は未対応）。
+- 既知の逸脱（CLAUDE.md §8b）: 洞窟の数値（`CaveCarver` の Threshold、MinY、SurfaceMargin、CellXZ、CellY、SampleSpacing、入口）は C# の定数のまま。mod JSON から調整できるようにするのは、worldgen の数値を JSON に出す仕組みを足してから（今は未対応）。この逸脱は Issue #527（地形（worldgen）の数値を mod JSON から渡せない）で追跡している。
