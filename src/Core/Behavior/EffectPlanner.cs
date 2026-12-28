@@ -55,6 +55,8 @@ public sealed class EffectPlanner
                     break;
                 case TakeEffect take:
                     if (actor is null) return null;
+                    // 0 以下の個数は計画しない（負は取り出しが追加に化け、0 は 0 の編集を残すため）（#466）
+                    if (take.Count <= 0) return null;
                     var have = counts.TryGetValue(take.Item, out var h) ? h : actor.Count(take.Item);
                     if (have < take.Count) return null;
                     counts[take.Item] = have - take.Count;
@@ -62,6 +64,8 @@ public sealed class EffectPlanner
                     break;
                 case GiveEffect give:
                     if (actor is null) return null;
+                    // 0 以下の個数は計画しない（負の付与は TryTake に化けて黙って失敗するため）（#466）
+                    if (give.Count <= 0) return null;
                     var held = counts.TryGetValue(give.Item, out var g) ? g : actor.Count(give.Item);
                     counts[give.Item] = (int)Math.Min((long)held + give.Count, int.MaxValue);
                     edits.Add(new ItemEdit(give.Item, give.Count));
