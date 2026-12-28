@@ -1,0 +1,17 @@
+{
+  "id": "base:bed",
+  "initial": "idle",
+  "states": {
+    "idle": {
+      "transitions": [
+        { "when": { "player_interact": true }, "to": "set_respawn" }
+      ]
+    },
+    "set_respawn": {
+      "on_enter": [ { "set_respawn": { "up": 1 } } ],
+      "transitions": [
+        { "when": { "timer": 1 }, "to": "idle" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "id": "base:bed",
+  "opaque": true,
+  "color": [170, 30, 30],
+  "behavior": "base:bed"
+}
