@@ -61,12 +61,12 @@ public class DamageEffectTests
     {
         var rig = new Rig(Machine(Click, Damage(3)));
         rig.Place(P);
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         rig.Engine.Interact(P, player);
         rig.Engine.Tick();
 
-        Assert.Equal(17, player.Health);
+        Assert.Equal(17, player.Stat("health"));
         Assert.False(player.IsDead);
     }
 
@@ -75,12 +75,12 @@ public class DamageEffectTests
     {
         var rig = new Rig(Machine(Click, Damage(3)));
         rig.Place(P);
-        var player = new PlayerState(new WorldPos(0, 0, 0), health: 3);
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["health"] = 3 });
 
         rig.Engine.Interact(P, player);
         rig.Engine.Tick();
 
-        Assert.Equal(0, player.Health);
+        Assert.Equal(0, player.Stat("health"));
         Assert.True(player.IsDead);
         Assert.Equal(PlayerState.RespawnDelayTicks, player.RespawnCountdown);
     }

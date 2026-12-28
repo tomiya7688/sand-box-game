@@ -28,6 +28,19 @@ public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double
     int WorldTime = 0)
 {
     /// <summary>
+    /// 保存された数値（<see cref="PlayerState"/> へ渡す ID → 値）。旧の Health / Hunger の欄を <see cref="PlayerStatIds"/> の ID に変える。
+    /// 欄が両方無ければ null。PlayerState 自体は旧の欄を知らず、変換はこの読込側だけで行う。
+    /// </summary>
+    public static IReadOnlyDictionary<string, int>? SavedStats(WorldInfo? info)
+    {
+        if (info is null || (info.Health is null && info.Hunger is null)) return null;
+        var stats = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (info.Health is { } health) stats[PlayerStatIds.Health] = health;
+        if (info.Hunger is { } hunger) stats[PlayerStatIds.Hunger] = hunger;
+        return stats;
+    }
+
+    /// <summary>
     /// 保存されたリスポーン地点。SpawnX / SpawnY / SpawnZ が 3 つそろっているときだけ値を返し、無ければ null。
     /// </summary>
     /// <summary>新しいワールドの world.json。プレイヤーが実際に出発する地点（<see cref="SpawnFinder.Find"/> の結果）を SpawnX/Y/Z に入れる。

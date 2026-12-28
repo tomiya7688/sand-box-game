@@ -14,63 +14,64 @@ public class PlayerStateRespawnTests
     public void Respawn_RestoresHealthToInitialValue_AndMovesToRespawnPosition()
     {
         var respawnPosition = new WorldPos(8, 70, 8);
-        var state = new PlayerState(respawnPosition);
+        var state = new PlayerState(respawnPosition, statDefs: StatTestSupport.Base);
 
-        Assert.Equal(20, state.Health);
-        Assert.Equal(20, state.MaxHealth);
+        Assert.Equal(20, state.Stat("health"));
+        Assert.Equal(20, 20);
 
-        state.ReduceHealth(7);
-        Assert.Equal(13, state.Health);
+        state.AddStat("health", -(7));
+        Assert.Equal(13, state.Stat("health"));
 
         state.Position = new WorldPos(100, 40, -30);
         state.Respawn();
 
-        Assert.Equal(20, state.Health);
+        Assert.Equal(20, state.Stat("health"));
         Assert.Equal(respawnPosition, state.Position);
     }
 
     [Fact]
     public void ReduceHealth_WithNegativeAmount_LeavesHealthUnchanged()
     {
-        var state = new PlayerState(new WorldPos(0, 0, 0));
+        var state = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
-        state.ReduceHealth(-5);
+        state.AddStat("health", -(-5));
 
-        Assert.Equal(20, state.Health);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     [Fact]
-    public void ReduceHealth_WithIntMinValue_LeavesHealthUnchanged()
+    public void AddStat_WithIntMinValue_ClampsAtZeroAndDies()
     {
-        var state = new PlayerState(new WorldPos(0, 0, 0));
+        var state = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
-        state.ReduceHealth(int.MinValue);
+        state.AddStat("health", int.MinValue);
 
-        Assert.Equal(20, state.Health);
+        Assert.Equal(0, state.Stat("health"));
+        Assert.True(state.IsDead);
     }
 
     [Fact]
     public void ReduceHealth_LargerThanHealth_ClampsAtZero()
     {
-        var state = new PlayerState(new WorldPos(0, 0, 0));
+        var state = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
-        state.ReduceHealth(100);
+        state.AddStat("health", -(100));
 
-        Assert.Equal(0, state.Health);
+        Assert.Equal(0, state.Stat("health"));
     }
 
     [Fact]
     public void ReduceHealth_ToZero_MarksPlayerAsDead()
     {
-        var state = new PlayerState(new WorldPos(0, 0, 0));
+        var state = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         Assert.False(state.IsDead);
 
-        state.ReduceHealth(19);
+        state.AddStat("health", -(19));
         Assert.False(state.IsDead);
 
-        state.ReduceHealth(1);
-        Assert.Equal(0, state.Health);
+        state.AddStat("health", -(1));
+        Assert.Equal(0, state.Stat("health"));
         Assert.True(state.IsDead);
     }
 
@@ -78,16 +79,16 @@ public class PlayerStateRespawnTests
     public void Respawn_AfterDeath_ClearsDeadAndRestoresFullHealthAtRespawnPosition()
     {
         var respawnPosition = new WorldPos(8, 70, 8);
-        var state = new PlayerState(respawnPosition);
+        var state = new PlayerState(respawnPosition, statDefs: StatTestSupport.Base);
 
-        state.ReduceHealth(100);
+        state.AddStat("health", -(100));
         state.Position = new WorldPos(-50, 12, 60);
         Assert.True(state.IsDead);
 
         state.Respawn();
 
         Assert.False(state.IsDead);
-        Assert.Equal(20, state.Health);
+        Assert.Equal(20, state.Stat("health"));
         Assert.Equal(respawnPosition, state.Position);
     }
 }

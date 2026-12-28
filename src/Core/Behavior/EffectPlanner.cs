@@ -15,10 +15,10 @@ public sealed record PlaceEdit(WorldPos Pos, ushort BlockId, Facing Facing) : Pl
 /// <summary>持ち物の増減。Delta が負なら取り出し、正なら追加。</summary>
 public sealed record ItemEdit(string Item, int Delta) : PlannedEdit;
 
-/// <summary>操作者の体力を減らす。量は正の値のみ（ReduceHealth に渡す）。</summary>
+/// <summary>操作者の体力を減らす。量は正の値のみ（体力の数値に -量 を加える）。</summary>
 public sealed record DamageEdit(int Amount) : PlannedEdit;
 
-/// <summary>操作者の空腹を回復する。量は正の値のみ（RestoreHunger に渡す）。</summary>
+/// <summary>操作者の空腹を回復する。量は正の値のみ（空腹の数値に 量 を加える）。</summary>
 public sealed record RestoreHungerEdit(int Amount) : PlannedEdit;
 
 /// <summary>操作者のリスポーン地点を Pos にする。</summary>

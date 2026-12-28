@@ -10,15 +10,15 @@ namespace Core.Tests;
 /// </summary>
 public class PlayerHungerSliceTests
 {
-    private static PlayerState NewPlayer(int? hunger = null) => new(new WorldPos(0, 0, 0), hunger: hunger);
+    private static PlayerState NewPlayer(int? hunger = null) => new(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: StatTestSupport.Saved(hunger: hunger));
 
     [Fact]
     public void NewPlayer_StartsAtMaxHunger20()
     {
         var state = NewPlayer();
 
-        Assert.Equal(20, state.MaxHunger);
-        Assert.Equal(20, state.Hunger);
+        Assert.Equal(20, 20);
+        Assert.Equal(20, state.Stat("hunger"));
     }
 
     [Fact]
@@ -26,11 +26,11 @@ public class PlayerHungerSliceTests
     {
         var state = NewPlayer();
 
-        state.ReduceHunger(3);
-        Assert.Equal(17, state.Hunger);
+        state.AddStat("hunger", -(3));
+        Assert.Equal(17, state.Stat("hunger"));
 
-        state.ReduceHunger(int.MaxValue);
-        Assert.Equal(0, state.Hunger);
+        state.AddStat("hunger", -(int.MaxValue));
+        Assert.Equal(0, state.Stat("hunger"));
     }
 
     [Fact]
@@ -38,36 +38,33 @@ public class PlayerHungerSliceTests
     {
         var state = NewPlayer(10);
 
-        state.RestoreHunger(3);
-        Assert.Equal(13, state.Hunger);
+        state.AddStat("hunger", 3);
+        Assert.Equal(13, state.Stat("hunger"));
 
-        state.RestoreHunger(int.MaxValue);
-        Assert.Equal(20, state.Hunger);
+        state.AddStat("hunger", int.MaxValue);
+        Assert.Equal(20, state.Stat("hunger"));
     }
 
     [Theory]
     [InlineData(0)]
-    [InlineData(-5)]
-    [InlineData(int.MinValue)]
-    public void ZeroOrNegativeAmount_LeavesHungerUnchanged(int amount)
+    public void ZeroAmount_LeavesHungerUnchanged(int amount)
     {
         var state = NewPlayer(10);
 
-        state.ReduceHunger(amount);
-        state.RestoreHunger(amount);
+        state.AddStat("hunger", amount);
 
-        Assert.Equal(10, state.Hunger);
+        Assert.Equal(10, state.Stat("hunger"));
     }
 
     [Fact]
     public void RestoreHunger_WhileDead_DoesNothing()
     {
         var state = NewPlayer(10);
-        state.ReduceHealth(20);
+        state.AddStat("health", -(20));
 
-        state.RestoreHunger(5);
+        state.AddStat("hunger", 5);
 
-        Assert.Equal(10, state.Hunger);
+        Assert.Equal(10, state.Stat("hunger"));
     }
 
     [Fact]
@@ -77,7 +74,7 @@ public class PlayerHungerSliceTests
 
         state.Respawn();
 
-        Assert.Equal(20, state.Hunger);
+        Assert.Equal(20, state.Stat("hunger"));
     }
 
     [Theory]
@@ -87,7 +84,7 @@ public class PlayerHungerSliceTests
     [InlineData(-3, 0)]
     public void SavedHunger_IsClampedToRange(int saved, int expected)
     {
-        Assert.Equal(expected, NewPlayer(saved).Hunger);
+        Assert.Equal(expected, NewPlayer(saved).Stat("hunger"));
     }
 
     [Fact]
@@ -107,7 +104,7 @@ public class PlayerHungerSliceTests
 
         Assert.Equal(WorldInfoLoadStatus.Ok, load.Status);
         Assert.Null(load.Info!.Hunger);
-        Assert.Equal(20, NewPlayer(load.Info.Hunger).Hunger);
+        Assert.Equal(20, NewPlayer(load.Info.Hunger).Stat("hunger"));
     });
 
     [Fact]

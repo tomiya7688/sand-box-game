@@ -105,7 +105,7 @@ public class InventoryDigEdgeHuntTests
     [Fact]
     public void PlayerState_TakeMoreThanPresent_KeepsCountAndKey()
     {
-        var player = new PlayerState(P);
+        var player = new PlayerState(P, statDefs: StatTestSupport.Base);
         player.Add(Stone, 2);
 
         Assert.False(player.TryTake(Stone, 3));
@@ -117,7 +117,7 @@ public class InventoryDigEdgeHuntTests
     [Fact]
     public void PlayerState_TakeExactlyAll_RemovesKey()
     {
-        var player = new PlayerState(P);
+        var player = new PlayerState(P, statDefs: StatTestSupport.Base);
         player.Add(Stone, 7);
 
         Assert.True(player.TryTake(Stone, 7));
@@ -131,7 +131,7 @@ public class InventoryDigEdgeHuntTests
     [InlineData(-5)]
     public void PlayerState_NonPositiveAddOrTake_ThrowsAndChangesNothing(int amount)
     {
-        var player = new PlayerState(P);
+        var player = new PlayerState(P, statDefs: StatTestSupport.Base);
         player.Add(Stone, 4);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => player.Add(Stone, amount));
@@ -145,7 +145,7 @@ public class InventoryDigEdgeHuntTests
     {
         var saved = new Dictionary<string, int> { [Stone] = 0, [Dirt] = -4, [Wood] = 2 };
 
-        var player = new PlayerState(P, saved);
+        var player = new PlayerState(P, saved, statDefs: StatTestSupport.Base);
 
         Assert.Equal(new[] { Wood }, player.Inventory.Keys.ToArray());
         Assert.Equal(2, player.Count(Wood));
@@ -155,7 +155,7 @@ public class InventoryDigEdgeHuntTests
     [Fact]
     public void PlayerState_TakeFromEmpty_ReturnsFalseAndCreatesNothing()
     {
-        var player = new PlayerState(P);
+        var player = new PlayerState(P, statDefs: StatTestSupport.Base);
 
         Assert.False(player.TryTake(Stone, 1));
         Assert.Empty(player.Inventory);
@@ -181,7 +181,7 @@ public class InventoryDigEdgeHuntTests
 
     private static PlayerState ActorWith(string item, int count)
     {
-        var player = new PlayerState(P);
+        var player = new PlayerState(P, statDefs: StatTestSupport.Base);
         if (count > 0) player.Add(item, count);
         return player;
     }

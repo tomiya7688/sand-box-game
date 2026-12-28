@@ -1,0 +1,1 @@
+{"id":"health","label":"体力","min":0,"max":20,"initial":20,"respawnAfter":60,"change":[{"every":80,"add":-1,"when":{"stat_below":{"hunger":1}}},{"every":80,"add":1,"when":{"not":{"stat_below":{"hunger":18}}}}]}

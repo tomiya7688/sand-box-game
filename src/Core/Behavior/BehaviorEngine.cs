@@ -285,11 +285,11 @@ public sealed class BehaviorEngine
                     break;
                 case DamageEdit damage:
                     // 計画は actor がいるときだけ DamageEdit を作る
-                    actor!.ReduceHealth(damage.Amount);
+                    actor!.AddStat(PlayerStatIds.Health, -damage.Amount);
                     break;
                 case RestoreHungerEdit restore:
                     // 計画は actor がいるときだけ RestoreHungerEdit を作る
-                    actor!.RestoreHunger(restore.Amount);
+                    actor!.AddStat(PlayerStatIds.Hunger, restore.Amount);
                     break;
                 case RespawnEdit respawn:
                     // 計画は actor がいるときだけ RespawnEdit を作る
@@ -309,7 +309,7 @@ public sealed class BehaviorEngine
         AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
         NotCondition n => !Evaluate(n.Inner, s, neighbors, pos, actor, modSeed),
         HasItemCondition has => actor!.Count(has.Item) >= has.Count,
-        StatBelowCondition sb => PlayerState.StatReaders[sb.Stat](actor!) < sb.Value,
+        StatBelowCondition sb => actor!.Stat(sb.Stat) < sb.Value,
         NeverCondition => false,
         NeighborCondition nb => MatchNeighbor(nb, neighbors),
         _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
@@ -546,7 +546,7 @@ public sealed class BehaviorEngine
             case HasItemCondition h:
                 CheckRange(h.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の has の count");
                 break;
-            case StatBelowCondition sb when !PlayerState.StatReaders.ContainsKey(sb.Stat) || sb.Value < 0:
+            case StatBelowCondition sb when sb.Value < 0:
                 throw new ArgumentException($"{defId}: 状態 {stateName} の stat_below が不正です（stat: {sb.Stat}、値は 0 以上の整数）。");
             case ChanceCondition ch:
                 CheckRange(ch.Den, 1, EffectLimits.MaxChanceDen, "Den", $"{defId}: 状態 {stateName} の chance の den");

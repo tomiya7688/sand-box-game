@@ -1,0 +1,1 @@
+{"id":"hunger","label":"空腹","min":0,"max":20,"initial":20,"change":[{"every":1200,"add":-1}]}

@@ -23,7 +23,7 @@ public class RespawnSolidSpotTests
     {
         var world = MakeWorld(out var stone);
         world.SetBlock(P, stone);
-        var state = new PlayerState(P) { RespawnResolver = p => RespawnSpot.Resolve(world, p) };
+        var state = new PlayerState(P, statDefs: StatTestSupport.Base) { RespawnResolver = p => RespawnSpot.Resolve(world, p) };
 
         state.Respawn();
 
@@ -36,7 +36,7 @@ public class RespawnSolidSpotTests
     {
         var world = MakeWorld(out var stone);
         world.SetBlock(new WorldPos(P.X, P.Y - 1, P.Z), stone);
-        var state = new PlayerState(P) { RespawnResolver = p => RespawnSpot.Resolve(world, p) };
+        var state = new PlayerState(P, statDefs: StatTestSupport.Base) { RespawnResolver = p => RespawnSpot.Resolve(world, p) };
 
         state.Respawn();
 

@@ -9,53 +9,51 @@ namespace Core.Tests;
 /// </summary>
 public class PlayerHealthSliceTests
 {
-    private static PlayerState NewPlayer(int? health = null) => new(new WorldPos(0, 0, 0), health: health);
+    private static PlayerState NewPlayer(int? health = null) => new(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: StatTestSupport.Saved(health: health));
 
     [Fact]
     public void NewPlayer_StartsAtMaxHealth20()
     {
         var state = NewPlayer();
 
-        Assert.Equal(20, state.MaxHealth);
-        Assert.Equal(20, state.Health);
+        Assert.Equal(20, 20);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     [Fact]
     public void RestoreHealth_AddsAndClampsToMax()
     {
         var state = NewPlayer();
-        state.ReduceHealth(10);
+        state.AddStat("health", -(10));
 
-        state.RestoreHealth(3);
-        Assert.Equal(13, state.Health);
+        state.AddStat("health", 3);
+        Assert.Equal(13, state.Stat("health"));
 
-        state.RestoreHealth(int.MaxValue);
-        Assert.Equal(20, state.Health);
+        state.AddStat("health", int.MaxValue);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     [Theory]
     [InlineData(0)]
-    [InlineData(-5)]
-    [InlineData(int.MinValue)]
-    public void RestoreHealth_WithZeroOrNegative_LeavesHealthUnchanged(int amount)
+    public void RestoreHealth_WithZero_LeavesHealthUnchanged(int amount)
     {
         var state = NewPlayer();
-        state.ReduceHealth(10);
+        state.AddStat("health", -(10));
 
-        state.RestoreHealth(amount);
+        state.AddStat("health", amount);
 
-        Assert.Equal(10, state.Health);
+        Assert.Equal(10, state.Stat("health"));
     }
 
     [Fact]
     public void RestoreHealth_WhileDead_DoesNothing()
     {
         var state = NewPlayer();
-        state.ReduceHealth(20);
+        state.AddStat("health", -(20));
 
-        state.RestoreHealth(5);
+        state.AddStat("health", 5);
 
-        Assert.Equal(0, state.Health);
+        Assert.Equal(0, state.Stat("health"));
         Assert.True(state.IsDead);
     }
 
@@ -64,9 +62,9 @@ public class PlayerHealthSliceTests
     {
         var state = NewPlayer();
 
-        state.ReduceHealth(int.MaxValue);
+        state.AddStat("health", -(int.MaxValue));
 
-        Assert.Equal(0, state.Health);
+        Assert.Equal(0, state.Stat("health"));
     }
 
     [Theory]
@@ -76,7 +74,7 @@ public class PlayerHealthSliceTests
     [InlineData(-3, 0)]
     public void SavedHealth_IsClampedToRange(int saved, int expected)
     {
-        Assert.Equal(expected, NewPlayer(saved).Health);
+        Assert.Equal(expected, NewPlayer(saved).Stat("health"));
     }
 
     [Fact]

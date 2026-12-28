@@ -23,7 +23,7 @@ public class InventoryRoundTripEdgeTests
         try
         {
             // 石を 2 個持ち、全部使う。空になった項目はインベントリに残らない。
-            var player = new PlayerState(new WorldPos(0, 0, 0));
+            var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
             player.Add(Stone, 2);
             player.Add(Dirt, 1);
             Assert.True(player.TryTake(Stone, 2));
@@ -38,7 +38,7 @@ public class InventoryRoundTripEdgeTests
             Assert.NotNull(loaded.Info!.Inventory);
             Assert.False(loaded.Info.Inventory!.ContainsKey(Stone));
 
-            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info.Inventory);
+            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info.Inventory, statDefs: StatTestSupport.Base);
             Assert.Equal(0, restored.Count(Stone));
             Assert.Equal(1, restored.Count(Dirt));
             Assert.Single(restored.Inventory);
@@ -52,13 +52,13 @@ public class InventoryRoundTripEdgeTests
         var path = TempPath();
         try
         {
-            var player = new PlayerState(new WorldPos(0, 0, 0));
+            var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
             Assert.True(WorldInfoStore.Save(path, InfoWith(player.Inventory)).Ok);
             var loaded = WorldInfoStore.Load(path);
 
             Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
-            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory);
+            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory, statDefs: StatTestSupport.Base);
             Assert.Empty(restored.Inventory);
             Assert.Equal(0, restored.Count(Stone));
         }
@@ -87,7 +87,7 @@ public class InventoryRoundTripEdgeTests
     [Fact]
     public void ZeroCountStack_PassedToPlayerStateConstructor_IsNotKept()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = 0 });
+        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = 0 }, statDefs: StatTestSupport.Base);
 
         Assert.False(player.Inventory.ContainsKey(Stone));
         Assert.Empty(player.Inventory);
@@ -97,7 +97,7 @@ public class InventoryRoundTripEdgeTests
     [Fact]
     public void NegativeCountStack_PassedToPlayerStateConstructor_IsNotKept()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = -3 });
+        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = -3 }, statDefs: StatTestSupport.Base);
 
         Assert.False(player.Inventory.ContainsKey(Stone));
         Assert.Empty(player.Inventory);
@@ -106,7 +106,7 @@ public class InventoryRoundTripEdgeTests
     [Fact]
     public void NegativeCountStack_ThenAdd_DoesNotProduceNegativeCount()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = -3 });
+        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = -3 }, statDefs: StatTestSupport.Base);
 
         player.Add(Stone, 2);
 
@@ -121,7 +121,7 @@ public class InventoryRoundTripEdgeTests
         try
         {
             // Add は int の上限で止める。その上限の値が保存と読込で変わらないこと。
-            var player = new PlayerState(new WorldPos(0, 0, 0));
+            var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
             player.Add(Stone, int.MaxValue);
             player.Add(Stone, 1);
             Assert.Equal(int.MaxValue, player.Count(Stone));
@@ -130,7 +130,7 @@ public class InventoryRoundTripEdgeTests
             var loaded = WorldInfoStore.Load(path);
 
             Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
-            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory);
+            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory, statDefs: StatTestSupport.Base);
             Assert.Equal(int.MaxValue, restored.Count(Stone));
         }
         finally { File.Delete(path); }
@@ -157,7 +157,7 @@ public class InventoryRoundTripEdgeTests
             Assert.Equal(new[] { Wood, Stone, Dirt }, loaded.Info!.Inventory!.Keys.ToArray());
             Assert.Equal(new[] { 3, 7, 1 }, loaded.Info.Inventory!.Values.ToArray());
 
-            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info.Inventory);
+            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info.Inventory, statDefs: StatTestSupport.Base);
             Assert.Equal(new[] { Wood, Stone, Dirt }, restored.Inventory.Keys.ToArray());
         }
         finally { File.Delete(path); }

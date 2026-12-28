@@ -10,10 +10,10 @@ namespace Core.Tests;
 public class HungerRespawnEdgeHuntTests
 {
     private static PlayerState Alive(int? hunger = null, int? health = null)
-        => new(new WorldPos(0, 0, 0), hunger: hunger, health: health);
+        => new(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: StatTestSupport.Saved(health, hunger));
 
     private static PlayerState Dead(int? hunger = null)
-        => new(new WorldPos(0, 0, 0), health: 0, hunger: hunger);
+        => new(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: StatTestSupport.Saved(0, hunger));
 
     // PASS-confirmed: 0 tick は空腹を変えない。
     [Fact]
@@ -21,10 +21,10 @@ public class HungerRespawnEdgeHuntTests
     {
         var state = Alive();
 
-        state.AdvanceHungerTicks(0);
-        state.AdvanceHungerTicks(0);
+        state.AdvanceStatTicks(0);
+        state.AdvanceStatTicks(0);
 
-        Assert.Equal(20, state.Hunger);
+        Assert.Equal(20, state.Stat("hunger"));
     }
 
     // PASS-confirmed: 負の tick は空腹を変えず、端数も進めない。
@@ -33,14 +33,14 @@ public class HungerRespawnEdgeHuntTests
     {
         var state = Alive();
 
-        state.AdvanceHungerTicks(-5000);
-        Assert.Equal(20, state.Hunger);
+        state.AdvanceStatTicks(-5000);
+        Assert.Equal(20, state.Stat("hunger"));
 
-        state.AdvanceHungerTicks(1199);
-        Assert.Equal(20, state.Hunger);
+        state.AdvanceStatTicks(1199);
+        Assert.Equal(20, state.Stat("hunger"));
 
-        state.AdvanceHungerTicks(1);
-        Assert.Equal(19, state.Hunger);
+        state.AdvanceStatTicks(1);
+        Assert.Equal(19, state.Stat("hunger"));
     }
 
     // PASS-confirmed: int.MaxValue を続けて与えても 0 で止まり、例外や負の値にならない。
@@ -49,25 +49,26 @@ public class HungerRespawnEdgeHuntTests
     {
         var state = Alive();
 
-        state.AdvanceHungerTicks(int.MaxValue);
-        state.AdvanceHungerTicks(int.MaxValue);
-        state.AdvanceHungerTicks(int.MaxValue);
+        state.AdvanceStatTicks(int.MaxValue);
+        state.AdvanceStatTicks(int.MaxValue);
+        state.AdvanceStatTicks(int.MaxValue);
 
-        Assert.Equal(0, state.Hunger);
-        Assert.False(state.IsDead);
+        // 空腹は 0 で止まる。空腹 0 の間は体力が減り続けるので、同じ tick 数で体力も尽きて倒れる（オーバーフローしない）。
+        Assert.Equal(0, state.Stat("hunger"));
+        Assert.Equal(0, state.Stat("health"));
+        Assert.True(state.IsDead);
     }
 
-    // PASS-confirmed: 空腹 0 のまま生きている間は、tick を与えても空腹は 0 のまま、体力も変わらない（飢餓ダメージはまだ無い）。
+    // 空腹 0 のまま生きている間は、空腹は 0 のまま。体力は 80 tick ごとに 1 減る（飢餓ダメージ）。1200 tick で 15 減って 5 になる。
     [Fact]
-    public void AdvanceHungerTicks_HungerAlreadyZeroWhileAlive_StaysZeroAndHealthUnchanged()
+    public void AdvanceStatTicks_HungerZeroWhileAlive_KeepsHungerAtZeroAndStarvesHealth()
     {
         var state = Alive(hunger: 0);
 
-        state.AdvanceHungerTicks(1200);
-        state.AdvanceHungerTicks(5000);
+        state.AdvanceStatTicks(1200);
 
-        Assert.Equal(0, state.Hunger);
-        Assert.Equal(PlayerState.InitialHealth, state.Health);
+        Assert.Equal(0, state.Stat("hunger"));
+        Assert.Equal(5, state.Stat("health"));
         Assert.False(state.IsDead);
     }
 
@@ -82,7 +83,7 @@ public class HungerRespawnEdgeHuntTests
         state.TickRespawn();
 
         Assert.Equal(0, state.RespawnCountdown);
-        Assert.Equal(5, state.Health);
+        Assert.Equal(5, state.Stat("health"));
         Assert.Equal(new WorldPos(7, 8, 9), state.Position);
     }
 
@@ -98,12 +99,12 @@ public class HungerRespawnEdgeHuntTests
         state.Respawn();
         Assert.False(state.IsDead);
         Assert.Equal(0, state.RespawnCountdown);
-        Assert.Equal(PlayerState.InitialHealth, state.Health);
-        Assert.Equal(PlayerState.InitialHunger, state.Hunger);
+        Assert.Equal(20, state.Stat("health"));
+        Assert.Equal(20, state.Stat("hunger"));
 
         state.TickRespawn();
         Assert.Equal(0, state.RespawnCountdown);
-        Assert.Equal(PlayerState.InitialHealth, state.Health);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     // PASS-confirmed: 復帰カウントは 60 tick 目の TickRespawn で復帰する（59 では復帰しない）。
@@ -120,7 +121,7 @@ public class HungerRespawnEdgeHuntTests
 
         state.TickRespawn();
         Assert.False(state.IsDead);
-        Assert.Equal(PlayerState.InitialHealth, state.Health);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     // PASS-confirmed: 死亡中は AdvanceHungerTicks も RestoreHunger も効かない。
@@ -129,10 +130,10 @@ public class HungerRespawnEdgeHuntTests
     {
         var state = Dead(hunger: 10);
 
-        state.AdvanceHungerTicks(10_000);
-        state.RestoreHunger(5);
+        state.AdvanceStatTicks(10_000);
+        state.AddStat("hunger", 5);
 
-        Assert.Equal(10, state.Hunger);
+        Assert.Equal(10, state.Stat("hunger"));
         Assert.True(state.IsDead);
     }
 
@@ -144,7 +145,7 @@ public class HungerRespawnEdgeHuntTests
         state.TickRespawn();
         state.TickRespawn();
 
-        state.ReduceHealth(100);
+        state.AddStat("health", -(100));
 
         Assert.Equal(PlayerState.RespawnDelayTicks - 2, state.RespawnCountdown);
     }
@@ -156,15 +157,15 @@ public class HungerRespawnEdgeHuntTests
     public void Respawn_ResetsHungerTickRemainder_SoNextDropNeedsFullInterval()
     {
         var state = Alive();
-        state.AdvanceHungerTicks(1199);
-        Assert.Equal(20, state.Hunger);
+        state.AdvanceStatTicks(1199);
+        Assert.Equal(20, state.Stat("hunger"));
 
-        state.ReduceHealth(state.Health);
+        state.AddStat("health", -(state.Stat("health")));
         state.Respawn();
-        Assert.Equal(20, state.Hunger);
+        Assert.Equal(20, state.Stat("hunger"));
 
-        state.AdvanceHungerTicks(1);
-        Assert.Equal(20, state.Hunger);
+        state.AdvanceStatTicks(1);
+        Assert.Equal(20, state.Stat("hunger"));
     }
 
     // FAIL-finding (#451): 死亡中に 10 tick 進めて保存し読み込むと、残りのカウント（50）が 60 に戻る。
@@ -180,7 +181,7 @@ public class HungerRespawnEdgeHuntTests
         var savedCountdown = state.RespawnCountdown;
         Assert.Equal(PlayerState.RespawnDelayTicks - 10, savedCountdown);
 
-        var loaded = new PlayerState(new WorldPos(3, 4, 5), health: state.Health, hunger: state.Hunger, respawnCountdown: savedCountdown);
+        var loaded = new PlayerState(new WorldPos(3, 4, 5), respawnCountdown: savedCountdown, statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["health"] = state.Stat("health"), ["hunger"] = state.Stat("hunger") });
 
         Assert.Equal(savedCountdown, loaded.RespawnCountdown);
     }
@@ -191,11 +192,11 @@ public class HungerRespawnEdgeHuntTests
     {
         var state = Dead(hunger: 12);
 
-        var loaded = new PlayerState(new WorldPos(3, 4, 5), health: state.Health, hunger: state.Hunger);
-        loaded.AdvanceHungerTicks(5000);
+        var loaded = new PlayerState(new WorldPos(3, 4, 5), statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["health"] = state.Stat("health"), ["hunger"] = state.Stat("hunger") });
+        loaded.AdvanceStatTicks(5000);
 
         Assert.True(loaded.IsDead);
-        Assert.Equal(12, loaded.Hunger);
+        Assert.Equal(12, loaded.Stat("hunger"));
         Assert.Equal(PlayerState.RespawnDelayTicks, loaded.RespawnCountdown);
 
         for (var i = 0; i < PlayerState.RespawnDelayTicks; i++)
@@ -204,7 +205,7 @@ public class HungerRespawnEdgeHuntTests
         }
 
         Assert.False(loaded.IsDead);
-        Assert.Equal(PlayerState.InitialHunger, loaded.Hunger);
+        Assert.Equal(20, loaded.Stat("hunger"));
         Assert.Equal(new WorldPos(3, 4, 5), loaded.Position);
     }
 }

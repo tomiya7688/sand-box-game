@@ -47,7 +47,7 @@ public class WorkbenchRealModCraftTests
         world.AddChunk(new Chunk(new ChunkPos(0, 0)));
         var planner = new EffectPlanner(world, items, recipes);
         var origin = new WorldPos(4, 10, 4);
-        var actor = new PlayerState(origin);
+        var actor = new PlayerState(origin, statDefs: StatTestSupport.Base);
         actor.Add("base:oak_log_item", 1);
 
         var plan = planner.TryPlan(origin, new StateEffect[] { new CraftEffect("base:workbench") }, actor);

@@ -16,7 +16,7 @@ public class BugHuntItemCountLimitTests
 
     private static PlayerState ActorWith(params (string Item, int Count)[] items)
     {
-        var player = new PlayerState(P);
+        var player = new PlayerState(P, statDefs: StatTestSupport.Base);
         foreach (var (item, count) in items) if (count > 0) player.Add(item, count);
         return player;
     }

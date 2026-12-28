@@ -495,6 +495,10 @@ internal static class BehaviorJson
         return new ChanceCondition(num, den);
     }
 
+    /// <summary>数値の定義（mods/&lt;ns&gt;/stats の when）から条件を読む。ParseCondition の入口。</summary>
+    internal static Condition? ParseConditionAt(JsonElement el, string path, List<string>? notes, out string error) =>
+        ParseCondition(el, path, 0, notes, out error);
+
     private static Condition? ParseCondition(JsonElement el, string path, int depth, List<string>? notes, out string error)
     {
         error = "";
@@ -574,7 +578,8 @@ internal static class BehaviorJson
 
     private static readonly string[] DirNames = { "north", "east", "south", "west", "up", "down", "front", "back", "left", "right" };
 
-    // stat_below の中身 {"<stat>": N}。stat は 1 つだけ指定し、PlayerState.StatReaders の名前である必要がある。N は 0 以上の整数。
+    // stat_below の中身 {"<stat>": N}。stat は 1 つだけ指定し、名前の形（小文字・数字・_）だけを検査する。
+    // 存在する stat かどうかは、数値の定義を読んだ後に ModLoader が検査する。N は 0 以上の整数。
     private static StatBelowCondition? ParseStatBelow(JsonElement v, string path, out string error)
     {
         error = "";
@@ -583,8 +588,8 @@ internal static class BehaviorJson
         if (props.Count != 1) { error = JsonPath.Error(path, "stat_below は stat 名を 1 つだけ持つオブジェクトである必要があります"); return null; }
         var stat = props[0].Name;
         var statPath = JsonPath.Prop(path, stat);
-        if (!PlayerState.StatReaders.ContainsKey(stat))
-        { error = JsonPath.Error(statPath, $"未知の stat です: {stat}"); return null; }
+        if (!System.Text.RegularExpressions.Regex.IsMatch(stat, "^[a-z][a-z0-9_]*$"))
+        { error = JsonPath.Error(statPath, $"stat の名前が不正です: {stat}"); return null; }
         if (props[0].Value.ValueKind != JsonValueKind.Number || !props[0].Value.TryGetInt32(out var value) || value < 0)
         { error = JsonPath.Error(statPath, "stat_below の値は 0 以上の整数である必要があります"); return null; }
         return new StatBelowCondition(stat, value);

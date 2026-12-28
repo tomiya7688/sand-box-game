@@ -16,7 +16,7 @@ public class PlayerInventoryTests
     [Fact]
     public void Add_ThenCount_ReturnsAddedAmount()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         player.Add(Stone, 3);
         player.Add(Stone, 2);
@@ -28,7 +28,7 @@ public class PlayerInventoryTests
     [Fact]
     public void TryTake_WithEnoughItems_RemovesAndReturnsTrue()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
         player.Add(Stone, 5);
 
         var ok = player.TryTake(Stone, 2);
@@ -40,7 +40,7 @@ public class PlayerInventoryTests
     [Fact]
     public void TryTake_WithTooFew_ReturnsFalseAndLeavesCount()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
         player.Add(Stone, 2);
 
         var ok = player.TryTake(Stone, 3);
@@ -52,7 +52,7 @@ public class PlayerInventoryTests
     [Fact]
     public void Add_WithZero_Throws()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => player.Add(Stone, 0));
         Assert.Equal(0, player.Count(Stone));
@@ -61,7 +61,7 @@ public class PlayerInventoryTests
     [Fact]
     public void Add_WithNegative_Throws()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => player.Add(Stone, -1));
     }
@@ -78,7 +78,7 @@ public class PlayerInventoryTests
             var loaded = WorldInfoStore.Load(path);
 
             Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
-            var player = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory);
+            var player = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory, statDefs: StatTestSupport.Base);
             Assert.Empty(player.Inventory);
             Assert.Equal(0, player.Count(Stone));
         }
@@ -97,7 +97,7 @@ public class PlayerInventoryTests
             var loaded = WorldInfoStore.Load(path);
 
             Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
-            var player = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory);
+            var player = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory, statDefs: StatTestSupport.Base);
             Assert.Equal(7, player.Count(Stone));
             Assert.Equal(1, player.Count("base:dirt_item"));
         }

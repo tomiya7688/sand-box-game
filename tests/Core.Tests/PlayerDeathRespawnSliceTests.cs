@@ -13,8 +13,8 @@ public class PlayerDeathRespawnSliceTests
 
     private static PlayerState DeadPlayer()
     {
-        var state = new PlayerState(Home);
-        state.ReduceHealth(20);
+        var state = new PlayerState(Home, statDefs: StatTestSupport.Base);
+        state.AddStat("health", -(20));
         return state;
     }
 
@@ -29,13 +29,13 @@ public class PlayerDeathRespawnSliceTests
     [Fact]
     public void Death_StartsCountdownAt60()
     {
-        var state = new PlayerState(Home);
+        var state = new PlayerState(Home, statDefs: StatTestSupport.Base);
         Assert.Equal(0, state.RespawnCountdown);
 
-        state.ReduceHealth(19);
+        state.AddStat("health", -(19));
         Assert.Equal(0, state.RespawnCountdown);
 
-        state.ReduceHealth(1);
+        state.AddStat("health", -(1));
         Assert.Equal(60, state.RespawnCountdown);
     }
 
@@ -56,15 +56,15 @@ public class PlayerDeathRespawnSliceTests
     public void Countdown_ReachingZero_RespawnsWithFullHealthAndResetsCount()
     {
         var state = DeadPlayer();
-        state.ReduceHunger(5);
+        state.AddStat("hunger", -(5));
         state.Add("item", 3);
         state.Position = new WorldPos(100, 40, -30);
 
         Tick(state, 60);
 
         Assert.False(state.IsDead);
-        Assert.Equal(20, state.Health);
-        Assert.Equal(20, state.Hunger);
+        Assert.Equal(20, state.Stat("health"));
+        Assert.Equal(20, state.Stat("hunger"));
         Assert.Equal(Home, state.Position);
         Assert.Equal(3, state.Count("item"));
         Assert.Equal(0, state.RespawnCountdown);
@@ -73,11 +73,11 @@ public class PlayerDeathRespawnSliceTests
     [Fact]
     public void DamageBeyondHealth_ClampsAtZero()
     {
-        var state = new PlayerState(Home);
+        var state = new PlayerState(Home, statDefs: StatTestSupport.Base);
 
-        state.ReduceHealth(int.MaxValue);
+        state.AddStat("health", -(int.MaxValue));
 
-        Assert.Equal(0, state.Health);
+        Assert.Equal(0, state.Stat("health"));
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class PlayerDeathRespawnSliceTests
         var state = DeadPlayer();
         Tick(state, 10);
 
-        state.ReduceHealth(5);
+        state.AddStat("health", -(5));
 
         Assert.Equal(50, state.RespawnCountdown);
     }
@@ -94,14 +94,14 @@ public class PlayerDeathRespawnSliceTests
     [Fact]
     public void TickWhileAlive_DoesNothing()
     {
-        var state = new PlayerState(Home);
-        state.ReduceHealth(3);
+        var state = new PlayerState(Home, statDefs: StatTestSupport.Base);
+        state.AddStat("health", -(3));
         var position = new WorldPos(1, 2, 3);
         state.Position = position;
 
         Tick(state, 100);
 
-        Assert.Equal(17, state.Health);
+        Assert.Equal(17, state.Stat("health"));
         Assert.Equal(position, state.Position);
         Assert.Equal(0, state.RespawnCountdown);
     }
@@ -109,7 +109,7 @@ public class PlayerDeathRespawnSliceTests
     [Fact]
     public void LoadedDeadPlayer_RestartsCountdownAt60()
     {
-        var state = new PlayerState(Home, health: 0);
+        var state = new PlayerState(Home, statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["health"] = 0 });
 
         Assert.Equal(60, state.RespawnCountdown);
     }

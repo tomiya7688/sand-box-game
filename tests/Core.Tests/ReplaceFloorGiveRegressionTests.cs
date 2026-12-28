@@ -55,7 +55,7 @@ public class ReplaceFloorGiveRegressionTests
         var pos = new WorldPos(4, 0, 4);
         rig.World.SetBlock(pos, rig.Machine);
         rig.Active.Add(pos);
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         Click_(rig, pos, player);
 
@@ -73,7 +73,7 @@ public class ReplaceFloorGiveRegressionTests
         var pos = new WorldPos(4, 0, 4);
         rig.World.SetBlock(pos, rig.Machine);
         rig.Active.Add(pos);
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         for (int i = 0; i < 20; i++) Click_(rig, pos, player);
 
@@ -89,7 +89,7 @@ public class ReplaceFloorGiveRegressionTests
         var pos = new WorldPos(4, 10, 4);
         rig.World.SetBlock(pos, rig.Machine);
         rig.Active.Add(pos);
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         Click_(rig, pos, player);
 

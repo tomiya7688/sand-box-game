@@ -38,11 +38,11 @@ public class BaseFoodEatWhenNotFullTests
         world.SetBlock(pos, block);
         active.Add(pos);
 
-        var player = new PlayerState(new WorldPos(0, 0, 0), hunger: hunger);
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["hunger"] = hunger });
         player.Add(def.Id, 1);
         engine.Interact(pos, player);
         engine.Tick();
-        return (engine.CurrentStateName(pos)!, player.Count(def.Id), player.Hunger);
+        return (engine.CurrentStateName(pos)!, player.Count(def.Id), player.Stat("hunger"));
     }
 
     [Theory]

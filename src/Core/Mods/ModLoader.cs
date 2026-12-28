@@ -37,6 +37,8 @@ public class ModLoader
     public OreRegistry Ores { get; } = new();
     /// <summary>読み込んだエンティティ定義。出現や移動はまだ行わない（読込と検証だけ）。</summary>
     public EntityRegistry Entities { get; } = new();
+    /// <summary>読み込んだ数値の定義（mods/&lt;ns&gt;/stats）。体力・空腹などの範囲と変化を持つ。行動の stat_below が名前を照合する。</summary>
+    public StatRegistry Stats { get; } = new();
 
     /// <summary>絵の名前 → PNG のフルパス。Godot 側が atlas に読み込むために使う。</summary>
     public IReadOnlyDictionary<string, string> ArtTexturePaths => _artTexturePaths;
@@ -90,8 +92,11 @@ public class ModLoader
         }
         Array.Sort(mods, StringComparer.Ordinal);
 
-        // アニメーション、行動定義、ブロック、アイテムの順に読む（animation / behavior / places_block の解決のため）
+        // アニメーション、数値、行動定義、ブロック、アイテムの順に読む（animation / behavior / places_block の解決のため）
         foreach (var mod in mods) LoadAnimations(mod, Path.Combine(mod, "animations"));
+        // 数値は行動定義より先に読む（stat_below が名前を照合するため）
+        foreach (var mod in mods) LoadStats(mod, Path.Combine(mod, "stats"));
+        CheckStatConditions();
         foreach (var mod in mods) LoadBehaviors(mod, Path.Combine(mod, "behaviors"));
         ResolveBehaviorAnimations();
         // when.neighbor_group の照合用に、全 mod の shape.group を先に集める（後の mod で定義されたグループを参照できるように）
@@ -788,6 +793,50 @@ public class ModLoader
         _ => false,
     };
 
+    // mods/<ns>/stats/<stem>.json → 数値の定義。ID は JSON の "id" で、mod をまたいで一意（名前空間は付けない）。
+    private void LoadStats(string modDir, string dir)
+    {
+        foreach (var file in JsonFiles(dir))
+        {
+            var text = ReadFile(file);
+            if (text is null) continue;
+            var notes = new List<string>();
+            StatDefinition? def;
+            string error;
+            try { def = StatJson.Parse(text, out error, notes); }
+            catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
+            foreach (var n in notes) _report.Warn($"{file}: {n}");
+            if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            try { Stats.Register(def); }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
+        }
+    }
+
+    // 数値の変化の条件（when）が指す stat が、読んだ数値の中に無ければ、その変化は読み飛ばす（全 mod の数値を読んだ後に検査する）
+    private void CheckStatConditions()
+    {
+        foreach (var def in Stats.All.ToList())
+        {
+            var kept = new List<StatChange>();
+            foreach (var change in def.Change)
+            {
+                var unknown = UnknownStatIn(change.When);
+                if (unknown is null) { kept.Add(change); continue; }
+                _report.Warn($"数値 {def.Id}: 未知の stat です: {unknown}（この変化を読み飛ばします）");
+            }
+            if (kept.Count != def.Change.Count) Stats.Replace(def with { Change = kept });
+        }
+    }
+
+    // 条件に現れる stat のうち、読んだ数値に無いものの名前。全部あれば null。
+    private string? UnknownStatIn(Condition? when)
+    {
+        if (when is null) return null;
+        var names = new List<string>();
+        StatJson.CollectStatNames(when, names);
+        return names.FirstOrDefault(n => !Stats.TryGet(n, out _));
+    }
+
     private void LoadBehaviors(string modDir, string dir)
     {
         foreach (var file in JsonFiles(dir))
@@ -801,6 +850,9 @@ public class ModLoader
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            // 未知の stat を指す行動は読み飛ばす（以前は読込時の解析で同じく拒否していた）
+            var unknownStat = def.States.Values.SelectMany(s => s.Transitions).Select(t => UnknownStatIn(t.When)).FirstOrDefault(n => n is not null);
+            if (unknownStat is not null) { _report.Warn($"{file}: 未知の stat です: {unknownStat}"); continue; }
             WarnIfNamespaceDiffers(file, modDir, def.Id);
             try { _behaviors.Register(def); _behaviorFiles[def.Id] = file; }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }

@@ -82,12 +82,12 @@ public class RestoreHungerEffectTests
     {
         var rig = new Rig(Machine(Click, RestoreHunger("5")));
         rig.Place(P);
-        var player = new PlayerState(new WorldPos(0, 0, 0), hunger: 10);
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["hunger"] = 10 });
 
         rig.Engine.Interact(P, player);
         rig.Engine.Tick();
 
-        Assert.Equal(15, player.Hunger);
+        Assert.Equal(15, player.Stat("hunger"));
     }
 
     [Fact]
@@ -95,12 +95,12 @@ public class RestoreHungerEffectTests
     {
         var rig = new Rig(Machine(Click, RestoreHunger("5")));
         rig.Place(P);
-        var player = new PlayerState(new WorldPos(0, 0, 0), hunger: 19);
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["hunger"] = 19 });
 
         rig.Engine.Interact(P, player);
         rig.Engine.Tick();
 
-        Assert.Equal(20, player.Hunger);
+        Assert.Equal(20, player.Stat("hunger"));
     }
 
     [Fact]

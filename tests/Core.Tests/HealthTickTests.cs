@@ -10,7 +10,7 @@ namespace Core.Tests;
 public class HealthTickTests
 {
     private static PlayerState NewPlayer(int? health = null, int? hunger = null) =>
-        new(new WorldPos(0, 0, 0), health: health, hunger: hunger);
+        new(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: StatTestSupport.Saved(health, hunger));
 
     [Theory]
     [InlineData(79, 20)]
@@ -20,9 +20,9 @@ public class HealthTickTests
     {
         var state = NewPlayer(hunger: 0);
 
-        state.AdvanceHealthTicks(ticks);
+        state.AdvanceStatTicks(ticks);
 
-        Assert.Equal(expected, state.Health);
+        Assert.Equal(expected, state.Stat("health"));
     }
 
     [Theory]
@@ -34,10 +34,10 @@ public class HealthTickTests
     {
         var state = NewPlayer(health: 10, hunger: hunger);
 
-        state.AdvanceHealthTicks(80);
+        state.AdvanceStatTicks(80);
 
-        Assert.Equal(expected, state.Health);
-        Assert.Equal(hunger, state.Hunger);
+        Assert.Equal(expected, state.Stat("health"));
+        Assert.Equal(hunger, state.Stat("hunger"));
     }
 
     [Fact]
@@ -45,9 +45,9 @@ public class HealthTickTests
     {
         var state = NewPlayer(hunger: 0);
 
-        for (var i = 0; i < 80; i++) state.AdvanceHealthTicks(1);
+        for (var i = 0; i < 80; i++) state.AdvanceStatTicks(1);
 
-        Assert.Equal(19, state.Health);
+        Assert.Equal(19, state.Stat("health"));
     }
 
     [Fact]
@@ -55,49 +55,49 @@ public class HealthTickTests
     {
         var state = NewPlayer(health: 19);
 
-        state.AdvanceHealthTicks(int.MaxValue);
+        state.AdvanceStatTicks(int.MaxValue);
 
-        Assert.Equal(20, state.Health);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     [Fact]
     public void FullHealth_DoesNotStoreTicksForLaterRecovery()
     {
         var state = NewPlayer();
-        state.AdvanceHealthTicks(79);
-        state.ReduceHealth(5);
+        state.AdvanceStatTicks(79);
+        state.AddStat("health", -(5));
 
-        state.AdvanceHealthTicks(1);
+        state.AdvanceStatTicks(1);
 
-        Assert.Equal(15, state.Health);
+        Assert.Equal(15, state.Stat("health"));
     }
 
     [Fact]
     public void SwitchingFromStarvingToRecovering_StartsCountingFromZero()
     {
         var state = NewPlayer(health: 10, hunger: 0);
-        state.AdvanceHealthTicks(79);
-        state.RestoreHunger(20);
+        state.AdvanceStatTicks(79);
+        state.AddStat("hunger", 20);
 
-        state.AdvanceHealthTicks(1);
-        Assert.Equal(10, state.Health);
+        state.AdvanceStatTicks(1);
+        Assert.Equal(10, state.Stat("health"));
 
-        state.AdvanceHealthTicks(79);
-        Assert.Equal(11, state.Health);
+        state.AdvanceStatTicks(79);
+        Assert.Equal(11, state.Stat("health"));
     }
 
     [Fact]
     public void LeavingStarvation_ClearsTheRemainder()
     {
         var state = NewPlayer(hunger: 0);
-        state.AdvanceHealthTicks(79);
-        state.RestoreHunger(10);
-        state.AdvanceHealthTicks(1);
-        state.ReduceHunger(10);
+        state.AdvanceStatTicks(79);
+        state.AddStat("hunger", 10);
+        state.AdvanceStatTicks(1);
+        state.AddStat("hunger", -(10));
 
-        state.AdvanceHealthTicks(79);
+        state.AdvanceStatTicks(79);
 
-        Assert.Equal(20, state.Health);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class HealthTickTests
     {
         var state = NewPlayer(health: 1, hunger: 0);
 
-        state.AdvanceHealthTicks(80);
+        state.AdvanceStatTicks(80);
 
         Assert.True(state.IsDead);
         Assert.Equal(PlayerState.RespawnDelayTicks, state.RespawnCountdown);
@@ -115,18 +115,18 @@ public class HealthTickTests
     public void Dead_DoesNotAdvance_AndRespawnClearsTheRemainder()
     {
         var state = NewPlayer(hunger: 0);
-        state.AdvanceHealthTicks(79);
-        state.ReduceHealth(20);
+        state.AdvanceStatTicks(79);
+        state.AddStat("health", -(20));
 
-        state.AdvanceHealthTicks(800);
+        state.AdvanceStatTicks(800);
         Assert.True(state.IsDead);
         Assert.Equal(PlayerState.RespawnDelayTicks, state.RespawnCountdown);
 
         state.Respawn();
-        state.ReduceHunger(20);
-        state.AdvanceHealthTicks(79);
+        state.AddStat("hunger", -(20));
+        state.AdvanceStatTicks(79);
 
-        Assert.Equal(20, state.Health);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     [Theory]
@@ -137,9 +137,9 @@ public class HealthTickTests
     {
         var state = NewPlayer(hunger: 0);
 
-        state.AdvanceHealthTicks(ticks);
+        state.AdvanceStatTicks(ticks);
 
-        Assert.Equal(20, state.Health);
+        Assert.Equal(20, state.Stat("health"));
     }
 
     [Fact]
@@ -150,6 +150,6 @@ public class HealthTickTests
         Assert.NotNull(dir);
         var source = MainSaveGateWiringTests.Code(File.ReadAllText(Path.Combine(dir!.FullName, "src", "Godot", "Main.cs")));
 
-        Assert.Matches(@"_playerState\?\.AdvanceHealthTicks\(1\);", source);
+        Assert.Matches(@"_playerState\?\.AdvanceStatTicks\(1\);", source);
     }
 }

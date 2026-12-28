@@ -520,7 +520,7 @@ public class PistonEngineTests
         var pos = new WorldPos(4, 10, 4);
         rig.Place(pos, "test:y");
         rig.C0.ReadOnly = true;
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         rig.Engine.Interact(pos, player);
         rig.Run(1);

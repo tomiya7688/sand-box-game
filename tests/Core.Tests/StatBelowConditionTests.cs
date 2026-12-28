@@ -31,7 +31,7 @@ public class StatBelowConditionTests
         world.SetBlock(P, machine);
         active.Add(P);
 
-        var player = new PlayerState(new WorldPos(0, 0, 0), hunger: hunger);
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["hunger"] = hunger });
         engine.Interact(P, player);
         engine.Tick();
         return engine.CurrentStateName(P)!;
@@ -49,12 +49,26 @@ public class StatBelowConditionTests
         Assert.Equal("idle", Run(20));
     }
 
+    // 存在しない stat は、数値の定義を全部読んだ後で ModLoader が照合し、その行動を読み飛ばす（警告に stat 名を出す）。
     [Fact]
-    public void StatBelow_RejectsUnknownStatAtLoad_WithStatNameInError()
+    public void StatBelow_UnknownStat_IsSkippedByLoaderWithStatNameInWarning()
     {
-        var def = BehaviorJson.Parse(Machine("{\"stat_below\":{\"stamina\":20}}"), out var error);
+        var tmp = Path.Combine(Path.GetTempPath(), "stat-below-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(tmp, "zz", "behaviors");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "m.json"), Machine("{\"stat_below\":{\"stamina\":20}}"));
+        try
+        {
+            var report = new LoadReport();
+            var behaviors = new BehaviorRegistry();
+            new ModLoader(new BlockRegistry(), new ItemRegistry(), report, behaviors, new AnimationRegistry()).LoadMods(tmp);
 
-        Assert.Null(def);
-        Assert.Contains("stamina", error);
+            Assert.False(behaviors.TryGet("zz:m", out _));
+            Assert.Contains(report.Warnings, w => w.Contains("stamina"));
+        }
+        finally
+        {
+            Directory.Delete(tmp, recursive: true);
+        }
     }
 }

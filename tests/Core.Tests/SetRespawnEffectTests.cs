@@ -62,7 +62,7 @@ public class SetRespawnEffectTests
     {
         var rig = new Rig(Machine(Click, SetRespawn("{\"up\":1}")));
         rig.Place(P);
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         rig.Engine.Interact(P, player);
         rig.Engine.Tick();
@@ -75,16 +75,16 @@ public class SetRespawnEffectTests
     {
         var rig = new Rig(Machine(Click, SetRespawn("{\"up\":1}")));
         rig.Place(P);
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
         rig.Engine.Interact(P, player);
         rig.Engine.Tick();
 
-        player.ReduceHealth(PlayerState.InitialHealth);
+        player.AddStat("health", -(20));
         Assert.True(player.IsDead);
         for (int i = 0; i < PlayerState.RespawnDelayTicks; i++) player.TickRespawn();
 
         Assert.False(player.IsDead);
-        Assert.Equal(PlayerState.InitialHealth, player.Health);
+        Assert.Equal(20, player.Stat("health"));
         Assert.Equal(new WorldPos(P.X, P.Y + 1, P.Z), player.Position);
     }
 
@@ -95,7 +95,7 @@ public class SetRespawnEffectTests
         var top = new WorldPos(P.X, Chunk.Height - 1, P.Z);
         var rig = new Rig(Machine(Click, SetRespawn("{\"up\":1}")));
         rig.Place(top);
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
         var before = player.RespawnPosition;
 
         rig.Engine.Interact(top, player);

@@ -21,7 +21,7 @@ public class InventoryEdgeHuntTests
     [Fact]
     public void DirectWriteZero_ToInventoryProperty_IsNotKept()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
         player.Add(Stone, 3);
 
         var writable = (IDictionary<string, int>)player.Inventory;
@@ -34,7 +34,7 @@ public class InventoryEdgeHuntTests
     [Fact]
     public void DirectWriteNegative_ThenAdd_CountStaysNonNegative()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
         var writable = (IDictionary<string, int>)player.Inventory;
 
         Assert.Throws<NotSupportedException>(() => writable[Stone] = -3);
@@ -47,7 +47,7 @@ public class InventoryEdgeHuntTests
     [Fact]
     public void Add_OverflowPastIntMax_ClampsAtIntMax()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
         player.Add(Stone, int.MaxValue);
 
         player.Add(Stone, 1);
@@ -59,7 +59,7 @@ public class InventoryEdgeHuntTests
     [Fact]
     public void TryTake_OnAbsentItem_ReturnsFalseAndCreatesNoEntry()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         var ok = player.TryTake(Wood, 1);
 
@@ -71,7 +71,7 @@ public class InventoryEdgeHuntTests
     [Fact]
     public void Add_UnregisteredItemId_IsKeptAsIs()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
 
         player.Add("base:does_not_exist", 2);
 
@@ -120,11 +120,11 @@ public class InventoryEdgeHuntTests
     [Fact]
     public void RestoreHealth_WithIntMaxValue_CapsAtMax()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0), health: 1);
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: new Dictionary<string, int> { ["health"] = 1 });
 
-        player.RestoreHealth(int.MaxValue);
+        player.AddStat("health", int.MaxValue);
 
-        Assert.Equal(player.MaxHealth, player.Health);
+        Assert.Equal(20, player.Stat("health"));
     }
 
     // 期待: 枠の数（9）より少ない設置候補のとき、範囲外の枠 index は null（何も選ばない）。
@@ -160,7 +160,7 @@ public class InventoryEdgeHuntTests
     [Fact]
     public void TryTake_EntireMaxStack_RemovesEntry()
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = int.MaxValue });
+        var player = new PlayerState(new WorldPos(0, 0, 0), new Dictionary<string, int> { [Stone] = int.MaxValue }, statDefs: StatTestSupport.Base);
 
         Assert.True(player.TryTake(Stone, int.MaxValue));
 
@@ -172,7 +172,7 @@ public class InventoryEdgeHuntTests
     public void Constructor_CopiesInventory_SourceChangesDoNotLeak()
     {
         var source = new Dictionary<string, int> { [Stone] = 4 };
-        var player = new PlayerState(new WorldPos(0, 0, 0), source);
+        var player = new PlayerState(new WorldPos(0, 0, 0), source, statDefs: StatTestSupport.Base);
 
         source[Stone] = 99;
 

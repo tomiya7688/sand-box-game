@@ -43,7 +43,7 @@ public class CraftPlanTests
 
     private static PlayerState ActorWith(params (string Item, int Count)[] items)
     {
-        var player = new PlayerState(P);
+        var player = new PlayerState(P, statDefs: StatTestSupport.Base);
         // 個数 0 の Add は例外になるので、0 はそのまま持たない
         foreach (var (item, count) in items) if (count > 0) player.Add(item, count);
         return player;
@@ -111,7 +111,7 @@ public class CraftPlanTests
     {
         var rig = new Rig();
         rig.Recipes.Register(rig.PlanksRecipe());
-        var actor = new PlayerState(P, new Dictionary<string, int> { [Log] = 1, [Plank] = int.MaxValue });
+        var actor = new PlayerState(P, new Dictionary<string, int> { [Log] = 1, [Plank] = int.MaxValue }, statDefs: StatTestSupport.Base);
 
         var plan = rig.Planner.TryPlan(P, new StateEffect[] { new CraftEffect(Bench) }, actor);
 

@@ -10,16 +10,16 @@ namespace Core.Tests;
 public class HungerTickTests
 {
     private static PlayerState NewPlayer(int? health = null, int? hunger = null) =>
-        new(new WorldPos(0, 0, 0), health: health, hunger: hunger);
+        new(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base, savedStats: StatTestSupport.Saved(health, hunger));
 
     [Fact]
     public void AdvanceHungerTicks_1199Ticks_DoesNotChangeHunger()
     {
         var state = NewPlayer();
 
-        state.AdvanceHungerTicks(1199);
+        state.AdvanceStatTicks(1199);
 
-        Assert.Equal(20, state.Hunger);
+        Assert.Equal(20, state.Stat("hunger"));
     }
 
     [Fact]
@@ -27,9 +27,9 @@ public class HungerTickTests
     {
         var state = NewPlayer();
 
-        state.AdvanceHungerTicks(1200);
+        state.AdvanceStatTicks(1200);
 
-        Assert.Equal(19, state.Hunger);
+        Assert.Equal(19, state.Stat("hunger"));
     }
 
     [Fact]
@@ -37,10 +37,10 @@ public class HungerTickTests
     {
         var state = NewPlayer();
 
-        state.AdvanceHungerTicks(1200);
-        state.AdvanceHungerTicks(1200);
+        state.AdvanceStatTicks(1200);
+        state.AdvanceStatTicks(1200);
 
-        Assert.Equal(18, state.Hunger);
+        Assert.Equal(18, state.Stat("hunger"));
     }
 
     [Fact]
@@ -48,9 +48,9 @@ public class HungerTickTests
     {
         var state = NewPlayer(health: 0);
 
-        state.AdvanceHungerTicks(2400);
+        state.AdvanceStatTicks(2400);
 
-        Assert.Equal(20, state.Hunger);
+        Assert.Equal(20, state.Stat("hunger"));
     }
 
     [Fact]
@@ -58,8 +58,8 @@ public class HungerTickTests
     {
         var state = NewPlayer(hunger: 1);
 
-        state.AdvanceHungerTicks(int.MaxValue);
+        state.AdvanceStatTicks(int.MaxValue);
 
-        Assert.Equal(0, state.Hunger);
+        Assert.Equal(0, state.Stat("hunger"));
     }
 }

@@ -68,7 +68,7 @@ public class InventoryMechanismTests
 
     private static PlayerState Player(int logs = 0)
     {
-        var player = new PlayerState(new WorldPos(0, 0, 0));
+        var player = new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base);
         if (logs > 0) player.Add(Log, logs);
         return player;
     }

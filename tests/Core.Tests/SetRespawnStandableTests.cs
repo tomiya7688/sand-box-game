@@ -27,7 +27,7 @@ public class SetRespawnStandableTests
     }
 
     private static IReadOnlyList<PlannedEdit>? PlanUp(World world, int up, List<string> warnings) =>
-        new EffectPlanner(world).TryPlan(P, new StateEffect[] { new SetRespawnEffect(up) }, new PlayerState(new WorldPos(0, 0, 0)), warnings);
+        new EffectPlanner(world).TryPlan(P, new StateEffect[] { new SetRespawnEffect(up) }, new PlayerState(new WorldPos(0, 0, 0), statDefs: StatTestSupport.Base), warnings);
 
     // 基準のマス（P）の 1 マス上（up=1）が固体の中。その上は空気で、下（固体）に立てる。復帰は、その空気のマスへ移る
     [Fact]
