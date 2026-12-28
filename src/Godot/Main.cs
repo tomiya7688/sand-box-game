@@ -431,8 +431,10 @@ public partial class Main : Node3D
         // 今フレームで進んだ分の tick ごとに、死亡後の復帰カウントと、数値（空腹・体力など）の変化を 1 回ずつ進める
         for (var t = ticksBefore; t < _ticks.TickCount; t++)
         {
+            // 1 tick の順序（元の順序）: 空腹など（リスポーンを持たない数値）→ 復帰の処理 → 体力など（リスポーンを持つ数値）
+            _playerState?.AdvanceStatTicks(1, StatTickPhase.BeforeRespawn);
             _playerState?.TickRespawn();
-            _playerState?.AdvanceStatTicks(1);
+            _playerState?.AdvanceStatTicks(1, StatTickPhase.AfterRespawn);
             _dayCycle.Advance(1);
         }
         _saveTimer = FiniteCoordinate.Keep(_saveTimer + delta, _saveTimer);

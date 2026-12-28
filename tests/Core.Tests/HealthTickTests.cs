@@ -143,13 +143,14 @@ public class HealthTickTests
     }
 
     [Fact]
-    public void Main_AdvancesHealthEveryTick()
+    public void Main_AdvancesStatsInOrderEveryTick()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"))) dir = dir.Parent;
         Assert.NotNull(dir);
         var source = MainSaveGateWiringTests.Code(File.ReadAllText(Path.Combine(dir!.FullName, "src", "Godot", "Main.cs")));
 
-        Assert.Matches(@"_playerState\?\.AdvanceStatTicks\(1\);", source);
+        // 空腹（リスポーンを持たない数値）→ 復帰の処理 → 体力（リスポーンを持つ数値）の順（1 tick の順序）
+        Assert.Matches(@"_playerState\?\.AdvanceStatTicks\(1, StatTickPhase\.BeforeRespawn\);\s*_playerState\?\.TickRespawn\(\);\s*_playerState\?\.AdvanceStatTicks\(1, StatTickPhase\.AfterRespawn\);", source);
     }
 }

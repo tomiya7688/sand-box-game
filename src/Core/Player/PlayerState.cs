@@ -3,6 +3,22 @@ using System.Collections.ObjectModel;
 namespace SandBox.Core;
 
 /// <summary>
+/// <see cref="PlayerState.AdvanceStatTicks"/> で、1 回の呼び出しが進める数値の範囲。
+/// 1 tick は「リスポーンを持たない数値 → 復帰の処理（<see cref="PlayerState.TickRespawn"/>）→ リスポーンを持つ数値」の順に進める（空腹が先、体力が後）。
+/// </summary>
+public enum StatTickPhase
+{
+    /// <summary>全部の数値を、この呼び出しの前の値を条件にして進める。</summary>
+    All,
+
+    /// <summary>リスポーンを持たない数値だけを進める（復帰の処理より前）。</summary>
+    BeforeRespawn,
+
+    /// <summary>リスポーンを持つ数値だけを進める（復帰の処理より後）。BeforeRespawn のあとの値を条件にできる。</summary>
+    AfterRespawn,
+}
+
+/// <summary>
 /// プレイヤーの状態。位置、持ち物、数値（stat）、リスポーン地点を持つ。
 /// 数値の定義は <see cref="StatRegistry"/>（mods/&lt;ns&gt;/stats の JSON）から来る。時間による変化は <see cref="AdvanceStatTicks"/>、
 /// 作用による増減は <see cref="AddStat"/> で行う。リスポーンを持つ数値が Min 以下になると倒れ、
@@ -102,7 +118,7 @@ public sealed class PlayerState
     /// 端数を捨てる（向きが変わったら数え直す）。条件は、この呼び出しの前の値で決める。
     /// ticks が 0 以下のとき、および死亡中は何もしない（死亡中の tick は数えない）。
     /// </summary>
-    public void AdvanceStatTicks(int ticks)
+    public void AdvanceStatTicks(int ticks, StatTickPhase phase = StatTickPhase.All)
     {
         if (ticks <= 0 || IsDead || _statDefs == null)
         {
@@ -112,6 +128,11 @@ public sealed class PlayerState
         var pending = new List<(string Id, int Min, int Max, long Delta)>();
         foreach (var def in _statDefs.All)
         {
+            if (!InPhase(def, phase))
+            {
+                continue;
+            }
+
             for (var i = 0; i < def.Change.Count; i++)
             {
                 var change = def.Change[i];
@@ -141,6 +162,14 @@ public sealed class PlayerState
 
         StartRespawnIfDead();
     }
+
+    // 数値 def がこの段階で進むかどうか。リスポーンを持たない数値は BeforeRespawn、持つ数値は AfterRespawn。
+    private static bool InPhase(StatDefinition def, StatTickPhase phase) => phase switch
+    {
+        StatTickPhase.BeforeRespawn => def.RespawnAfter is null,
+        StatTickPhase.AfterRespawn => def.RespawnAfter is not null,
+        _ => true,
+    };
 
     /// <summary>条件（stat_below・not・all・any・has・never）を、この操作者の値で判定する。数値の変化の条件に使う。</summary>
     private bool Holds(Condition c) => c switch
