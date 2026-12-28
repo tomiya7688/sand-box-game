@@ -1,0 +1,7 @@
+{
+  "id": "base:furnace",
+  "opaque": true,
+  "color": [110, 110, 110],
+  "texture": "blocks",
+  "behavior": "base:furnace"
+}

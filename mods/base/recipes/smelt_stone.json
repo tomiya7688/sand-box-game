@@ -1,0 +1,6 @@
+{
+  "id": "base:smelt_stone",
+  "station": "base:furnace",
+  "ingredients": [ { "item": "base:cobblestone_item", "count": 1 } ],
+  "result": { "item": "base:stone_item", "count": 1 }
+}
