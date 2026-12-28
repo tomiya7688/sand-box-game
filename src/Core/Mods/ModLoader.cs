@@ -14,6 +14,8 @@ public class ModLoader
     private readonly AnimationRegistry _animations;
     private readonly StructureLibrary _structures;
     private readonly BiomeRegistry _biomes;
+    private readonly RecipeRegistry _recipes;
+    private readonly Dictionary<string, string> _recipeFiles = new(StringComparer.Ordinal);
     // 絵の名前（"art:" を除く）→ 採用した PNG のフルパス。読み込みで採用されたものだけ入る。
     private readonly Dictionary<string, string> _artTexturePaths = new();
     private readonly HashSet<string> _warnedDuplicateArt = new(StringComparer.Ordinal);
@@ -59,8 +61,9 @@ public class ModLoader
     {
     }
 
-    public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors, AnimationRegistry animations, StructureLibrary structures, BiomeRegistry biomes)
+    public ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report, BehaviorRegistry behaviors, AnimationRegistry animations, StructureLibrary structures, BiomeRegistry biomes, RecipeRegistry? recipes = null)
     {
+        _recipes = recipes ?? new RecipeRegistry();
         _structures = structures;
         _biomes = biomes;
         _animations = animations;
@@ -100,6 +103,8 @@ public class ModLoader
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
         // has / take / give のアイテムは、全 mod のアイテムを読んでから解決する。無効にした遷移は到達判定でもたどらない
         ResolveBehaviorItems();
+        // レシピは項目の後に読む（材料と完成品の項目を解決するため）
+        foreach (var mod in mods) LoadRecipes(mod, Path.Combine(mod, "recipes"));
         WarnUnreachableStates();
         foreach (var mod in mods) LoadBiomes(mod, Path.Combine(mod, "biomes"));
         foreach (var mod in mods) LoadWorldGen(mod, Path.Combine(mod, "worldgen"));
@@ -737,6 +742,44 @@ public class ModLoader
             }
             try { _items.Register(new ItemDefinition(raw.Value.Id, places)); _itemFiles[raw.Value.Id] = file; }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
+        }
+    }
+
+    /// <summary>読込済みのレシピ（mods/&lt;ns&gt;/recipes/*.json）。</summary>
+    public RecipeRegistry Recipes => _recipes;
+
+    // mods/<ns>/recipes/*.json を読む。材料と完成品の項目は全 mod の項目を読んだ後に解決する。無効なファイルは読み飛ばす。
+    private void LoadRecipes(string modDir, string dir)
+    {
+        foreach (var file in JsonFiles(dir))
+        {
+            var text = ReadFile(file);
+            if (text is null) continue;
+            RecipeJson.Raw? raw;
+            string error;
+            try { raw = RecipeJson.Parse(text, out error); }
+            catch (Exception ex) { raw = null; error = "想定外のエラー: " + ex.Message; }
+            if (raw is null) { _report.Warn($"{file}: {error}"); continue; }
+            var r = raw.Value;
+            WarnIfNamespaceDiffers(file, modDir, r.Id);
+
+            var ingredients = new List<RecipeIngredient>();
+            string? missing = null;
+            foreach (var ing in r.Ingredients)
+            {
+                if (_items.TryIdOf(ing.Item, out var itemId)) ingredients.Add(new RecipeIngredient(itemId, ing.Count));
+                else { missing = ing.Item; break; }
+            }
+            if (missing is not null) { _report.Warn($"{file}: 材料が存在しない項目を指しています: {missing}"); continue; }
+            if (!_items.TryIdOf(r.Result.Item, out var resultId))
+            { _report.Warn($"{file}: 完成品が存在しない項目を指しています: {r.Result.Item}"); continue; }
+
+            try
+            {
+                _recipes.Register(new RecipeDefinition(r.Id, r.Station, ingredients, new RecipeIngredient(resultId, r.Result.Count)));
+                _recipeFiles[r.Id] = file;
+            }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}{DuplicateKeptNote(_recipeFiles, r.Id)}"); }
         }
     }
 
