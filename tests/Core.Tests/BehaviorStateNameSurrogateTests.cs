@@ -55,7 +55,7 @@ public class BehaviorStateNameSurrogateTests
         var reg = new BlockRegistry();
         var chunk = new Chunk(new ChunkPos(0, 0));
         chunk.BehaviorStates[0] = new BlockBehaviorState("idle", 3, false, 0);
-        chunk.BehaviorStates[5] = new BlockBehaviorState("開く", 1, true, 2);
+        chunk.BehaviorStates[5] = new BlockBehaviorState("開く", 1, false, 2);
 
         var bytes = new ChunkSerializer().Serialize(chunk, reg);
 

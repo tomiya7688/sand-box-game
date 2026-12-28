@@ -49,7 +49,7 @@ public class ChunkSerializerPendingByteTests
             gz.CopyTo(outMs);
             body = outMs.ToArray();
         }
-        Assert.Equal(0, body[^7]); // 前提: 位置が合っている（保存は pending を常に 0 で書く。#441）
+        Assert.Equal(1, body[^7]); // 前提: 位置が合っている（この状態は pending = true。保存は 1 で書く。#456）
         body[^7] = value;
 
         using var comp = new MemoryStream();

@@ -305,16 +305,16 @@ public class StorageTests
         var s = result.Chunk!.GetBehaviorState(2, 10, 2)!.Value;
         Assert.Equal("opening", s.CurrentState);
         Assert.Equal(7, s.TicksInState);
-        // Issue #441: 保留の操作は読み込みで消す（操作者は保存しないため）。以前は true が残っていた
-        Assert.False(s.InteractPending);
+        // Issue #456: 保留の操作は保存して読み直しても残す（#441 の読込時の消去は、決定により取り消した）
+        Assert.True(s.InteractPending);
         Assert.Equal(9, s.ReceivedSignal);
         Assert.False(result.Chunk.SaveDirty);
     }
 
     [Fact]
-    public void InteractPending_IsClearedOnLoad()
+    public void InteractPending_IsKeptOnLoad()
     {
-        // Issue #441: 操作者は保存されないため、保存された保留の操作は読み込み時に必ず消す
+        // Issue #456: 保存された保留の操作は読み込みでも残す（以前は #441 で読込時に消していた）
         var reg = new BlockRegistry();
         var ser = new ChunkSerializer();
         var chunk = new Chunk(new ChunkPos(1, 1));
@@ -322,7 +322,7 @@ public class StorageTests
         var result = ser.Deserialize(ser.Serialize(chunk, reg), new ChunkPos(1, 1), reg);
         Assert.False(result.Corrupt);
         var s = result.Chunk!.GetBehaviorState(2, 10, 2)!.Value;
-        Assert.False(s.InteractPending);
+        Assert.True(s.InteractPending);
     }
 
     [Fact]

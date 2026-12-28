@@ -109,8 +109,8 @@ public class ChunkSerializer
                 w.Write(index);
                 WriteStateName(w, st.CurrentState);
                 w.Write(st.TicksInState);
-                // 保留の操作は保存しない（操作者を保存しないため。読込でも捨てる。#441）。欄は常に 0 を書く
-                w.Write((byte)0);
+                // 保留の操作は保存する（Issue #456 の決定: 保存して読み直しても保留が残る）。0 / 1 で書く
+                w.Write((byte)(st.InteractPending ? 1 : 0));
                 w.Write((byte)st.ReceivedSignal);
                 // 看板の文字（v4）。空でも長さ 0 で必ず書く
                 WriteStateName(w, st.SignText);
@@ -290,9 +290,8 @@ public class ChunkSerializer
                     if (chunk.BehaviorStates.ContainsKey(index) || droppedUnknownStateIndices.Contains(index)) return Corrupt();
                     // 未登録の名前で空気になったセルの状態は残さない（再保存でも書かない）
                     if (unknownCell[index]) { droppedUnknownStates++; droppedUnknownStateIndices.Add(index); continue; }
-                    // 保存された保留の操作は読み込みで捨てる（Issue #441）。操作者は保存しないため、
-                    // 操作者のいない保留は残すと次の Tick で意味のない遷移を起こす。0/1 の検査（上）は残す。
-                    chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, false, signal, signText);
+                    // 保留の操作は保存された値のまま読む（Issue #456 の決定。以前は #441 で読込時に捨てていた）
+                    chunk.BehaviorStates[index] = new BlockBehaviorState(stateName, ticks, pendingByte == 1, signal, signText);
                 }
                 if (droppedUnknownStates > 0)
                     warnings.Add($"チャンク {pos} の未登録のブロックの位置にある動きの状態を {droppedUnknownStates} 件捨てて読み込みました。");

@@ -52,8 +52,29 @@ public class SaveRoundTripReproTests
         Assert.Equal(second, third);
     }
 
+    // Issue #456 の裏付け: 保存して読み直すと、看板の文字・保留の操作・向きがそのまま残る（値の往復）。
+    // 再保存のバイト列が一致しても、読込で値が消えていれば失われているので、値そのものを比べる。
+    [Fact]
+    public void SaveLoad_KeepsSignTextPendingAndFacing_ForBlocksThatHaveThem()
+    {
+        var (reg, shapedId) = Registry();
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.Set(1, 2, 3, shapedId);
+        chunk.SetFacing(1, 2, 3, Facing.East);
+        chunk.SetBehaviorState(1, 2, 3, new BlockBehaviorState("idle", 4, InteractPending: true, ReceivedSignal: 2, SignText: "看板の文字"));
+
+        var serializer = new ChunkSerializer();
+        var loaded = serializer.Deserialize(serializer.Serialize(chunk, reg), chunk.Pos, reg);
+
+        Assert.False(loaded.Corrupt);
+        var s = loaded.Chunk!.GetBehaviorState(1, 2, 3)!.Value;
+        Assert.Equal("看板の文字", s.SignText);
+        Assert.True(s.InteractPending);
+        Assert.Equal(Facing.East, loaded.Chunk.GetFacing(1, 2, 3));
+    }
+
     // 保留中の操作（InteractPending）は、保存して読み直し、再保存してもバイト列が変わってはいけない。
-    // 現状は読込で保留を捨てるため、再保存で保留のバイトが 0 に変わって失敗する（#441 と関係する）。
+    // 保留は保存・読込とも残すので、再保存のバイト列も一致する（Issue #456）。
     [Fact]
     public void PendingInteract_SaveLoadSave_BytesMatch()
     {
