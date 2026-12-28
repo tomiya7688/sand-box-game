@@ -165,14 +165,16 @@ public static class ScenarioJson
         }
         var noFloor = false;
         var terrainOne = false;
+        var terrainTwo = false;
         if (el.TryGetProperty("floor", out var floorEl))
         {
             var floor = floorEl.ValueKind == JsonValueKind.String ? floorEl.GetString() : null;
             if (floor == "none") noFloor = true;
             else if (floor == "terrain-1") terrainOne = true;
-            else throw Fail("setup.floor", "floor は \"none\" か \"terrain-1\" だけを指定できます");
+            else if (floor == "terrain-2") { terrainOne = true; terrainTwo = true; }
+            else throw Fail("setup.floor", "floor は \"none\" か \"terrain-1\" か \"terrain-2\" だけを指定できます");
         }
-        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor, terrainOne);
+        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor, terrainOne, terrainTwo);
     }
 
     /// <summary>setup.blocks の 1 件を読み、置くマスを blocks に足す。pos は 1 マス、fill は範囲内の全マス。</summary>

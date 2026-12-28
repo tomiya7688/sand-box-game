@@ -39,7 +39,8 @@ public partial class DevEntry : Node
             config = ReadSetup(args) switch
             {
                 { NoFloor: true } => config with { WorldGeneratorFactory = _ => new EmptyWorldGenerator() },
-                { TerrainOne: true } => config with { WorldGeneratorFactory = CreateTerrainOne },
+                { TerrainOne: true, TerrainTwo: true } => config with { WorldGeneratorFactory = registry => CreateTerrainOne(registry, WorldGenSelection.Terrain2) },
+                { TerrainOne: true } => config with { WorldGeneratorFactory = registry => CreateTerrainOne(registry, WorldGenSelection.Terrain1) },
                 _ => config with { WorldGeneratorFactory = registry => new FlatTerrainGenerator(registry, 8) },
             };
         }
@@ -62,8 +63,8 @@ public partial class DevEntry : Node
         }
     }
 
-    /// <summary>terrain-1 の生成器を作る（seed は Main.DefaultSeed と同じ 12345）。mod は使い捨てのレジストリで読み、ブロック ID は引数の registry で引く。</summary>
-    private static IWorldGenerator CreateTerrainOne(BlockRegistry registry)
+    /// <summary>terrain-1 / terrain-2 の生成器を作る（seed は Main.DefaultSeed と同じ 12345。version で洞窟の有無を選ぶ）。mod は使い捨てのレジストリで読み、ブロック ID は引数の registry で引く。</summary>
+    private static IWorldGenerator CreateTerrainOne(BlockRegistry registry, string version)
     {
         const long TerrainOneSeed = 12345;
         var report = new LoadReport();
@@ -76,7 +77,7 @@ public partial class DevEntry : Node
         var warnings = new System.Collections.Generic.List<string>();
         try
         {
-            var start = TerrainOneStart.Create(registry, loader.Biomes, loader.WorldGen, loader.Ores, TerrainOneSeed, null, warnings);
+            var start = TerrainOneStart.Create(registry, loader.Biomes, loader.WorldGen, loader.Ores, TerrainOneSeed, null, warnings, version);
             foreach (var w in warnings) GD.PushWarning(w);
             return start.Generator;
         }
