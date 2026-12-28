@@ -19,4 +19,8 @@ public static class RightClickRule
     /// <summary>対象があり、それが操作できるブロックのときだけ操作する。それ以外は設置。</summary>
     public static RightClickAction Decide(bool hasTarget, bool acceptsInteract) =>
         hasTarget && acceptsInteract ? RightClickAction.Interact : RightClickAction.Place;
+
+    /// <summary>構造物の予告を出すか。右クリックが設置になるときだけ出す（操作になる対象の上では出さない）。</summary>
+    public static bool ShowsStructurePreview(bool hasTarget, bool acceptsInteract) =>
+        Decide(hasTarget, acceptsInteract) == RightClickAction.Place;
 }
