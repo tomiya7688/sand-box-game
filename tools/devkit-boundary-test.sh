@@ -57,6 +57,11 @@ d="$(mkrepo)"
 echo 'class E { object x = typeof(ScenarioJson); }' > "$d/src/Godot/E.cs"
 expect "ScenarioJson を検出（1）" 1 "$d"
 
+# 6. 検査対象のパス（src/）が無いときは「違反なし」にせず、実行できないとして 2 で止まる
+d="$(mkrepo)"
+rm -rf "$d/src"
+expect "src/ が無いときは 2（違反なしで通さない）" 2 "$d"
+
 if [ "$fail" -ne 0 ]; then
   echo "境界の検査の試験: 失敗"
   exit 1
