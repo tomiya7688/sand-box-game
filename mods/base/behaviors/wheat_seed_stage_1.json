@@ -10,7 +10,14 @@
               { "neighbor": { "dir": "north", "block": "base:water" } },
               { "neighbor": { "dir": "east", "block": "base:water" } },
               { "neighbor": { "dir": "south", "block": "base:water" } },
-              { "neighbor": { "dir": "west", "block": "base:water" } }] }] }, "to": "grown" }
+              { "neighbor": { "dir": "west", "block": "base:water" } }] }] }, "to": "grown" },
+        { "when": { "not": { "neighbor": { "dir": "down", "block": "base:farmland" } } }, "to": "withered" }
+      ]
+    },
+    "withered": {
+      "transitions": [],
+      "on_enter": [
+        { "replace": { "block": "base:air" } }
       ]
     },
     "grown": {
