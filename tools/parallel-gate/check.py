@@ -12,6 +12,7 @@
 import json
 import os
 import re
+import subprocess
 import sys
 
 TARGET = 8
@@ -21,7 +22,20 @@ STATUS = re.compile(r"<status>\s*(\w+)\s*</status>")
 
 
 def project_dir() -> str:
-    return os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    """本体のリポジトリの直下。CLAUDE_PROJECT_DIR が無いときは git の共通ディレクトリから求める。
+
+    worktree（.claude/worktrees/<名前>）の中で動くと、cwd の .superpowers は空なので、
+    共通ディレクトリ（本体の .git）の親を使う。
+    """
+    env = os.environ.get("CLAUDE_PROJECT_DIR")
+    if env:
+        return env
+    try:
+        out = subprocess.run(["git", "rev-parse", "--git-common-dir"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return os.getcwd()
+    return os.path.dirname(os.path.abspath(out))
 
 
 def read_backlog(root: str) -> list[str]:

@@ -36,6 +36,7 @@ def read_counts() -> dict:
     counts = {"haiku": 0, "sonnet": 0, "opus": 0}
     path = log_path()
     if not os.path.exists(path):
+        print(f"注意: 台帳が無いので空として数える（{path}）", file=sys.stderr)
         return counts
     with open(path, encoding="utf-8") as f:
         for line in f:

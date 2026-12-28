@@ -27,9 +27,14 @@ def main():
     except (ValueError, AttributeError):
         stop_active = False
 
-    items = list(rows(DOC.read_text(encoding="utf-8")))
+    text = DOC.read_text(encoding="utf-8")
+    items = list(rows(text))
     todo = [f for f, s in items if s == "未調査"]
     bad = [(f, s) for f, s in items if not ALLOWED.match(s)]
+    # 先頭に空白のある表の行は項目として数えられない。黙って 0 件で通さず、行を名指しして止める
+    bad += [(line.strip(), "先頭に空白がある行（項目として数えられない）")
+            for line in text.splitlines()
+            if line[:1].isspace() and line.lstrip().startswith("|")]
     print(f"機能: {len(items)} 件、未調査: {len(todo)} 件、書式エラー: {len(bad)} 件")
     if not todo and not bad:
         return 0

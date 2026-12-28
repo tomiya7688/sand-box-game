@@ -9,14 +9,20 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCENARIO="$(realpath "${1:-$ROOT/tests/visual/scenarios/door.json}")"
 OUT="$(realpath -m "${2:-$ROOT/tests/visual/out}")"
-GODOT="${GODOT:-/opt/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64}"
-export DOTNET_ROOT="${DOTNET_ROOT:-/opt/dotnet}"
+# Godot と dotnet の場所: 環境変数（GODOT / DOTNET_ROOT）があればそれ、無ければ PATH から探す。どちらも無ければ下で止まる
+if [ -z "${GODOT:-}" ]; then GODOT="$(command -v godot || true)"; fi
+if [ -z "${DOTNET_ROOT:-}" ]; then
+  dn="$(command -v dotnet || true)"
+  [ -n "$dn" ] && DOTNET_ROOT="$(dirname "$(readlink -f "$dn")")"
+fi
+[ -n "${DOTNET_ROOT:-}" ] && [ -x "$DOTNET_ROOT/dotnet" ] || { echo "dotnet が見つからない（DOTNET_ROOT で指定するか、PATH に dotnet を置く）" >&2; exit 2; }
+export DOTNET_ROOT
 export PATH="$DOTNET_ROOT:$PATH"
 
 for t in xvfb-run xdotool jq; do
   command -v "$t" >/dev/null || { echo "$t が必要です" >&2; exit 2; }
 done
-[ -x "$GODOT" ] || { echo "Godot が見つからない: $GODOT（GODOT で指定）" >&2; exit 2; }
+[ -n "$GODOT" ] && [ -x "$GODOT" ] || { echo "Godot が見つからない（GODOT で指定するか、PATH に godot を置く）: ${GODOT:-未設定}" >&2; exit 2; }
 [ -f "$SCENARIO" ] || { echo "台本が無い: $SCENARIO" >&2; exit 2; }
 jq empty "$SCENARIO" 2>/dev/null || { echo "台本が JSON として読めない: $SCENARIO" >&2; exit 2; }
 # steps は手順（オブジェクト）の配列であること。外れると後の jq が終了 5 などで落ち、台本の誤りが別の終了コードになる
