@@ -54,17 +54,31 @@ public class WorldInfoSpawnTests
     }
 
     [Fact]
-    public void PartialSpawn_LoadsAsNull_SoDefaultIsUsed()
+    public void PartialSpawn_SpawnXOnly_IsUnreadable()
     {
         var path = TempPath();
         try
         {
             File.WriteAllText(path, """{"Seed":42,"PlayerX":1,"PlayerY":2,"PlayerZ":3,"TickCount":100,"SpawnX":5}""");
             var loaded = WorldInfoStore.Load(path);
-            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
-            Assert.Null(loaded.Info!.Spawn);
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, loaded.Status);
+            Assert.Contains("SpawnZ", loaded.Error!);
         }
-        finally { File.Delete(path); }
+        finally { CleanUp(path); }
+    }
+
+    // #481: SpawnX のみ、または SpawnX と SpawnY だけ書かれているのは黙って無視せず、原因を示して拒否する
+    [Fact]
+    public void PartialSpawn_NullValueCountsAsMissing_IsUnreadable()
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, """{"Seed":42,"PlayerX":1,"PlayerY":2,"PlayerZ":3,"TickCount":100,"SpawnX":null,"SpawnY":6,"SpawnZ":7}""");
+            var loaded = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, loaded.Status);
+        }
+        finally { CleanUp(path); }
     }
 
     [Fact]
@@ -106,17 +120,17 @@ public class WorldInfoSpawnTests
         finally { CleanUp(path); }
     }
 
-    // 境界（#481）: SpawnX/Y のみで SpawnZ が無い場合は、読めて Spawn は null（黙って無視される）
+    // #481: SpawnX/Y のみで SpawnZ が無い場合は、黙って無視せず読めないものとして拒否する
     [Fact]
-    public void SpawnMissingZ_LoadsOk_AsNull()
+    public void SpawnMissingZ_IsUnreadable()
     {
         var path = TempPath();
         try
         {
             File.WriteAllText(path, """{"Seed":42,"PlayerX":1,"PlayerY":2,"PlayerZ":3,"TickCount":100,"SpawnX":5,"SpawnY":6}""");
             var loaded = WorldInfoStore.Load(path);
-            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
-            Assert.Null(loaded.Info!.Spawn);
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, loaded.Status);
+            Assert.Contains("SpawnZ", loaded.Error!);
         }
         finally { CleanUp(path); }
     }

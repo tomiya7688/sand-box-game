@@ -131,7 +131,10 @@ public class ModLoaderFacesTests : IDisposable
         PutPng("sample", "p3");
         Put("sample", "blocks", "z.json", """{ "id": "sample:z", "opaque": true, "color": [1, 2, 3], "texture": "art:ghost", "textures": { "top": "art:p1", "side": "art:p2", "bottom": "art:p3" } }""");
         var (_, report, blocks) = Load();
-        Assert.Empty(report.Warnings);
+        // #481: 使われない texture は黙って捨てず、理由を 1 件だけ警告する（block は入る）
+        var w = Assert.Single(report.Warnings);
+        Assert.Contains("texture", w);
+        Assert.Contains("art:ghost", w);
         Assert.True(blocks.TryIdOf("sample:z", out var id));
         var faces = blocks.Get(id).Faces;
         Assert.NotNull(faces);
