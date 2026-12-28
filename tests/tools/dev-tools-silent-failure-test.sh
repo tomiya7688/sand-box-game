@@ -38,11 +38,24 @@ echo '- [ ] 候補テスト（#494）' > "$G/.superpowers/backlog.md"
 out="$(cd "$G/.claude/worktrees/w" && echo '{"stop_hook_active": true}' | env -u CLAUDE_PROJECT_DIR python3 "$ROOT/tools/parallel-gate/check.py" 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && echo "$out" | grep -q "候補テスト"; then ok "(c) worktree から本体の backlog を読む"; else ng "(c) 期待 0 と候補名（実際 $rc: $out）"; fi
 
-# (d) Godot が無い（GODOT 未設定・PATH に godot 無し）: 2 で止まり、原因を示す。GODOT が存在しない場所なら 2
-out="$(env -u GODOT -u DOTNET_ROOT PATH=/usr/bin:/bin bash "$ROOT/tools/visual-check/run.sh" 2>&1)"; rc=$?
-if [ "$rc" -eq 2 ] && echo "$out" | grep -q "Godot が見つからない"; then ok "(d) Godot 無し: 2 で原因を示す"; else ng "(d) 期待 2 と原因（実際 $rc: $out）"; fi
-out="$(GODOT=/nonexistent/godot bash "$ROOT/tools/visual-check/run.sh" 2>&1)"; rc=$?
-if [ "$rc" -eq 2 ] && echo "$out" | grep -q "Godot が見つからない"; then ok "(d) GODOT が存在しない: 2"; else ng "(d) 期待 2（実際 $rc: $out）"; fi
+# (d) 偽の dotnet / godot を一時フォルダに置き、PATH は「偽の道具の場所 + /usr/bin:/bin」だけにする（host の dotnet・godot の配置に依らない）。
+#     VC_INNER=1 で再実行（ビルド・仮想ディスプレイ）を飛ばす。偽の godot は印を残して即終了する。
+D="$T/d"; mkdir -p "$D/bin" "$D/nogodot" "$D/x"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$D/bin/dotnet"
+cp "$D/bin/dotnet" "$D/nogodot/dotnet"
+printf '#!/usr/bin/env bash\n: > "%s"\nexit 0\n' "$D/used" > "$D/bin/godot"
+chmod +x "$D/bin/dotnet" "$D/nogodot/dotnet" "$D/bin/godot"
+printf '{"steps":[]}' > "$D/s.json"
+# (d1) PATH に godot があれば、それを使う（GODOT 未設定）。偽の godot が走った印があり、「見つからない」で止まらない（終了 3）
+rm -f "$D/used"
+out="$(env -u GODOT -u DOTNET_ROOT VC_INNER=1 PATH="$D/bin:/usr/bin:/bin" timeout 60 bash "$ROOT/tools/visual-check/run.sh" "$D/s.json" "$D/out" 2>&1)"; rc=$?
+if [ -e "$D/used" ] && [ "$rc" -eq 3 ]; then ok "(d1) PATH の godot を使う（終了 3: 偽の godot が即終了）"; else ng "(d1) 期待 印あり・終了 3（実際 $rc, 印: $([ -e "$D/used" ] && echo あり || echo なし): $out）"; fi
+# (d2) GODOT 未設定・PATH に godot 無し: 2 で止まり、原因を示す
+out="$(env -u GODOT -u DOTNET_ROOT VC_INNER=1 PATH="$D/nogodot:/usr/bin:/bin" timeout 60 bash "$ROOT/tools/visual-check/run.sh" "$D/s.json" "$D/out" 2>&1)"; rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q "Godot が見つからない"; then ok "(d2) Godot 無し: 2 で原因を示す"; else ng "(d2) 期待 2 と原因（実際 $rc: $out）"; fi
+# (d3) GODOT が存在しない場所を指す: 2
+out="$(env -u DOTNET_ROOT VC_INNER=1 GODOT=/nonexistent/godot PATH="$D/bin:/usr/bin:/bin" timeout 60 bash "$ROOT/tools/visual-check/run.sh" "$D/s.json" "$D/out" 2>&1)"; rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q "Godot が見つからない"; then ok "(d3) GODOT が存在しない: 2"; else ng "(d3) 期待 2（実際 $rc: $out）"; fi
 
 [ "$fail" -eq 0 ] && echo "dev-tools-silent-failure 試験: すべて合格" || echo "dev-tools-silent-failure 試験: 失敗"
 exit "$fail"
