@@ -1,0 +1,6 @@
+{
+  "id": "base:fire",
+  "opaque": false,
+  "color": [240, 120, 30],
+  "behavior": "base:fire"
+}
