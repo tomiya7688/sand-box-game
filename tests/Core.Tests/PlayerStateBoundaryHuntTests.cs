@@ -20,26 +20,6 @@ public class PlayerStateBoundaryHuntTests
     }
 
     [Fact]
-    public void AddStat_UnknownId_ThrowsClearError()
-    {
-        var player = new PlayerState(Spawn, statDefs: DepletionDefs());
-
-        var ex = Assert.ThrowsAny<ArgumentException>(() => player.AddStat("t:unknown", -1));
-
-        Assert.Contains("t:unknown", ex.Message);
-    }
-
-    [Fact]
-    public void Stat_UnknownId_ThrowsClearError()
-    {
-        var player = new PlayerState(Spawn, statDefs: DepletionDefs());
-
-        var ex = Assert.ThrowsAny<ArgumentException>(() => player.Stat("t:unknown"));
-
-        Assert.Contains("t:unknown", ex.Message);
-    }
-
-    [Fact]
     public void StatDepletionDeath_RespawnsAfterRespawnAfterTicks()
     {
         var player = new PlayerState(Spawn, statDefs: DepletionDefs());

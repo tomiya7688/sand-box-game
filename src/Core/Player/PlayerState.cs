@@ -201,7 +201,10 @@ public sealed class PlayerState
     public bool IsDead => Health == 0 || IsStatDead;
 
     // 数値のどれかが、リスポーンを持つ定義で Min 以下（新 API の死亡）。
-    private bool IsStatDead => _statDefs != null && _statDefs.All.Any(d => d.RespawnAfter is not null && Stat(d.Id) <= d.Min);
+    private bool IsStatDead => _statDefs != null && _statDefs.All.Any(IsStatDepleted);
+
+    // リスポーンを持つ定義で、値が Min 以下のもの。
+    private bool IsStatDepleted(StatDefinition d) => d.RespawnAfter is not null && Stat(d.Id) <= d.Min;
 
     /// <summary>復帰までの残り tick。生存中は 0。保存しない。</summary>
     public int RespawnCountdown { get; private set; }
@@ -337,9 +340,19 @@ public sealed class PlayerState
     /// <summary>1 tick 分、復帰のカウントを進める。0 になったら <see cref="Respawn"/> する。生存中は何もしない。</summary>
     public void TickRespawn()
     {
-        // 旧 API（体力 0）だけを数える。数値の死亡（RespawnIn）は StatSystem が数える。
         if (Health != 0)
         {
+            // 数値の死亡（体力は 0 でない）。倒れた数値の RespawnAfter のうち最大を、最初の tick で RespawnIn に入れて数える。
+            if (IsStatDead)
+            {
+                RespawnIn ??= _statDefs!.All.Where(IsStatDepleted).Select(d => d.RespawnAfter ?? 1).Max();
+                RespawnIn--;
+                if (RespawnIn <= 0)
+                {
+                    Respawn();
+                }
+            }
+
             return;
         }
 
