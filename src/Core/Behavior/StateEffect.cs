@@ -24,6 +24,9 @@ public sealed record CraftEffect(string Station) : StateEffect;
 /// <summary>操作したプレイヤーの体力を Amount だけ減らす。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。0 になれば死亡する。</summary>
 public sealed record DamageEffect(int Amount) : StateEffect;
 
+/// <summary>操作したプレイヤーの空腹を Amount だけ回復する。最大値を超えない。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。</summary>
+public sealed record RestoreHungerEffect(int Amount) : StateEffect;
+
 /// <summary>作用の上限値。</summary>
 public static class EffectLimits
 {
@@ -31,6 +34,8 @@ public static class EffectLimits
     public const int MaxTicks = 20;
     /// <summary>damage 作用の 1 回の上限。最大体力と同じ（1 回で必ず死ぬ値まで）。</summary>
     public const int MaxDamage = PlayerState.MaxHealthValue;
+    /// <summary>restore_hunger 作用の 1 回の上限。最大空腹と同じ。</summary>
+    public const int MaxHunger = PlayerState.MaxHungerValue;
     /// <summary>条件 timer（TimerCondition）の ticks だけの上限（tick）。作用の push / retract の ticks には使わず、その上限は MaxTicks。設計: 72000（1 時間）。</summary>
     public const int MaxTimerTicks = 72000;
     public const int MaxItemCount = 9999;
