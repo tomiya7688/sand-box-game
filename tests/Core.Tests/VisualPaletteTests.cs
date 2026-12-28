@@ -67,7 +67,7 @@ public class VisualPaletteTests
         Assert.Equal(1.15f, VisualPalette.SunEnergy);        // 4.a 太陽 エネルギー（初期案）
         Assert.Equal(0.7f, VisualPalette.AmbientEnergy);     // 4.a 環境光 エネルギー
         Assert.Equal(0.15f, VisualPalette.SkyCurve);         // 4.b 空 SkyCurve 初期案
-        Assert.Equal(0.012f, VisualPalette.FogDensity);      // 4.b 霧 FogDensity
+        Assert.Equal(0.006f, VisualPalette.FogDensity);      // 4.b 霧 FogDensity（#476: 0.012 → 0.006）
         Assert.Equal(0.5f, VisualPalette.FogSkyAffect);      // 4.b 霧 FogSkyAffect
         Assert.Equal(6.0f, VisualPalette.TonemapWhite);      // 4.e トーンマップ TonemapWhite
         Assert.Equal(1.0f, VisualPalette.TonemapExposure);   // 4.e トーンマップ TonemapExposure

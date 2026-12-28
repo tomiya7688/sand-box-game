@@ -51,7 +51,7 @@ public static class VisualPalette
     public const float SkyCurve = 0.15f;
 
     /// <summary>霧の密度。第 4.b 節「霧」。式は 1 − exp(−距離 × 密度)。</summary>
-    public const float FogDensity = 0.012f;
+    public const float FogDensity = 0.006f;
 
     /// <summary>霧が空の色にどれだけ影響するか。第 4.b 節「霧」。</summary>
     public const float FogSkyAffect = 0.5f;
