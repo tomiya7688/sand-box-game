@@ -243,17 +243,19 @@ public sealed class World
                 throw new InvalidOperationException($"チャンク {to.Chunk} は読み込まれていない。");
             if (IsReadOnly(from.Chunk) || IsReadOnly(to.Chunk))
                 throw new InvalidOperationException($"移動 {from} -> {to} は読み取り専用のチャンクを含む。");
-            if (IsFloorLocked(from))
-                throw new InvalidOperationException($"移動元 {from} は底の固定マスで動かせない。");
         }
 
         // 順に模擬する。ここまでの移動で変わった位置の「ブロックがあるか」だけを覚える。
+        // 底の固定マスの判定も、この模擬した状態で行う（バッチ前の状態では見えない、途中で入った石を含む）。
         var occupied = new Dictionary<WorldPos, bool>();
         bool IsOccupied(WorldPos p) => occupied.TryGetValue(p, out var o) ? o : GetBlock(p) != 0;
         foreach (var (from, to) in moves)
         {
             if (!IsOccupied(from))
                 throw new InvalidOperationException($"移動元 {from} にブロックが無い。");
+            // IsOccupied(from) が真なので、ProtectFloor のもとで y=0 なら IsFloorLocked と同じ（模擬した状態版）。
+            if (ProtectFloor && from.Y == 0)
+                throw new InvalidOperationException($"移動元 {from} は底の固定マスで動かせない。");
             // 同じマスへの移動は、自分がそのマスを占めているので埋まり扱いにしない（何もしない）。
             if (!from.Equals(to) && IsOccupied(to))
                 throw new InvalidOperationException($"移動先 {to} が埋まっている。");
