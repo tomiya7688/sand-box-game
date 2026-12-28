@@ -139,4 +139,28 @@ public class CaveCarverTests
             Assert.True(Carved("base:stone", 1, x, y, 3, surface, false));
         }
     }
+
+    [Fact]
+    public void Issue316_CarvesOnlyInHeightBand_NoSurfaceEntrance()
+    {
+        // #316: 掘るのは MinY ≤ y ≤ 地表 − SurfaceMargin の範囲だけ。入口でない列は地表まで掘らない。
+        const int surface = 60;
+        int[] issueSeeds = { 1, 42, 123456 };
+        var carvedSomewhere = 0;
+
+        foreach (var seed in issueSeeds)
+        for (var x = -48; x <= 46; x += 2)
+        for (var z = -48; z <= 46; z += 2)
+        {
+            Assert.False(CaveCarver.IsCarved(seed, x, 4, z, surface, false));
+            Assert.False(CaveCarver.IsCarved(seed, x, 56, z, surface, false));
+
+            for (var y = 5; y <= 55; y++)
+            {
+                if (CaveCarver.IsCarved(seed, x, y, z, surface, false)) carvedSomewhere++;
+            }
+        }
+
+        Assert.True(carvedSomewhere > 0);
+    }
 }
