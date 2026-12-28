@@ -34,4 +34,39 @@ public class MoveBlocksFloorBatchTests
         Assert.Equal(0, world.GetBlock(floor));
         Assert.Equal(0, world.GetBlock(higher));
     }
+
+    [Fact]
+    public void MoveBlocks_BatchMovingOntoLockedFloorCell_RefusedAsWhole_FloorStoneStays()
+    {
+        var registry = new BlockRegistry();
+        ushort stone = registry.Register(new BlockDefinition("test:stone", true, Gray));
+        var world = new World(registry);
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        world.ProtectFloor = true;
+
+        // 床（y=0）の石を、先に 1 つ動かし、その空いたマスへ上の石を入れる。
+        // 床の石は動けないので、バッチ全体が拒否され、どのマスも変わらない。
+        var floor = new WorldPos(0, 0, 0);
+        var floorSide = new WorldPos(1, 0, 0);
+        var above = new WorldPos(0, 1, 0);
+        var higher = new WorldPos(0, 2, 0);
+        world.SetBlock(floor, stone);
+        world.SetBlock(above, stone);
+
+        // 床の石を横へ、上の石を床へ（床のマスに移動先）。1 手目で拒否される。
+        Assert.Throws<InvalidOperationException>(() =>
+            world.MoveBlocks(new List<(WorldPos From, WorldPos To)> { (floor, floorSide), (above, floor) }));
+
+        Assert.Equal(stone, world.GetBlock(floor));
+        Assert.Equal(0, world.GetBlock(floorSide));
+        Assert.Equal(stone, world.GetBlock(above));
+        Assert.Equal(0, world.GetBlock(higher));
+
+        // 移動先が床の石のマス（埋まっている）だけの単独の移動も、全体を拒否する。
+        Assert.Throws<InvalidOperationException>(() =>
+            world.MoveBlocks(new List<(WorldPos From, WorldPos To)> { (above, floor) }));
+
+        Assert.Equal(stone, world.GetBlock(floor));
+        Assert.Equal(stone, world.GetBlock(above));
+    }
 }
