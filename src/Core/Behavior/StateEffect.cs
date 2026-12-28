@@ -18,7 +18,7 @@ public sealed record TakeEffect(string Item, int Count) : StateEffect;
 /// <summary>操作したプレイヤーの持ち物に Item を Count 個加える。</summary>
 public sealed record GiveEffect(string Item, int Count) : StateEffect;
 
-/// <summary>操作したプレイヤーの持ち物で、Station（作業台の種類の ID）に一致するレシピを 1 件作る。レシピの読込はまだ無いので、実行時の処理は未実装。</summary>
+/// <summary>操作したプレイヤーの持ち物で、Station（作業台の種類の ID）に一致するレシピを 1 件作る。レシピは ModLoader が mods/&lt;ns&gt;/recipes から読んで RecipeRegistry に登録し、実行は EffectPlanner の TryPlanCraft が計画する。作れるレシピが無ければ遷移ごと取りやめる。</summary>
 public sealed record CraftEffect(string Station) : StateEffect;
 
 /// <summary>操作したプレイヤーのリスポーン地点を、このブロックの位置から Up マス上にする。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。</summary>
