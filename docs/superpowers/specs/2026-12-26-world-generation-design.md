@@ -124,11 +124,11 @@ Issue 番号（#70、#249、#283、#298）の内容は NOT VERIFIED。要の仕�
 | 保存フォルダの状態 | 扱い |
 |---|---|
 | `world.json` が壊れている、または `world.json` が無く `world.json.corrupt-*` がある | 復旧待ち（下記） |
-| `world.json` も保存済みチャンク（`chunk_*.sbch` とその `.corrupt-*`）も無い | 新しいワールド。`terrain-1` |
+| `world.json` も保存済みチャンク（`chunk_*.sbch` とその `.corrupt-*`）も無い | 新しいワールド。`terrain-2`（洞窟あり。`WorldGenSelection.Choose`） |
 | `world.json` が無く、保存済みチャンクがある | 既存のワールド。flat |
 | `world.json` が読める | その `Generator` に従う。名前なしは flat、未知の名前も flat（現状どおり） |
 
-「新しいワールド」は **`world.json` が無く、保存済みチャンクも無い** 場合だけで、`terrain-1` を使うのはこの場合だけ。それ以外で名前を新しく付けることはない。
+「新しいワールド」は **`world.json` が無く、保存済みチャンクも無い** 場合だけで、`terrain-2` を使うのはこの場合だけ（`WorldGenSelection.Choose`）。`terrain-1` は保存された `Generator` がその名前のワールドだけに使い、新しいワールドの既定にはならない。それ以外で名前を新しく付けることはない。
 
 復旧待ち（`world.json` が壊れている場合）:
 
