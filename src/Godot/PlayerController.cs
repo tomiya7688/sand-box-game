@@ -80,8 +80,24 @@ public partial class PlayerController : Camera3D
         AddChild(_ghost);
     }
 
-    /// <summary>マウス状態の決まり（Esc の切り替え、エディタの開閉）。Godot 非依存の Core 側。</summary>
-    private readonly MouseCaptureState _mouse = new();
+    /// <summary>ポーズ状態（Esc の開閉）とエディタの開閉。Godot 非依存の Core 側。</summary>
+    private readonly PauseState _pause = new();
+
+    /// <summary>ポーズメニューの開閉が変わったとき（true で開いた）。メニューの表示に使う。</summary>
+    public event Action<bool>? PauseChanged;
+
+    /// <summary>ポーズ中なら true。</summary>
+    public bool Paused => _pause.Paused;
+
+    /// <summary>
+    /// Esc の処理。ポーズを開き、もう一度で閉じる。木の停止・マウス表示・メニューを揃える。
+    /// メニューの「再開」と、メニューを開いた状態での Esc もこれを呼ぶ。
+    /// </summary>
+    public void TogglePause()
+    {
+        _pause.Escape();
+        ApplyPauseState();
+    }
 
     /// <summary>
     /// アートエディタが開いている間、入力と移動を止める。
@@ -90,8 +106,8 @@ public partial class PlayerController : Camera3D
     /// </summary>
     public void SetEditing(bool editing)
     {
-        if (editing == _mouse.Editing) return;
-        _mouse.SetEditing(editing);
+        if (editing == _pause.Editing) return;
+        _pause.SetEditing(editing);
         if (editing)
         {
             _showHint(null);
@@ -107,12 +123,20 @@ public partial class PlayerController : Camera3D
             SetProcessUnhandledInput(true);
             SetProcess(true);
         }
+        ApplyPauseState();
+    }
+
+    /// <summary>ポーズ状態に合わせて、木の停止・マウス表示・メニュー表示を揃える。</summary>
+    private void ApplyPauseState()
+    {
         ApplyMouseMode();
+        GetTree().Paused = _pause.Paused;
+        PauseChanged?.Invoke(_pause.Paused);
     }
 
     private void ApplyMouseMode()
     {
-        Input.MouseMode = _mouse.Mode == MouseCaptureMode.Captured
+        Input.MouseMode = _pause.Mode == MouseCaptureMode.Captured
             ? Input.MouseModeEnum.Captured
             : Input.MouseModeEnum.Visible;
     }
@@ -124,13 +148,6 @@ public partial class PlayerController : Camera3D
             _yaw -= motion.Relative.X * MouseSensitivity;
             _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * MouseSensitivity, -1.5f, 1.5f);
             Rotation = new Vector3(_pitch, _yaw, 0);
-        }
-        else if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
-            && Input.MouseMode == Input.MouseModeEnum.Visible)
-        {
-            // Esc で解放したあとの左クリックは、ブロックを壊さずに取り込み直すだけ（#287）
-            _mouse.Click();
-            ApplyMouseMode();
         }
         else if (@event is InputEventMouseButton { Pressed: true } button && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
@@ -178,8 +195,7 @@ public partial class PlayerController : Camera3D
         }
         else if (@event is InputEventKey { Keycode: Key.Escape } esc && EscapeKeyFilter.ShouldHandle(esc.Pressed, esc.Echo))
         {
-            _mouse.Escape();
-            ApplyMouseMode();
+            TogglePause();
         }
     }
 

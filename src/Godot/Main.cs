@@ -88,6 +88,8 @@ public partial class Main : Node3D
     private ArtEditorScreen _artScreen = null!;
     /// <summary>未保存の絵があるまま閉じようとしたときの警告（Issue #189）。</summary>
     private Label? _artUnsavedLabel;
+    /// <summary>Esc のポーズメニュー。_player の作成後に作る（PlayerController の開閉を受ける）。</summary>
+    private PauseMenu _pauseMenu = null!;
 
     /// <summary>起動設定。AddChild の前に設定する。既定は通常起動と同じ。</summary>
     public GameConfig Config { get; set; } = new();
@@ -307,6 +309,12 @@ public partial class Main : Node3D
         _artScreen = new ArtEditorScreen();
         AddChild(_artScreen);
         _artScreen.Setup(_artSession, saveRoots);
+
+        // Esc のポーズメニュー。再開は Esc と同じ処理、保存して終了は窓を閉じる要求と同じ終了処理を使う
+        _pauseMenu = new PauseMenu();
+        AddChild(_pauseMenu);
+        _pauseMenu.Setup(onResume: _player.TogglePause, onSaveAndQuit: RequestExit);
+        _player.PauseChanged += _pauseMenu.SetOpen;
 
         Config.OnReady?.Invoke(this);
     }
@@ -609,6 +617,15 @@ public partial class Main : Node3D
         if (what != NotificationWMCloseRequest) return;
         // 起動を中止した場合は保存するものが無いので、そのまま終了する
         if (_startRefused) { GetTree().Quit(); return; }
+        RequestExit();
+    }
+
+    /// <summary>
+    /// 終了の要求を処理する。ウィンドウを閉じる要求と、ポーズメニューの「保存して終了」から呼ぶ。
+    /// 1回目は保存して終了し、保存に失敗したら残して理由を出す。2回目は保存せずに終了する。
+    /// </summary>
+    public void RequestExit()
+    {
         // 2回目の要求（保存に失敗して残した後）は、そのまま終了する
         if (_exitSaved) { GetTree().Quit(); return; }
         _artSession?.Close();
