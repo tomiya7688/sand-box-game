@@ -297,14 +297,19 @@ public static class WorldInfoStore
                 var info = JsonSerializer.Deserialize<WorldInfo>(normalized);
                 if (info != null)
                 {
+                    // 持ち物の不正な項目は、その項目だけ捨てて警告する（world.json 全体は読めないものにしない）
+                    var inventoryWarnings = new List<string>();
+                    (info, inventoryWarnings) = DropInvalidInventory(info);
                     // 値が範囲外（負の tick、極端な座標）なら、黙って受け入れず読めないものとして扱う
                     var invalid = FindInvalidValue(info);
                     if (invalid == null)
                     {
                         // 未知の生成器名は警告のみ。flat で起動するが、info（world.json の値）は変えない
-                        var warnings = info.Generator is { } g && !WorldGeneratorNames.IsKnown(g)
-                            ? new[] { $"world.json の Generator「{g}」は未知の生成器のため flat で起動する。world.json の値は書き換えない。" }
-                            : Array.Empty<string>();
+                        if (info.Generator is { } g && !WorldGeneratorNames.IsKnown(g))
+                        {
+                            inventoryWarnings.Add($"world.json の Generator「{g}」は未知の生成器のため flat で起動する。world.json の値は書き換えない。");
+                        }
+                        var warnings = inventoryWarnings;
                         // 文字列でない Generator（数値など）は原文を持たせ、保存時に文字列へ変えない
                         info = info with { GeneratorRawJson = NonStringGeneratorRaw(text) };
                         return new WorldInfoLoadResult(WorldInfoLoadStatus.Ok, info) { Warnings = warnings };
@@ -364,6 +369,35 @@ public static class WorldInfoStore
         if (tail.Length == 0) return (stamp, 1);
         if (tail[0] == '-' && int.TryParse(tail[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return (stamp, n);
         return (stamp, 0);
+    }
+
+    /// <summary>
+    /// 持ち物のうち、個数が 1〜<see cref="EffectLimits.MaxItemCount"/> の外のもの、名前空間つき ID の形（<see cref="NamespacedId"/>）でないものを捨てる。
+    /// 捨てた項目ごとに警告を返す。残りの項目は変えない。ID が登録されているかは見ない（未登録 ID は残す）。
+    /// </summary>
+    private static (WorldInfo Info, List<string> Warnings) DropInvalidInventory(WorldInfo info)
+    {
+        var warnings = new List<string>();
+        if (info.Inventory == null) return (info, warnings);
+
+        var kept = new Dictionary<string, int>();
+        foreach (var (id, count) in info.Inventory)
+        {
+            if (!NamespacedId.TryParse(id, out _))
+            {
+                warnings.Add($"world.json の Inventory の ID「{id}」は名前空間つきの形でないため捨てる。");
+            }
+            else if (count < 1 || count > EffectLimits.MaxItemCount)
+            {
+                warnings.Add($"world.json の Inventory の「{id}」の個数 {count} は 1〜{EffectLimits.MaxItemCount} の外のため捨てる。");
+            }
+            else
+            {
+                kept[id] = count;
+            }
+        }
+
+        return warnings.Count == 0 ? (info, warnings) : (info with { Inventory = kept }, warnings);
     }
 
     /// <summary>座標の絶対値の上限。これを超える座標は読めないものとして扱う。</summary>

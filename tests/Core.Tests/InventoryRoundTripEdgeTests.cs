@@ -115,12 +115,12 @@ public class InventoryRoundTripEdgeTests
     }
 
     [Fact]
-    public void MaxCountStack_SaveThenLoad_KeepsIntMaxValue()
+    public void MaxCountStack_SaveThenLoad_DropsOverLimitWithWarning()
     {
         var path = TempPath();
         try
         {
-            // Add は int の上限で止める。その上限の値が保存と読込で変わらないこと。
+            // Add は int の上限で止める。その値は保存できるが、読込では 1〜9999 の外なので、その項目だけ捨てて警告する（Ruling）。
             var player = new PlayerState(new WorldPos(0, 0, 0));
             player.Add(Stone, int.MaxValue);
             player.Add(Stone, 1);
@@ -130,8 +130,8 @@ public class InventoryRoundTripEdgeTests
             var loaded = WorldInfoStore.Load(path);
 
             Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
-            var restored = new PlayerState(new WorldPos(0, 0, 0), loaded.Info!.Inventory);
-            Assert.Equal(int.MaxValue, restored.Count(Stone));
+            Assert.False(loaded.Info!.Inventory!.ContainsKey(Stone));
+            Assert.Single(loaded.Warnings);
         }
         finally { File.Delete(path); }
     }

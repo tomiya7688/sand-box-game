@@ -5,9 +5,8 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 保存層（src/Core/Storage/WorldInfoStore.cs）の候補の再現テスト。直さない。
-// 各テストは「現状の動き」を期待値にする。直すべき動きを期待値にはしていない。
-// 名前に CANDIDATE を含むものは、候補どおりの動きを再現できたもの。
+// 保存層（src/Core/Storage/WorldInfoStore.cs）の候補の再現テスト。
+// 候補 1・2 は「現状の動き」を期待値にする（未修正）。候補 3（インベントリ）は直した後の動きを期待値にする。
 public class StorageCandidateRepro : IDisposable
 {
     private const string Known = "\"Seed\":42,\"PlayerX\":1,\"PlayerY\":2,\"PlayerZ\":3,\"TickCount\":100";
@@ -97,24 +96,58 @@ public class StorageCandidateRepro : IDisposable
         Assert.False(File.Exists(path));
     }
 
-    // ---- 候補 3: インベントリの検査が下限だけ（:379）。上限と鍵の有効性を見ていない ----
+    // ---- 候補 3: インベントリの検査（個数 1〜9999、ID の形）。不正な項目だけを捨てて警告し、world.json 全体は隔離しない（Ruling） ----
 
-    // 現状: 個数の上限（int.MaxValue）を超える値はないが、int.MaxValue はそのまま Ok で読める（上限の検査はない）。
+    // 期待: 個数が int.MaxValue の項目は捨てられ、警告が出る。他の項目は残り、world.json は退避されない。
     [Fact]
-    public void CANDIDATE3_InventoryHugeCount_LoadsOkWithoutUpperBound()
+    public void InventoryHugeCount_IsDroppedWithWarning_FileStays()
     {
         var path = PathIn();
-        File.WriteAllText(path, "{" + Known + ",\"Inventory\":{\"base:stone_item\":2147483647}}");
+        File.WriteAllText(path, "{" + Known + ",\"Inventory\":{\"base:stone_item\":2147483647,\"base:dirt_item\":2}}");
 
         var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
 
         Assert.Equal(WorldInfoLoadStatus.Ok, result.Status);
-        Assert.Equal(int.MaxValue, result.Info!.Inventory!["base:stone_item"]);
+        Assert.Null(result.BackupPath);
+        Assert.True(File.Exists(path));
+        Assert.False(result.Info!.Inventory!.ContainsKey("base:stone_item"));
+        Assert.Equal(2, result.Info.Inventory!["base:dirt_item"]);
+        Assert.Contains(result.Warnings, w => w.Contains("base:stone_item"));
     }
 
-    // 現状: 存在しない項目 ID（鍵の有効性を見ていない）も Ok で読める。
+    // 期待: 個数の境界。9999 は残り、10000 は捨てられる。
     [Fact]
-    public void CANDIDATE3_InventoryUnknownItemId_LoadsOkWithoutKeyValidation()
+    public void InventoryCountBoundary_9999Kept_10000Dropped()
+    {
+        var path = PathIn();
+        File.WriteAllText(path, "{" + Known + ",\"Inventory\":{\"base:stone_item\":9999,\"base:dirt_item\":10000}}");
+
+        var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
+
+        Assert.Equal(WorldInfoLoadStatus.Ok, result.Status);
+        Assert.Equal(9999, result.Info!.Inventory!["base:stone_item"]);
+        Assert.False(result.Info.Inventory!.ContainsKey("base:dirt_item"));
+        Assert.Single(result.Warnings, w => w.Contains("base:dirt_item"));
+    }
+
+    // 期待: 個数 0 の項目も捨てられ、警告が出る（下限の検査は従来どおり、隔離ではなく項目単位になる）。
+    [Fact]
+    public void InventoryZeroCount_IsDroppedWithWarning_NotQuarantined()
+    {
+        var path = PathIn();
+        File.WriteAllText(path, "{" + Known + ",\"Inventory\":{\"base:stone_item\":0}}");
+
+        var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
+
+        Assert.Equal(WorldInfoLoadStatus.Ok, result.Status);
+        Assert.Null(result.BackupPath);
+        Assert.False(result.Info!.Inventory!.ContainsKey("base:stone_item"));
+        Assert.Contains(result.Warnings, w => w.Contains("base:stone_item"));
+    }
+
+    // 期待: 名前空間つき ID の形に合う項目は、存在を見ずに残る（未登録 ID を読込で捨てない。InventoryEdgeHuntTests と同じ判定）。
+    [Fact]
+    public void InventoryUnknownButWellFormedItemId_IsKept()
     {
         var path = PathIn();
         File.WriteAllText(path, "{" + Known + ",\"Inventory\":{\"nope:unknown_item\":5}}");
@@ -123,31 +156,22 @@ public class StorageCandidateRepro : IDisposable
 
         Assert.Equal(WorldInfoLoadStatus.Ok, result.Status);
         Assert.Equal(5, result.Info!.Inventory!["nope:unknown_item"]);
+        Assert.Empty(result.Warnings);
     }
 
-    // 現状: 空文字の鍵も Ok で読める（鍵の形も見ていない）。
+    // 期待: 名前空間つき ID の形でない鍵（空文字、コロンなし、大文字）は捨てられ、警告が出る。
     [Fact]
-    public void CANDIDATE3_InventoryEmptyKey_LoadsOkWithoutKeyValidation()
+    public void InventoryMalformedItemId_IsDroppedWithWarning()
     {
         var path = PathIn();
-        File.WriteAllText(path, "{" + Known + ",\"Inventory\":{\"\":3}}");
+        File.WriteAllText(path, "{" + Known + ",\"Inventory\":{\"\":3,\"stone_item\":4,\"Base:Stone\":5,\"base:dirt_item\":6}}");
 
         var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
 
         Assert.Equal(WorldInfoLoadStatus.Ok, result.Status);
-        Assert.Equal(3, result.Info!.Inventory![""]);
-    }
-
-    // 対照（下限は見ている）: 個数 0 は読めない扱いになり、退避される。
-    [Fact]
-    public void InventoryZeroCount_IsRejectedAsUnreadable_LowerBoundIsChecked()
-    {
-        var path = PathIn();
-        File.WriteAllText(path, "{" + Known + ",\"Inventory\":{\"base:stone_item\":0}}");
-
-        var result = WorldInfoStore.Load(path, new DateTime(2026, 1, 2, 3, 4, 5));
-
-        Assert.Equal(WorldInfoLoadStatus.Unreadable, result.Status);
-        Assert.NotNull(result.BackupPath);
+        Assert.Null(result.BackupPath);
+        Assert.Single(result.Info!.Inventory!);
+        Assert.Equal(6, result.Info.Inventory!["base:dirt_item"]);
+        Assert.Equal(3, result.Warnings.Count);
     }
 }

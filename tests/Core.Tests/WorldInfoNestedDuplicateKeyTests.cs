@@ -30,7 +30,7 @@ public class WorldInfoNestedDuplicateKeyTests
     public void WorldInfo_NestedObjectWithUniqueKeys_LoadsOk()
     {
         var path = TempPath();
-        string original = "{\"Seed\":1,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":0,\"Inventory\":{\"stone\":5,\"dirt\":1}}";
+        string original = "{\"Seed\":1,\"PlayerX\":0,\"PlayerY\":0,\"PlayerZ\":0,\"TickCount\":0,\"Inventory\":{\"base:stone_item\":5,\"base:dirt_item\":1}}";
         try
         {
             File.WriteAllText(path, original);
@@ -38,8 +38,8 @@ public class WorldInfoNestedDuplicateKeyTests
             Assert.Equal(WorldInfoLoadStatus.Ok, r.Status);
             Assert.NotNull(r.Info);
             Assert.NotNull(r.Info!.Inventory);
-            Assert.Equal(5, r.Info.Inventory!["stone"]);
-            Assert.Equal(1, r.Info.Inventory!["dirt"]);
+            Assert.Equal(5, r.Info.Inventory!["base:stone_item"]);
+            Assert.Equal(1, r.Info.Inventory!["base:dirt_item"]);
         }
         finally { File.Delete(path); }
     }

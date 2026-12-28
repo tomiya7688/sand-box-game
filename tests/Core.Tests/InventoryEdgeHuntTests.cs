@@ -96,9 +96,9 @@ public class InventoryEdgeHuntTests
         finally { File.Delete(path); }
     }
 
-    // 期待: 個数 0 の項目を含む world.json は読込で破損扱いになる（FindInvalidValue）。
+    // 期待: 個数 0 の項目は、その項目だけ捨てて警告する。world.json 全体は読めないものにしない（Ruling）。
     [Fact]
-    public void Load_FileWithZeroCountStack_IsNotOk()
+    public void Load_FileWithZeroCountStack_DropsItemWithWarning()
     {
         var path = TempPath();
         try
@@ -111,7 +111,9 @@ public class InventoryEdgeHuntTests
 
             var loaded = WorldInfoStore.Load(path);
 
-            Assert.NotEqual(WorldInfoLoadStatus.Ok, loaded.Status);
+            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
+            Assert.False(loaded.Info!.Inventory!.ContainsKey(Stone));
+            Assert.Single(loaded.Warnings);
         }
         finally { File.Delete(path); }
     }
