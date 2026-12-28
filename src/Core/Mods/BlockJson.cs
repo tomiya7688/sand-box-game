@@ -60,7 +60,9 @@ internal static class BlockJson
             int i = 0;
             foreach (var e in colEl.EnumerateArray())
             {
-                if (e.ValueKind != JsonValueKind.Number || !e.TryGetInt32(out var v) || v < 0 || v > 255)
+                // 指数表記・小数点つきでも、値が整数で 0〜255 なら受け入れる（Issue #455）
+                if (e.ValueKind != JsonValueKind.Number || !e.TryGetDouble(out var v)
+                    || v != Math.Floor(v) || v < 0 || v > 255)
                 { error = "color の要素は 0〜255 の整数である必要があります"; return null; }
                 c[i++] = (byte)v;
             }
