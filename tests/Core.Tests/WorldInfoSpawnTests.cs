@@ -106,6 +106,71 @@ public class WorldInfoSpawnTests
         finally { CleanUp(path); }
     }
 
+    // 境界（#481）: SpawnX/Y のみで SpawnZ が無い場合は、読めて Spawn は null（黙って無視される）
+    [Fact]
+    public void SpawnMissingZ_LoadsOk_AsNull()
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, """{"Seed":42,"PlayerX":1,"PlayerY":2,"PlayerZ":3,"TickCount":100,"SpawnX":5,"SpawnY":6}""");
+            var loaded = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
+            Assert.Null(loaded.Info!.Spawn);
+        }
+        finally { CleanUp(path); }
+    }
+
+    // 境界（#481）: ±30000000 は範囲内。読めて Spawn が設定される
+    [Theory]
+    [InlineData(30000000)]
+    [InlineData(-30000000)]
+    public void SpawnAtRangeLimit_LoadsOk(int value)
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, $$"""{"Seed":42,"PlayerX":1,"PlayerY":2,"PlayerZ":3,"TickCount":100,"SpawnX":{{value}},"SpawnY":{{value}},"SpawnZ":{{value}}}""");
+            var loaded = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Ok, loaded.Status);
+            Assert.NotNull(loaded.Info!.Spawn);
+            Assert.Equal(new WorldPos(value, value, value), loaded.Info!.Spawn);
+        }
+        finally { CleanUp(path); }
+    }
+
+    // 境界（#481）: 30000001 は範囲外。現在の動きは Unreadable（読めない扱い）
+    [Fact]
+    public void SpawnJustOverRangeLimit_IsUnreadableOnLoad()
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, """{"Seed":42,"PlayerX":1,"PlayerY":2,"PlayerZ":3,"TickCount":100,"SpawnX":30000001,"SpawnY":30000001,"SpawnZ":30000001}""");
+            var loaded = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, loaded.Status);
+        }
+        finally { CleanUp(path); }
+    }
+
+    // 境界（#481）: 空ファイルは壊れた内容として扱われ、world.json.corrupt-* へ退避される
+    [Fact]
+    public void EmptyFile_IsUnreadableAndMovedToCorrupt()
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, "");
+            var loaded = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, loaded.Status);
+            Assert.NotNull(loaded.BackupPath);
+            Assert.Contains(".corrupt-", loaded.BackupPath!);
+            Assert.True(File.Exists(loaded.BackupPath!));
+            Assert.False(File.Exists(path));
+        }
+        finally { CleanUp(path); }
+    }
+
     // 退避された破損ファイル（world.json.corrupt-*）も片付ける
     private static void CleanUp(string path)
     {
