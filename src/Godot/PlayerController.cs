@@ -24,6 +24,8 @@ public partial class PlayerController : Camera3D
     private BehaviorEngine? _engine;
     /// <summary>操作者（この PlayerController の持ち物）。Interact に渡し、has / take / give の対象にする。Setup で 1 つだけ受け取る。</summary>
     private PlayerState? _actor;
+    /// <summary>持ち物のアイテム定義。選んでいる設置ブロックを置くアイテムの ID を引くのに使う（interact_items の照合）。</summary>
+    private ItemRegistry? _items;
     private IReadOnlyList<ushort> _placeable = System.Array.Empty<ushort>();
     private readonly StructureSelection _selection = new();
     private StructureLibrary? _library;
@@ -35,10 +37,11 @@ public partial class PlayerController : Camera3D
     private string? _materialLine;
 
     /// <summary>Main から World と Registry を受け取る。設置するブロックは base:stone を初期値にする。</summary>
-    public void Setup(World world, BlockRegistry registry, BehaviorEngine engine, IReadOnlyList<ushort> placeable, PlayerState actor)
+    public void Setup(World world, BlockRegistry registry, ItemRegistry items, BehaviorEngine engine, IReadOnlyList<ushort> placeable, PlayerState actor)
     {
         _world = world;
         _registry = registry;
+        _items = items;
         _engine = engine;
         _placeable = placeable;
         _actor = actor;
@@ -248,7 +251,7 @@ public partial class PlayerController : Camera3D
         if (_world is null || _registry is null) return null;
         if (RaycastLook() is not { } h || h.Adjacent == h.Block) return null;
         // interact を宣言したブロックへの右クリックは設置ではなく操作になるので、予告を出さない
-        if (_engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block))) return null;
+        if (_engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId())) return null;
         return h.Adjacent;
     }
 
@@ -430,11 +433,23 @@ public partial class PlayerController : Camera3D
     /// <summary>視線の先に何かブロックが当たっているか。</summary>
     private bool HasTarget() => RaycastLook() is not null;
 
-    /// <summary>視線の先のブロックが操作できる（interact を宣言している）か。</summary>
+    /// <summary>視線の先のブロックが操作できる（interact を宣言し、持ち物がその対象）か。</summary>
     private bool InteractUnderCursor()
     {
         if (_world is null || _engine is null || RaycastLook() is not { } h) return false;
-        return _engine.AcceptsInteract(_world.GetBlock(h.Block));
+        return _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId());
+    }
+
+    /// <summary>
+    /// いま持っている（選んでいる）アイテムの ID。選んでいる設置ブロックを置くアイテムを探す。無ければ null。
+    /// 持ち物は設置ブロックで表すので、places_block がそのブロックのアイテムを返す。
+    /// </summary>
+    private ushort? HeldItemId()
+    {
+        if (_items is null || !_hasSelection) return null;
+        for (var i = 0; i < _items.Count; i++)
+            if (_items.Get((ushort)i).PlacesBlock == _selectedId) return (ushort)i;
+        return null;
     }
 
     /// <summary>設置先のマス。視線が何にも当たらない、または視点がブロック内（Adjacent == Block）なら null。</summary>
@@ -532,7 +547,7 @@ public partial class PlayerController : Camera3D
         if (hit is not { } h) return;
 
         // 行動定義が interact を宣言したブロックへの右クリックは設置ではなく操作（Interact）にする
-        if (place && _engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block)))
+        if (place && _engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId()))
         {
             _engine.Interact(h.Block, _actor);
             return;

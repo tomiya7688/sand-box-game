@@ -8,6 +8,15 @@ public record BehaviorDefinition(string Id, string Initial, IReadOnlyDictionary<
 
     /// <summary>右クリックを操作（Interact）にするか。"interact": true の宣言。false なら右クリックは設置のまま。</summary>
     public bool Interact { get; init; }
+
+    /// <summary>
+    /// 操作できる持ち物の名前（"interact_items"）。空なら持ち物に関係なく操作になる（従来どおり）。
+    /// 読込時の値で、ID への解決は ModLoader が行う。
+    /// </summary>
+    public IReadOnlyList<string> InteractItemNames { get; init; } = Array.Empty<string>();
+
+    /// <summary>InteractItemNames を解決したアイテム ID。名前がすべて未知の場合は空のままになり、持ち物では操作できない。</summary>
+    public IReadOnlySet<ushort> InteractItemIds { get; init; } = new HashSet<ushort>();
 }
 
 /// <summary>状態。Signal はこの状態が出す信号（0〜15、無ければ null）。</summary>

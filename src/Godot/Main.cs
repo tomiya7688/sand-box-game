@@ -290,7 +290,7 @@ public partial class Main : Node3D
         var startTile = new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z));
         _playerState = new PlayerState(startTile, load.Info?.Inventory, health: load.Info?.Health, hunger: load.Info?.Hunger, respawnCountdown: load.Info?.RespawnCountdown);
         if (load.Info?.Spawn is { } savedSpawn) _playerState.RespawnPosition = savedSpawn;
-        _player.Setup(_world, _registry, _engine, placeable, _playerState);
+        _player.Setup(_world, _registry, _items, _engine, placeable, _playerState);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
         _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
