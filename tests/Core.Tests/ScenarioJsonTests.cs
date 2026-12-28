@@ -790,12 +790,24 @@ public class ScenarioJsonTests
     }
 
     [Fact]
+    public void Parse_FloorTerrainTwo_SetsTerrainOneAndTerrainTwo()
+    {
+        var s = ScenarioJson.Parse("{\"name\":\"n\",\"setup\":{\"floor\":\"terrain-2\"},\"steps\":[{\"snap\":\"a\",\"expect\":[{\"look_block\":null}]}]}", out var error);
+
+        Assert.Equal("", error);
+        Assert.True(s!.Setup.TerrainOne);
+        Assert.True(s.Setup.TerrainTwo);
+        Assert.False(s.Setup.NoFloor);
+    }
+
+    [Fact]
     public void Parse_FloorUnknown_Fails()
     {
         var s = ScenarioJson.Parse("{\"name\":\"n\",\"setup\":{\"floor\":\"x\"},\"steps\":[{\"snap\":\"a\",\"expect\":[{\"look_block\":null}]}]}", out var error);
 
         Assert.Null(s);
         Assert.Contains("setup.floor", error);
+        Assert.Contains("\"terrain-2\"", error);
     }
 
     [Fact]

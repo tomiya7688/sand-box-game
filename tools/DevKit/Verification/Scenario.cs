@@ -10,9 +10,9 @@ public sealed record Scenario(string Name, ScenarioSetup Setup, IReadOnlyList<Sc
 public sealed record PngSizeExpect(string File, int Width, int Height);
 
 /// <summary>台本の初期状態。プレイヤーの位置と向き、置くブロックの一覧。NoFloor が true なら既定の平らな地面を作らない（開発用）。
-/// TerrainOne が true なら terrain-1 の地形で始める（seed 12345）。両方 false は平らな地面。</summary>
+/// TerrainOne が true なら terrain-1 系の地形で始める（seed 12345）。TerrainTwo は TerrainOne と併用し、洞窟あり（terrain-2）にする。両方 false は平らな地面。</summary>
 public sealed record ScenarioSetup(double PlayerX, double PlayerY, double PlayerZ, double YawDegrees, double PitchDegrees,
-    IReadOnlyList<SetupBlock> Blocks, bool NoFloor = false, bool TerrainOne = false);
+    IReadOnlyList<SetupBlock> Blocks, bool NoFloor = false, bool TerrainOne = false, bool TerrainTwo = false);
 
 /// <summary>初期状態で置くブロック。</summary>
 public sealed record SetupBlock(string Block, WorldPos Pos, Facing Facing);
