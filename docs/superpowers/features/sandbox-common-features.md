@@ -54,3 +54,12 @@
 | 支えを失ったブロックが落ちる | 未実装 #335 | Minecraft、Terraria（NOT VERIFIED） |
 | 隣のブロックで形が変わる（柵・ガラス板） | 未実装 #336 | Minecraft、Terraria（NOT VERIFIED） |
 | レバー・感圧板による配線 | 未実装 #337 | Minecraft、Terraria（NOT VERIFIED） |
+| 落下ダメージ | 未実装 #467 | Minecraft、Terraria（NOT VERIFIED） |
+| かまど | 未実装 #468 | Minecraft、Terraria（NOT VERIFIED） |
+| バケツ（液体をすくう、置く） | 未実装 #469 | Minecraft、Terraria（NOT VERIFIED） |
+| 爆発物（TNT など） | 未実装 #470 | Minecraft、Terraria（NOT VERIFIED） |
+| 防具 | 未実装 #471 | Minecraft、Terraria（NOT VERIFIED） |
+| タイトル画面、ワールド選択 | 未実装 #472 | 全作品（NOT VERIFIED） |
+| パーティクル | 未実装 #473 | Minecraft、Terraria（NOT VERIFIED） |
+| BGM（音楽） | 未実装 #474 | 全作品（NOT VERIFIED） |
+| 草の広がり（土から草へ） | 未実装 #475 | Minecraft、Terraria（NOT VERIFIED） |
