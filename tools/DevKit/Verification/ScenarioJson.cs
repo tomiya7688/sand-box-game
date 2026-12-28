@@ -95,8 +95,8 @@ public static class ScenarioJson
             if (!item.TryGetProperty("file", out var f) || f.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(f.GetString()))
                 throw Fail(p, "file は空でない文字列です");
             var file = f.GetString()!;
-            if (file.StartsWith('/') || file.Contains('\\') || file.Split('/').Any(seg => seg is ".." or ""))
-                throw Fail(p, "相対パス（/ 区切り、.. なし）で指定してください");
+            if (!IsRelativeArtPath(file))
+                throw Fail(p, "相対パス（/ 区切り、.. と : なし）で指定してください");
             if (!item.TryGetProperty("width", out var w) || !w.TryGetInt32(out var width) || width <= 0)
                 throw Fail(p, "width は 1 以上の整数です");
             if (!item.TryGetProperty("height", out var h) || !h.TryGetInt32(out var height) || height <= 0)
@@ -120,13 +120,17 @@ public static class ScenarioJson
             if (f.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(f.GetString()))
                 throw Fail(p, "ファイル名は空でない文字列です");
             var path = f.GetString()!;
-            if (path.StartsWith('/') || path.Contains('\\') || path.Split('/').Any(seg => seg is ".." or ""))
-                throw Fail(p, "相対パス（/ 区切り、.. なし）で指定してください");
+            if (!IsRelativeArtPath(path))
+                throw Fail(p, "相対パス（/ 区切り、.. と : なし）で指定してください");
             files.Add(path);
             i++;
         }
         return files;
     }
+
+    // 保存先からの相対パスか。/ 始まり、\、.. と空のセグメント、: （ドライブ文字 C:/ を含む）を拒む。
+    private static bool IsRelativeArtPath(string p) =>
+        !p.StartsWith('/') && !p.Contains('\\') && !p.Contains(':') && !p.Split('/').Any(seg => seg is ".." or "");
 
     private static (int X, int Y) ParsePoint(JsonElement el, string path)
     {

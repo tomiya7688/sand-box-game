@@ -234,6 +234,9 @@ public class ScenarioJsonTests
     [InlineData("{\"name\":\"n\",\"steps\":[{\"key\":\"ctrl+\"}]}", "steps[0].key")]
     [InlineData("{\"name\":\"n\",\"expect_files\":[\"../x\"],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_files[0]")]
     [InlineData("{\"name\":\"n\",\"expect_files\":[\"/etc/x\"],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_files[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_files\":[\"C:/x.png\"],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_files[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_files\":[\"C:x.png\"],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_files[0]")]
+    [InlineData("{\"name\":\"n\",\"expect_png_size\":[{\"file\":\"C:/a.png\",\"width\":8,\"height\":8}],\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_png_size[0]")]
     [InlineData("{\"name\":\"n\",\"expect_files\":\"x\",\"steps\":[{\"snap\":\"s\",\"expect\":[{\"look_block\":null}]}]}", "expect_files")]
     public void Parse_EditorStepErrors(string json, string expectedInError)
     {
