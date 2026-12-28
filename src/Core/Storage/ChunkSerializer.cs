@@ -66,6 +66,9 @@ public class ChunkSerializer
                 throw new ArgumentOutOfRangeException(nameof(chunk), "状態名が長すぎます。");
             if (st.ReceivedSignal is < 0 or > 255)
                 throw new ArgumentOutOfRangeException(nameof(chunk), "ReceivedSignal は 0..255 の範囲で指定してください。");
+            // 読込側は負の経過 tick を破損にするので、そのようなファイルは書かない（#491）
+            if (st.TicksInState < 0)
+                throw new ArgumentOutOfRangeException(nameof(chunk), "TicksInState は 0 以上で指定してください。");
             if (st.SignText is null) throw new ArgumentNullException(nameof(chunk), "SignText が null です。");
             if (Encoding.UTF8.GetByteCount(st.SignText) > MaxSignTextBytes)
                 throw new ArgumentOutOfRangeException(nameof(chunk), "看板の文字が長すぎます。");
