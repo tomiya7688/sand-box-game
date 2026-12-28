@@ -105,7 +105,8 @@ public sealed class AutosaveRunner
             + ((retryGaveUp ? ExitFailureMessage(otherFailed) : FailureMessage(otherFailed)) ?? "");
         if (message.Length == 0) message = null;
         // 今回試さなかったダーティなチャンク（上限で次回へ持ち越した分）。world.json の判断に使う（#198）
-        return new AutosaveResult(failed, gaveUpNow, message, warnings, dirty.Count - targets.Count);
+        // 諦めたチャンクは今回の定期保存で試さないと決めたものなので、持ち越しに数えない（#495）
+        return new AutosaveResult(failed, gaveUpNow, message, warnings, eligible.Count - targets.Count);
     }
 
     /// <summary>諦めたチャンクの件数を画面に残す文。件数が 0 のときは呼ばない。</summary>
