@@ -104,7 +104,13 @@ public sealed class UndoJournal
         _open = null;
         _openDescription = "";
 
-        if (cells.Length == 0) return UndoEndResult.Empty;
+        if (cells.Length == 0)
+        {
+            // 変わったセルが無い単位は履歴に入らないので、その中の移動の記録も単位の前へ戻す。
+            // 戻さないと、前の記録のセルが「後から動かされた」扱いになり、取り消しを Blocked で止める。
+            RestoreMovedBefore(_openMovedBefore, _clock);
+            return UndoEndResult.Empty;
+        }
         if (cells.Length > _maxCells)
         {
             LastWarning = $"一度に変えられる数（{_maxCells} 個）を超えたため、この操作は取り消し履歴に残りません";
