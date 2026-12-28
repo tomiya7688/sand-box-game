@@ -246,8 +246,8 @@ public partial class PlayerController : Camera3D
     {
         if (_world is null || _registry is null) return null;
         if (RaycastLook() is not { } h || h.Adjacent == h.Block) return null;
-        // 動きを持つブロックへの右クリックは設置ではなく操作になるので、予告を出さない
-        if (_engine is not null && _registry.Get(_world.GetBlock(h.Block)).Behavior is not null) return null;
+        // interact を宣言したブロックへの右クリックは設置ではなく操作になるので、予告を出さない
+        if (_engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block))) return null;
         return h.Adjacent;
     }
 
@@ -518,8 +518,8 @@ public partial class PlayerController : Camera3D
         var hit = RaycastLook();
         if (hit is not { } h) return;
 
-        // 動きを持つブロックへの右クリックは設置ではなく操作（Interact）にする
-        if (place && _engine is not null && _world.GetBlock(h.Block) is var hitId && _registry.Get(hitId).Behavior is not null)
+        // 行動定義が interact を宣言したブロックへの右クリックは設置ではなく操作（Interact）にする
+        if (place && _engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block)))
         {
             _engine.Interact(h.Block, _actor);
             return;

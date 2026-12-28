@@ -1,5 +1,6 @@
 {
   "id": "base:workbench",
+  "interact": true,
   "initial": "waiting",
   "states": {
     "waiting": {

@@ -5,6 +5,9 @@ public record BehaviorDefinition(string Id, string Initial, IReadOnlyDictionary<
 {
     /// <summary>状態名の UTF-8 バイト数の上限。読込側（BehaviorJson）と保存側（ChunkSerializer）で共有する。</summary>
     public const int MaxStateNameBytes = 256;
+
+    /// <summary>右クリックを操作（Interact）にするか。"interact": true の宣言。false なら右クリックは設置のまま。</summary>
+    public bool Interact { get; init; }
 }
 
 /// <summary>状態。Signal はこの状態が出す信号（0〜15、無ければ null）。</summary>

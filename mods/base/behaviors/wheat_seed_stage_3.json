@@ -1,5 +1,6 @@
 {
   "id": "base:wheat_seed_stage_3",
+  "interact": true,
   "initial": "ripe",
   "states": {
     "ripe": {

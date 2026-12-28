@@ -1,5 +1,6 @@
 {
   "id": "base:sticky_piston",
+  "interact": true,
   "initial": "idle",
   "states": {
     "idle": {

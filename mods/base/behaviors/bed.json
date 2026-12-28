@@ -1,5 +1,6 @@
 {
   "id": "base:bed",
+  "interact": true,
   "initial": "idle",
   "states": {
     "idle": {
