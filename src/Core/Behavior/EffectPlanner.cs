@@ -43,6 +43,31 @@ public sealed class EffectPlanner
     public const string TopOfWorldRespawnWarning =
         "set_respawn: 復帰位置が世界の上端（Y=255）を超えるため、復帰位置を変えません（基準のマスの上が無い）";
 
+    /// <summary>set_respawn の復帰位置の上に立てる場所が無いときの警告。復帰位置は変えない（#492）。</summary>
+    public const string NoStandableRespawnWarning =
+        "set_respawn: 復帰位置の上に立てる場所（空気で、下が固体）が無いため、復帰位置を変えません";
+
+    // 立てる場所: そのマスが空気（または液体）で、その下が固体。読み込まれていないチャンクは立てる場所にしない
+    private bool IsStandable(WorldPos p)
+    {
+        // 下のマスも同じ列（同じチャンク）なので、読み込みはこの 1 回だけ確かめればよい
+        if (_world.GetChunk(p.Chunk) is null) return false;
+        return !IsSolid(_world.GetBlock(p)) && IsSolid(_world.GetBlock(new WorldPos(p.X, p.Y - 1, p.Z)));
+    }
+
+    private bool IsSolid(ushort id) => id != 0 && !_world.Registry.Get(id).Liquid;
+
+    // p が立てる場所なら p。固体の中などなら、同じ列の上へ最初の立てる場所を探す。上端まで無ければ null
+    private WorldPos? FindStandableRespawn(WorldPos p)
+    {
+        for (int y = p.Y; y < Chunk.Height; y++)
+        {
+            var q = new WorldPos(p.X, y, p.Z);
+            if (IsStandable(q)) return q;
+        }
+        return null;
+    }
+
     /// <summary>
     /// 作用を順に計画する。1 つでも失敗すれば null。成功なら（空でもよい）編集の列。ワールドも持ち物も一切書き換えない。
     /// actor は take / give の対象。null なら take / give は失敗する。
@@ -134,7 +159,14 @@ public sealed class EffectPlanner
                         warnings?.Add(TopOfWorldRespawnWarning);
                         return null;
                     }
-                    edits.Add(new RespawnEdit(new WorldPos(origin.X, origin.Y + respawn.Up, origin.Z)));
+                    // 復帰位置は立てる場所（空気で、下が固体）にする。固体の中なら、同じ列の上へ最初の立てる場所を選ぶ（#492）。無ければ失敗
+                    var spot = FindStandableRespawn(new WorldPos(origin.X, origin.Y + respawn.Up, origin.Z));
+                    if (spot is null)
+                    {
+                        warnings?.Add(NoStandableRespawnWarning);
+                        return null;
+                    }
+                    edits.Add(new RespawnEdit(spot.Value));
                     break;
             }
         }
