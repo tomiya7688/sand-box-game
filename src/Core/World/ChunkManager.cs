@@ -15,6 +15,8 @@ public sealed class ChunkManager
     private readonly HashSet<ChunkPos> _generateFailed = new();
     // 保存の失敗を通知済みの位置（#371）
     private readonly HashSet<ChunkPos> _saveFailureReported = new();
+    // 解放前の保存が連続で失敗した回数（位置ごと）。上限に達したら保存を試さず、読み込んだまま残す
+    private readonly Dictionary<ChunkPos, int> _unloadSaveStreak = new();
 
     /// <summary>
     /// save を渡すと、解放する前に SaveDirty のチャンクを保存する（R36）。
@@ -101,14 +103,27 @@ public sealed class ChunkManager
             // 編集済みのチャンクは解放前に保存する。失敗したら解放しない
             if (_save != null && c.SaveDirty)
             {
+                // 連続失敗が上限に達したチャンクは、もう保存を試さない（毎フレーム無制限に再試行しない）。読み込んだまま残す
+                if (_unloadSaveStreak.TryGetValue(c.Pos, out int streak) && streak >= AutosaveRunner.DefaultMaxConsecutiveFailures)
+                {
+                    failed.Add(c.Pos);
+                    continue;
+                }
                 // 保存の I/O 例外だけ、そのチャンクを失敗として扱う（SaveDirty は残る）。それ以外はバグなので伝える（#371）
                 IReadOnlyList<string> warnings;
                 try { warnings = _save.SaveChunk(c, _registry); }
-                catch (Exception e) when (IsSaveIoException(e)) { failed.Add(c.Pos); ReportSaveFailure(c.Pos, e); continue; }
+                catch (Exception e) when (IsSaveIoException(e))
+                {
+                    failed.Add(c.Pos);
+                    _unloadSaveStreak[c.Pos] = streak + 1;
+                    ReportSaveFailure(c.Pos, e);
+                    continue;
+                }
                 foreach (var w in warnings) OnSaveWarning?.Invoke(w);
                 // 保存できたら、次の読込はファイルから行えるので生成器を呼んでよい
                 _generateFailed.Remove(c.Pos);
                 _saveFailureReported.Remove(c.Pos);
+                _unloadSaveStreak.Remove(c.Pos);
             }
             OnUnloading?.Invoke(c);
             _world.RemoveChunk(c.Pos);
@@ -148,6 +163,7 @@ public sealed class ChunkManager
             catch (Exception e) when (IsSaveIoException(e)) { failed.Add(c.Pos); ReportSaveFailure(c.Pos, e); continue; }
             _generateFailed.Remove(c.Pos);
             _saveFailureReported.Remove(c.Pos);
+            _unloadSaveStreak.Remove(c.Pos);
             foreach (var w in warnings) OnSaveWarning?.Invoke(w);
         }
         return failed;
@@ -164,10 +180,16 @@ public sealed class ChunkManager
         if (_saveFailureReported.Add(pos)) OnSaveFailed?.Invoke(pos, e);
     }
 
-    // World から外れた位置の通知記録を捨てる。残すと、同じ位置を読み直して次に起きた本物の失敗が通知されない（#371）
+    // World から外れた位置の通知記録を捨てる。残すと、同じ位置を読み直して次に起きた本物の失敗が通知されない（#371）。
+    // 連続失敗の記録は、外れた位置と、もう保存すべきものが無い（清潔な）チャンクから消す。
+    // 清潔なチャンクは AutosaveRunner などで保存されていることがあり、残すと次の編集の解放前保存を飛ばしてしまう
     private void ForgetUnloadedSaveFailures()
     {
         _saveFailureReported.RemoveWhere(p => _world.GetChunk(p) is null);
+        if (_unloadSaveStreak.Count == 0) return;
+        foreach (var p in _unloadSaveStreak.Keys.ToList())
+            if (_world.GetChunk(p) is not { } c || !c.SaveDirty)
+                _unloadSaveStreak.Remove(p);
     }
 
     private Chunk GenerateOrEmpty(ChunkPos pos)

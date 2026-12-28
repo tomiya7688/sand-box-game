@@ -637,7 +637,8 @@ public partial class Main : Node3D
         foreach (var pos in current)
             if (_unloadSaveFailed.Add(pos))
             {
-                string message = $"チャンク {pos} を解放前に保存できなかった。データを失わないよう読込を続け、再試行する。";
+                // 上限に達したかは ChunkManager の内部状態のため、ここからは判別できない。両方の場合を 1 文で伝える
+                string message = $"チャンク {pos} を解放前に保存できなかった。解放前の保存は連続失敗が上限に達すると止まり、チャンクは読込のまま残る。定期保存と終了時の保存も、このチャンクを試すので、終了する前に保存を済ませること。";
                 GD.PushWarning(message);
                 // ログだけでは気づけないため、画面にも同じ文を出す（SaveAll と同じ表示経路）
                 _hud?.ShowMessage(message, 5.0);
