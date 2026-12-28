@@ -20,7 +20,7 @@
 - 表せないこと: 形（格子）、作業台を複数同時に使うこと、近くの設備の判定、習得（解放）条件。
 - 既存の JSON: `mods/base/recipes/` に planks、ladder、bread、slab、smelt_stone。作業台は `mods/base/blocks/workbench.json` と `mods/base/behaviors/workbench.json`（操作で `crafting` に入り、`craft` を行い、タイマーで戻る）。
 
-注: `src/Core/Behavior/StateEffect.cs:21` の `CraftEffect`（同 `:22`）の注釈「レシピの読込はまだ無い」は古い。今は読込（`src/Core/Mods/ModLoader.cs:865` 付近）と実行（`src/Core/Behavior/EffectPlanner.cs:135`）の両方がある。直すのは別の小さな作業。
+注: `src/Core/Behavior/StateEffect.cs:21` の `CraftEffect`（同 `:22`）の注釈「レシピの読込はまだ無い」は古い。今は読込（`src/Core/Mods/ModLoader.cs:858`）と実行（`src/Core/Behavior/EffectPlanner.cs:135`）の両方がある。直すのは別の小さな作業。
 
 ## 3. 「近くの設備」は今の JSON で足りるか
 
