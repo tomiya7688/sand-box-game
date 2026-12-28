@@ -51,7 +51,7 @@ public sealed class ArtFileStore
         string pngBackup = pngPath + ".bak";
         bool hadPng = File.Exists(pngPath);
         bool overwrote = File.Exists(jsonPath) || hadPng;
-        bool tempsReady = false;
+        bool jsonTempWritten = false;
         bool pngMoved = false;
         bool keepBackup = false;
         string step = "JSON を保存できません: ";
@@ -60,6 +60,7 @@ public sealed class ArtFileStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(jsonPath)!);
             WriteDurably(jsonTemp, Encoding.UTF8.GetBytes(ArtProjectJson.Save(canvas)));
+            jsonTempWritten = true;
             step = "PNG を保存できません: ";
             WriteDurably(pngTemp, PngEncoder.Encode(canvas));
             if (hadPng)
@@ -67,7 +68,6 @@ public sealed class ArtFileStore
                 WriteDurably(pngBackup, File.ReadAllBytes(pngPath));
             }
 
-            tempsReady = true;
             _replace(pngTemp, pngPath);
             pngMoved = true;
             step = "JSON を保存できません: ";
@@ -85,7 +85,7 @@ public sealed class ArtFileStore
                 return new ArtSaveResult(false, overwrote, false, restoreError is not null, step + exception.Message + detail);
             }
 
-            bool jsonSaved = tempsReady && !overwrote && TryReplace(jsonTemp, jsonPath);
+            bool jsonSaved = jsonTempWritten && !overwrote && TryReplace(jsonTemp, jsonPath);
             string prefix = jsonSaved ? "JSON は保存済み・PNG は未保存です: " : step;
             return new ArtSaveResult(false, overwrote, jsonSaved, false, prefix + exception.Message);
         }
