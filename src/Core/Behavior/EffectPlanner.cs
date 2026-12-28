@@ -18,6 +18,9 @@ public sealed record ItemEdit(string Item, int Delta) : PlannedEdit;
 /// <summary>操作者の体力を減らす。量は正の値のみ（ReduceHealth に渡す）。</summary>
 public sealed record DamageEdit(int Amount) : PlannedEdit;
 
+/// <summary>操作者の空腹を回復する。量は正の値のみ（RestoreHunger に渡す）。</summary>
+public sealed record RestoreHungerEdit(int Amount) : PlannedEdit;
+
 /// <summary>作用（push / retract / take / give / damage）を、ワールドも持ち物も書き換えずに計画する。</summary>
 public sealed class EffectPlanner
 {
@@ -78,6 +81,12 @@ public sealed class EffectPlanner
                     if (actor is null) return null;
                     if (damage.Amount <= 0) return null;
                     edits.Add(new DamageEdit(damage.Amount));
+                    break;
+                case RestoreHungerEffect restore:
+                    // 操作者がいなければ空腹を回復する相手がいないので計画しない。0 以下の量も計画しない
+                    if (actor is null) return null;
+                    if (restore.Amount <= 0) return null;
+                    edits.Add(new RestoreHungerEdit(restore.Amount));
                     break;
             }
         }
