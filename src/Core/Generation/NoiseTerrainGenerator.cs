@@ -2,7 +2,8 @@ namespace SandBox.Core;
 
 /// <summary>値ノイズ（格子点の値を smoothstep で補間）を 2 オクターブ重ねた高さで地形を作る生成器。
 /// 乱数は共有の System.Random を使わず、シードと格子座標からハッシュで値を出すため、同じシードと座標からは必ず同じ結果になる。
-/// 層: 地表 h が草、その下 3 層（h-3〜h-1）が土、それ未満は石、h より上は空気（0）。</summary>
+/// 層: 地表 h が草、その下 3 層（h-3〜h-1）が土、それ未満は石、h より上は空気（0）。
+/// 洞窟（#316）: 石の中を CaveCarver で掘る（地表の直下 5 段は残す）。</summary>
 public sealed class NoiseTerrainGenerator : IWorldGenerator
 {
     /// <summary>基準の高さ。256 段の中央付近に置き、地下の石層と上の空間を両方確保する。</summary>
@@ -52,7 +53,31 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
             for (int y = dirtFrom; y < h; y++) chunk.Set(x, y, z, _dirt);
             chunk.Set(x, h, z, _grass);
         }
+        CarveCaves(chunk, pos, seed);
         return chunk;
+    }
+
+    /// <summary>洞窟を掘る（#316）。掘るのは CaveCarver の帯だけ（y ≥ MinY、3×3 の地表の最小値 − SurfaceMargin 以下）。
+    /// その範囲は石だけなので、掘る一覧の確認は要らない。地表の直下の段は固体のまま残る。</summary>
+    private static void CarveCaves(Chunk chunk, ChunkPos pos, long seed)
+    {
+        int baseWx = pos.CX * Chunk.SizeXZ;
+        int baseWz = pos.CZ * Chunk.SizeXZ;
+        var density = new CaveCarver.DensityCache(seed, baseWx, baseWx + Chunk.SizeXZ - 1, CaveCarver.MinY, Chunk.Height - 1,
+            baseWz, baseWz + Chunk.SizeXZ - 1);
+        for (int z = 0; z < Chunk.SizeXZ; z++)
+        for (int x = 0; x < Chunk.SizeXZ; x++)
+        {
+            int wx = baseWx + x, wz = baseWz + z;
+            int min3 = int.MaxValue;
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+                min3 = Math.Min(min3, SurfaceHeight(seed, wx + dx, wz + dz));
+
+            int top = min3 - CaveCarver.SurfaceMargin;
+            for (int y = CaveCarver.MinY; y <= top; y++)
+                if (CaveCarver.IsCarved(density, wx, y, wz, min3, entranceColumn: false)) chunk.Set(x, y, z, 0);
+        }
     }
 
     /// <summary>地表の高さ。丸めは Math.Floor（負の側でも一貫した向きに丸まる）。
