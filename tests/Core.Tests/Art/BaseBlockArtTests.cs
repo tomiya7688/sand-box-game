@@ -5,18 +5,18 @@ namespace Core.Tests;
 // base ブロックの草・土の絵の生成器を守る。色の規則は計画の「設計の規則」どおり。
 public class BaseBlockArtTests
 {
-    private static readonly ArtColor GrassLight = new(0x55, 0x7B, 0x2F);
-    private static readonly ArtColor GrassMid = new(0x3F, 0x71, 0x29);
-    private static readonly ArtColor GrassMidDark = new(0x2F, 0x5E, 0x22);
-    private static readonly ArtColor GrassDark = new(0x22, 0x4D, 0x1C);
-    private static readonly ArtColor Root = new(0x1C, 0x3F, 0x17);
+    private static readonly ArtColor GrassLight = new(0x49, 0x6A, 0x28);
+    private static readonly ArtColor GrassMid = new(0x36, 0x61, 0x23);
+    private static readonly ArtColor GrassMidDark = new(0x28, 0x51, 0x1D);
+    private static readonly ArtColor GrassDark = new(0x1D, 0x42, 0x18);
+    private static readonly ArtColor Root = new(0x18, 0x36, 0x14);
 
     private static readonly ArtColor[] GrassPalette = { GrassLight, GrassMid, GrassMidDark, GrassDark };
 
     // 上面の草だけは各成分を 0.80 倍して四捨五入し、さらに HSL の L を 0.90 倍する（側面と根元は変えない）。
     private static readonly ArtColor[] TopGrassPalette =
     {
-        new(0x3D, 0x58, 0x22), new(0x2D, 0x51, 0x1E), new(0x22, 0x44, 0x18), new(0x18, 0x38, 0x14),
+        new(0x34, 0x4D, 0x1D), new(0x27, 0x46, 0x19), new(0x1D, 0x3B, 0x15), new(0x15, 0x30, 0x11),
     };
 
     private static byte Round080(byte v) => (byte)Math.Round(v * 0.80, MidpointRounding.AwayFromZero);
@@ -116,14 +116,14 @@ public class BaseBlockArtTests
         Assert.Equal(4, used.Count);
     }
 
-    // 上面の草の 4 色（固定値）。元の色を 0.80 倍して四捨五入し（例: 明 #557B2F → (68,98,38)）、HSL の L を 0.90 倍したもの。
+    // 上面の草の 4 色（固定値）。元の色を 0.80 倍して四捨五入し（例: 明 #496A28 → (58,85,32)）、HSL の L を 0.90 倍したもの。
     [Fact]
     public void GrassTop_FourColorsArePinnedValues()
     {
-        Assert.Equal(new ArtColor(0x3D, 0x58, 0x22), TopGrassPalette[0]);
-        Assert.Equal(new ArtColor(0x2D, 0x51, 0x1E), TopGrassPalette[1]);
-        Assert.Equal(new ArtColor(0x22, 0x44, 0x18), TopGrassPalette[2]);
-        Assert.Equal(new ArtColor(0x18, 0x38, 0x14), TopGrassPalette[3]);
+        Assert.Equal(new ArtColor(0x34, 0x4D, 0x1D), TopGrassPalette[0]);
+        Assert.Equal(new ArtColor(0x27, 0x46, 0x19), TopGrassPalette[1]);
+        Assert.Equal(new ArtColor(0x1D, 0x3B, 0x15), TopGrassPalette[2]);
+        Assert.Equal(new ArtColor(0x15, 0x30, 0x11), TopGrassPalette[3]);
     }
 
     // 上面の各色の HSL の L は、0.80 倍した色の L の 0.90 倍（丸めの差は 1/255 以内）。
