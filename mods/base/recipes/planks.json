@@ -1,0 +1,6 @@
+{
+  "id": "base:planks",
+  "station": "base:workbench",
+  "ingredients": [ { "item": "base:oak_log_item", "count": 1 } ],
+  "result": { "item": "base:planks_item", "count": 4 }
+}
