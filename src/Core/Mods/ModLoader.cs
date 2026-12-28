@@ -697,6 +697,10 @@ public class ModLoader
                 var items = any.Items.Select(x => FalseUnknownHasInAny(x, true)).ToList();
                 return items.Zip(any.Items).All(p => ReferenceEquals(p.First, p.Second)) ? c : new AnyCondition(items);
             }
+            // not の中に未知アイテムがあるときは、not の葉だけを偽にすると not が真になり枝が常に生きる。
+            // そのため not ごと偽にして、この枝だけ起きないようにする（トップレベルの not と同じ扱い）。
+            case NotCondition not when ConditionItems(not.Inner).Any(x => !_items.TryIdOf(x, out _)):
+                return new NeverCondition();
             default:
                 return c;
         }
