@@ -119,4 +119,21 @@ public class CraftPlanTests
         Assert.Equal(1, actor.Count(Log));
         Assert.Equal(int.MaxValue, actor.Count(Plank));
     }
+
+    [Fact]
+    public void Craft_SameIngredientOnTwoLines_SumsCountsAndFailsWhenShort()
+    {
+        var rig = new Rig();
+        // 原木×2 と 原木×2 を別の行に書いたレシピ（合計 4 本が要る）。持ち数 3 では成立しない
+        rig.Recipes.Register(new RecipeDefinition("zz:dup", Bench,
+            new[] { new RecipeIngredient(rig.LogId, 2), new RecipeIngredient(rig.LogId, 2) },
+            new RecipeIngredient(rig.PlankId, 4)));
+        var actor = ActorWith((Log, 3));
+
+        var plan = rig.Planner.TryPlan(P, new StateEffect[] { new CraftEffect(Bench) }, actor);
+
+        Assert.Null(plan);
+        Assert.Equal(3, actor.Count(Log));
+        Assert.Equal(0, actor.Count(Plank));
+    }
 }

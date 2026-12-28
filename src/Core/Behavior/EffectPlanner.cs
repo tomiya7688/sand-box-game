@@ -202,17 +202,23 @@ public sealed class EffectPlanner
             var resultName = _items.Get(recipe.Result.Item).Name;
             var resultCount = recipe.Result.Count;
 
+            // 同じ品目が複数行にあれば、行ごとではなく品目ごとに合算して数える（例: 原木×2 と 原木×2 は原木 4）
+            var totals = new Dictionary<string, long>();
+            foreach (var (name, count) in ingredients)
+                totals[name] = (totals.TryGetValue(name, out var sum) ? sum : 0) + count;
+
             // 材料がそろっているか
-            if (ingredients.Any(i => Held(i.Name) < i.Count)) continue;
+            if (totals.Any(t => Held(t.Key) < t.Value)) continue;
 
             // 材料を減らした後の完成品の個数が int の上限を超えるなら作らない（材料も失わない）
             var consumedResult = ingredients.Where(i => i.Name == resultName).Sum(i => (long)i.Count);
             if (Held(resultName) - consumedResult + resultCount > int.MaxValue) continue;
 
-            foreach (var (name, count) in ingredients)
+            foreach (var (name, total) in totals)
             {
-                counts[name] = Held(name) - count;
-                edits.Add(new ItemEdit(name, -count));
+                // 上の判定で total ≤ 持ち数 が確かめてあるので、int に収まる
+                counts[name] = Held(name) - (int)total;
+                edits.Add(new ItemEdit(name, -(int)total));
             }
             counts[resultName] = Held(resultName) + resultCount;
             edits.Add(new ItemEdit(resultName, resultCount));
