@@ -28,8 +28,16 @@ public sealed record RespawnEdit(WorldPos Pos) : PlannedEdit;
 public sealed class EffectPlanner
 {
     private readonly World _world;
+    private readonly ItemRegistry _items;
+    private readonly RecipeRegistry _recipes;
 
-    public EffectPlanner(World world) => _world = world;
+    /// <summary>items / recipes を省くと空の登録簿を使う（craft は何も作れない）。</summary>
+    public EffectPlanner(World world, ItemRegistry? items = null, RecipeRegistry? recipes = null)
+    {
+        _world = world;
+        _items = items ?? new ItemRegistry();
+        _recipes = recipes ?? new RecipeRegistry();
+    }
 
     /// <summary>
     /// 作用を順に計画する。1 つでも失敗すれば null。成功なら（空でもよい）編集の列。ワールドも持ち物も一切書き換えない。
@@ -79,6 +87,11 @@ public sealed class EffectPlanner
                     counts[give.Item] = (int)Math.Min((long)held + give.Count, int.MaxValue);
                     edits.Add(new ItemEdit(give.Item, give.Count));
                     break;
+                case CraftEffect craft:
+                    // 操作者の持ち物を使うので、いなければ計画しない。作れるレシピが無ければ失敗（何も積まない）
+                    if (actor is null) return null;
+                    if (!TryPlanCraft(craft.Station, actor, counts, edits)) return null;
+                    break;
                 case DamageEffect damage:
                     // 操作者がいなければ体力を減らす相手がいないので計画しない。0 以下の量も計画しない
                     if (actor is null) return null;
@@ -100,6 +113,43 @@ public sealed class EffectPlanner
             }
         }
         return edits;
+    }
+
+    /// <summary>
+    /// station に一致するレシピを ID 順に調べ、材料がそろい完成品が入る最初の 1 件の取り出しと付与を積む。
+    /// 作れるものが無ければ false で、edits と counts は変えない。
+    /// </summary>
+    private bool TryPlanCraft(string station, PlayerState actor, Dictionary<string, int> counts, List<PlannedEdit> edits)
+    {
+        int Held(string item) => counts.TryGetValue(item, out var h) ? h : actor.Count(item);
+
+        foreach (var recipe in _recipes.All)
+        {
+            if (recipe.Station != station) continue;
+
+            var ingredients = recipe.Ingredients
+                .Select(i => (Name: _items.Get(i.Item).Name, Count: i.Count))
+                .ToList();
+            var resultName = _items.Get(recipe.Result.Item).Name;
+            var resultCount = recipe.Result.Count;
+
+            // 材料がそろっているか
+            if (ingredients.Any(i => Held(i.Name) < i.Count)) continue;
+
+            // 材料を減らした後の完成品の個数が int の上限を超えるなら作らない（材料も失わない）
+            var consumedResult = ingredients.Where(i => i.Name == resultName).Sum(i => (long)i.Count);
+            if (Held(resultName) - consumedResult + resultCount > int.MaxValue) continue;
+
+            foreach (var (name, count) in ingredients)
+            {
+                counts[name] = Held(name) - count;
+                edits.Add(new ItemEdit(name, -count));
+            }
+            counts[resultName] = Held(resultName) + resultCount;
+            edits.Add(new ItemEdit(resultName, resultCount));
+            return true;
+        }
+        return false;
     }
 
     private bool PlanPush(WorldPos origin, Facing facing, PushEffect push,
