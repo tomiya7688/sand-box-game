@@ -1,6 +1,6 @@
 namespace SandBox.Core;
 
-/// <summary>遷移の条件。種類は、経過（Timer）・信号（SignalAtLeast）・右クリック（PlayerInteract）・隣接（Neighbor）・所持（Has）・確率（Chance）・操作者の数値（StatBelow）と、組み合わせ（All・Any・Not）、常に偽（Never）の 11 種。</summary>
+/// <summary>遷移の条件。種類は、経過（Timer）・信号（SignalAtLeast）・右クリック（PlayerInteract）・隣接（Neighbor）・所持（Has）・確率（Chance）・操作者の数値（StatBelow）と、組み合わせ（All・Any・Not）、常に偽（Never）、数値の範囲（Stat）を加えた 12 種。</summary>
 public abstract record Condition;
 
 /// <summary>指定ティック数が経過した。</summary>
@@ -32,6 +32,9 @@ public sealed record HasItemCondition(string Item, int Count) : Condition;
 
 /// <summary>操作者の数値 Stat（PlayerState.StatReaders の名前）が Value 未満。操作者がいなければ、この条件を含む遷移は飛ばす。</summary>
 public sealed record StatBelowCondition(string Stat, int Value) : Condition;
+
+/// <summary>数値（Stat）が AtLeast 以上・AtMost 以下。少なくとも一方を持つ。操作者がいなければ、この条件を含む遷移は飛ばす。</summary>
+public sealed record StatCondition(string Stat, int? AtLeast, int? AtMost) : Condition;
 
 /// <summary>常に偽（存在しない参照を持つ条件の置き換え用）。</summary>
 public sealed record NeverCondition : Condition;

@@ -40,14 +40,37 @@ public sealed class PlayerState
     /// <param name="inventory">保存されていたインベントリ。省略（null）のときは空。</param>
     /// <param name="health">保存されていた体力。省略（null）のときは初期値。範囲外は 0〜最大に丸める。0 のときは死亡中として、復帰のカウントを最初から始める。</param>
     /// <param name="hunger">保存されていた空腹。省略（null）のときは初期値。範囲外は 0〜最大に丸める。</param>
-    public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null, int? health = null, int? hunger = null)
+    /// <param name="statDefs">数値の定義。省略（null）のときは定義なし（数値は空で、死亡しない）。</param>
+    /// <param name="savedStats">保存されていた数値。定義のある ID は 定義の範囲に丸める。定義の無い ID はそのまま残す。</param>
+    /// <param name="bedSpawn">保存されていたベッドの地点。省略（null）のときは無し。</param>
+    public PlayerState(WorldPos respawnPosition, IReadOnlyDictionary<string, int>? inventory = null, int? health = null, int? hunger = null,
+        StatRegistry? statDefs = null, IReadOnlyDictionary<string, int>? savedStats = null, WorldPos? bedSpawn = null)
     {
         Inventory = new ReadOnlyDictionary<string, int>(_inventory);
-        RespawnPosition = respawnPosition;
-        Position = respawnPosition;
+        Stats = new ReadOnlyDictionary<string, int>(_stats);
+        WorldSpawn = respawnPosition;
+        BedSpawn = bedSpawn;
+        Position = RespawnPosition;
         Health = Math.Clamp(health ?? InitialHealth, 0, MaxHealthValue);
         Hunger = Math.Clamp(hunger ?? InitialHunger, 0, MaxHungerValue);
-        RespawnCountdown = IsDead ? RespawnDelayTicks : 0;
+        _statDefs = statDefs;
+        if (statDefs != null)
+        {
+            foreach (var def in statDefs.All)
+            {
+                _stats[def.Id] = def.Initial;
+            }
+        }
+
+        if (savedStats != null)
+        {
+            foreach (var (id, value) in savedStats)
+            {
+                _stats[id] = statDefs != null && statDefs.TryGet(id, out var def) ? Math.Clamp(value, def.Min, def.Max) : value;
+            }
+        }
+
+        RespawnCountdown = Health == 0 ? RespawnDelayTicks : 0;
         if (inventory != null)
         {
             foreach (var (itemId, count) in inventory)
@@ -61,6 +84,46 @@ public sealed class PlayerState
             }
         }
     }
+
+    // 数値の定義と値。定義が無ければ null と空。保存は world.json の別項目で、ここでは扱わない。
+    private readonly StatRegistry? _statDefs;
+    private readonly Dictionary<string, int> _stats = new();
+
+    /// <summary>
+    /// 数値の現在値（ID → 値）。読み取り専用。増減は <see cref="AddStat"/> で行う。定義の無い保存値も残る。
+    /// </summary>
+    public IReadOnlyDictionary<string, int> Stats { get; }
+
+    /// <summary>数値 <paramref name="id"/> の現在値。無ければ 0。</summary>
+    public int Stat(string id) => _stats.TryGetValue(id, out var v) ? v : 0;
+
+    /// <summary>
+    /// 数値 <paramref name="id"/> を add だけ変える。定義が無い ID・死亡中は何もしない。
+    /// 結果は定義の Min〜Max に丸める。
+    /// </summary>
+    public void AddStat(string id, int add)
+    {
+        if (IsDead || _statDefs == null || !_statDefs.TryGet(id, out var def))
+        {
+            return;
+        }
+
+        _stats[id] = (int)Math.Clamp((long)Stat(id) + add, def.Min, def.Max);
+    }
+
+    /// <summary>
+    /// 数値のリスポーン用の一時記録。数値の倒れている間、復帰までの残り tick。生存中は null。保存しない。
+    /// </summary>
+    public int? RespawnIn { get; set; }
+
+    /// <summary>世界の出発地点（最初のリスポーン地点）。保存と <see cref="RespawnPosition"/> の土台。</summary>
+    public WorldPos WorldSpawn { get; private set; }
+
+    /// <summary>ベッドで設定したリスポーン地点。無ければ null。</summary>
+    public WorldPos? BedSpawn { get; private set; }
+
+    /// <summary>ベッドのリスポーン地点を設定する。</summary>
+    public void SetBedSpawn(WorldPos pos) => BedSpawn = pos;
 
     /// <summary>
     /// インベントリ。キーはアイテム ID（例: "base:stone_item"）、値は個数。
@@ -111,8 +174,14 @@ public sealed class PlayerState
         return true;
     }
 
-    /// <summary>リスポーン地点。set_respawn の作用が書き換える（Issue #314）。</summary>
-    public WorldPos RespawnPosition { get; set; }
+    /// <summary>
+    /// リスポーン地点。ベッドの地点があればそれ、無ければ <see cref="WorldSpawn"/>。set は <see cref="WorldSpawn"/> を書き換える（set_respawn の作用、Issue #314）。
+    /// </summary>
+    public WorldPos RespawnPosition
+    {
+        get => BedSpawn ?? WorldSpawn;
+        set => WorldSpawn = value;
+    }
 
     /// <summary>現在の体力。</summary>
     public int Health { get; private set; }
@@ -120,8 +189,13 @@ public sealed class PlayerState
     /// <summary>最大体力。</summary>
     public int MaxHealth => MaxHealthValue;
 
-    /// <summary>体力が 0 のとき死亡とみなす。リスポーンまで true。</summary>
-    public bool IsDead => Health == 0;
+    /// <summary>
+    /// 死亡中かどうか。体力が 0（旧 API）か、リスポーンのある数値が Min 以下（新 API）のとき true。復帰まで true。
+    /// </summary>
+    public bool IsDead => Health == 0 || IsStatDead;
+
+    // 数値のどれかが、リスポーンを持つ定義で Min 以下（新 API の死亡）。
+    private bool IsStatDead => _statDefs != null && _statDefs.All.Any(d => d.RespawnAfter is not null && Stat(d.Id) <= d.Min);
 
     /// <summary>復帰までの残り tick。生存中は 0。保存しない。</summary>
     public int RespawnCountdown { get; private set; }
@@ -156,7 +230,7 @@ public sealed class PlayerState
 
         // 引き算の前に比較し、int.MinValue などでの溢れを避ける。
         Health = amount >= Health ? 0 : Health - amount;
-        if (IsDead)
+        if (Health == 0)
         {
             RespawnCountdown = RespawnDelayTicks;
         }
@@ -257,7 +331,8 @@ public sealed class PlayerState
     /// <summary>1 tick 分、復帰のカウントを進める。0 になったら <see cref="Respawn"/> する。生存中は何もしない。</summary>
     public void TickRespawn()
     {
-        if (!IsDead)
+        // 旧 API（体力 0）だけを数える。数値の死亡（RespawnIn）は StatSystem が数える。
+        if (Health != 0)
         {
             return;
         }
@@ -274,6 +349,15 @@ public sealed class PlayerState
     {
         Health = InitialHealth;
         Hunger = InitialHunger;
+        if (_statDefs != null)
+        {
+            foreach (var def in _statDefs.All)
+            {
+                _stats[def.Id] = def.Initial;
+            }
+        }
+
+        RespawnIn = null;
         Position = RespawnPosition;
         RespawnCountdown = 0;
         _hungerTickRemainder = 0;
