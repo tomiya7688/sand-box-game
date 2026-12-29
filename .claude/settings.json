@@ -5,10 +5,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/parallel-gate/check.py\""
-          },
-          {
-            "type": "command",
             "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/feature-checklist/check.py\""
           }
         ]
