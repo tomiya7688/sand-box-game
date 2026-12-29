@@ -48,7 +48,7 @@ public class MainFloorWiringTests
     [Fact]
     public void Player_ReportsLockedFloorInsteadOfRecording()
     {
-        var source = PlayerCode();
+        var source = PlayerCode().Replace("\r\n", "\n");
 
         int start = source.IndexOf("private void EditBlock(bool place)", StringComparison.Ordinal);
         Assert.True(start >= 0, "EditBlock が見つからない");
