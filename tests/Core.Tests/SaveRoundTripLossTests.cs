@@ -62,7 +62,24 @@ public class SaveRoundTripLossTests : IDisposable
         var bytes = new ChunkSerializer().Serialize(chunk, reg, warnings);
 
         Assert.Equal(new[] { Warning(chunk) }, warnings);
-        Assert.Equal(Convert.FromBase64String(PreCommitBytes), bytes);
+        // gzip の圧縮結果はプラットフォームの zlib 実装差で 1〜数バイト変わり得る（OS バイト含む）。
+        // SBCH ヘッダー＋ブロック辞書の完全一致と、gzip 展開後のペイロード完全一致を検証する。
+        var expected = Convert.FromBase64String(PreCommitBytes);
+        var gzipMagic = new byte[] { 0x1F, 0x8B, 0x08 };
+        var expectedGzip = expected.AsSpan().IndexOf(gzipMagic);
+        var actualGzip = bytes.AsSpan().IndexOf(gzipMagic);
+        Assert.True(expectedGzip >= 0 && actualGzip >= 0);
+        Assert.Equal(expected[..expectedGzip], bytes[..actualGzip]);
+        Assert.Equal(DecompressGzip(expected[expectedGzip..]), DecompressGzip(bytes[actualGzip..]));
+    }
+
+    private static byte[] DecompressGzip(byte[] gzipBytes)
+    {
+        using var input = new MemoryStream(gzipBytes);
+        using var gz = new System.IO.Compression.GZipStream(input, System.IO.Compression.CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        gz.CopyTo(output);
+        return output.ToArray();
     }
 
     [Fact]

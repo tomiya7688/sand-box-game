@@ -59,7 +59,13 @@ public class BehaviorStateNameSurrogateTests
 
         var bytes = new ChunkSerializer().Serialize(chunk, reg);
 
-        Assert.Equal(ExpectedV4Bytes, bytes);
+        // gzip ヘッダーの OS バイト（1F 8B 08 の 7 バイト後ろ）は環境により異なる（Linux=0x03, Windows=0x0A）。
+        // ここではそのバイトを期待値に合わせて正規化し、それ以外の全バイトの完全一致を検証する。
+        var actual = (byte[])bytes.Clone();
+        var gzipHeader = actual.AsSpan().IndexOf(new byte[] { 0x1F, 0x8B, 0x08 });
+        if (gzipHeader >= 0 && gzipHeader + 9 < actual.Length)
+            actual[gzipHeader + 9] = ExpectedV4Bytes[gzipHeader + 9];
+        Assert.Equal(ExpectedV4Bytes, actual);
     }
 
     // 版 4 の ChunkSerializer.Serialize の出力（上の入力に対して得た値）。

@@ -479,15 +479,20 @@ public class ModLoader
         try
         {
             if (!Directory.Exists(dir)) return null;
-            var exact = Path.Combine(dir, name + ".png");
-            if (File.Exists(exact)) return exact;
+            var exactName = name + ".png";
+            string? fallback = null;
             foreach (var f in Directory.GetFiles(dir))
             {
-                if (string.Equals(Path.GetExtension(f), ".png", StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(Path.GetFileNameWithoutExtension(f), name, StringComparison.Ordinal))
-                    return f;
+                var fileName = Path.GetFileName(f);
+                // Windows など大文字小文字を区別しない FS では File.Exists(name + ".png") が .PNG にも一致するため、
+                // ディスク上の実ファイル名を返すよう列挙結果で完全一致を優先する。
+                if (string.Equals(fileName, exactName, StringComparison.Ordinal)) return f;
+                if (fallback is null
+                    && string.Equals(Path.GetExtension(fileName), ".png", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(Path.GetFileNameWithoutExtension(fileName), name, StringComparison.Ordinal))
+                    fallback = f;
             }
-            return null;
+            return fallback;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {

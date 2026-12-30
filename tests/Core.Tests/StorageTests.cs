@@ -228,7 +228,12 @@ public class StorageTests
             var chunk = new Chunk(pos);
             chunk.Set(1, 1, 1, stone);
             chunk.SaveDirty = true;
-            Assert.ThrowsAny<IOException>(() => save.SaveChunk(chunk, reg));
+            // Windows ではディレクトリ上への File.Move が UnauthorizedAccessException、Linux では IOException を投げる
+            var ex = Record.Exception(() => save.SaveChunk(chunk, reg));
+            Assert.NotNull(ex);
+            Assert.True(
+                ex is IOException || (OperatingSystem.IsWindows() && ex is UnauthorizedAccessException),
+                $"期待した例外型ではありません: {ex!.GetType().FullName}");
 
             // 正式な名前は変わらずディレクトリのまま
             Assert.True(Directory.Exists(canonical));
