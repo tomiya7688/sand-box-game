@@ -36,8 +36,8 @@ public partial class PlayerController : Camera3D
     /// <summary>構造物モード中の 2 行目に出す材料数。範囲を確定した時点の値で、次の角 A かモード切替で消す。</summary>
     private string? _materialLine;
 
-    /// <summary>Main から World と Registry を受け取る。設置するブロックは base:stone を初期値にする。</summary>
-    public void Setup(World world, BlockRegistry registry, ItemRegistry items, BehaviorEngine engine, IReadOnlyList<ushort> placeable, PlayerState actor)
+    /// <summary>Main から World と Registry を受け取る。設置するブロックは initialBlockName（mod JSON 由来）を優先し、未指定・未登録なら placeable の先頭にする。</summary>
+    public void Setup(World world, BlockRegistry registry, ItemRegistry items, BehaviorEngine engine, IReadOnlyList<ushort> placeable, PlayerState actor, string? initialBlockName = null)
     {
         _world = world;
         _registry = registry;
@@ -45,15 +45,20 @@ public partial class PlayerController : Camera3D
         _engine = engine;
         _placeable = placeable;
         _actor = actor;
-        if (registry.TryIdOf("base:stone", out var id))
+        if (!string.IsNullOrEmpty(initialBlockName) && registry.TryIdOf(initialBlockName, out var id))
         {
             _selectedId = id;
+            _hasSelection = true;
+        }
+        else if (placeable.Count > 0 && placeable[0] != 0)
+        {
+            _selectedId = placeable[0];
             _hasSelection = true;
         }
         else
         {
             // 未登録のまま既定値（0 = 空気）で置くと空気を設置してしまうため、置かずに警告する
-            GD.PushWarning("設置ブロックの初期値 base:stone が未登録のため、ブロックを置けない（base の stone.json を確認する）");
+            GD.PushWarning($"設置ブロックの初期値 {initialBlockName ?? "(未指定)"} が未登録で、設置可能なアイテムも無いため、ブロックを置けない");
         }
     }
 

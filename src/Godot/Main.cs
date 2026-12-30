@@ -295,7 +295,8 @@ public partial class Main : Node3D
         if (load.Info?.Spawn is { } savedSpawn) _playerState.RespawnPosition = savedSpawn;
         // 復帰地点が固体の中なら、立てる場所へ移してから復帰する（#492）。チャンクが未読込なら復帰地点をそのまま使う
         _playerState.RespawnResolver = p => RespawnSpot.Resolve(_world, p);
-        _player.Setup(_world, _registry, _items, _engine, placeable, _playerState);
+        var initialBlock = loader.WorldGen.TryGet(TerrainOneBuilder.WorldGenId, out var defaultWg) ? defaultWg.Stone : null;
+        _player.Setup(_world, _registry, _items, _engine, placeable, _playerState, initialBlock);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
         _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
