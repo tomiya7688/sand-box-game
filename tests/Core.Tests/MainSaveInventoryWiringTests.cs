@@ -21,7 +21,7 @@ public class MainSaveInventoryWiringTests
 
         // 読み込んだ持ち物を持つ PlayerState を、フィールドに残す（保存時に参照するため）
         Assert.Matches(@"_playerState\s*=\s*new PlayerState\(", source);
-        Assert.Matches(@"_player\.Setup\([^;]*_playerState\s*\)\s*;", source);
+        Assert.Matches(@"_player\.Setup\([^;]*_playerState\b[^;]*\)\s*;", source);
     }
 
     [Fact]
