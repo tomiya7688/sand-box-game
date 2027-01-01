@@ -68,7 +68,7 @@ public class Issue487ItemWarningPathTests : IDisposable
     }
 
     // 右クリック以外のティックで has / take / give を使う警告にも、ファイルのパスを付ける（他の持ち物の警告と揃える）。
-    [Fact(Skip = "本番バグ #487: ModLoader.ResolveBehaviorItems の「右クリックのあったティック」警告が BehaviorFileOf を付けず、ファイル名が出ない")]
+    [Fact]
     public void NonClickItemTransition_WarningNamesBehaviorFile()
     {
         var report = Load("{\"timer\":1}", "{\"give\":{\"item\":\"z:log\",\"count\":1}}");

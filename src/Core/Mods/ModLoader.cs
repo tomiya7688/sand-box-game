@@ -673,7 +673,7 @@ public class ModLoader
                     }
                     else if (!RequiresInteract(t.When))
                     {
-                        _report.Warn($"行動定義 {def.Id}: {where}: has / take / give は右クリックのあったティックでだけ働きます");
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: has / take / give は右クリックのあったティックでだけ働きます");
                     }
                 }
                 if (fixedTransitions is null) continue;
