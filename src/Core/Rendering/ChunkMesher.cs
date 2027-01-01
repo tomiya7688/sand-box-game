@@ -94,6 +94,8 @@ public sealed class ChunkMesher
 
             foreach (var (dx, dy, dz, corners) in Faces)
             {
+                // 世界の床（y=0）の下は世界の外。底面は見えないので描かない（#294）
+                if (y + dy < 0) continue;
                 // 未読込チャンクや高さ範囲外は World が Air を返すので、面は描かれる
                 var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
                 if (Covers(registry, animatedBlockIds, neighbor)) continue;
@@ -331,6 +333,8 @@ public sealed class ChunkMesher
                 (dx == 1 && box.Max.X >= 1f) || (dx == -1 && box.Min.X <= 0f) ||
                 (dy == 1 && box.Max.Y >= 1f) || (dy == -1 && box.Min.Y <= 0f) ||
                 (dz == 1 && box.Max.Z >= 1f) || (dz == -1 && box.Min.Z <= 0f);
+            // 世界の床の下は世界の外（#294）
+            if (y + dy < 0) continue;
             if (onBoundary && Covers(registry, animatedBlockIds,
                     ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz)))) continue;
 

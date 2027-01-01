@@ -228,4 +228,31 @@ public class ChunkMesherFacesTests
                 Assert.Equal(expected[i], mesh.Uvs[f * 4 + i]);
         }
     }
+
+    // #294: 世界の床（y=0）の下は世界の外で、底面を描かない。上面は描く
+    [Fact]
+    public void Faces_BlockOnWorldFloor_HasNoBottomFace()
+    {
+        var (reg, world, chunk) = Setup();
+        var stone = reg.Register(new BlockDefinition("t:stone", true, Base));
+        chunk.Set(5, 0, 5, stone);
+        var mesh = Build(world, reg);
+        Assert.Equal(5 * 4, mesh.Vertices.Count);
+        Assert.DoesNotContain(new Vec3(0, -1, 0), mesh.Normals);
+        Assert.Contains(new Vec3(0, 1, 0), mesh.Normals);
+    }
+
+    [Fact]
+    public void Faces_ShapedBlockOnWorldFloor_HasNoBottomFace()
+    {
+        var (reg, world, chunk) = Setup();
+        var column = new Box(new Vec3(0.375f, 0, 0.375f), new Vec3(0.625f, 1, 0.625f));
+        var shape = new BlockShape("post", false, column, new List<ShapeArm>());
+        var post = reg.Register(new BlockDefinition("t:post", false, Base, null, shape, null, true, false,
+            new BlockFaceTextures("art:t", "art:s", "art:d")));
+        chunk.Set(5, 0, 5, post);
+        var mesh = Build(world, reg);
+        Assert.Equal(20, mesh.Vertices.Count);
+        Assert.DoesNotContain(new Vec3(0, -1, 0), mesh.Normals);
+    }
 }
