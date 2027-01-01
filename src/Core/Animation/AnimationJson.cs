@@ -89,6 +89,10 @@ internal static class AnimationJson
             if (MathF.Abs(frames[^1].Time - duration) > tolerance)
             { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", frames.Count - 1), "time"), "末尾の keyframe の time が duration と一致しません"); return null; }
 
+            // loop の末尾→先頭の区間は補間されず、周回の境目で姿勢が跳ぶ。挙動は変えず警告だけ出す（Issue #156 項目 1）
+            if (loop && !SamePose(frames[0], frames[^1]))
+                notes?.Add(JsonPath.Error("loop", "loop の末尾の姿勢と先頭の姿勢が違うため、周回の境目で姿勢が跳びます（その区間は補間されません）"));
+
             return new AnimationDefinition(id!, duration, loop, frames, pivot);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
@@ -96,6 +100,17 @@ internal static class AnimationJson
             error = "JSON 不正: " + ex.Message;
             return null;
         }
+    }
+
+    // 見た目が同じかを判定する。回転は 360 度の整数倍を同じとみなす（0 度と 360 度は同じ姿勢）。
+    private static bool SamePose(Keyframe a, Keyframe b) =>
+        a.Position == b.Position && a.Scale == b.Scale
+        && SameAngle(a.Rotation.X, b.Rotation.X) && SameAngle(a.Rotation.Y, b.Rotation.Y) && SameAngle(a.Rotation.Z, b.Rotation.Z);
+
+    private static bool SameAngle(float a, float b)
+    {
+        var d = MathF.Abs((a - b) % 360f);
+        return d < 1e-3f || 360f - d < 1e-3f;
     }
 
     private static Keyframe? ParseKeyframe(JsonElement el, string path, List<string>? notes, out string error)
