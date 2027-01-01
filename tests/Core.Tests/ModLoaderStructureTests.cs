@@ -129,6 +129,8 @@ public class ModLoaderStructureTests : IDisposable
     [InlineData("Bad Name")]
     [InlineData("Sample")]
     [InlineData("a.b")]
+    // ハイフンは ID の名前空間（ブロック ID の規則 [a-z0-9_]）に合わないので読み飛ばす（#61）
+    [InlineData("my-mod")]
     public void LoadMods_InvalidModFolderName_WarnsAndSkipsStructure(string modFolder)
     {
         Put("base", "blocks", "stone.json", Stone);
