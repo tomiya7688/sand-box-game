@@ -21,14 +21,14 @@ public static class PlaceableSlots
     }
 
     /// <summary>
-    /// 中クリック（Pick Block）で、id と同じブロックの枠 index（0〜8）を返す。
-    /// 空気、または枠（先頭 9 件）に無い id は null。枠の内容は変えない。
+    /// 中クリック（Pick Block）で、id と同じ設置候補の index を返す（一覧の全体から探す。#170）。
+    /// 空気、または一覧に無い id は null。一覧の内容は変えない。
+    /// index が 9 以上なら数字キーでは選べないので、選ぶ側はホイールの送りと同じ一覧の index として扱う。
     /// </summary>
     public static int? IndexOf(IReadOnlyList<ushort> placeable, ushort id)
     {
         if (id == AirId) return null;
-        int limit = Math.Min(Count, placeable.Count);
-        for (int i = 0; i < limit; i++)
+        for (int i = 0; i < placeable.Count; i++)
             if (placeable[i] == id) return i;
         return null;
     }

@@ -138,13 +138,13 @@ public class InventoryEdgeHuntTests
         Assert.Null(result);
     }
 
-    // 期待: 枠に無い（10 件目の）ブロックは中クリックで選ばれず null。
+    // 期待: 10 件目のブロックも一覧の中なら index を返す（中クリックで選べる。#170）。
     [Fact]
-    public void IndexOf_TenthPlaceable_ReturnsNull()
+    public void IndexOf_TenthPlaceable_ReturnsItsIndex()
     {
         var placeable = Enumerable.Range(10, 10).Select(i => (ushort)i).ToArray();
 
-        Assert.Null(PlaceableSlots.IndexOf(placeable, (ushort)19));
+        Assert.Equal(9, PlaceableSlots.IndexOf(placeable, (ushort)19));
     }
 
     // 期待: 枠の数を超える選択は、バーの枠 index を返さない（ItemBarSlots.SelectedIndex は null）。
