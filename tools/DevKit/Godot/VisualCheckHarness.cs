@@ -436,7 +436,9 @@ public sealed partial class VisualCheckHarness : Node
             if (_image is null || _camera is null) return null;
             var v = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
             if (_camera.IsPositionBehind(v)) return null;
-            var s = _camera.UnprojectPosition(v);
+            // 画面の拡大（stretch canvas_items）では投影の座標が論理解像度になるので、撮影した画像の画素に直す（#293）
+            var view = _camera.GetViewport().GetVisibleRect().Size;
+            var s = _camera.UnprojectPosition(v) * (new Vector2(_image.GetWidth(), _image.GetHeight()) / view);
             var x = Mathf.RoundToInt(s.X);
             var y = Mathf.RoundToInt(s.Y);
             if (x < 0 || y < 0 || x >= _image.GetWidth() || y >= _image.GetHeight()) return null;
