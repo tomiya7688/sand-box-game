@@ -280,7 +280,7 @@ public partial class Main : Node3D
         var containers = ContainerFile.Load(_containersPath);
         _world.Containers = containers.Store;
         _containersWritable = ContainerFile.WritableWith(containers, load.Status);
-        if (containers.Warning is { } containersWarning) { GD.PushWarning(containersWarning); _startupWarnings.Add(containersWarning); }
+        if (containers.Warning is { } containersWarning) Warn(containersWarning);
         // 解放前に編集済みチャンクを保存する（R36）
         _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
         _manager.OnSaveWarning += w => Warn(w);
