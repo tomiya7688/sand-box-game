@@ -4,7 +4,19 @@ namespace SandBox.Core;
 /// <param name="Depth01">深さ。連なる水の数 / 8（0..1）。</param>
 /// <param name="Shore01">岸の度合い。頂点を囲む水平 4 ブロックのうち固体の数 / 4。</param>
 /// <param name="Amp01">波の振幅の倍率。1 - 0.6 * Shore01。</param>
-public readonly record struct WaterVertex(float Depth01, float Shore01, float Amp01);
+/// <param name="EdgeMask">上面の、固体に接する辺のビット（WaterEdge の和、0..15）。上面以外の頂点は 0。泡の線を出す。</param>
+/// <param name="LocalX">面の中の X 座標（ブロックの西端が 0、東端が 1）。泡の線の距離に使う。</param>
+/// <param name="LocalZ">面の中の Z 座標（北端が 0、南端が 1）。</param>
+public readonly record struct WaterVertex(float Depth01, float Shore01, float Amp01, int EdgeMask = 0, float LocalX = 0, float LocalZ = 0);
+
+/// <summary>水の上面の辺のビット。西 = −X、東 = +X、北 = −Z、南 = +Z。WaterVertex.EdgeMask に入れる。</summary>
+public static class WaterEdge
+{
+    public const int West = 1;
+    public const int East = 2;
+    public const int North = 4;
+    public const int South = 8;
+}
 
 /// <summary>
 /// 水のメッシュ。固体の MeshData とは別に持つ（水は半透明で、別のサーフェスとして描く）。

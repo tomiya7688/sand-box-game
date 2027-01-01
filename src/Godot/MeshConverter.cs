@@ -116,7 +116,9 @@ public static class MeshConverter
     }
 
     /// <summary>
-    /// 水のサーフェス。頂点色は (Depth01, Shore01, Amp01, 1) で、水の材質（water.gdshader）が読む。UV は持たない。
+    /// 水のサーフェス。頂点色は (Depth01, Shore01, Amp01, EdgeMask / 15) で、水の材質（water.gdshader）が読む。
+    /// UV は面の中の座標（LocalX, LocalZ）。泡の線の距離に使う（#62）。
+    /// A は上面の固体に接する辺のビット（WaterEdge の和）を 0〜1 に割ったもの。8 ビットの色でも 15 段は割り切れる（#62）。
     /// 巻き順は固体と同じく (0,2,1) に入れ替える。
     /// </summary>
     private static void AddWaterSurface(ArrayMesh mesh, WaterMeshData water)
@@ -139,7 +141,14 @@ public static class MeshConverter
         for (int i = 0; i < colors.Length; i++)
         {
             var w = water.Data[i];
-            colors[i] = new Color(w.Depth01, w.Shore01, w.Amp01, 1f);
+            colors[i] = new Color(w.Depth01, w.Shore01, w.Amp01, w.EdgeMask / 15f);
+        }
+
+        var uvs = new Vector2[water.Data.Count];
+        for (int i = 0; i < uvs.Length; i++)
+        {
+            var w = water.Data[i];
+            uvs[i] = new Vector2(w.LocalX, w.LocalZ);
         }
 
         var arrays = new Godot.Collections.Array();
@@ -147,6 +156,7 @@ public static class MeshConverter
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Color] = colors;
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
         arrays[(int)Mesh.ArrayType.Index] = SwapWinding(water.Indices);
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
     }

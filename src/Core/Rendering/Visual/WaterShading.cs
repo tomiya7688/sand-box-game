@@ -21,11 +21,11 @@ public static class WaterShading
     /// <summary>空の反射の混ぜる上限。f × FresnelMax まで sky_horizon を混ぜる。</summary>
     public const double FresnelMax = 0.6;
 
-    /// <summary>泡が出始める岸の値（smoothstep の下端）。</summary>
-    public const double FoamStart = 0.2;
-
-    /// <summary>泡が最大になる岸の値（smoothstep の上端）。</summary>
-    public const double FoamEnd = 1.0;
+    /// <summary>
+    /// 泡の線の幅（ブロック単位）。固体に接する辺から、この距離以内を線にする（#62）。
+    /// 以前の岸の帯（頂点ごとの 1 ブロック幅）は使わない。
+    /// </summary>
+    public const double FoamLineWidth = 0.125;
 
     /// <summary>泡の色を最終色へ混ぜる上限。最終色 = mix(水の色, 泡の色, foam × FoamMix)。</summary>
     public const double FoamMix = 0.85;
@@ -65,13 +65,13 @@ public static class WaterShading
     }
 
     /// <summary>
-    /// 泡の量 = smoothstep(FoamStart, FoamEnd, shore01)。
-    /// 波の位相によるむらはシェーダ側で掛ける（ここには入れない）。
+    /// 泡の線の強さ = 1 − smoothstep(0, FoamLineWidth, distance)。distance は固体に接する辺までの距離（ブロック単位）。
+    /// 辺で 1、線の幅以上で 0。波の位相によるむらはシェーダ側で掛ける（ここには入れない）。
     /// </summary>
-    public static double FoamAmount(double shore01)
+    public static double FoamLine(double distance)
     {
-        double t = Math.Clamp((shore01 - FoamStart) / (FoamEnd - FoamStart), 0.0, 1.0);
-        return t * t * (3 - 2 * t);
+        double t = Math.Clamp(distance / FoamLineWidth, 0.0, 1.0);
+        return 1 - t * t * (3 - 2 * t);
     }
 
     private static double Lerp(double a, double b, double t)

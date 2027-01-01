@@ -244,6 +244,8 @@ public sealed class ChunkMesher
 
             int start = water.Vertices.Count;
             var normal = new Vec3(dx, dy, dz);
+            // #62: 上面だけ、固体に接する辺のビットを持つ（泡の線をシェーダが辺からの距離で出す）
+            int edgeMask = dy == 1 ? SolidEdgeMask(world, registry, hiddenCells, wx, y, wz) : 0;
             for (int i = 0; i < 4; i++)
             {
                 var c = corners[i];
@@ -258,7 +260,7 @@ public sealed class ChunkMesher
                 float amp = fixedBottom ? 0f : 1f - 0.6f * shore;
                 water.Vertices.Add(new Vec3(wx + c.X, y + top, wz + c.Z));
                 water.Normals.Add(normal);
-                water.Data.Add(new WaterVertex(depth / (float)MaxWaterDepth, shore, amp));
+                water.Data.Add(new WaterVertex(depth / (float)MaxWaterDepth, shore, amp, edgeMask, c.X, c.Z));
             }
             water.Indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
         }
@@ -270,6 +272,27 @@ public sealed class ChunkMesher
         int d = 1;
         while (d < MaxWaterDepth && ReadCell(world, hiddenCells, new WorldPos(wx, y - d, wz)) == id) d++;
         return d;
+    }
+
+    /// <summary>
+    /// 水の上面（層 y、水平の位置 wx, wz）で、固体（液体でない不透明ブロック）に接する辺のビット（WaterEdge の和）。
+    /// 辺の向こうの隣が固体なら立てる。
+    /// </summary>
+    private static int SolidEdgeMask(World world, BlockRegistry registry, IReadOnlySet<WorldPos> hiddenCells, int wx, int y, int wz)
+    {
+        int mask = 0;
+        if (IsSolidCell(world, registry, hiddenCells, wx - 1, y, wz)) mask |= WaterEdge.West;
+        if (IsSolidCell(world, registry, hiddenCells, wx + 1, y, wz)) mask |= WaterEdge.East;
+        if (IsSolidCell(world, registry, hiddenCells, wx, y, wz - 1)) mask |= WaterEdge.North;
+        if (IsSolidCell(world, registry, hiddenCells, wx, y, wz + 1)) mask |= WaterEdge.South;
+        return mask;
+    }
+
+    /// <summary>液体でない不透明ブロックなら true（岸の数え方と同じ「固体」）。</summary>
+    private static bool IsSolidCell(World world, BlockRegistry registry, IReadOnlySet<WorldPos> hiddenCells, int x, int y, int z)
+    {
+        var d = registry.Get(ReadCell(world, hiddenCells, new WorldPos(x, y, z)));
+        return d.IsOpaque && !d.Liquid;
     }
 
     /// <summary>

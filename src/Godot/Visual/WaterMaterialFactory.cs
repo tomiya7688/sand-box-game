@@ -29,8 +29,7 @@ public static class WaterMaterialFactory
         material.SetShaderParameter("alpha_deep", (float)WaterShading.AlphaDeep);
         material.SetShaderParameter("fresnel_power", (float)WaterShading.FresnelPower);
         material.SetShaderParameter("fresnel_max", (float)WaterShading.FresnelMax);
-        material.SetShaderParameter("foam_start", (float)WaterShading.FoamStart);
-        material.SetShaderParameter("foam_end", (float)WaterShading.FoamEnd);
+        material.SetShaderParameter("foam_line_width", (float)WaterShading.FoamLineWidth);
         material.SetShaderParameter("foam_mix", (float)WaterShading.FoamMix);
         material.SetShaderParameter("foam_pulse_base", (float)WaterShading.FoamPulseBase);
         material.SetShaderParameter("foam_pulse_amplitude", (float)WaterShading.FoamPulseAmplitude);
