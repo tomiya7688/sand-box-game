@@ -48,8 +48,9 @@ public sealed class StructureStore
         ArgumentNullException.ThrowIfNull(report);
         if (!System.IO.Directory.Exists(Directory)) return Array.Empty<StructureEntry>();
 
-        var files = System.IO.Directory.GetFiles(Directory, "*" + Extension)
-            .Where(p => string.Equals(Path.GetExtension(p), Extension, StringComparison.Ordinal))
+        // 拡張子は大文字小文字を区別しない（Linux の "*.json" は .JSON に一致しないため、全件列挙して絞る）。ModLoader の JsonFiles と揃える。
+        var files = System.IO.Directory.GetFiles(Directory)
+            .Where(p => string.Equals(Path.GetExtension(p), Extension, StringComparison.OrdinalIgnoreCase))
             .OrderBy(p => Path.GetFileNameWithoutExtension(p), StringComparer.Ordinal);
 
         var entries = new List<StructureEntry>();

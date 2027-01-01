@@ -168,4 +168,21 @@ public class StructureLibraryPlayerTests : IDisposable
         Assert.Contains("user:hut", ids);
         Assert.Contains("base:hut", ids);
     }
+
+    [Fact]
+    public void RefreshPlayer_SameIdAsMod_WarnsAndPlayerWins()
+    {
+        var dir = NewDir();
+        var store = new StructureStore(dir);
+        store.Save("hut", StructureTestKit.Box(1, 1, 1, new StructureCell(0, 0, 0, "base:stone", null)));
+        var lib = new StructureLibrary();
+        lib.AddMod(new StructureEntry("user:hut", "mod hut", StructureTestKit.Box(1, 1, 1, new StructureCell(0, 0, 0, "base:stone", null)), true));
+        var report = new LoadReport();
+
+        lib.RefreshPlayer(store, MakeRegistry(), report);
+
+        Assert.Single(report.Warnings);
+        Assert.Single(lib.Entries);
+        Assert.False(lib.Entries[0].IsReadOnly);
+    }
 }

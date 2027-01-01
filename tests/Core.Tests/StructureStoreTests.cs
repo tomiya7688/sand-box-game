@@ -265,4 +265,15 @@ public class StructureStoreTests : IDisposable
         Assert.Single(list);
         Assert.Single(report.Warnings);
     }
+
+    [Fact]
+    public void LoadAll_UpperCaseJsonExtension_IsLoaded()
+    {
+        var dir = NewDir();
+        File.WriteAllText(Path.Combine(dir, "hut.JSON"), StructureTemplateJson.Serialize(Hut()));
+
+        var list = new StructureStore(dir).LoadAll(MakeRegistry(), new LoadReport());
+
+        Assert.Equal("user:hut", Assert.Single(list).Id);
+    }
 }
