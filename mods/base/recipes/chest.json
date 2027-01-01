@@ -1,0 +1,6 @@
+{
+  "id": "base:chest",
+  "station": "base:workbench",
+  "ingredients": [ { "item": "base:planks_item", "count": 8 } ],
+  "result": { "item": "base:chest_item", "count": 1 }
+}

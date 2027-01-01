@@ -399,6 +399,12 @@ public partial class PlayerController : Camera3D
             _showHint(_ghostRefusal is not null && _materialLine is not null ? $"{_ghostRefusal}\n{_materialLine}" : _ghostRefusal ?? _materialLine);
             return;
         }
+        // 容器を見ているときは、その中身を 1 行で出す（右クリックは操作になり、置く予告は出さないため、この行を使う）
+        if (_world is not null && RaycastLook() is { } containerLook && _world.ContainerCapacityAt(containerLook.Block) is { } cap)
+        {
+            _showHint(ContainerOperation.Describe(_world.Containers, containerLook.Block, cap));
+            return;
+        }
         var d = -GlobalTransform.Basis.Z;
         bool hasFacing = _registry.Get(_selectedId).Shape?.HasFacing == true;
         // 右クリックで実際に置かれるときだけ向きを出す（#179）。置き先・操作対象・置けるかは予告と同じ判定を使う
@@ -633,6 +639,8 @@ public partial class PlayerController : Camera3D
         // 行動定義が interact を宣言したブロックへの右クリックは設置ではなく操作（Interact）にする
         if (place && _engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId()))
         {
+            // 容器（チェストなど）は右クリックで中身を 1 個出し入れする（#69）。それ以外は行動の操作
+            if (_world.ContainerCapacityAt(h.Block) is { } capacity) { OperateContainer(h.Block, capacity); return; }
             _engine.Interact(h.Block, _actor);
             return;
         }
@@ -665,6 +673,14 @@ public partial class PlayerController : Camera3D
         // 壊せないブロック（unbreakable）は記録に残さず、理由だけを出す
         if (_world.IsUnbreakable(target)) { _showMessage("このブロックは壊せません"); return; }
         RecordUnit("ブロックを壊す", () => _world.SetBlock(target, 0));
+    }
+
+    /// <summary>容器の右クリック。持ち物の選択（HeldItemId）を使い、結果の一言を出す。中身は ContainerStore に入る。</summary>
+    private void OperateContainer(WorldPos pos, int capacity)
+    {
+        if (_world is null || _actor is null) return;
+        var held = HeldItemId() is ushort id && _items is not null ? _items.Get(id).Name : null;
+        _showMessage(ContainerOperation.Interact(_world.Containers, pos, capacity, _actor, held).Message);
     }
 
     /// <summary>1 回の配置操作を Undo の単位で囲む。単位は必ず閉じる（RunUnit の finally）。Journal が無ければそのまま実行する。</summary>

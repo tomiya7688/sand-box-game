@@ -1,0 +1,7 @@
+{
+  "id": "base:chest",
+  "opaque": true,
+  "color": [140, 92, 44],
+  "texture": "blocks",
+  "behavior": "base:chest"
+}

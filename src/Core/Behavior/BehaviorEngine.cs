@@ -83,7 +83,9 @@ public sealed class BehaviorEngine
     /// </summary>
     public bool AcceptsInteract(ushort blockId, ushort? heldItemId = null)
     {
-        if (!_behaviorByBlock.TryGetValue(blockId, out var def) || !def.Interact) return false;
+        if (!_behaviorByBlock.TryGetValue(blockId, out var def)) return false;
+        // 容器は右クリックで出し入れするので、"interact" が無くても操作になる
+        if (!def.Interact && def.ContainerCapacity is null) return false;
         if (def.InteractItemNames.Count == 0) return true;
         return heldItemId is ushort held && def.InteractItemIds.Contains(held);
     }

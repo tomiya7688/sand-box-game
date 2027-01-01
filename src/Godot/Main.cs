@@ -67,6 +67,9 @@ public partial class Main : Node3D
     private string _worldInfoPath = "";
     // 起動時の world.json の読込結果。定期保存で書いてよいかは WorldInfoStore.SaveIfAllowed が決める（#160）
     private WorldInfoLoadStatus _worldInfoLoadStatus;
+    // 容器の中身（chests.json）の保存先と、書いてよいか。読めなかった場合は書かない（中身を上書きしないため）
+    private string _containersPath = "";
+    private bool _containersWritable;
     /// <summary>解放前の保存に失敗して読込を続けているチャンク。同じ警告を毎フレーム出さないために使う。</summary>
     private readonly HashSet<ChunkPos> _unloadSaveFailed = new();
     private long _seed;
@@ -261,6 +264,12 @@ public partial class Main : Node3D
         _world.Journal = new UndoJournal();
         // チャンクを 1 つも追加する前に動きを結び付ける。以後に追加されるチャンクは AddChunk 経由で登録される
         _world.BindBehaviors(_behaviorByBlock, _active);
+        // 容器の中身は world 単位の chests.json（チャンク形式には入れない。#69）。読めなければ書かない
+        _containersPath = System.IO.Path.Combine(saveDir, ContainerFile.FileName);
+        var containers = ContainerFile.Load(_containersPath);
+        _world.Containers = containers.Store;
+        _containersWritable = ContainerFile.WritableWith(containers, load.Status);
+        if (containers.Warning is { } containersWarning) { GD.PushWarning(containersWarning); _startupWarnings.Add(containersWarning); }
         // 解放前に編集済みチャンクを保存する（R36）
         _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
         _manager.OnSaveWarning += w => GD.PushWarning(w);
@@ -706,9 +715,28 @@ public partial class Main : Node3D
         return final;
     }
 
+    /// <summary>
+    /// 変更があった容器の中身を chests.json に書く。チャンクの保存が残っている・失敗しているときは、world.json と同じく書かない。
+    /// 書けなかった（失敗）ときは true。書く必要が無い・書けない状態なら false。
+    /// </summary>
+    private bool SaveContainers(AutosaveResult result)
+    {
+        if (!_containersWritable || !_world.Containers.IsDirty) return false;
+        if (result.Failed.Count > 0 || _autosave.GaveUpCount > 0 || result.Pending > 0) return false;
+        try
+        {
+            ContainerFile.Save(_containersPath, _world.Containers);
+            return false;
+        }
+        catch (System.IO.IOException e) { GD.PushWarning($"容器の中身の保存に失敗した: {e.Message}"); return true; }
+        catch (System.UnauthorizedAccessException e) { GD.PushWarning($"容器の中身の保存に失敗した: {e.Message}"); return true; }
+    }
+
     /// <summary>world.json を保存する。失敗や、チャンクの失敗で書かなかった場合は true（ログには残す）。書けない状態なら何もせず false。</summary>
     private bool SaveWorldInfo(AutosaveResult result)
     {
+        // 容器の中身は world.json より先に書く。書けなければ world.json も書かない（持ち物と中身の食い違いを残さないため）
+        if (SaveContainers(result)) return true;
         try
         {
             var p = _player.GlobalPosition;

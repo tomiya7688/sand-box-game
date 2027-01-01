@@ -1,0 +1,26 @@
+{
+  "name": "chest-contents",
+  "setup": {
+    "player": [8.5, 10.0, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -10,
+    "blocks": [
+      { "block": "base:chest", "pos": [8, 9, 5], "facing": "north" }
+    ],
+    "containers": [
+      { "pos": [8, 9, 5], "items": { "base:stone_item": 3 } }
+    ]
+  },
+  "steps": [
+    { "snap": "01-chest-with-contents", "expect": [
+        { "look_block": "base:chest" },
+        { "selected_block": "base:stone" },
+        { "block_at": { "pos": [8, 9, 5], "block": "base:chest" } } ] },
+    { "click": "right" },
+    { "wait": 0.3 },
+    { "snap": "02-after-take-out", "expect": [ { "block_at": { "pos": [8, 9, 5], "block": "base:chest" } } ] },
+    { "click": "right" },
+    { "wait": 0.3 },
+    { "snap": "03-after-put-in", "expect": [ { "block_at": { "pos": [8, 9, 5], "block": "base:chest" } } ] }
+  ]
+}

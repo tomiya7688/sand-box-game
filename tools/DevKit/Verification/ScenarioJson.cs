@@ -7,7 +7,8 @@ namespace SandBox.Core;
 public static class ScenarioJson
 {
     private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files", "expect_png_size" };
-    private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor" };
+    private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor", "containers" };
+    private static readonly string[] ContainerAllowed = { "pos", "items" };
     private static readonly string[] BlockAllowed = { "block", "pos", "fill", "facing" };
     /// <summary>setup.blocks の fill で置くマスの合計の上限。</summary>
     private const int MaxFillCells = 4096;
@@ -181,7 +182,32 @@ public static class ScenarioJson
             else if (floor == "terrain-2") { terrainOne = true; terrainTwo = true; }
             else throw Fail("setup.floor", "floor は \"none\" か \"terrain-1\" か \"terrain-2\" だけを指定できます");
         }
-        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor, terrainOne, terrainTwo);
+        // 容器の中身（初期値）。pos は容器のブロックの位置、items はアイテム名 → 個数（1 以上 9999 以下）
+        var containers = new List<SetupContainer>();
+        if (el.TryGetProperty("containers", out var containersEl))
+        {
+            if (containersEl.ValueKind != JsonValueKind.Array) throw Fail("setup.containers", "containers が配列ではありません");
+            var ci = 0;
+            foreach (var c in containersEl.EnumerateArray())
+            {
+                var cp = JsonPath.Index("setup.containers", ci++);
+                if (c.ValueKind != JsonValueKind.Object) throw Fail(cp, "pos と items を持つオブジェクトです");
+                CheckKeys(c, ContainerAllowed, cp);
+                if (!c.TryGetProperty("pos", out var posEl)) throw Fail(cp, "pos がありません");
+                var (x, y, z) = ParseVec3Double(posEl, JsonPath.Prop(cp, "pos"));
+                if (!c.TryGetProperty("items", out var itemsEl) || itemsEl.ValueKind != JsonValueKind.Object)
+                    throw Fail(cp, "items がオブジェクトではありません");
+                var items = new Dictionary<string, int>();
+                foreach (var prop in itemsEl.EnumerateObject())
+                {
+                    if (!NamespacedId.TryParse(prop.Name, out _)) throw Fail(JsonPath.Prop(cp, "items"), $"アイテム ID が不正です: {prop.Name}");
+                    if (!prop.Value.TryGetInt32(out var n) || n < 1 || n > 9999) throw Fail(JsonPath.Prop(cp, "items"), $"個数は 1〜9999 の整数です: {prop.Name}");
+                    items[prop.Name] = n;
+                }
+                containers.Add(new SetupContainer(new WorldPos((int)x, (int)y, (int)z), items));
+            }
+        }
+        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor, terrainOne, terrainTwo, containers);
     }
 
     /// <summary>setup.blocks の 1 件を読み、置くマスを blocks に足す。pos は 1 マス、fill は範囲内の全マス。</summary>
