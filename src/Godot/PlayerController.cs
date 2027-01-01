@@ -284,7 +284,8 @@ public partial class PlayerController : Camera3D
 
     public override void _Process(double delta)
     {
-        var move = _keys.Intent();
+        // マウスが出ている間（Esc で解放した後）は移動を止める（#484）。解放中は視点もクリックも止まり、移動だけ続くと操作が分かれるため
+        var move = _mouse.Mode == MouseCaptureMode.Captured ? _keys.Intent() : default;
         var basis = GlobalTransform.Basis;
         var dir = -basis.Z * (float)move.Walk + basis.X * (float)move.Strafe + Vector3.Up * (float)move.Vertical;
         if (!move.IsZero)
@@ -805,6 +806,12 @@ public partial class PlayerController : Camera3D
         {
             // 容器（チェストなど）は右クリックで中身を 1 個出し入れする（#69）。それ以外は行動の操作
             if (_world.ContainerCapacityAt(h.Block) is { } capacity) { OperateContainer(h.Block, capacity); return; }
+            // 動作の対象外（有効集合に無い）のブロックは Interact が何もしないので、理由を出す（#108）
+            if (!_engine.IsActiveAt(h.Block))
+            {
+                _showMessage("この動きブロックは今は操作できません（動作の対象外）");
+                return;
+            }
             RunGuarded("操作", () => _engine.Interact(h.Block, _actor));
             return;
         }
@@ -850,9 +857,17 @@ public partial class PlayerController : Camera3D
     /// <summary>1 回の配置操作を Undo の単位で囲む。単位は必ず閉じる（RunUnit の finally）。Journal が無ければそのまま実行する。</summary>
     private T RecordUnit<T>(string description, Func<T> body, out UndoEndResult result)
     {
-        if (_world?.Journal is { } journal) return journal.RunUnit(_world, description, body, out result);
+        // 世界を書き換えた後は、予告の判定（0.2 秒の再判定を待たず）を作り直す（#484）
+        if (_world?.Journal is { } journal)
+        {
+            var value = journal.RunUnit(_world, description, body, out result);
+            _ghostCheck.Forget();
+            return value;
+        }
         result = UndoEndResult.Kept;
-        return body();
+        var kept = body();
+        _ghostCheck.Forget();
+        return kept;
     }
 
     private void RecordUnit(string description, Action body) =>
@@ -863,6 +878,7 @@ public partial class PlayerController : Camera3D
     {
         if (_world?.Journal is not { } journal) return;
         RunGuarded("取り消し", () => _showMessage(journal.Undo(_world).Describe(redo: false)));
+        _ghostCheck.Forget();
     }
 
     /// <summary>Core の例外を Godot の入力の処理（_Input 等）の外へ出さない（#378）。失敗は記録して一言出し、操作は続ける。
@@ -889,6 +905,7 @@ public partial class PlayerController : Camera3D
     private void RedoLast()
     {
         if (_world?.Journal is not { } journal) return;
-        _showMessage(journal.Redo(_world).Describe(redo: true));
+        RunGuarded("やり直し", () => _showMessage(journal.Redo(_world).Describe(redo: true)));
+        _ghostCheck.Forget();
     }
 }
