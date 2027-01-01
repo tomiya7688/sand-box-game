@@ -5,6 +5,11 @@ on:
   push:
   pull_request:
 
+# 作業ブランチと main へ同じコミットを push するので、同じコミットの実行は 1 本にする
+concurrency:
+  group: ci-${{ github.sha }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
