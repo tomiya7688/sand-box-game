@@ -124,3 +124,26 @@ public class ArtTileTile2x2Tests
         Assert.Throws<ArgumentOutOfRangeException>(() => ArtTile.Tile2x2(Array.Empty<byte>(), 1, 0));
     }
 }
+
+// Tile2x2 の出力の長さを long で計算し、配列の上限を超えたら明示的に拒否する（Issue #147）。
+public class ArtTileTile2x2OutputLengthTests
+{
+    // 11586 × 11586 の絵の 2×2 は 2^31 バイトを超え、int で計算すると負に折り返す（修正前の計算で確認）
+    [Fact]
+    public void OutputLength_over_the_array_limit_is_rejected_with_ArgumentException()
+    {
+        Assert.Throws<ArgumentException>(() => ArtTile.OutputLength(11586, 11586));
+    }
+
+    [Fact]
+    public void OutputLength_just_under_the_limit_is_the_exact_size()
+    {
+        Assert.Equal(23170 * 23170 * 4, ArtTile.OutputLength(11585, 11585));
+    }
+
+    [Fact]
+    public void OutputLength_small_image_is_four_times_the_input()
+    {
+        Assert.Equal(4 * 4 * 4 * 4, ArtTile.OutputLength(4, 4));
+    }
+}
