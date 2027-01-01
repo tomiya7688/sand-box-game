@@ -10,11 +10,11 @@
   },
   "steps": [
     { "snap": "00-stone-no-hint", "expect": [ { "selected_block": "base:stone" } ] },
-    { "key": "7" },
+    { "key": "6" },
     { "wait": 0.5 },
-    { "snap": "01-stairs-facing-north", "expect": [ { "selected_block": "base:stairs" } ] },
+    { "snap": "01-ladder-facing-north", "expect": [ { "selected_block": "base:ladder" } ] },
     { "key": "2" },
     { "wait": 0.5 },
-    { "snap": "02-structure-mode-no-hint", "expect": [ { "selected_block": "base:stairs" } ] }
+    { "snap": "02-structure-mode-no-hint", "expect": [ { "selected_block": "base:ladder" } ] }
   ]
 }
