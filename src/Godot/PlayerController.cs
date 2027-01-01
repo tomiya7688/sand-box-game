@@ -768,7 +768,7 @@ public partial class PlayerController : Camera3D
         if (InteractUnderCursor())
         {
             var hit = RaycastLook();
-            if (hit is { } h) _engine?.Interact(h.Block, _actor);
+            if (hit is { } h) RunGuarded("操作", () => _engine?.Interact(h.Block, _actor));
             return;
         }
         if (LockedPlaceTarget() is not { } target)
@@ -805,7 +805,7 @@ public partial class PlayerController : Camera3D
         {
             // 容器（チェストなど）は右クリックで中身を 1 個出し入れする（#69）。それ以外は行動の操作
             if (_world.ContainerCapacityAt(h.Block) is { } capacity) { OperateContainer(h.Block, capacity); return; }
-            _engine.Interact(h.Block, _actor);
+            RunGuarded("操作", () => _engine.Interact(h.Block, _actor));
             return;
         }
 
@@ -862,7 +862,27 @@ public partial class PlayerController : Camera3D
     private void UndoLast()
     {
         if (_world?.Journal is not { } journal) return;
-        _showMessage(journal.Undo(_world).Describe(redo: false));
+        RunGuarded("取り消し", () => _showMessage(journal.Undo(_world).Describe(redo: false)));
+    }
+
+    /// <summary>Core の例外を Godot の入力の処理（_Input 等）の外へ出さない（#378）。失敗は記録して一言出し、操作は続ける。
+    /// 同じ例外が続いても、メッセージは 1 回ずつ出る（GD.PushError は毎回出るため、理由が変わったときだけ記録する）。</summary>
+    private string? _guardLoggedError;
+    private void RunGuarded(string what, Action body)
+    {
+        try
+        {
+            body();
+        }
+        catch (Exception e)
+        {
+            if (e.Message != _guardLoggedError)
+            {
+                _guardLoggedError = e.Message;
+                GD.PushError($"{what}に失敗: {e.Message}");
+            }
+            _showMessage($"{what}に失敗しました");
+        }
     }
 
     /// <summary>直前に取り消した操作をやり直す（Ctrl+Y）。</summary>
