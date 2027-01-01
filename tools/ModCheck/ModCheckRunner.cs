@@ -3,20 +3,33 @@ using SandBox.Core;
 
 namespace ModCheck;
 
-/// <summary>mods フォルダを読み、警告を表示する。警告が無ければ 0、あれば 1、引数の誤りは 2 を返す。</summary>
+/// <summary>
+/// mods フォルダを読み、警告を表示する。警告が無ければ 0、あれば 1、引数の誤りは 2 を返す。
+/// "new" で MOD の雛形を作る（ModScaffold、#232）。
+/// </summary>
 public static class ModCheckRunner
 {
     public static int Run(string[] args, TextWriter output)
     {
+        if (args.Length >= 1 && args[0] == "new")
+            return ModScaffold.Run(args.Skip(1).ToArray(), output);
+
         if (args.Length != 1)
         {
             output.WriteLine("使い方: ModCheck <mods フォルダ>");
+            output.WriteLine("        ModCheck new <名前> [--from <名前空間:ID>] [出力先=mods]");
             return 2;
         }
 
+        return Check(args[0], output);
+    }
+
+    /// <summary>mods フォルダを読んで警告を表示する。警告が無ければ 0、あれば 1。</summary>
+    public static int Check(string modsRoot, TextWriter output)
+    {
         var report = new LoadReport();
         var loader = new ModLoader(new BlockRegistry(), new ItemRegistry(), report, new BehaviorRegistry(), new AnimationRegistry());
-        loader.LoadMods(args[0]);
+        loader.LoadMods(modsRoot);
 
         if (report.Warnings.Count == 0)
         {
