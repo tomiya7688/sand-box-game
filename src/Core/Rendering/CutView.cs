@@ -30,6 +30,9 @@ public sealed class CutView
         return true;
     }
 
+    /// <summary>マス p が断面で隠れるか（断面が有効で、段より上）。隠れたマスは描画にも視線判定にも出さない。データは変えない。</summary>
+    public bool Hides(WorldPos p) => Level is int l && p.Y > l;
+
     /// <summary>表示の段を delta（正で上へ）だけ動かす。断面が無効なら何もしない。世界の高さの外へは出ない。</summary>
     public void Move(int delta)
     {
@@ -60,7 +63,7 @@ public sealed class CutHiddenCells : IReadOnlySet<WorldPos>
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
     }
 
-    public bool Contains(WorldPos p) => (_cut.Level is int l && p.Y > l) || _inner.Contains(p);
+    public bool Contains(WorldPos p) => _cut.Hides(p) || _inner.Contains(p);
 
     public int Count => _inner.Count;
 

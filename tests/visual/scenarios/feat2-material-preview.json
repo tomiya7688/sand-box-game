@@ -1,0 +1,36 @@
+{
+  "name": "feat2-material-preview",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [4, 9, 10] },
+      { "block": "base:stone", "pos": [5, 9, 10] },
+      { "block": "base:stone", "pos": [6, 9, 10] },
+      { "block": "base:stone", "pos": [7, 9, 10] },
+      { "block": "base:stone", "pos": [8, 9, 10] },
+      { "block": "base:stone", "pos": [9, 9, 10] },
+      { "block": "base:stone", "pos": [10, 9, 10] },
+      { "block": "base:stone", "pos": [11, 9, 10] },
+      { "block": "base:stone", "pos": [12, 9, 10] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-start", "expect": [ { "look_block": "base:stone" } ] },
+    { "key": "2" },
+    { "wait": 0.3 },
+    { "key": "3" },
+    { "wait": 0.5 },
+    { "snap": "01-corner-a-only-no-count-yet", "expect": [ { "look_block": "base:stone" } ] },
+    { "key": "d", "hold_seconds": 0.3 },
+    { "wait": 0.5 },
+    { "snap": "02-preview-while-aiming-moved-right", "expect": [ { "look_block": "base:stone" } ] },
+    { "key": "d", "hold_seconds": 0.3 },
+    { "wait": 0.5 },
+    { "snap": "03-preview-updated-further-right", "expect": [ { "look_block": "base:stone" } ] },
+    { "key": "3" },
+    { "wait": 0.5 },
+    { "snap": "04-confirmed-list-kept", "expect": [ { "look_block": "base:stone" } ] }
+  ]
+}

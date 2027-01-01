@@ -44,6 +44,8 @@ public partial class PlayerController : Camera3D
     private Action<string?> _showSelection = _ => { };
     /// <summary>構造物モード中の 2 行目に出す材料数。範囲を確定した時点の値で、次の角 A かモード切替で消す。</summary>
     private string? _materialLine;
+    /// <summary>範囲の角 A を置いた後の材料数の予告（狙いが変わったときだけ数え直す。#51 (c)）。</summary>
+    private readonly MaterialPreview _materialPreview = new();
     /// <summary>高さ固定（水平層ロック）。固定中は置き先を固定した層の上に揃える（Core の LayerLock）。</summary>
     private readonly LayerLock _layerLock = new();
     /// <summary>断面ビュー（表示のみ）。状態は Main が持ち、ここでは切り替えと段の変更だけをする。</summary>
@@ -123,6 +125,7 @@ public partial class PlayerController : Camera3D
         {
             _showHint(null);
             _materialLine = null;
+            _materialPreview.Reset();
             if (_previewBox is not null) _previewBox.Visible = false;
             _ghost?.HideGhost();
             _ghostRefusal = null;
@@ -202,6 +205,7 @@ public partial class PlayerController : Camera3D
         {
             _selection.ToggleMode();
             _materialLine = null;
+            _materialPreview.Reset();
             _showMessage(_selection.Active ? "構造物モード: オン" : "構造物モード: オフ");
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Tab } tab && ShortcutModifiers.IsNoModifier(tab.CtrlPressed, tab.MetaPressed, tab.ShiftPressed, tab.AltPressed) && _selection.Active)
@@ -437,6 +441,9 @@ public partial class PlayerController : Camera3D
         if (_registry is null) { _showHint(null); return; }
         if (_selection.Active)
         {
+            // 角 A を置いた後は、狙いの先までの材料数を予告する（角が変わったときだけ数える）。確定した後の数は、確定時の行を残す
+            if (_selection.CornerA is { } cornerA && _world is not null)
+                _materialLine = _materialPreview.Update(_world, cornerA, RaycastLook() is { } aim ? aim.Block : null);
             // 置けない理由は今すぐ直す情報なので上、材料数は範囲を確定した時点の情報なので下に並べる
             _showHint(WithLockLine(_ghostRefusal is not null && _materialLine is not null ? $"{_ghostRefusal}\n{_materialLine}" : _ghostRefusal ?? _materialLine));
             return;
@@ -563,8 +570,9 @@ public partial class PlayerController : Camera3D
         var o = GlobalPosition;
         var d = -GlobalTransform.Basis.Z;
         var registry = _registry;
+        // 断面で隠したブロックは視線に当たらない（#76）。表示しているものだけを狙える
         return VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), (float)reach,
-            id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null);
+            id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null, _cut);
     }
 
     private void ShowSelection()
@@ -601,6 +609,8 @@ public partial class PlayerController : Camera3D
         if (_layerLock.Enabled) return LockedPlaceTarget();
         if (RaycastLook() is not { } h) return null;
         if (h.Adjacent == h.Block) return null;
+        // 断面の上（隠れた段）には置かない。置いても見えない
+        if (Hidden(h.Adjacent)) return null;
         return h.Adjacent;
     }
 
@@ -615,10 +625,14 @@ public partial class PlayerController : Camera3D
         var d = -GlobalTransform.Basis.Z;
         if (LayerLock.Crossing(new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), layer, ReachDistance) is not { } crossing)
             return null;
+        if (Hidden(crossing.Cell)) return null;
         // 交点より手前（少し手前まで）に別のブロックがあれば、その向こうには置かない。交点のマス自体は判定の対象（置けるかは CanPlace が決める）
         if (RaycastLook(crossing.Distance - LayerSightMargin) is not null) return null;
         return crossing.Cell;
     }
+
+    /// <summary>マス p が断面で隠れているか（表示されていないマス）。</summary>
+    private bool Hidden(WorldPos p) => _cut is { Enabled: true } cut && cut.Hides(p);
 
     /// <summary>高さ固定の視線判定で、交点の手前を何ブロック分まで見るか。交点のマスにある物を手前の物と数えないための余白。</summary>
     private const double LayerSightMargin = 0.01;
@@ -664,10 +678,13 @@ public partial class PlayerController : Camera3D
         if (_selection.PushCorner(h.Block) is not { } box)
         {
             _materialLine = null;
+            _materialPreview.Reset();
             _showMessage($"角 A: ({h.Block.X}, {h.Block.Y}, {h.Block.Z})");
             return;
         }
         // 保存の有無より前に数える。確認用の起動（保存なし）や、上限超えで保存に失敗した範囲でも数は出る。
+        // 予告は消して、確定した範囲の数を残す（#51 (c)）
+        _materialPreview.Reset();
         _materialLine = MaterialCountText.Format(MaterialCount.Count(_world, box.A, box.B));
         if (_store is null)
         {
@@ -708,7 +725,7 @@ public partial class PlayerController : Camera3D
         if (_layerLock.Enabled)
         {
             _layerLock.Unlock();
-            _showMessage("高さ固定: オフ");
+            ShowLockToggle();
             return;
         }
         // 固定する層は、いま視線が指している置き先の高さ（固定前の判定で決める）
@@ -718,7 +735,13 @@ public partial class PlayerController : Camera3D
             return;
         }
         _layerLock.Lock(target.Y);
-        _showMessage($"高さ固定: 層 Y={target.Y}（もう一度 G で解除）");
+        ShowLockToggle();
+    }
+
+    /// <summary>G の切り替えの一言を出す。固定したときは出さない（ヒント行の「高さ固定: 層 Y=…」が出すため、二重表示になる。#75）。</summary>
+    private void ShowLockToggle()
+    {
+        if (LayerLock.ToggleMessage(_layerLock.Enabled) is { } message) _showMessage(message);
     }
 
     /// <summary>X: 断面を切り替える。入れるときは今の目の高さの段から（PageUp / PageDown で動かす）。</summary>

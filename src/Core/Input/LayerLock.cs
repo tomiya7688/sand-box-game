@@ -26,6 +26,12 @@ public sealed class LayerLock
     public string? Describe() => Layer is int l ? $"高さ固定: 層 Y={l}" : null;
 
     /// <summary>
+    /// G で切り替えた直後に上へ出す一言。固定したときは null。固定中の層 Y は Describe の行がヒント行に常に出すので、同じ内容を二重に出さない（#75）。
+    /// 解除したときは「オフ」だけ出す。
+    /// </summary>
+    public static string? ToggleMessage(bool lockedAfter) => lockedAfter ? null : "高さ固定: オフ";
+
+    /// <summary>
     /// 視点 origin から方向 dir へ進み、層 layer の中心の高さ（layer + 0.5）を切るマスを求める。
     /// dir は長さが 1 でなくてもよい（距離はブロック単位で返す）。
     /// 次の場合は null: 方向が水平（交わらない）、交点が視点の後ろ、距離が reach を超える、値が有限でない。

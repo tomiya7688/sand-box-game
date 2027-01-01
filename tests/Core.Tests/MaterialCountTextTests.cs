@@ -60,4 +60,14 @@ public class MaterialCountTextTests
 
         Assert.Equal("材料 幅5×高4×奥6・合計 3 個: mymod:ruby 2, stone 1", MaterialCountText.Format(r));
     }
+
+    [Fact]
+    public void Format_ChunkNotLoaded_SaysUnloadedAndShowsNoNumbers()
+    {
+        // 欠けた数を正しい数として見せない（#51 (b)）。数は出さず「未読込あり」と理由を出す
+        var r = new MaterialCountResult(MaterialReason.ChunkNotLoaded, "範囲内のチャンク (1, 0) が読み込まれていません",
+            default, 0, Array.Empty<MaterialEntry>());
+
+        Assert.Equal("材料: 未読込あり（範囲内のチャンク (1, 0) が読み込まれていません）", MaterialCountText.Format(r));
+    }
 }

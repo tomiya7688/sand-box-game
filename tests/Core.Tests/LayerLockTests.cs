@@ -93,3 +93,30 @@ public class LayerLockTests
         Assert.Null(LayerLock.Crossing(new Vec3(float.NaN, 10.5f, 0.5f), new Vec3(0, -1, 0), 5, Reach));
     }
 }
+
+/// <summary>#75: 高さ固定の表示は、ヒント行（Describe）だけに出す。切り替えの一言と二重にしない。</summary>
+public class LayerLockHudTests
+{
+    [Fact]
+    public void ToggleMessage_WhenLocked_IsNull_BecauseTheHintLineAlreadyShowsTheLayer()
+    {
+        Assert.Null(LayerLock.ToggleMessage(lockedAfter: true));
+    }
+
+    [Fact]
+    public void ToggleMessage_WhenUnlocked_SaysOff()
+    {
+        Assert.Equal("高さ固定: オフ", LayerLock.ToggleMessage(lockedAfter: false));
+    }
+
+    [Fact]
+    public void ToggleMessage_NeverRepeatsTheHintLine()
+    {
+        var lk = new LayerLock();
+        lk.Lock(10);
+        var hint = lk.Describe();
+        Assert.NotNull(hint);
+        Assert.Null(LayerLock.ToggleMessage(lk.Enabled));
+        Assert.Equal("高さ固定: 層 Y=10", hint);
+    }
+}

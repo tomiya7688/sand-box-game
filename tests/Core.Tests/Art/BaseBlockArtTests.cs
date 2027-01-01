@@ -397,4 +397,30 @@ public class BaseBlockArtTests
             }
         }
     }
+
+    // #57 案 B: 上面は中間色を基調にし、暗い斑（中暗・暗）と明るい斑を旧来の約半分にする。房（2x2）ごとに数える。
+    // TopGrassPalette の並びは 明、中、中暗、暗。
+    [Fact]
+    public void GrassTop_MidToneDominates_DarkAndLightBlotchesAreHalved()
+    {
+        ArtCanvas canvas = BaseBlockArt.Create("grass_top");
+        int light = 0, mid = 0, midDark = 0, dark = 0;
+        for (int y = 0; y < 32; y += 2)
+        {
+            for (int x = 0; x < 32; x += 2)
+            {
+                ArtColor c = Pixel(canvas, x, y);
+                if (c == TopGrassPalette[0]) light++;
+                else if (c == TopGrassPalette[1]) mid++;
+                else if (c == TopGrassPalette[2]) midDark++;
+                else dark++;
+            }
+        }
+
+        // 生成器が決定的なので、房の内訳は固定値（256 房）。旧配分（明 ~32、中暗+暗 ~96）の約半分に減り、中間色が 75% を占める。
+        Assert.Equal(17, light);
+        Assert.Equal(193, mid);
+        Assert.Equal(33, midDark);
+        Assert.Equal(13, dark);
+    }
 }

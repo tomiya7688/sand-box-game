@@ -7,13 +7,16 @@ public static class MaterialCountText
 
     /// <summary>
     /// 成功時: 「材料 幅5×高4×奥6・合計 74 個: stone 40, planks 22, ...」。上位 maxEntries 種だけ出し、残りは「他 N 種 M 個」。
-    /// 空のとき: 「材料 幅5×高4×奥6・合計 0 個」。失敗時: 「材料: {Message}」（数は出さない）。
+    /// 空のとき: 「材料 幅5×高4×奥6・合計 0 個」。未読込: 「材料: 未読込あり（{Message}）」。失敗時: 「材料: {Message}」（いずれも数は出さない）。
     /// base: の名前空間だけ省き、他の名前空間は ID のまま出す。
     /// </summary>
     public static string Format(MaterialCountResult result, int maxEntries = 4)
     {
         ArgumentNullException.ThrowIfNull(result);
 
+        // 未読込の範囲は数が欠けているので、数を出さず「未読込あり」と理由だけ出す（#51 (b)）
+        if (result.Reason == MaterialReason.ChunkNotLoaded)
+            return $"材料: 未読込あり（{result.Message}）";
         if (result.Reason != MaterialReason.Ok)
             return $"材料: {result.Message}";
 
