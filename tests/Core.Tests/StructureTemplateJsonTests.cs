@@ -249,13 +249,19 @@ public class StructureTemplateJsonTests
         Assert.Equal("south", stairs.GetProperty("f").GetString());
     }
 
+    // #176: 同じ JSON から作り直すだけでは、並べ替えの漏れを捕まえられない。入力のセルの順と replaceable の順を変えても同じ文字列になることを確かめる。
     [Fact]
-    public void Serialize_IsDeterministic()
+    public void Serialize_IsDeterministic_RegardlessOfInputOrder()
     {
-        var t = ParseOk(V);
+        const string reversed =
+            """{"format":1,"name":"hut","size":[3,2,3],"replaceable":["base:stone","base:grass"],"palette":["base:stone","base:stairs","base:glass_pane"],"cells":[{"p":[0,1,1],"b":2},{"p":[1,1,0],"b":1,"f":"south"},{"p":[0,0,0],"b":0}]}""";
+        const string sameOrder =
+            """{"format":1,"name":"hut","size":[3,2,3],"replaceable":["base:grass","base:stone"],"palette":["base:stone","base:stairs","base:glass_pane"],"cells":[{"p":[0,0,0],"b":0},{"p":[1,1,0],"b":1,"f":"south"},{"p":[0,1,1],"b":2}]}""";
 
-        // 同じ JSON から作り直したテンプレートを出力しても、同じ文字列になる
-        Assert.Equal(StructureTemplateJson.Serialize(t), StructureTemplateJson.Serialize(ParseOk(V)));
+        var a = StructureTemplateJson.Serialize(ParseOk(reversed));
+        var b = StructureTemplateJson.Serialize(ParseOk(sameOrder));
+
+        Assert.Equal(a, b);
     }
 
     [Fact]

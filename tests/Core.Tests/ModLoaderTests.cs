@@ -69,6 +69,7 @@ public class ModLoaderTests : IDisposable
         var blocks = new BlockRegistry();
         new ModLoader(blocks, new ItemRegistry(), report).LoadMods(TestPaths.ModsRootDuplicate);
         // 残す側の定義は #105 で判断が未決（先勝ちをやめるかどうか）。ここでは、捨てたことが黙って起きないことだけ見る。
+        // 先勝ちは現在の仕様として固定している（#176）。方針を変えるときは、この検査も一緒に変える。
         var warning = Assert.Single(report.Warnings);
         Assert.Contains("dup:same", warning);
         Assert.Equal(new Color32(1, 2, 3), blocks.Get(blocks.IdOf("dup:same")).Color);
@@ -203,6 +204,8 @@ public class ModLoaderTests : IDisposable
         var blocks = new BlockRegistry();
         new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
         Assert.True(blocks.TryIdOf("base:stone", out _));
+        // #176 / #105: 登録された定義は、そのファイルの中身（色）と一致する。ID だけ見ても定義の取り違えは分からない。
+        Assert.Equal(new Color32(1, 2, 3), blocks.Get(blocks.IdOf("base:stone")).Color);
         Assert.Single(report.Warnings);
     }
 
