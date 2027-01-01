@@ -78,4 +78,19 @@ public class GzipFooterTruncationTests
         Assert.True(result.Corrupt);
         Assert.Null(result.Chunk);
     }
+
+    // Issue #193: フッターの一部だけが欠けたものも壊れ扱いにする
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void PartlyTruncatedGzipFooter_IsRejectedAsCorrupt(int cutBytes)
+    {
+        var (bytes, reg, pos) = SerializeNoisyChunk();
+
+        var result = new ChunkSerializer().Deserialize(bytes[..^cutBytes], pos, reg);
+
+        Assert.True(result.Corrupt);
+        Assert.Null(result.Chunk);
+    }
 }
