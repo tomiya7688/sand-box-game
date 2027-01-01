@@ -24,7 +24,7 @@ public class BiomeLoadTests : IDisposable
         var biomes = new BiomeRegistry();
         // 定義が参照するブロックを登録しておく（読み込み時にブロック参照を検査するため）
         var blocks = new BlockRegistry();
-        foreach (var name in new[] { "base:grass", "base:dirt" })
+        foreach (var name in new[] { "base:grass", "base:dirt", "base:tall_grass" })
             blocks.Register(new BlockDefinition(name, true, default));
         new ModLoader(blocks, new ItemRegistry(), report, new BehaviorRegistry(),
             new AnimationRegistry(), new StructureLibrary(), biomes).LoadMods(_root);

@@ -233,6 +233,13 @@ public static class StructureTemplateJson
                 return Fail(StructureParseKind.Unresolved, JsonPath.Error(JsonPath.Index("palette", i), $"不明なブロック {palette[i]}"));
         }
 
+        // replaceable の名前が登録されていなければ、置換は一度も効かない。書き間違いに気づけるよう警告する（読込は続ける）。#124
+        foreach (var r in replaceable)
+        {
+            if (!registry.TryIdOf(r, out _))
+                warnings.Add($"replaceable の \"{r}\" は登録されていないブロック名です。このブロックは置き換えられません");
+        }
+
         // 5. 正規化（向きの捨て・補完）。警告は失敗ではない。
         var normalized = new List<StructureCell>(cells.Count);
         foreach (var cell in cells)

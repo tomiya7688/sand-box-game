@@ -41,13 +41,15 @@ internal static class BiomeJson
             }
             var amplitude = 0;
             if (Present(root, "amplitude") && !TryInt(root, "amplitude", out amplitude, out error)) return null;
+            // 地表は base_height + amplitude × ノイズ（-1〜1）で決まり、チャンクの高さに clamp される。範囲外は黙って丸めずに拒否する（#444）
+            if (amplitude < 0 || amplitude > MaxOffset) { error = $"amplitude は 0 以上 {MaxOffset} 以下の整数である必要があります"; return null; }
             if (!TryId(root, "top", out var top, out error)) return null;
             if (!TryId(root, "filler", out var filler, out error)) return null;
             var fillerDepth = 0;
             if (Present(root, "filler_depth"))
             {
                 if (!TryInt(root, "filler_depth", out fillerDepth, out error)) return null;
-                if (fillerDepth < 0) { error = "filler_depth は 0 以上の整数である必要があります"; return null; }
+                if (fillerDepth < 0 || fillerDepth > MaxOffset) { error = $"filler_depth は 0 以上 {MaxOffset} 以下の整数である必要があります"; return null; }
             }
 
             var plants = new List<string>();
@@ -73,6 +75,9 @@ internal static class BiomeJson
             return null;
         }
     }
+
+    /// <summary>amplitude と filler_depth の上限。地表の高さは 1〜Chunk.Height-2 に収まるので、それ以上の値は意味を持たない。</summary>
+    private const int MaxOffset = Chunk.Height - 2;
 
     // null と無いキーは同じ扱い（任意キーの省略）
     internal static bool Present(JsonElement root, string key) =>

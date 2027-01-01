@@ -22,7 +22,7 @@ public class ItemJsonEdgeTests : IDisposable
         var raw = ItemJson.Parse("{\"id\":\"t:i\",\"colour\":\"red\"}", out var error);
 
         Assert.Null(raw);
-        Assert.Equal("未知のキーです: colour", error);
+        Assert.StartsWith("未知のキーです: colour（使えるキー:", error);
     }
 
     [Fact]

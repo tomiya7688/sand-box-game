@@ -108,7 +108,7 @@ public class BlockJsonInputEdgeTests
     public void Key_DifferentCase_RejectedAsUnknown(string key)
     {
         Assert.Null(BlockJson.Parse(Block("\"" + key + "\":true"), out var error));
-        Assert.Equal("未知のキーです: " + key, error);
+        Assert.StartsWith("未知のキーです: " + key + "（使えるキー:", error);
     }
 
     // ---- 真偽値に文字列を入れた場合 ----

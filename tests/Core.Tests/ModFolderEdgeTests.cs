@@ -45,7 +45,7 @@ public class ModFolderEdgeTests : IDisposable
     }
 
     [Fact]
-    public void NonJsonFileInBlocks_IsIgnoredWithoutWarning()
+    public void NonJsonFileInBlocks_IsIgnoredWithWarning()
     {
         var dir = Path.Combine(_tmp, "x", "blocks");
         Directory.CreateDirectory(dir);
@@ -56,8 +56,10 @@ public class ModFolderEdgeTests : IDisposable
 
         new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
 
-        Assert.Empty(report.Warnings);
+        // 読まないことは同じだが、黙って消えないよう警告する（#132）
         Assert.False(blocks.TryIdOf("x:notes", out _));
         Assert.False(blocks.TryIdOf("x:readme", out _));
+        Assert.Contains(report.Warnings, w => w.Contains("notes.txt"));
+        Assert.Contains(report.Warnings, w => w.Contains("readme.md"));
     }
 }
