@@ -167,11 +167,14 @@ public sealed class ChunkMesher
     private static ushort ReadCell(World world, IReadOnlySet<WorldPos> hiddenCells, WorldPos p) =>
         hiddenCells.Contains(p) ? (ushort)0 : world.GetBlock(p);
 
-    /// <summary>隣の面を完全に覆えるのは、不透明・形なし・非アニメのブロックだけ。</summary>
+    /// <summary>
+    /// 隣の面を完全に覆えるのは、不透明・形なし・非アニメ・液体でないブロックだけ。
+    /// 液体は固体のメッシュに入らず水のサーフェスへ出るため、不透明でも隣の固体の面を隠してはいけない（#182）。
+    /// </summary>
     private static bool Covers(BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds, ushort id)
     {
         var d = registry.Get(id);
-        return d.IsOpaque && d.Shape is null && !animatedBlockIds.Contains(id);
+        return d.IsOpaque && d.Shape is null && !d.Liquid && !animatedBlockIds.Contains(id);
     }
 
     /// <summary>水の上面の高さ（ブロック内の y）。連なる水の側面の上端だけ 1.0 まで伸びる。</summary>
@@ -189,11 +192,18 @@ public sealed class ChunkMesher
         IReadOnlySet<ushort> animatedBlockIds, IReadOnlySet<WorldPos> hiddenCells, ushort id, int wx, int y, int wz)
     {
         int depth = WaterDepth(world, hiddenCells, id, wx, y, wz);
-        bool aboveSame = ReadCell(world, hiddenCells, new WorldPos(wx, y + 1, wz)) == id;
+        ushort aboveId = ReadCell(world, hiddenCells, new WorldPos(wx, y + 1, wz));
+        bool aboveSame = aboveId == id;
+        // #182 の境目: 上に別の（アニメーションしない）液体があるとき、その下面がこの境目を描く。上面の高さは 1.0 まで伸ばす
+        bool aboveWater = aboveId != 0 && registry.Get(aboveId).Liquid && !animatedBlockIds.Contains(aboveId);
+        bool aboveJoins = aboveSame || aboveWater;
+        ushort belowId = ReadCell(world, hiddenCells, new WorldPos(wx, y - 1, wz));
+        bool belowOtherWater = belowId != id && belowId != 0 && registry.Get(belowId).Liquid && !animatedBlockIds.Contains(belowId);
 
         foreach (var (dx, dy, dz, corners) in Faces)
         {
-            if (dy == -1) continue;
+            // 下面は、下が別の液体のときだけ出す（その境目を、上の液体の下面が塞ぐ）
+            if (dy == -1 && !belowOtherWater) continue;
             var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
             if (dy == 1)
             {
@@ -210,14 +220,14 @@ public sealed class ChunkMesher
             for (int i = 0; i < 4; i++)
             {
                 var c = corners[i];
-                // 下端（Y=0）は y のまま。上端は、上に同じ液体が連なるなら y+1.0、そうでなければ y+0.875
-                float top = c.Y == 0f ? 0f : (aboveSame ? 1f : WaterSurface);
+                // 下端（Y=0）は y のまま。上端は、上に液体が連なるなら y+1.0、そうでなければ y+0.875
+                float top = c.Y == 0f ? 0f : (aboveJoins ? 1f : WaterSurface);
                 // 岸は頂点を囲む 4 ブロックを、水ブロックと同じ層（y）で数える
                 // 頂点の属する層で岸を数える（#17）。重なる水の境目は、上下の水が同じ層を読むので振幅が一致する。
-                int layer = c.Y == 0f ? y : (aboveSame ? y + 1 : y);
+                int layer = c.Y == 0f ? y : (aboveJoins ? y + 1 : y);
                 float shore = ShoreOf(world, registry, animatedBlockIds, hiddenCells, wx + (int)c.X, layer, wz + (int)c.Z);
-                // 石の上に接する水の下端は波で持ち上げない（持ち上げると底に隙間が出る）（#17）
-                bool fixedBottom = c.Y == 0f && ReadCell(world, hiddenCells, new WorldPos(wx, y - 1, wz)) != id;
+                // 石の上に接する水の下端は波で持ち上げない（持ち上げると底に隙間が出る）（#17）。別の液体の上に乗る下端は、上の水の上面と振幅を合わせる
+                bool fixedBottom = c.Y == 0f && belowId != id && !belowOtherWater;
                 float amp = fixedBottom ? 0f : 1f - 0.6f * shore;
                 water.Vertices.Add(new Vec3(wx + c.X, y + top, wz + c.Z));
                 water.Normals.Add(normal);
