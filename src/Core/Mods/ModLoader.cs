@@ -24,6 +24,8 @@ public class ModLoader
     // 登録に成功した ID → その定義を書いたファイルのパス（ID 重複の警告で、残した方のファイルを名指しするため）。
     private readonly Dictionary<string, string> _blockFiles = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _itemFiles = new(StringComparer.Ordinal);
+    // 数値の ID → 読んだファイルのパス（数値の警告の先頭に付けるため。全 mod の数値を読んでから検査する）
+    private readonly Dictionary<string, string> _statFiles = new(StringComparer.Ordinal);
     // 登録に成功した形のあるブロック（ファイル名と定義）。全 mod の登録後に、腕の when.neighbor_group を検査する。
     private readonly List<(string File, BlockDefinition Def)> _shapedBlocks = new();
     // 登録に成功した behavior 付きのブロック（ファイル、ブロック名、行動定義名）。行動定義の作用が読込で捨てられた後に検査するため、名前だけ残す。
@@ -171,7 +173,7 @@ public class ModLoader
             WarnIfNamespaceDiffers(file, modDir, def.Id);
             var localName = def.Id.Substring(def.Id.IndexOf(':') + 1);
             var shadowed = Stats.TryResolve(localName, out var first) && first.Id != def.Id ? first.Id : null;
-            try { Stats.Register(def); }
+            try { Stats.Register(def); _statFiles[def.Id] = file; }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); continue; }
             if (shadowed is not null)
                 _report.Warn($"{file}: 短い名前 {localName} は先に読んだ {shadowed} を指します（{def.Id} は ID で指定してください）");
@@ -190,7 +192,7 @@ public class ModLoader
                     ? new List<string>()
                     : ConditionStats(change.When).Where(id => !Stats.TryResolve(id, out _)).Distinct().ToList();
                 if (unknown.Count == 0) kept.Add(change);
-                else _report.Warn($"数値 {def.Id}: change の when が存在しない数値を指すため捨てます: {string.Join("、", unknown)}");
+                else _report.Warn($"{(_statFiles.TryGetValue(def.Id, out var statFile) ? statFile + ": " : "")}数値 {def.Id}: change の when が存在しない数値を指すため捨てます: {string.Join("、", unknown)}");
             }
             if (kept.Count != def.Change.Count) Stats.Replace(def with { Change = kept });
         }
@@ -529,7 +531,7 @@ public class ModLoader
                 if (artName is not null && artPath is not null) { _artTexturePaths[artName] = artPath; adopted.Add(artName); }
                 foreach (var (name, path) in facePaths) { _artTexturePaths[name] = path; adopted.Add(name); }
                 foreach (var name in adopted)
-                    if (dupWarnings.TryGetValue(name, out var msg) && _warnedDuplicateArt.Add(name)) _report.Warn(msg);
+                    if (dupWarnings.TryGetValue(name, out var msg) && _warnedDuplicateArt.Add(name)) _report.Warn($"{file}: {msg}");
             }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
