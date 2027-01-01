@@ -5,6 +5,7 @@
 # 環境変数 SANDBOX_GRAPHICS=low|medium|high で撮影のグラフィック設定を選ぶ（既定は medium。CI の合否はこの既定で測る）。
 # 環境変数は DevKit の起動口（tools/DevKit/Godot/DevEntry.cs）だけが読む。ゲーム本体（src/）は読まない。
 # 読めない値は medium で撮り、Godot の警告に理由を出す。
+# VC_READY_TIMEOUT=<秒> で起動の待ち時間を延ばせる（既定 90。並列作業で負荷が高いとき用）。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCENARIO="$(realpath "${1:-$ROOT/tests/visual/scenarios/door.json}")"
@@ -85,7 +86,7 @@ XDG_DATA_HOME="$DATA" "$GODOT" --path "$ROOT" res://tools/DevKit/Godot/DevEntry.
   -- --visual-check "$SCENARIO" --out "$OUT" > "$OUT/godot.log" 2>&1 &
 GPID=$!
 
-wait_file "$OUT/ready" 90 "起動" || exit 3
+wait_file "$OUT/ready" "${VC_READY_TIMEOUT:-90}" "起動" || exit 3
 xd mousemove 640 360
 WID="$(xdotool search --onlyvisible --class Godot 2>/dev/null | head -1 || true)"
 [ -n "$WID" ] && xdotool windowfocus "$WID" 2>/dev/null || true
