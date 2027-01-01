@@ -3,10 +3,10 @@ using System.Collections.ObjectModel;
 namespace SandBox.Core;
 
 /// <summary>
-/// プレイヤーの状態（最小）。体力・空腹・位置を持ち、Respawn() で体力と空腹の初期値とリスポーン地点へ戻す。
-/// 体力 0 で死亡し、<see cref="TickRespawn"/> を <see cref="RespawnDelayTicks"/> 回呼ぶと復帰する（Issue #309）。
-/// 空腹は <see cref="AdvanceHungerTicks"/> で tick により減る（Issue #310）。
-/// 体力は <see cref="AdvanceHealthTicks"/> で、空腹が 0 の間は減り（今ある唯一のダメージ源）、18 以上の間は回復する。食べ物はまだ無い。
+/// プレイヤーの状態（最小）。数値（stat）・持ち物・位置を持つ。数値は mods/&lt;ns&gt;/stats の定義（<see cref="StatRegistry"/>）で決まる。
+/// 体力と空腹は、短い名前が health / hunger の数値（<see cref="Health"/>・<see cref="Hunger"/>、Issue #310）。
+/// <see cref="StatDefinition.RespawnAfter"/> を持つ数値が下限になると死亡し、<see cref="TickRespawn"/> を繰り返すと復帰する（Issue #309）。
+/// 時間による増減は <see cref="AdvanceStatTicks"/> が定義の change に従って行う。
 /// </summary>
 public sealed class PlayerState
 {
@@ -29,16 +29,18 @@ public sealed class PlayerState
     /// <summary>自然回復が起きる空腹の下限。</summary>
     public const int RegenHungerThreshold = 18;
 
-    // 体力の変化に届かなかった tick 数と、その向き（-1 は飢餓、+1 は回復、0 は変化なし）。保存しない。
-    private int _healthTickRemainder;
-    private int _healthTickDirection;
+    // 定義（ID の順）と、体力・空腹の定義（無ければ null）。
+    private readonly StatRegistry _statDefs;
+    private readonly IReadOnlyList<StatDefinition> _defs;
+    private readonly StatDefinition? _health;
+    private readonly StatDefinition? _hunger;
 
-    // 空腹の減少に届かなかった tick 数。保存しない（読み込み後は 0 から数え直す）。
-    private int _hungerTickRemainder;
+    // change ごとの、増減に届かなかった tick 数（キーは数値の ID と change の番号）。保存しない（読み込み後は 0 から数え直す）。
+    private readonly Dictionary<(string Id, int Index), int> _tickRemainders = new();
 
     /// <param name="worldSpawn">世界の出発地点（最初のリスポーン地点）。</param>
     /// <param name="inventory">保存されていたインベントリ。省略（null）のときは空。</param>
-    /// <param name="statDefs">数値の定義。省略（null）のときは定義なし（数値は空で、死亡しない）。</param>
+    /// <param name="statDefs">数値の定義。省略（null）のときは <see cref="StatRegistry.BuiltIn"/>（体力と空腹）。</param>
     /// <param name="savedStats">保存されていた数値。定義のある ID は 定義の範囲に丸める。定義の無い ID はそのまま残す。</param>
     /// <param name="bedSpawn">保存されていたベッドの地点。省略（null）のときは無し。</param>
     /// <param name="health">旧の体力（ライブ呼び出し元と既存テスト用）。省略（null）のときは初期値。範囲外は 0〜最大に丸める。0 のときは死亡中として、復帰のカウントを最初から始める。</param>
@@ -57,26 +59,33 @@ public sealed class PlayerState
         WorldSpawn = worldSpawn;
         BedSpawn = bedSpawn;
         Position = RespawnPosition;
-        Health = Math.Clamp(health ?? InitialHealth, 0, MaxHealthValue);
-        Hunger = Math.Clamp(hunger ?? InitialHunger, 0, MaxHungerValue);
-        _statDefs = statDefs;
-        if (statDefs != null)
+        _statDefs = statDefs ?? StatRegistry.BuiltIn();
+        _defs = _statDefs.All;
+        _health = _statDefs.TryResolve("health", out var healthDef) ? healthDef : null;
+        _hunger = _statDefs.TryResolve("hunger", out var hungerDef) ? hungerDef : null;
+        foreach (var def in _defs)
         {
-            foreach (var def in statDefs.All)
-            {
-                _stats[def.Id] = def.Initial;
-            }
+            _stats[def.Id] = def.Initial;
         }
 
         if (savedStats != null)
         {
             foreach (var (id, value) in savedStats)
             {
-                _stats[id] = statDefs != null && statDefs.TryGet(id, out var def) ? Math.Clamp(value, def.Min, def.Max) : value;
+                _stats[id] = _statDefs.TryGet(id, out var def) ? Math.Clamp(value, def.Min, def.Max) : value;
             }
         }
 
-        RespawnCountdown = Health == 0 ? Math.Clamp(respawnCountdown ?? RespawnDelayTicks, 1, RespawnDelayTicks) : 0;
+        // world.json の旧い欄（Health / Hunger）は、体力と空腹の数値に読み込む
+        if (health is { } h && _health != null) _stats[_health.Id] = Math.Clamp(h, _health.Min, _health.Max);
+        if (hunger is { } g && _hunger != null) _stats[_hunger.Id] = Math.Clamp(g, _hunger.Min, _hunger.Max);
+
+        if (IsDead)
+        {
+            var after = DepletedRespawnAfter;
+            RespawnCountdown = Math.Clamp(respawnCountdown ?? after, 1, after);
+        }
+
         if (inventory != null)
         {
             foreach (var (itemId, count) in inventory)
@@ -91,8 +100,6 @@ public sealed class PlayerState
         }
     }
 
-    // 数値の定義と値。定義が無ければ null と空。保存は world.json の別項目で、ここでは扱わない。
-    private readonly StatRegistry? _statDefs;
     private readonly Dictionary<string, int> _stats = new();
 
     /// <summary>
@@ -100,27 +107,69 @@ public sealed class PlayerState
     /// </summary>
     public IReadOnlyDictionary<string, int> Stats { get; }
 
-    /// <summary>数値 <paramref name="id"/> の現在値。無ければ 0。</summary>
-    public int Stat(string id) => _stats.TryGetValue(id, out var v) ? v : 0;
+    /// <summary>数値 <paramref name="name"/>（ID か短い名前）の現在値。無ければ 0。</summary>
+    public int Stat(string name)
+    {
+        if (TryGetStat(name, out var value)) return value;
+        return _stats.TryGetValue(name, out var saved) ? saved : 0;
+    }
+
+    /// <summary>定義のある数値 <paramref name="name"/>（ID か短い名前）の現在値を取り出す。定義が無ければ false。</summary>
+    public bool TryGetStat(string name, out int value)
+    {
+        value = 0;
+        if (!_statDefs.TryResolve(name, out var def)) return false;
+        value = _stats[def.Id];
+        return true;
+    }
 
     /// <summary>
-    /// 数値 <paramref name="id"/> を add だけ変える。定義が無い ID・死亡中は何もしない。
+    /// 数値 <paramref name="name"/> を add だけ変える。定義が無い数値・死亡中は何もしない。
     /// 結果は定義の Min〜Max に丸める。
     /// </summary>
-    public void AddStat(string id, int add)
+    public void AddStat(string name, int add)
     {
-        if (IsDead || _statDefs == null || !_statDefs.TryGet(id, out var def))
+        if (IsDead || !_statDefs.TryResolve(name, out var def))
         {
             return;
         }
 
-        _stats[id] = (int)Math.Clamp((long)Stat(id) + add, def.Min, def.Max);
+        Change(def, add);
     }
 
-    /// <summary>
-    /// 数値のリスポーン用の一時記録。数値の倒れている間、復帰までの残り tick。生存中は null。保存しない。
-    /// </summary>
-    public int? RespawnIn { get; set; }
+    // 丸めて書く。この変更で死亡したら、復帰のカウントを始める。
+    private void Change(StatDefinition def, long add)
+    {
+        var wasDead = IsDead;
+        _stats[def.Id] = (int)Math.Clamp(_stats[def.Id] + add, def.Min, def.Max);
+        if (!wasDead && IsDead)
+        {
+            RespawnCountdown = DepletedRespawnAfter;
+        }
+    }
+
+    // 下限になっている数値の RespawnAfter のうち最大。
+    private int DepletedRespawnAfter => _defs.Where(IsStatDepleted).Max(d => d.RespawnAfter!.Value);
+
+    /// <summary>体力を保存する値。体力の定義が無ければ null（保存済みの値を書き換えない）。</summary>
+    public int? HealthToSave => _health == null ? null : Health;
+
+    /// <summary>空腹を保存する値。空腹の定義が無ければ null（保存済みの値を書き換えない）。</summary>
+    public int? HungerToSave => _hunger == null ? null : Hunger;
+
+    /// <summary>体力と空腹以外の数値の保存値（定義の無い保存値も含む）。無ければ null。</summary>
+    public IReadOnlyDictionary<string, int>? ExtraStatsToSave
+    {
+        get
+        {
+            var extra = _stats.Where(s => s.Key != _health?.Id && s.Key != _hunger?.Id)
+                .ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
+            return extra.Count == 0 ? null : extra;
+        }
+    }
+
+    /// <summary>画面に出す数値（定義と現在値）。ID の順。</summary>
+    public IEnumerable<(StatDefinition Def, int Value)> DefinedStats => _defs.Select(d => (d, _stats[d.Id]));
 
     /// <summary>世界の出発地点（最初のリスポーン地点）。保存と <see cref="RespawnPosition"/> の土台。</summary>
     public WorldPos WorldSpawn { get; private set; }
@@ -189,22 +238,19 @@ public sealed class PlayerState
         set => WorldSpawn = value;
     }
 
-    /// <summary>現在の体力。</summary>
-    public int Health { get; private set; }
+    /// <summary>現在の体力。体力の定義が無ければ <see cref="InitialHealth"/> のまま。</summary>
+    public int Health => _health == null ? InitialHealth : _stats[_health.Id];
 
     /// <summary>最大体力。</summary>
-    public int MaxHealth => MaxHealthValue;
+    public int MaxHealth => _health?.Max ?? MaxHealthValue;
 
     /// <summary>
-    /// 死亡中かどうか。体力が 0（旧 API）か、リスポーンのある数値が Min 以下（新 API）のとき true。復帰まで true。
+    /// 死亡中かどうか。復帰（<see cref="StatDefinition.RespawnAfter"/>）を持つ数値のどれかが下限のとき true。復帰まで true。
     /// </summary>
-    public bool IsDead => Health == 0 || IsStatDead;
-
-    // 数値のどれかが、リスポーンを持つ定義で Min 以下（新 API の死亡）。
-    private bool IsStatDead => _statDefs != null && _statDefs.All.Any(IsStatDepleted);
+    public bool IsDead => _defs.Any(IsStatDepleted);
 
     // リスポーンを持つ定義で、値が Min 以下のもの。
-    private bool IsStatDepleted(StatDefinition d) => d.RespawnAfter is not null && Stat(d.Id) <= d.Min;
+    private bool IsStatDepleted(StatDefinition d) => d.RespawnAfter is not null && _stats[d.Id] <= d.Min;
 
     /// <summary>復帰地点を立てる場所へ解決する関数（Issue #492）。null を返したら、復帰地点をそのまま使う（チャンク未読込など）。</summary>
     public Func<WorldPos, WorldPos?>? RespawnResolver { get; set; }
@@ -212,40 +258,27 @@ public sealed class PlayerState
     /// <summary>復帰までの残り tick。生存中は 0。保存しない。</summary>
     public int RespawnCountdown { get; private set; }
 
-    /// <summary>現在の空腹（満タンが最大値、0 が空）。</summary>
-    public int Hunger { get; private set; }
+    /// <summary>現在の空腹（満タンが最大値、0 が空）。空腹の定義が無ければ <see cref="InitialHunger"/> のまま。</summary>
+    public int Hunger => _hunger == null ? InitialHunger : _stats[_hunger.Id];
 
     /// <summary>最大の空腹。</summary>
-    public int MaxHunger => MaxHungerValue;
-
-    /// <summary>条件 stat_below で名前を指定できる操作者の数値。名前から値を読む。</summary>
-    public static readonly IReadOnlyDictionary<string, Func<PlayerState, int>> StatReaders =
-        new Dictionary<string, Func<PlayerState, int>>(StringComparer.Ordinal)
-        {
-            ["health"] = p => p.Health,
-            ["hunger"] = p => p.Hunger,
-        };
+    public int MaxHunger => _hunger?.Max ?? MaxHungerValue;
 
     /// <summary>現在位置。</summary>
     public WorldPos Position { get; set; }
 
     /// <summary>
-    /// 体力を amount だけ減らす。0 未満にはならない。0 になった時点で復帰のカウントを始める。
+    /// 体力を amount だけ減らす。下限より小さくはならない。下限になった時点で復帰のカウントを始める。
     /// amount が 0 以下のときは何もしない（このメソッドで回復はできない）。
     /// </summary>
     public void ReduceHealth(int amount)
     {
-        if (amount <= 0 || IsDead)
+        if (amount <= 0 || IsDead || _health == null)
         {
             return;
         }
 
-        // 引き算の前に比較し、int.MinValue などでの溢れを避ける。
-        Health = amount >= Health ? 0 : Health - amount;
-        if (Health == 0)
-        {
-            RespawnCountdown = RespawnDelayTicks;
-        }
+        Change(_health, -(long)amount);
     }
 
     /// <summary>
@@ -254,108 +287,103 @@ public sealed class PlayerState
     /// </summary>
     public void RestoreHealth(int amount)
     {
-        if (amount <= 0 || IsDead)
+        if (amount <= 0 || IsDead || _health == null)
         {
             return;
         }
 
-        // 足し算の前に比較し、int.MaxValue などでの溢れを避ける。
-        Health = amount >= MaxHealth - Health ? MaxHealth : Health + amount;
+        Change(_health, amount);
     }
 
-    /// <summary>空腹を amount だけ減らす。0 未満にはならない。amount が 0 以下のときは何もしない。</summary>
+    /// <summary>空腹を amount だけ減らす。下限より小さくはならない。amount が 0 以下のときは何もしない。</summary>
     public void ReduceHunger(int amount)
     {
-        if (amount <= 0)
+        if (amount <= 0 || _hunger == null)
         {
             return;
         }
 
-        Hunger = amount >= Hunger ? 0 : Hunger - amount;
-    }
-
-    /// <summary>
-    /// 経過した tick 数を加え、1200 ticks ごとに <see cref="ReduceHunger"/> を 1 回呼ぶ。端数は次の呼び出しへ持ち越す。
-    /// ticks が 0 以下のとき、および死亡中は何もしない（死亡中の tick は数えない）。
-    /// </summary>
-    public void AdvanceHungerTicks(int ticks)
-    {
-        if (ticks <= 0 || IsDead)
-        {
-            return;
-        }
-
-        long total = (long)_hungerTickRemainder + ticks;
-        long points = total / HungerTicksPerPoint;
-        _hungerTickRemainder = (int)(total % HungerTicksPerPoint);
-        ReduceHunger((int)Math.Min(points, int.MaxValue));
-    }
-
-    /// <summary>
-    /// 経過した tick 数を加え、80 ticks ごとに体力を 1 変える。空腹が 0 なら <see cref="ReduceHealth"/>、
-    /// <see cref="RegenHungerThreshold"/> 以上で体力が減っていれば <see cref="RestoreHealth"/>。回復で空腹は減らない。
-    /// 端数は次の呼び出しへ持ち越すが、条件が外れるか向きが変わると捨てる。向きは呼び出し時点の空腹で決める。
-    /// ticks が 0 以下のとき、および死亡中は何もしない。
-    /// </summary>
-    public void AdvanceHealthTicks(int ticks)
-    {
-        if (ticks <= 0 || IsDead)
-        {
-            return;
-        }
-
-        var direction = Hunger == 0 ? -1 : Hunger >= RegenHungerThreshold && Health < MaxHealth ? 1 : 0;
-        if (direction != _healthTickDirection)
-        {
-            _healthTickDirection = direction;
-            _healthTickRemainder = 0;
-        }
-
-        if (direction == 0)
-        {
-            return;
-        }
-
-        long total = (long)_healthTickRemainder + ticks;
-        var points = (int)(total / HealthTicksPerPoint);
-        _healthTickRemainder = (int)(total % HealthTicksPerPoint);
-        if (direction < 0)
-        {
-            ReduceHealth(points);
-        }
-        else
-        {
-            RestoreHealth(points);
-        }
+        Change(_hunger, -(long)amount);
     }
 
     /// <summary>空腹を amount だけ回復する。最大値を超えない。amount が 0 以下のとき、および死亡中は何もしない。</summary>
     public void RestoreHunger(int amount)
     {
-        if (amount <= 0 || IsDead)
+        if (amount <= 0 || IsDead || _hunger == null)
         {
             return;
         }
 
-        Hunger = amount >= MaxHunger - Hunger ? MaxHunger : Hunger + amount;
+        Change(_hunger, amount);
     }
+
+    /// <summary>経過した tick 数だけ、全部の数値の change を進める。ticks が 0 以下のとき、および死亡中は何もしない。</summary>
+    public void AdvanceStatTicks(int ticks) => Advance(ticks, _defs);
+
+    /// <summary>空腹の change だけを進める。</summary>
+    public void AdvanceHungerTicks(int ticks)
+    {
+        if (_hunger != null) Advance(ticks, new[] { _hunger });
+    }
+
+    /// <summary>体力の change だけを進める。</summary>
+    public void AdvanceHealthTicks(int ticks)
+    {
+        if (_health != null) Advance(ticks, new[] { _health });
+    }
+
+    // 条件はすべて呼び出し時点の値で判定してから、まとめて適用する（定義の順で結果が変わらないように）。
+    // 条件つきの change は、条件が外れるか、端でそれ以上変えられない間は端数を捨てる。条件の無い change は持ち越す。
+    private void Advance(int ticks, IReadOnlyList<StatDefinition> defs)
+    {
+        if (ticks <= 0 || IsDead)
+        {
+            return;
+        }
+
+        var plan = new List<(StatDefinition Def, long Add)>();
+        foreach (var def in defs)
+        {
+            for (var i = 0; i < def.Change.Count; i++)
+            {
+                var change = def.Change[i];
+                var key = (def.Id, i);
+                var blocked = change.When != null
+                    && (!Holds(change.When) || (change.Add > 0 ? _stats[def.Id] >= def.Max : _stats[def.Id] <= def.Min));
+                if (blocked)
+                {
+                    _tickRemainders.Remove(key);
+                    continue;
+                }
+
+                long total = (long)_tickRemainders.GetValueOrDefault(key) + ticks;
+                _tickRemainders[key] = (int)(total % change.Every);
+                var points = total / change.Every;
+                if (points > 0) plan.Add((def, points * change.Add));
+            }
+        }
+
+        foreach (var (def, add) in plan)
+        {
+            Change(def, add);
+        }
+    }
+
+    // 数値の change の条件（stat・all・any・not）。
+    private bool Holds(Condition c) => c switch
+    {
+        StatCondition s => TryGetStat(s.Stat, out var v) && (s.AtLeast is not { } lo || v >= lo) && (s.AtMost is not { } hi || v <= hi),
+        AllCondition all => all.Items.All(Holds),
+        AnyCondition any => any.Items.Any(Holds),
+        NotCondition not => !Holds(not.Inner),
+        _ => false,
+    };
 
     /// <summary>1 tick 分、復帰のカウントを進める。0 になったら <see cref="Respawn"/> する。生存中は何もしない。</summary>
     public void TickRespawn()
     {
-        if (Health != 0)
+        if (!IsDead)
         {
-            // 数値の死亡（体力は 0 でない）。倒れた数値の RespawnAfter のうち最大を、最初の tick で RespawnIn に入れて数える。
-            if (IsStatDead)
-            {
-                RespawnIn ??= _statDefs!.All.Where(IsStatDepleted).Select(d => d.RespawnAfter ?? 1).Max();
-                RespawnIn--;
-                if (RespawnIn <= 0)
-                {
-                    Respawn();
-                }
-            }
-
             return;
         }
 
@@ -366,24 +394,16 @@ public sealed class PlayerState
         }
     }
 
-    /// <summary>体力と空腹を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントと、空腹と体力の tick の端数は消える。</summary>
+    /// <summary>数値を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントと、tick の端数は消える。</summary>
     public void Respawn()
     {
-        Health = InitialHealth;
-        Hunger = InitialHunger;
-        if (_statDefs != null)
+        foreach (var def in _defs)
         {
-            foreach (var def in _statDefs.All)
-            {
-                _stats[def.Id] = def.Initial;
-            }
+            _stats[def.Id] = def.Initial;
         }
 
-        RespawnIn = null;
         Position = RespawnResolver?.Invoke(RespawnPosition) ?? RespawnPosition;
         RespawnCountdown = 0;
-        _hungerTickRemainder = 0;
-        _healthTickRemainder = 0;
-        _healthTickDirection = 0;
+        _tickRemainders.Clear();
     }
 }

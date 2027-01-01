@@ -33,6 +33,9 @@ public sealed record DamageEffect(int Amount) : StateEffect;
 /// <summary>操作したプレイヤーの空腹を Amount だけ回復する。最大値を超えない。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。</summary>
 public sealed record RestoreHungerEffect(int Amount) : StateEffect;
 
+/// <summary>操作したプレイヤーの数値 Stat（mods/&lt;ns&gt;/stats の ID か短い名前）を Add だけ増減する。定義の範囲に丸める。持ち物と同じく、操作者がいなければ遷移ごと取りやめる。</summary>
+public sealed record StatEffect(string Stat, int Add) : StateEffect;
+
 /// <summary>作用の上限値。</summary>
 public static class EffectLimits
 {

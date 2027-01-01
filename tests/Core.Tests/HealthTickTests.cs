@@ -150,6 +150,6 @@ public class HealthTickTests
         Assert.NotNull(dir);
         var source = MainSaveGateWiringTests.Code(File.ReadAllText(Path.Combine(dir!.FullName, "src", "Godot", "Main.cs")));
 
-        Assert.Matches(@"_playerState\?\.AdvanceHealthTicks\(1\);", source);
+        Assert.Matches(@"_playerState\?\.AdvanceStatTicks\(1\);", source);
     }
 }

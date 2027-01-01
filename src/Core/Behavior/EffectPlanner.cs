@@ -21,6 +21,9 @@ public sealed record DamageEdit(int Amount) : PlannedEdit;
 /// <summary>操作者の空腹を回復する。量は正の値のみ（RestoreHunger に渡す）。</summary>
 public sealed record RestoreHungerEdit(int Amount) : PlannedEdit;
 
+/// <summary>操作者の数値を増減する。</summary>
+public sealed record StatEdit(string Stat, int Add) : PlannedEdit;
+
 /// <summary>操作者のリスポーン地点を Pos にする。</summary>
 public sealed record RespawnEdit(WorldPos Pos) : PlannedEdit;
 
@@ -130,6 +133,11 @@ public sealed class EffectPlanner
                     if (actor is null) return null;
                     if (restore.Amount <= 0) return null;
                     edits.Add(new RestoreHungerEdit(restore.Amount));
+                    break;
+                case StatEffect stat:
+                    // 操作者がいなければ増減する相手がいないので計画しない
+                    if (actor is null) return null;
+                    edits.Add(new StatEdit(stat.Stat, stat.Add));
                     break;
                 case SetRespawnEffect respawn:
                     // 操作者がいなければ地点を書き換える相手がいないので計画しない。範囲外の高さも計画しない

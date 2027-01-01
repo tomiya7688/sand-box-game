@@ -9,7 +9,7 @@ internal static class BehaviorJson
     private static readonly string[] Allowed = { "id", "initial", "states", "interact", "interact_items", "container" };
     private static readonly string[] ContainerAllowed = { "capacity" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
-    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn" };
+    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn", "stat" };
     private static readonly string[] ReplaceAllowed = { "block" };
     private static readonly string[] AreaReplaceAllowed = { "radius", "block" };
     private static readonly string[] CraftAllowed = { "station" };
@@ -17,11 +17,13 @@ internal static class BehaviorJson
     private static readonly string[] DamageAllowed = { "amount" };
     private static readonly string[] RestoreHungerAllowed = { "amount" };
     private static readonly string[] SetRespawnAllowed = { "up" };
+    private static readonly string[] StatAllowed = { "id", "add" };
     private static readonly string[] PushAllowed = { "dir", "limit", "fill", "ticks" };
     private static readonly string[] RetractAllowed = { "dir", "clear", "pull", "ticks" };
     private static readonly string[] TransitionAllowed = { "to", "when" };
 
-    public static BehaviorDefinition? Parse(string json, out string error, List<string>? notes = null)
+    /// <param name="stats">stat_below と stat が指せる数値。省略（null）のときは <see cref="StatRegistry.BuiltIn"/>。</param>
+    public static BehaviorDefinition? Parse(string json, out string error, List<string>? notes = null, StatRegistry? stats = null)
     {
         error = "";
         try
@@ -77,6 +79,19 @@ internal static class BehaviorJson
                         return null;
                     }
                     ti++;
+                }
+            }
+
+            stats ??= StatRegistry.BuiltIn();
+            foreach (var (name, st) in states)
+            {
+                var referenced = st.Transitions.SelectMany(t => StatNames(t.When))
+                    .Concat(st.OnEnter.OfType<StatEffect>().Select(e => e.Stat));
+                foreach (var stat in referenced)
+                {
+                    if (stats.TryResolve(stat, out _)) continue;
+                    error = JsonPath.Error(JsonPath.Prop("states", name), $"未知の stat です: {stat}");
+                    return null;
                 }
             }
 
@@ -325,11 +340,37 @@ internal static class BehaviorJson
             case "damage": return ParseDamage(v, keyPath, out error);
             case "restore_hunger": return ParseRestoreHunger(v, keyPath, out error);
             case "set_respawn": return ParseSetRespawn(v, keyPath, out error);
+            case "stat": return ParseStatEffect(v, keyPath, out error);
             default:
                 if (!TryItemCount(v, keyPath, key, out var item, out var count, out error)) return null;
                 return key == "take" ? new TakeEffect(item, count) : new GiveEffect(item, count);
         }
     }
+
+    // stat の中身 {"id": 数値, "add": 0 でない整数}。id が定義されているかは Parse の最後に確かめる。
+    private static StatEffect? ParseStatEffect(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "stat がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, StatAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        var idPath = JsonPath.Prop(path, "id");
+        if (!v.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String || idEl.GetString() is not { Length: > 0 } stat)
+        { error = JsonPath.Error(idPath, "id が無いか文字列ではありません"); return null; }
+        if (!TryRangedInt(v, path, "add", -EffectLimits.MaxItemCount, EffectLimits.MaxItemCount, out var add, out error)) return null;
+        if (add == 0) { error = JsonPath.Error(JsonPath.Prop(path, "add"), "0 は指定できません"); return null; }
+        return new StatEffect(stat, add);
+    }
+
+    // 条件と作用が指す数値の名前
+    private static IEnumerable<string> StatNames(Condition c) => c switch
+    {
+        StatBelowCondition sb => new[] { sb.Stat },
+        AllCondition all => all.Items.SelectMany(StatNames),
+        AnyCondition any => any.Items.SelectMany(StatNames),
+        NotCondition not => StatNames(not.Inner),
+        _ => Enumerable.Empty<string>(),
+    };
 
     // craft の中身 {"station": ID}。station は必須。
     private static CraftEffect? ParseCraft(JsonElement v, string path, out string error)
@@ -602,7 +643,7 @@ internal static class BehaviorJson
 
     private static readonly string[] DirNames = { "north", "east", "south", "west", "up", "down", "front", "back", "left", "right" };
 
-    // stat_below の中身 {"<stat>": N}。stat は 1 つだけ指定し、PlayerState.StatReaders の名前である必要がある。N は 0 以上の整数。
+    // stat_below の中身 {"<stat>": N}。stat は 1 つだけ指定する（定義されているかは Parse の最後に確かめる）。N は 0 以上の整数。
     private static StatBelowCondition? ParseStatBelow(JsonElement v, string path, out string error)
     {
         error = "";
@@ -611,8 +652,6 @@ internal static class BehaviorJson
         if (props.Count != 1) { error = JsonPath.Error(path, "stat_below は stat 名を 1 つだけ持つオブジェクトである必要があります"); return null; }
         var stat = props[0].Name;
         var statPath = JsonPath.Prop(path, stat);
-        if (!PlayerState.StatReaders.ContainsKey(stat))
-        { error = JsonPath.Error(statPath, $"未知の stat です: {stat}"); return null; }
         if (props[0].Value.ValueKind != JsonValueKind.Number || !props[0].Value.TryGetInt32(out var value) || value < 0)
         { error = JsonPath.Error(statPath, "stat_below の値は 0 以上の整数である必要があります"); return null; }
         return new StatBelowCondition(stat, value);
