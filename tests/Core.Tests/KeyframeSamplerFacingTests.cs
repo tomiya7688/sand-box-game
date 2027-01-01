@@ -25,6 +25,19 @@ public class KeyframeSamplerFacingTests
         Assert.Equal(new Vec3(1, 2, 1), pose.Scale);
     }
 
+    // #156 項目 3: 範囲外の向きは回転数を黙って変えず、例外にする（Facing は 0〜3 のみ）
+    [Theory]
+    [InlineData(4)]
+    [InlineData(7)]
+    [InlineData(-1)]
+    public void Sample_OutOfRangeFacing_Throws(int raw)
+    {
+        var def = At(new Vec3(0, 0, -1));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            KeyframeSampler.Sample(def, 0.5f, (Facing)raw));
+        Assert.Equal("facing", ex.ParamName);
+    }
+
     [Fact]
     public void Sample_KeepsYComponent()
     {

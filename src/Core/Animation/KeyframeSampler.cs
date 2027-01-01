@@ -27,8 +27,11 @@ public static class KeyframeSampler
     }
 
     /// <summary>向きつきの標本化。Position の (x, z) を向きの回転数だけ (x, z) → (-z, x) で回す。</summary>
+    /// <remarks>向きは 0〜3 の範囲に限る。範囲外は回転数が黙って変わるので ArgumentOutOfRangeException（#156）。</remarks>
     public static AnimationPose Sample(AnimationDefinition def, float time, Facing facing)
     {
+        if ((int)facing < 0 || (int)facing > 3)
+            throw new ArgumentOutOfRangeException(nameof(facing), facing, $"範囲外の向きです: {(int)facing}");
         var p = SampleNorth(def, time);
         var pos = p.Position;
         for (var i = 0; i < (int)facing; i++) pos = new Vec3(-pos.Z, pos.Y, pos.X);
