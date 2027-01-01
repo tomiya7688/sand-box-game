@@ -14,6 +14,18 @@ public static class KeyframeSampler
     /// </summary>
     public static AnimationPose Sample(AnimationDefinition def, float time) => Sample(def, time, Facing.North);
 
+    /// <summary>
+    /// 経過時間を delta 秒進める。周回するアニメーションは Duration で巻き戻す。
+    /// 巻き戻さないと float が大きくなって増えなくなり、約 4.8 日でループが止まる（Issue #245）。
+    /// </summary>
+    public static float Advance(AnimationDefinition def, float time, float delta)
+    {
+        var next = time + delta;
+        if (!def.Loop || def.Duration <= 0f || !float.IsFinite(next)) return next;
+        next %= def.Duration;
+        return next < 0f ? next + def.Duration : next;
+    }
+
     /// <summary>向きつきの標本化。Position の (x, z) を向きの回転数だけ (x, z) → (-z, x) で回す。</summary>
     public static AnimationPose Sample(AnimationDefinition def, float time, Facing facing)
     {
