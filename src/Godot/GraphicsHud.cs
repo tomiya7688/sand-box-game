@@ -47,7 +47,7 @@ public partial class GraphicsHud : CanvasLayer
         AddChild(_crosshair);
 
         // 操作の一覧（#286）。文字は ControlsHelp（Core）から読む。既定は F1 の 1 行。左下に、下端を基準に上へ伸ばす。
-        _controlsLabel = new Label { Text = string.Join("\n", _controlsPanel.Lines) };
+        _controlsLabel = ReadableLabel(new Label { Text = string.Join("\n", _controlsPanel.Lines) });
         _controlsLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
         _controlsLabel.GrowVertical = Control.GrowDirection.Begin;
         _controlsLabel.OffsetLeft = 8;
@@ -60,7 +60,7 @@ public partial class GraphicsHud : CanvasLayer
         AddChild(_selectionLabel);
 
         // 体力と空腹などの数値。右上に、右端を基準に左へ伸ばす。
-        _statLabel = new Label { Visible = false };
+        _statLabel = ReadableLabel(new Label { Visible = false });
         _statLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         _statLabel.GrowHorizontal = Control.GrowDirection.Begin;
         _statLabel.OffsetRight = -8;
@@ -91,13 +91,28 @@ public partial class GraphicsHud : CanvasLayer
     /// <summary>
     /// 左上の 1 行。幅を画面の半分までに決め、入りきらない文は折り返す（#207）。長い ID（折り返し位置の無い文字列）も途中で折る。
     /// </summary>
-    private static Label NewTopLeftLine(Vector2 position) => new()
+    private static Label NewTopLeftLine(Vector2 position) => ReadableLabel(new Label
     {
         Position = position,
         Visible = false,
         AutowrapMode = TextServer.AutowrapMode.Arbitrary,
         CustomMinimumSize = new Vector2(MaxLineWidth, 0),
-    };
+    });
+
+    /// <summary>
+    /// 空の上（明るい空、地平）でも読めるよう、文字に濃い縁取りを付ける（#266）。暗幕は使わず、ゲームの画面を覆わない。
+    /// 縁取りの色と太さは Core の値ではなく、ここだけで決める（見た目の判断。画面で未確認: NOT RUN）。
+    /// </summary>
+    private static Label ReadableLabel(Label label)
+    {
+        label.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.9f));
+        label.AddThemeConstantOverride("outline_size", HudOutlineSize);
+        label.AddThemeColorOverride("font_color", Colors.White);
+        return label;
+    }
+
+    /// <summary>HUD の文字の縁取りの太さ（ピクセル）。</summary>
+    private const int HudOutlineSize = 4;
 
     /// <summary>左上の文の最大幅（ピクセル）。画面の右端で切れないよう、これを超えたら折り返す。</summary>
     private const float MaxLineWidth = 560f;
@@ -191,6 +206,8 @@ public partial class GraphicsHud : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         label.AddThemeFontSizeOverride("font_size", fontSize);
+        label.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.9f));
+        label.AddThemeConstantOverride("outline_size", 2);
         return label;
     }
 
