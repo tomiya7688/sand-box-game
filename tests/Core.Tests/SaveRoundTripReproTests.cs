@@ -5,7 +5,8 @@ using Xunit;
 namespace SandBox.Core.Tests;
 
 // Issue #456: 保存と読込の往復（保存 → 読込 → 再保存）で起きる 3 件の再現テスト。
-// 期待値は Issue の本文に従う（今の挙動の記録ではない）。直す前は失敗する想定。
+// 期待値は Issue の本文に従う。直した後は通る（回帰の検査として残す）。
+// 判断: 看板の文字は v4 で保存する（#456）。保留の操作は保存しない（#441。欄は常に 0）。向きの行が無い形は北で補い、次の保存で行を書く（案 A）。
 public class SaveRoundTripReproTests
 {
     // 形を持つブロック（向きあり）と、形を持たないブロックを登録する
@@ -19,8 +20,7 @@ public class SaveRoundTripReproTests
     }
 
     // 看板の文字は、保存して読み直しても消えない。
-    // 現状はブロックの状態（BlockBehaviorState）に文字の欄が無く、chunk に保存されないので失敗する。
-    // 欄の名前は SignText（string）と決め打ちしている。欄ができたら、読み直した値を比べる形に書き換える。
+    // 看板の文字は BlockBehaviorState.SignText に入り、v4 で保存される。欄の名前は SignText（string）で固定している。
     [Fact]
     public void SignText_IsPersisted_BlockBehaviorStateHasTextField()
     {
@@ -53,7 +53,7 @@ public class SaveRoundTripReproTests
     }
 
     // 保留中の操作（InteractPending）は、保存して読み直し、再保存してもバイト列が変わってはいけない。
-    // 現状は読込で保留を捨てるため、再保存で保留のバイトが 0 に変わって失敗する（#441 と関係する）。
+    // 保留は保存せず読込でも捨てるので、保存のバイトは常に同じになる（#441 と関係する）。
     [Fact]
     public void PendingInteract_SaveLoadSave_BytesMatch()
     {
