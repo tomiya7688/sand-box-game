@@ -235,4 +235,33 @@ public class StructureRotatorTests
         Assert.Equal(original.Size, viaThree.Size);
         Assert.Equal(original.Cells, viaThree.Cells);
     }
+
+    // #242: 回転した stairs の腕。北向きの stairs を 1 回回して東向きにし、南側に東向きの stairs を置いた形が、
+    // 最初から東向きに置いた stairs と同じ形になる（腕は向きから決まるので、回転で向きが正しく移ることを確かめる）。
+    [Fact]
+    public void Rotate_StairsArmsAfterRotationMatchDirectPlacementWithSameFacing()
+    {
+        var (blocks, behaviors, _) = StructureTestKit.LoadRealMods();
+        var stairs = blocks.IdOf("base:stairs");
+        var origin = new WorldPos(5, 5, 5);
+        var neighbour = new WorldPos(5, 5, 6);
+
+        // 回転させた構造物（北向き → 1 回 → 東向き）を置く
+        var (placedWorld, _) = StructureTestKit.NewWorld(blocks, behaviors, (0, 0));
+        var north = StructureTestKit.Box(1, 1, 1, new StructureCell(0, 0, 0, "base:stairs", Facing.North));
+        placedWorld.SetBlock(neighbour, stairs, Facing.East);
+        var placed = StructurePlacer.Place(placedWorld, north, 1, origin);
+        Assert.Equal(PlaceReason.Ok, placed.Reason);
+        Assert.Equal(Facing.East, placedWorld.GetFacing(origin));
+
+        // 同じ形を最初から東向きで置く
+        var (directWorld, _) = StructureTestKit.NewWorld(blocks, behaviors, (0, 0));
+        directWorld.SetBlock(neighbour, stairs, Facing.East);
+        directWorld.SetBlock(origin, stairs, Facing.East);
+
+        var fromRotation = ShapeResolver.Resolve(placedWorld, origin, blocks);
+        var fromDirect = ShapeResolver.Resolve(directWorld, origin, blocks);
+
+        Assert.Equal(fromDirect, fromRotation);
+    }
 }
