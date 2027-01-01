@@ -607,16 +607,24 @@ public partial class PlayerController : Camera3D
             return;
         }
 
-        // 視点がブロック内（Adjacent == Block）の場合は設置しない（PlaceTarget と同じ規則）
-        if (place && PlaceTarget() is null) return;
+        // 視点がブロック内（Adjacent == Block）の場合は設置しない（PlaceTarget と同じ規則）。理由を一言出す（#101）
+        if (place && PlaceTarget() is null)
+        {
+            _showMessage("ここには置けません（視点がブロックの中にあります）");
+            return;
+        }
         var target = place ? h.Adjacent : h.Block;
 
         if (place)
         {
             // 設置ブロック未決定（初期値の登録なし）のときは置かない（空気を置かないため）
             if (!_hasSelection) return;
-            // 予告と同じ規則（空気のマスだけ、範囲内、読込済み）。空気でないマスには置かない
-            if (!SinglePlacement.CanPlace(_world, target)) return;
+            // 予告と同じ規則（空気のマスだけ、範囲内、読込済み）。空気でないマスには置かない。理由を一言出す（#101）
+            if (SinglePlacement.Refusal(_world, target) is { } refusal)
+            {
+                _showMessage($"置けません: {refusal}");
+                return;
+            }
             RecordUnit("ブロックを置く", () => _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z)));
             return;
         }

@@ -7,10 +7,19 @@ namespace SandBox.Core;
 /// </summary>
 public static class SinglePlacement
 {
-    public static bool CanPlace(World world, WorldPos target)
+    public static bool CanPlace(World world, WorldPos target) => Refusal(world, target) is null;
+
+    /// <summary>
+    /// 置けない理由（画面に出す一文）。置けるなら null。CanPlace と同じ順に調べるので、両者は必ず一致する。
+    /// </summary>
+    public static string? Refusal(World world, WorldPos target)
     {
-        if (target.Y < 0 || target.Y >= Chunk.Height) return false;
-        if (world.GetChunk(target.Chunk) is not { ReadOnly: false }) return false;
-        return world.GetBlock(target) == PlaceableSlots.AirId;
+        if (target.Y < 0 || target.Y >= Chunk.Height)
+            return $"高さの範囲の外です（置けるのは高さ 0〜{Chunk.Height - 1}）";
+        var chunk = world.GetChunk(target.Chunk);
+        if (chunk is null) return "そこはまだ読み込まれていません（チャンクの端）";
+        if (chunk.ReadOnly) return "そこは読み取り専用のため置けません";
+        if (world.GetBlock(target) != PlaceableSlots.AirId) return "そこには既にブロックがあります";
+        return null;
     }
 }
