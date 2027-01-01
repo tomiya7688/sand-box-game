@@ -6,8 +6,8 @@ namespace SandBox.Core;
 /// <summary>ブロック定義 JSON の読込と検証。</summary>
 internal static class BlockJson
 {
-    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable" };
-    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable" };
+    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light" };
+    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light" };
 
     /// <summary>
     /// 成功なら定義を返す。失敗なら null を返し、理由を error に入れる。
@@ -131,6 +131,13 @@ internal static class BlockJson
                 { error = "unbreakable が真偽値ではありません"; return null; }
                 unbreakable = ubEl.GetBoolean();
             }
+            // 光の強さ（light）は任意。既定は 0（光らない）。0〜15 の整数（Issue #70）。
+            int light = 0;
+            if (root.TryGetProperty("light", out var liEl) && liEl.ValueKind != JsonValueKind.Null)
+            {
+                if (liEl.ValueKind != JsonValueKind.Number || !liEl.TryGetInt32(out light) || light < 0 || light > BlockLight.Max)
+                { error = "light は 0〜15 の整数である必要があります"; return null; }
+            }
             // 表示名（name）は任意。無ければ null（画面では ID を出す）。文字列以外は拒否する。
             string? displayName = null;
             if (root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind != JsonValueKind.Null)
@@ -139,7 +146,7 @@ internal static class BlockJson
                 { error = "name が文字列ではありません"; return null; }
                 displayName = nameEl.GetString();
             }
-            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces, displayName, translucent, unbreakable);
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces, displayName, translucent, unbreakable, light);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)

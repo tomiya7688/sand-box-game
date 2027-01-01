@@ -61,6 +61,7 @@ public sealed class ChunkMesher
 
         int baseX = pos.CX * Chunk.SizeXZ;
         int baseZ = pos.CZ * Chunk.SizeXZ;
+        var light = BlockLight.Compute(world, pos, registry, hiddenCells);
 
         for (int y = 0; y < Chunk.Height; y++)
         for (int lz = 0; lz < Chunk.SizeXZ; lz++)
@@ -85,7 +86,7 @@ public sealed class ChunkMesher
             {
                 if (animatedBlockIds.Contains(id)) continue;
                 foreach (var box in ShapeResolver.Resolve(world, new WorldPos(wx, y, wz), registry, hiddenCells, mesh.Warnings))
-                    EmitBox(mesh, world, registry, animatedBlockIds, hiddenCells, box, wx, y, wz, def, artNames);
+                    EmitBox(mesh, world, registry, animatedBlockIds, hiddenCells, light, box, wx, y, wz, def, artNames);
                 continue;
             }
 
@@ -123,9 +124,35 @@ public sealed class ChunkMesher
                     indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
                 else
                     indices.AddRange(new[] { start + 1, start + 2, start + 3, start + 1, start + 3, start });
+
+                // 光る面: 面が向くマスの明るさ。光源そのものの面は、その光の強さで光る
+                int level = def.Light > 0 ? def.Light : light.At(new WorldPos(wx + dx, y + dy, wz + dz));
+                EmitGlow(mesh, def, level, start, normal);
             }
         }
         return mesh;
+    }
+
+    // 光る面を元の面から外へ浮かせる量（同じ深さで重なってちらつくのを防ぐ）
+    private const float GlowOffset = 0.002f;
+
+    /// <summary>
+    /// 直前に足した面（頂点 start から 4 つ）が明るさ level を受けるなら、加算で重ねる面を足す。
+    /// 半透明の面は、加算すると向こうが見えなくなるので足さない。
+    /// </summary>
+    private static void EmitGlow(MeshData mesh, BlockDefinition def, int level, int start, Vec3 normal)
+    {
+        if (level <= 0 || def.IsTranslucent) return;
+        var glow = mesh.Glow;
+        int first = glow.Vertices.Count;
+        for (int i = 0; i < 4; i++)
+        {
+            var v = mesh.Vertices[start + i];
+            glow.Vertices.Add(new Vec3(v.X + normal.X * GlowOffset, v.Y + normal.Y * GlowOffset, v.Z + normal.Z * GlowOffset));
+            glow.Colors.Add(BlockLight.Tint(mesh.Colors[start + i], level));
+            glow.Uvs.Add(mesh.Uvs[start + i]);
+        }
+        glow.Indices.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
     }
 
     /// <summary>
@@ -271,7 +298,7 @@ public sealed class ChunkMesher
     private static BlockFace FaceOf(int dy) => dy > 0 ? BlockFace.Top : dy < 0 ? BlockFace.Bottom : BlockFace.Side;
 
     private static void EmitBox(MeshData mesh, World world, BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds,
-        IReadOnlySet<WorldPos> hiddenCells, Box box, int wx, int y, int wz, BlockDefinition def,
+        IReadOnlySet<WorldPos> hiddenCells, BlockLight light, Box box, int wx, int y, int wz, BlockDefinition def,
         IReadOnlyList<string> artNames)
     {
         foreach (var (dx, dy, dz, corners) in Faces)
@@ -303,6 +330,11 @@ public sealed class ChunkMesher
                 mesh.Colors.Add(art ? ArtWhite : def.Color);
             }
             IndicesFor(mesh, def).AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+
+            // ブロックの内側の面は自分のマス、境界の面は向くマスの明るさ
+            int level = def.Light > 0 ? def.Light
+                : light.At(onBoundary ? new WorldPos(wx + dx, y + dy, wz + dz) : new WorldPos(wx, y, wz));
+            EmitGlow(mesh, def, level, start, normal);
         }
     }
 }

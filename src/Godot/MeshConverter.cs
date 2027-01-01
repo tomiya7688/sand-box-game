@@ -4,7 +4,7 @@ using SandBox.Core;
 namespace SandBox.GodotLayer;
 
 /// <summary>チャンクのメッシュ。固体・水・半透明を別のサーフェスにし、それぞれが何番目かを持つ（無ければ -1）。</summary>
-public readonly record struct ChunkMeshSurfaces(ArrayMesh Mesh, int SolidSurface, int WaterSurface, int TranslucentSurface);
+public readonly record struct ChunkMeshSurfaces(ArrayMesh Mesh, int SolidSurface, int WaterSurface, int TranslucentSurface, int GlowSurface);
 
 /// <summary>Core の MeshData を Godot の ArrayMesh に変換する。</summary>
 public static class MeshConverter
@@ -33,7 +33,13 @@ public static class MeshConverter
             AddSolidSurface(mesh, data, data.TranslucentIndices);
             translucent = mesh.GetSurfaceCount() - 1;
         }
-        return new ChunkMeshSurfaces(mesh, solid, water, translucent);
+        int glow = -1;
+        if (data.Glow.Indices.Count > 0)
+        {
+            AddGlowSurface(mesh, data.Glow);
+            glow = mesh.GetSurfaceCount() - 1;
+        }
+        return new ChunkMeshSurfaces(mesh, solid, water, translucent, glow);
     }
 
     private static void AddSolidSurface(ArrayMesh mesh, MeshData data, System.Collections.Generic.IReadOnlyList<int> source)
@@ -81,6 +87,31 @@ public static class MeshConverter
             arrays[(int)Mesh.ArrayType.TexUV] = uvs;
         }
         arrays[(int)Mesh.ArrayType.Index] = indices;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+    }
+
+    /// <summary>光る面のサーフェス。頂点色は加算する色で、BlockMaterialFactory.CreateGlow の材質が読む。</summary>
+    private static void AddGlowSurface(ArrayMesh mesh, GlowMeshData glow)
+    {
+        var vertices = new Vector3[glow.Vertices.Count];
+        var colors = new Color[glow.Colors.Count];
+        var uvs = new Vector2[glow.Uvs.Count];
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            var v = glow.Vertices[i];
+            var c = glow.Colors[i];
+            var uv = glow.Uvs[i];
+            vertices[i] = new Vector3(v.X, v.Y, v.Z);
+            colors[i] = new Color(c.R / 255f, c.G / 255f, c.B / 255f);
+            uvs[i] = new Vector2(uv.X, uv.Y);
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.Color] = colors;
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
+        arrays[(int)Mesh.ArrayType.Index] = SwapWinding(glow.Indices);
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
     }
 

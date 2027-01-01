@@ -9,6 +9,9 @@ public static class BlockMaterialFactory
     /// <summary>半透明ブロックの不透明度。</summary>
     private const float TranslucentAlpha = 0.4f;
 
+    /// <summary>最大の明るさ（15）で、面の色の何割を足すか。</summary>
+    private const float GlowStrength = 0.6f;
+
     /// <summary>固体の材質を複製して、後ろが透けるアルファ合成にする（深度は書かない）（#158）。</summary>
     public static StandardMaterial3D CreateTranslucent(StandardMaterial3D solid)
     {
@@ -16,6 +19,20 @@ public static class BlockMaterialFactory
         material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
         material.DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled;
         material.AlbedoColor = new Color(solid.AlbedoColor, TranslucentAlpha);
+        return material;
+    }
+
+    /// <summary>光る面に重ねる材質。絵 × 頂点色を、光の当たり方に関係なく加算する（#70）。</summary>
+    public static StandardMaterial3D CreateGlow(StandardMaterial3D solid)
+    {
+        var material = (StandardMaterial3D)solid.Duplicate();
+        material.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+        material.BlendMode = BaseMaterial3D.BlendModeEnum.Add;
+        // 霧を掛けると、霧の色まで加算されて面全体が白っぽくなる
+        material.DisableFog = true;
+        material.DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled;
+        var c = solid.AlbedoColor;
+        material.AlbedoColor = new Color(c.R * GlowStrength, c.G * GlowStrength, c.B * GlowStrength);
         return material;
     }
 

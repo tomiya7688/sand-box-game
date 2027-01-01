@@ -41,6 +41,20 @@ public sealed class World
         _active = active ?? throw new ArgumentNullException(nameof(active));
     }
 
+    // 光るブロックの位置（チャンクごと）。メモリだけに持つ索引で、保存形式には含めない（#70）
+    private readonly Dictionary<ChunkPos, HashSet<WorldPos>> _lights = new();
+
+    /// <summary>pos とその周り 8 チャンクにある、光るブロックの位置。光は 15 マスまでなので、pos の面に届くのはこの範囲だけ。</summary>
+    public IEnumerable<WorldPos> LightSourcesAround(ChunkPos pos)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+        for (int dz = -1; dz <= 1; dz++)
+        {
+            if (!_lights.TryGetValue(new ChunkPos(pos.CX + dx, pos.CZ + dz), out var set)) continue;
+            foreach (var p in set) yield return p;
+        }
+    }
+
     public IEnumerable<Chunk> LoadedChunks => _chunks.Values;
 
     public Chunk? GetChunk(ChunkPos pos) => _chunks.TryGetValue(pos, out var c) ? c : null;
@@ -52,6 +66,7 @@ public sealed class World
             throw new InvalidOperationException($"チャンク ({chunk.Pos.CX}, {chunk.Pos.CZ}) は既に読み込まれている。");
         _chunks[chunk.Pos] = chunk;
         RegisterBehaviors(chunk);
+        RegisterLights(chunk);
         // 隣のチャンクの接続（塀の腕など）は、このチャンクの中身で変わりうるので再メッシュ対象にする
         var pos = chunk.Pos;
         MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ));
@@ -98,9 +113,55 @@ public sealed class World
         }
     }
 
+    private void RegisterLights(Chunk chunk)
+    {
+        if (!Registry.HasLightSources) return;
+        var origin = chunk.Pos.ToWorldOrigin();
+        for (int y = 0; y < Chunk.Height; y++)
+        for (int z = 0; z < Chunk.SizeXZ; z++)
+        for (int x = 0; x < Chunk.SizeXZ; x++)
+            if (Registry.Get(chunk.Get(x, y, z)).Light > 0)
+                SetLightSource(new WorldPos(origin.X + x, y, origin.Z + z), true);
+    }
+
+    private void SetLightSource(WorldPos p, bool emits)
+    {
+        var cp = p.Chunk;
+        if (emits)
+        {
+            if (!_lights.TryGetValue(cp, out var set)) _lights[cp] = set = new HashSet<WorldPos>();
+            set.Add(p);
+        }
+        else if (_lights.TryGetValue(cp, out var set) && set.Remove(p) && set.Count == 0)
+        {
+            _lights.Remove(cp);
+        }
+    }
+
+    /// <summary>
+    /// p が previous から id に変わったとき、光の索引を直し、明るさが変わりうる周りのチャンクを作り直し対象にする。
+    /// 光源そのものが変わったか、光をさえぎるかどうかが変わって光が届く範囲にあるときだけ。
+    /// </summary>
+    private void UpdateLight(WorldPos p, ushort previous, ushort id)
+    {
+        if (!Registry.HasLightSources || previous == id) return;
+        var before = Registry.Get(previous);
+        var after = Registry.Get(id);
+        SetLightSource(p, after.Light > 0);
+        var cp = p.Chunk;
+        bool changed = before.Light != after.Light ||
+            (BlockLight.Blocks(before) != BlockLight.Blocks(after) && LightSourcesAround(cp).Any(s =>
+                Math.Abs(s.X - p.X) + Math.Abs(s.Y - p.Y) + Math.Abs(s.Z - p.Z) <= BlockLight.Max));
+        if (!changed) return;
+        for (int dx = -1; dx <= 1; dx++)
+        for (int dz = -1; dz <= 1; dz++)
+            MarkMeshDirty(new ChunkPos(cp.CX + dx, cp.CZ + dz));
+    }
+
     public bool RemoveChunk(ChunkPos pos)
     {
         if (!_chunks.Remove(pos)) return false;
+        _lights.Remove(pos);
         // 外したチャンクの位置を有効集合から外す。残ると次のティックで毎回複製される（#277）
         if (_active is not null)
             foreach (var p in _active.Positions.Where(p => p.Chunk == pos).ToList())
@@ -178,6 +239,7 @@ public sealed class World
         else chunk.ClearFacing(lx, p.Y, lz);
         Journal?.Record(p, previous, previousFacing, id, storedFacing, previousState);
         if (previous != id) UpdateBehavior(chunk, p, id);
+        UpdateLight(p, previous, id);
         chunk.MeshDirty = true;
         chunk.SaveDirty = true;
 
@@ -301,6 +363,9 @@ public sealed class World
                 if (state is null) dst.SetBehaviorState(dx, to.Y, dz, new BlockBehaviorState(def.Initial, 0, false, 0));
                 _active.Add(to);
             }
+
+            UpdateLight(from, id, 0);
+            UpdateLight(to, dstBeforeId, id);
 
             src.MeshDirty = true; src.SaveDirty = true;
             dst.MeshDirty = true; dst.SaveDirty = true;
