@@ -18,6 +18,10 @@
 | 階段 | 実装済 | 全作品（mods/base/blocks/stairs.json） |
 | セーブとロード | 実装済 | 全作品（WorldSaveService） |
 | 元に戻す・やり直し（Undo / Redo） | 実装済 | Luanti、建築系 MOD（UndoJournal。Ctrl+Z / Ctrl+Y） |
+| 建築: 範囲のコピー（選んで保存し、置く） | 実装済 | 既存ゲームとの比較は未確認（src/Core/Structures/StructureCapture.cs、tests/Core.Tests/StructureCaptureTests.cs） |
+| 建築: 高さ固定（水平層ロック） | 実装済 | 既存ゲームとの比較は未確認（src/Core/Input/LayerLock.cs、tests/Core.Tests/LayerLockTests.cs） |
+| 建築: 断面表示（上の層を隠す） | 実装済 | 既存ゲームとの比較は未確認（src/Core/Rendering/CutView.cs、tests/Core.Tests/CutViewTests.cs） |
+| 建築: 素材リスト（必要な素材の数） | 実装済 | 既存ゲームとの比較は未確認（src/Core/Structures/MaterialCount.cs、tests/Core.Tests/MaterialCountTests.cs） |
 | 持ち物（インベントリ）画面 | 未実装 #344 | 全作品 |
 | 掘ると素材が手に入る（drop） | 未実装 #297 | 全作品 |
 | 道具と採掘の段階 | 未実装 #297 | Minecraft、Terraria |

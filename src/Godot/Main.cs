@@ -180,7 +180,8 @@ public partial class Main : Node3D
         var saveRoots = IsolatedSaveRoots.Resolve(IsIsolated(), Config.SaveRootDir, new SaveRoots(
             World: Config.SaveRootDir ?? ProjectSettings.GlobalizePath("user://"),
             Art: string.IsNullOrWhiteSpace(Config.ArtRootDir) ? ProjectSettings.GlobalizePath("res://") : Config.ArtRootDir,
-            Fallback: ProjectSettings.GlobalizePath("user://art")));
+            Fallback: ProjectSettings.GlobalizePath("user://art")),
+            explicitArtDir: Config.ArtRootDir);
         var saveDir = System.IO.Path.Combine(saveRoots.World, "world");
         _save = new WorldSaveService(saveDir);
         // 終了時の保存に失敗したら閉じずに残して画面に出す（_Notification で終了する）

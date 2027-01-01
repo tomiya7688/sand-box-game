@@ -13,6 +13,7 @@ public static class ExpectationEvaluator
         SelectedBlockExpect s => EvaluateSelected(probe, s),
         LookBlockExpect l => EvaluateLook(probe, l),
         BlockAtExpect b => EvaluateBlockAt(probe, b),
+        BlockCountExpect bc => EvaluateBlockCount(probe, bc),
         StateAtExpect st => EvaluateStateAt(probe, st),
         _ => throw new InvalidOperationException($"未対応の検査です: {e.GetType().Name}"),
     };
@@ -219,6 +220,16 @@ public static class ExpectationEvaluator
         var expected = l.Block ?? NothingText;
         var passed = l.Block is null ? actual is null : actual == l.Block;
         return new CheckOutcome("look_block", passed, expected, actual);
+    }
+
+    private static CheckOutcome EvaluateBlockCount(IGameProbe probe, BlockCountExpect b)
+    {
+        int n = 0;
+        for (int x = b.From.X; x <= b.To.X; x++)
+            for (int y = b.From.Y; y <= b.To.Y; y++)
+                for (int z = b.From.Z; z <= b.To.Z; z++)
+                    if (probe.BlockAt(new WorldPos(x, y, z)) == b.Block) n++;
+        return new CheckOutcome("block_count", n == b.Count, $"{FormatPos(b.From)}〜{FormatPos(b.To)} の {b.Block} = {b.Count}", n.ToString());
     }
 
     private static CheckOutcome EvaluateBlockAt(IGameProbe probe, BlockAtExpect b)

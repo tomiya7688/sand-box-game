@@ -1,0 +1,76 @@
+{
+  "name": "block-look-slab",
+  "setup": {
+    "player": [
+      8.5,
+      11.5,
+      14.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -20,
+    "floor": "none",
+    "blocks": [
+      {
+        "block": "base:slab",
+        "pos": [
+          6,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:slab",
+        "pos": [
+          7,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:slab",
+        "pos": [
+          8,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:slab",
+        "pos": [
+          9,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:slab",
+        "pos": [
+          10,
+          8,
+          6
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "snap": "01-block-look-slab",
+      "within_seconds": 8,
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              8,
+              6
+            ],
+            "block": "base:slab"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "name": "block-look-glass",
+  "setup": {
+    "player": [
+      8.5,
+      11.5,
+      14.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -20,
+    "floor": "none",
+    "blocks": [
+      {
+        "block": "base:stone",
+        "pos": [
+          6,
+          8,
+          8
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          7,
+          8,
+          8
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          8,
+          8,
+          8
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          9,
+          8,
+          8
+        ]
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          10,
+          8,
+          8
+        ]
+      },
+      {
+        "block": "base:glass",
+        "pos": [
+          6,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:glass",
+        "pos": [
+          7,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:glass",
+        "pos": [
+          8,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:glass",
+        "pos": [
+          9,
+          8,
+          6
+        ]
+      },
+      {
+        "block": "base:glass",
+        "pos": [
+          10,
+          8,
+          6
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "snap": "01-block-look-glass",
+      "within_seconds": 8,
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              8,
+              6
+            ],
+            "block": "base:glass"
+          }
+        }
+      ]
+    }
+  ]
+}
