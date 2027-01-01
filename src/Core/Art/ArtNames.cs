@@ -10,7 +10,16 @@ public static class ArtNames
 
     public const string TextureDirectory = "mods/base/textures";
 
-    // 名前が規則に合うかを返す。null・空・長さ超過・規則外の文字は false。
+    // Windows の予約名（小文字で比べる。規則の名前は小文字だけなので、大文字の比較は不要）。
+    // これを絵の名前にすると、Windows では JSON・PNG を保存も読込もできない（#206）。
+    private static readonly string[] WindowsReservedNames =
+    {
+        "con", "prn", "aux", "nul",
+        "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+        "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    };
+
+    // 名前が規則に合うかを返す。null・空・長さ超過・規則外の文字・Windows の予約名は false。
     public static bool IsValid(string? name)
     {
         if (name is null || name.Length < 1 || name.Length > MaxLength)
@@ -32,8 +41,10 @@ public static class ArtNames
             }
         }
 
-        return true;
+        return !IsWindowsReserved(name);
     }
+
+    private static bool IsWindowsReserved(string name) => Array.IndexOf(WindowsReservedNames, name) >= 0;
 
     // 名前の規則違反を日本語の 1 行で返す。有効なら null。IsValid と同じ規則を使う。
     public static string? DescribeProblem(string? name)
@@ -60,6 +71,11 @@ public static class ArtNames
             {
                 return "絵の名前に使えるのは英小文字・数字・アンダースコアだけです。";
             }
+        }
+
+        if (IsWindowsReserved(name))
+        {
+            return "その名前は Windows の予約名（con・nul・aux・prn・com1〜9・lpt1〜9）なので使えません。";
         }
 
         return null;

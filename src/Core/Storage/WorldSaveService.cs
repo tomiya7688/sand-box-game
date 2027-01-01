@@ -185,20 +185,35 @@ public class WorldSaveService
         return result;
     }
 
-    // path.corrupt-yyyyMMddHHmmss（重複時は -n）へ bytes を書く。失敗したら null
-    private static string? WriteBackup(string path, byte[] bytes, DateTime now)
+    // path.corrupt-yyyyMMddHHmmss（重複時は -n）へ bytes を書く。失敗したら null。
+    // 書きかけの退避ファイルは消す（#142 項目 3）。作れなかったときは、ほかの退避ファイルに触れないよう消さない。
+    private string? WriteBackup(string path, byte[] bytes, DateTime now)
     {
         var baseName = path + ".corrupt-" + now.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+        string? target = null;
+        bool created = false;
         try
         {
-            var target = baseName;
+            target = baseName;
             for (int n = 1; File.Exists(target); n++) target = $"{baseName}-{n}";
-            using var fs = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            fs.Write(bytes);
-            fs.Flush(true);
+            using (var fs = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                fs.Write(bytes);
+                _writeHook?.Invoke(fs);
+                fs.Flush(true);
+            }
             return target;
         }
-        catch (IOException) { return null; }
-        catch (UnauthorizedAccessException) { return null; }
+        catch (IOException)
+        {
+            if (created) TryDeleteQuietly(target!);
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            if (created) TryDeleteQuietly(target!);
+            return null;
+        }
     }
 }
