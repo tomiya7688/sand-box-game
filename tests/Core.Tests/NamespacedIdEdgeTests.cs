@@ -52,4 +52,19 @@ public class NamespacedIdEdgeTests
         Assert.Equal("456", id.Name);
         Assert.Equal("123:456", id.ToString());
     }
+
+    // #150: default(NamespacedId) は検証を通らない値（null の名前空間と名前）。":" を返さず例外にする
+    [Fact]
+    public void ToString_on_default_throws_instead_of_returning_colon()
+    {
+        var id = default(NamespacedId);
+        Assert.Throws<InvalidOperationException>(() => id.ToString());
+    }
+
+    [Fact]
+    public void Default_is_not_a_valid_id_and_parsed_ids_still_print()
+    {
+        Assert.True(NamespacedId.TryParse("base:stone", out var parsed));
+        Assert.Equal("base:stone", parsed.ToString());
+    }
 }
