@@ -23,17 +23,7 @@ public sealed class StructureStore
 
         System.IO.Directory.CreateDirectory(Directory);
         var path = Path.Combine(Directory, name + Extension);
-        var tmp = path + ".tmp";
-        try
-        {
-            File.WriteAllText(tmp, StructureTemplateJson.Serialize(template));
-            File.Move(tmp, path, overwrite: true);
-        }
-        catch
-        {
-            try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            throw;
-        }
+        DurableFile.Replace(path, System.Text.Encoding.UTF8.GetBytes(StructureTemplateJson.Serialize(template)));
         return path;
     }
 

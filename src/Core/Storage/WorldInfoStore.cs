@@ -90,6 +90,8 @@ public static class WorldInfoStore
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         // 一時ファイル名は保存ごとに一意にする（同時の保存が互いの一時ファイルを壊さないように）。正式な名前は変えない
+        // 異常終了で残った古い一時ファイル（world.json.<hex>.tmp）を消してから書く
+        DurableFile.RemoveStaleTemps(path);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

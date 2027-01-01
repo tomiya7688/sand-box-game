@@ -80,22 +80,18 @@ public class StructureStoreTests : IDisposable
     }
 
     [Fact]
-    public void Save_FailureKeepsExistingFile()
+    public void Save_IgnoresAForeignFolderAtTheOldFixedTempName()
     {
+        // 一時ファイルは保存ごとに一意な名前にする。固定名の "hut.json.tmp" に置かれたフォルダで保存は失敗しない（#164 周辺）
         var dir = NewDir();
         var store = new StructureStore(dir);
-        store.Save("hut", Hut());
         var path = Path.Combine(dir, "hut.json");
-        var before = File.ReadAllText(path);
-        // 一時ファイルの位置にフォルダを作って、書き込みを失敗させる
         Directory.CreateDirectory(path + ".tmp");
 
-        Assert.ThrowsAny<Exception>(() =>
-        {
-            store.Save("hut", StructureTestKit.Box(1, 1, 1, new StructureCell(0, 0, 0, "base:stone", null)));
-        });
+        store.Save("hut", Hut());
 
-        Assert.Equal(before, File.ReadAllText(path));
+        Assert.True(File.Exists(path));
+        Assert.True(Directory.Exists(path + ".tmp"));
     }
 
     [Theory]
