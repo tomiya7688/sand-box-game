@@ -108,7 +108,9 @@ public sealed class ArtEditorSession
             case ArtEditorTool.Eyedropper:
                 if (x >= 0 && x < Canvas.Size && y >= 0 && y < Canvas.Size)
                 {
-                    Color = Canvas.Sample(x, y);
+                    // 透明は色として拾わない（#181）。拾うと以後のブラシが黙って消しゴムになるため、色は変えない。
+                    ArtColor picked = Canvas.Sample(x, y);
+                    if (!picked.IsTransparent) Color = picked;
                 }
                 break;
         }

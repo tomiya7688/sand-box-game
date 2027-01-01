@@ -158,6 +158,23 @@ public class ArtEditorSessionTests
         Assert.False(session.IsDrawing);
     }
 
+    // #181: 透明な画素をスポイトで取ると、以後のブラシが黙って消しゴムになっていた。透明は色として拾わない。
+    [Fact]
+    public void PointerDown_Eyedropper_OnTransparentPixel_KeepsColor_SoBrushStillPaints()
+    {
+        ArtEditorSession session = NewSession();
+        session.Canvas.Paint(1, 1, Blue);
+        session.SetTool(ArtEditorTool.Eyedropper);
+
+        session.PointerDown(0, 0); // 透明な画素
+        Assert.Equal(Red, session.Color);
+
+        session.SetTool(ArtEditorTool.Brush);
+        session.PointerDown(2, 2);
+        session.ReleasePointer();
+        Assert.Equal(Red, session.Canvas.Sample(2, 2));
+    }
+
     [Fact]
     public void PointerDown_Eyedropper_OutOfRange_KeepsColor()
     {
