@@ -23,7 +23,8 @@ public static class MaterialCount
         int minY = Math.Min(cornerA.Y, cornerB.Y), maxY = Math.Max(cornerA.Y, cornerB.Y);
         int minZ = Math.Min(cornerA.Z, cornerB.Z), maxZ = Math.Max(cornerA.Z, cornerB.Z);
         long sx = (long)maxX - minX + 1, sy = (long)maxY - minY + 1, sz = (long)maxZ - minZ + 1;
-        long volume = sx * sy * sz;
+        // 各辺は最大 2^32 なので、3 辺の積は long では溢れる（#255）。Int128 なら真の体積をそのまま比べられる。
+        Int128 volume = (Int128)sx * sy * sz;
 
         // 寸法（座標の範囲・高さ）を体積より先に判定する（#74）。
         // 終端の次の値が int を超える範囲は、FillOperation と同じく TooLarge で拒否する。
