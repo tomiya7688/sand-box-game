@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace SandBox.Core;
@@ -13,6 +14,8 @@ public enum GraphicsSettingsLoadStatus
     ValueRejected,
     /// <summary>JSON として読めない、またはルートが object でない。退避する。</summary>
     Unreadable,
+    /// <summary>読込中の一時的な I/O 例外（ロックなど）。ファイルは退避せず残す（#164）。既定値で起動し、保存はしない。</summary>
+    ReadFailed,
 }
 
 /// <summary>読込結果。BackupPath は Unreadable のときの退避先（失敗時は null）。</summary>
@@ -32,19 +35,15 @@ public static class GraphicsSettingsStore
     public static void Save(string path, GraphicsPresetId preset)
     {
         if (File.Exists(path)) return;
-        var dir = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        var tmp = path + ".tmp";
+        // 不正なパス（OS で使えない文字など）は、呼び出し側が扱う I/O の例外として投げる（#164）
         try
         {
-            File.WriteAllText(tmp, $"{{\"version\":{CurrentVersion},\"preset\":\"{preset}\"}}");
-            File.Move(tmp, path, overwrite: true);
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            DurableFile.Replace(path, Encoding.UTF8.GetBytes($"{{\"version\":{CurrentVersion},\"preset\":\"{preset}\"}}"));
         }
-        catch
-        {
-            try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            throw;
-        }
+        catch (ArgumentException e) { throw new IOException($"保存先のパスが不正です: {e.Message}", e); }
+        catch (NotSupportedException e) { throw new IOException($"保存先のパスが不正です: {e.Message}", e); }
     }
 
     /// <summary>設定を読む。例外は外へ投げない。now はテスト用。</summary>
@@ -87,9 +86,14 @@ public static class GraphicsSettingsStore
             return new GraphicsSettingsLoadResult(GraphicsSettingsLoadStatus.Ok, id, warnings);
         }
         catch (JsonException) { return Unreadable(path, now); }
-        catch (IOException) { return Unreadable(path, now); }
-        catch (UnauthorizedAccessException) { return Unreadable(path, now); }
+        // 読めなかっただけのファイルは壊れていない。移さず残す（#164）
+        catch (IOException e) { return ReadFailed(e); }
+        catch (UnauthorizedAccessException e) { return ReadFailed(e); }
     }
+
+    private static GraphicsSettingsLoadResult ReadFailed(Exception e) =>
+        new(GraphicsSettingsLoadStatus.ReadFailed, GraphicsPresets.Default,
+            new[] { $"graphics.json を読めなかったので既定値で起動する。ファイルは残します: {e.Message}" });
 
     private static GraphicsSettingsLoadResult Unreadable(string path, DateTime? now) =>
         new(GraphicsSettingsLoadStatus.Unreadable, GraphicsPresets.Default, Array.Empty<string>(),

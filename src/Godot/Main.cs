@@ -391,6 +391,11 @@ public partial class Main : Node3D
             case GraphicsSettingsLoadStatus.ValueRejected:
                 GD.PushWarning("グラフィック設定の値が使えないため既定値で起動する。");
                 break;
+            case GraphicsSettingsLoadStatus.ReadFailed:
+                // ファイルは残っている。既存のファイルは保存で上書きしないので、このセッションでは保存しない
+                _graphicsWritable = false;
+                GD.PushWarning("グラフィック設定を読めなかったため既定値で起動する。ファイルは残し、このセッションでは設定を保存しない。");
+                break;
         }
         ApplyGraphics(load.Preset, announce: true);
     }
