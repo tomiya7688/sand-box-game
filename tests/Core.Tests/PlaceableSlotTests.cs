@@ -60,10 +60,10 @@ public class PlaceableSlotTests
     }
 
     [Fact]
-    public void IndexOf_IdBeyondNinthSlot_ReturnsNull()
+    public void IndexOf_IdBeyondNinthSlot_ReturnsItsListIndex()
     {
-        // 枠は 9 件まで。10 番目（index 9）の id は枠の外なので、IndexOf は null を返す
+        // 数字キーの枠は 9 件まで。10 番目（index 9）の id も、一覧の中なら index を返す（中クリックで選べる。#170）
         ushort[] tenIds = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 };
-        Assert.Null(PlaceableSlots.IndexOf(tenIds, 19));
+        Assert.Equal(9, PlaceableSlots.IndexOf(tenIds, 19));
     }
 }

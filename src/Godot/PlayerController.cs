@@ -178,6 +178,7 @@ public partial class PlayerController : Camera3D
                 else EditBlock(place: true);
             }
             else if (button.ButtonIndex == MouseButton.Middle) PickBlock();
+            else if (button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown) CycleBlock(button.ButtonIndex == MouseButton.WheelUp ? +1 : -1);
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false } digit
             && DigitOfKey(digit.Keycode) is var (number, keypad)
@@ -433,7 +434,7 @@ public partial class PlayerController : Camera3D
         _ => null,
     };
 
-    /// <summary>枠 index の設置ブロックを選ぶ。空の枠は選ばず、選択を変えずに一言出す（#119）。</summary>
+    /// <summary>枠 index（数字キーの 0〜8）の設置ブロックを選ぶ。空の枠は選ばず、選択を変えずに一言出す（#119）。</summary>
     private void SelectSlot(int slot)
     {
         if (_registry is null) return;
@@ -442,6 +443,13 @@ public partial class PlayerController : Camera3D
             _showMessage($"枠 {slot + 1} は空です");
             return;
         }
+        SelectBlock(id);
+    }
+
+    /// <summary>設置するブロックを id で選ぶ。バーの枠か、ホイール・中クリックで選ばれた一覧の中の候補。</summary>
+    private void SelectBlock(ushort id)
+    {
+        if (_registry is null) return;
         _selectedId = id;
         _hasSelection = true;
         var def = _registry.Get(_selectedId);
@@ -450,13 +458,22 @@ public partial class PlayerController : Camera3D
         GD.Print($"設置ブロック: {shown}");
     }
 
-    /// <summary>中クリック（Pick Block）: 視線の先のブロックが設置の枠にあれば、その枠を選ぶ。無ければ何もしない。</summary>
+    /// <summary>ホイール: 設置候補の一覧（数字キーの枠の外も含む）を前後に 1 つ送って選ぶ（#202）。</summary>
+    private void CycleBlock(int delta)
+    {
+        if (_registry is null || _placeable.Count == 0) return;
+        if (PlaceableCycle.Step(_placeable, _hasSelection ? (ushort?)_selectedId : null, delta) is not { } id) return;
+        SelectBlock(id);
+    }
+
+    /// <summary>中クリック（Pick Block）: 視線の先のブロックが設置の候補にあれば、それを選ぶ。無ければ何もしない。</summary>
     private void PickBlock()
     {
         if (_world is null || _registry is null) return;
         if (RaycastLook() is not { } h) return;
-        if (PlaceableSlots.IndexOf(_placeable, _world.GetBlock(h.Block)) is not { } slot) return;
-        SelectSlot(slot);
+        var id = _world.GetBlock(h.Block);
+        if (PlaceableSlots.IndexOf(_placeable, id) is null) return;
+        SelectBlock(id);
     }
 
     /// <summary>設置するブロックの名前（"base:stone" など）。</summary>
