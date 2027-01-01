@@ -82,9 +82,11 @@ internal static class AnimationJson
                 if (frames[i].Time < frames[i - 1].Time)
                 { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", i), "time"), "keyframes が time の昇順ではありません"); return null; }
             }
-            if (MathF.Abs(frames[0].Time) > Tolerance)
+            // 許容差は duration に比例して縮める。短い duration で絶対 1e-4 は緩すぎる（Issue #137 項目 2）
+            var tolerance = MathF.Min(Tolerance, duration * 1e-3f);
+            if (MathF.Abs(frames[0].Time) > tolerance)
             { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", 0), "time"), "先頭の keyframe の time が 0 ではありません"); return null; }
-            if (MathF.Abs(frames[^1].Time - duration) > Tolerance)
+            if (MathF.Abs(frames[^1].Time - duration) > tolerance)
             { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", frames.Count - 1), "time"), "末尾の keyframe の time が duration と一致しません"); return null; }
 
             return new AnimationDefinition(id!, duration, loop, frames, pivot);

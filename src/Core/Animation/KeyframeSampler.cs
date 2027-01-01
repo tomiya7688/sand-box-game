@@ -66,6 +66,10 @@ public static class KeyframeSampler
         _ => t,
     };
 
-    private static Vec3 Lerp(Vec3 a, Vec3 b, float t) =>
-        new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
+    // 差 (b - a) を取らない形にする。差が float の上限を超えて無限大になるのを防ぐ（Issue #137）。
+    private static Vec3 Lerp(Vec3 a, Vec3 b, float t)
+    {
+        var u = 1f - t;
+        return new(a.X * u + b.X * t, a.Y * u + b.Y * t, a.Z * u + b.Z * t);
+    }
 }
