@@ -53,8 +53,11 @@ public sealed class Chunk
         return (y * SizeXZ + lz) * SizeXZ + lx;
     }
 
-    /// <summary>その位置の動きの状態を消す。</summary>
-    public void ClearBehaviorState(int lx, int y, int lz) => BehaviorStates.Remove(Index(lx, y, lz));
+    /// <summary>その位置の動きの状態を消す。消したものがあれば保存対象なので SaveDirty を立てる。</summary>
+    public void ClearBehaviorState(int lx, int y, int lz)
+    {
+        if (BehaviorStates.Remove(Index(lx, y, lz))) SaveDirty = true;
+    }
 
     public ushort Get(int lx, int y, int lz) => _blocks[Index(lx, y, lz)];
 
