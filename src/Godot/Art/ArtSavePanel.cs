@@ -38,8 +38,8 @@ public partial class ArtSavePanel : VBoxContainer
         {
             if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.S } saveKey && ShortcutModifiers.IsPrimaryAlone(saveKey.CtrlPressed, saveKey.MetaPressed, saveKey.ShiftPressed, saveKey.AltPressed, OS.GetName() == "macOS"))
             {
-                TrySave();
-                nameField.AcceptEvent();
+                // 保存できたときだけ飲み込む。名前が不正なら通し、Ctrl+S の入力を消さない（#498）
+                if (TrySave()) nameField.AcceptEvent();
             }
         };
         _name = nameField;
@@ -54,7 +54,12 @@ public partial class ArtSavePanel : VBoxContainer
 
         var names = new ItemList { CustomMinimumSize = new Vector2(0, 120), FocusMode = Control.FocusModeEnum.None };
         // 一覧を選ぶと、その名前を名前欄に入れる（読込の手間を減らすだけ）。
-        names.ItemSelected += index => nameField.Text = names.GetItemText((int)index);
+        // 代入では TextChanged が出ないため、判定を明示的に合わせる（#188: 選んだ名前で Save・Load が押せないのを防ぐ）。
+        names.ItemSelected += index =>
+        {
+            nameField.Text = names.GetItemText((int)index);
+            ShowMessage(ApplyNameCheck() ?? "");
+        };
         _names = names;
         AddChild(_names);
 
