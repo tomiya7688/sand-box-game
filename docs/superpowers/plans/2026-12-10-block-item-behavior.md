@@ -169,6 +169,7 @@ git commit -m "feat(core): add item registry with block linkage"
   - `class LoadReport { IReadOnlyList<string> Warnings; void Warn(string) }`
   - `class ModLoader` — `ModLoader(BlockRegistry blocks, ItemRegistry items, LoadReport report)`、`void LoadMods(string modsRoot)`。`modsRoot` の下の各フォルダを mod とし、名前順に読む。
   - 1 ファイルの形式（ブロック）: `{ "id": "base:stone", "opaque": true, "color": [128,128,128] }`。`id` は必須。`opaque` は既定 true。`color` は必須で 3 要素の 0〜255。
+  - 注記（#259）: 書けるキーの全体（`movable`・`liquid`・`textures`・`translucent`・`unbreakable`・`name`・`shape`・`texture`・`behavior` を含む）と既定値は `docs/modding.md` §3 の表が正。`movable` の既定は `true`、`liquid` の既定は `false`、`opaque` の既定は `liquid` が偽なら `true`、真なら `false`。
   - 1 ファイルの形式（アイテム）: `{ "id": "base:stone_item", "places_block": "base:stone" }`。`places_block` は任意。存在しないブロックを指すとその定義を捨てて警告。
   - `air` は `BlockRegistry` が自動登録済みなので、`base:air` の JSON は警告して無視する。
 - 検証の方針: JSON の構文エラー、必須項目の欠落、型違い、不正な ID、重複 ID（後のものを捨てる）はすべて `LoadReport.Warn` に記録し、例外を外へ出さない。

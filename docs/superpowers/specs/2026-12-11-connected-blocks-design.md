@@ -68,6 +68,7 @@
 - `group`: 接続の相手を決める名前。同じ `group` を持つブロック同士がつながる。
 - `center`: 常に描くパーツ。座標はブロックの 0〜1 の範囲（ブロック内の割合）。
 - `arms`: 隣の条件が満たされたときに追加で描くパーツ。条件は `neighbor_group`（隣が同じ group か）と `dir`（north/south/east/west/up/down）。
+> 注記（#259）: `when.neighbor_group` は、自分の group か、いずれかのブロックの `shape.group` に限る（`src/Core/Mods/ShapeJson.cs`）。それ以外は定義ごと拒否される。`when.dir` は `north`〜`down` の 6 つ。階段のように `when.facing`（`north`〜`west`）も書け、隣の向きが一致するときだけ腕を描く（`shape.facing: true` が必要。例: `mods/base/blocks/stairs.json`）。書式は `docs/modding.md` §4。
 - `shape` を書かないブロックは、従来どおり 1 立方体。
 
 ### 4.2 検証（Core の ModLoader）
