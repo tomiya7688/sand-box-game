@@ -13,6 +13,26 @@ GODOT="${GODOT:-/opt/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable
 export DOTNET_ROOT="${DOTNET_ROOT:-/opt/dotnet}"
 export PATH="$DOTNET_ROOT:$PATH"
 
+# 消してよいフォルダかを、rm -rf の前に確かめる（#185）。
+# リポジトリ自身・その親・/・ホーム、追跡ファイルのあるフォルダ（src/ など）は拒否する。
+check_dir_safe() { # 名前 パス
+  local name="$1" d="$2" rel
+  case "$d" in
+    /|"$HOME") echo "$name が危険な場所です（$d）。別のフォルダを指定してください" >&2; exit 2 ;;
+  esac
+  if [[ "$ROOT/" == "$d/"* ]]; then
+    echo "$name がリポジトリ自身かその親です（$d）。消せないので別のフォルダを指定してください" >&2; exit 2
+  fi
+  if [[ "$d" == "$ROOT/"* ]]; then
+    rel="${d#"$ROOT"/}"
+    if [ -n "$(git -C "$ROOT" ls-files -- "$rel" 2>/dev/null | head -1)" ]; then
+      echo "$name に追跡されているファイルがあります（$rel）。消せないので別のフォルダを指定してください" >&2; exit 2
+    fi
+  fi
+}
+check_dir_safe "出力先" "$OUT"
+if [ -n "${SANDBOX_ART_KEEP:-}" ]; then check_dir_safe "SANDBOX_ART_KEEP" "$(realpath -m "$SANDBOX_ART_KEEP")"; fi
+
 for t in xvfb-run xdotool jq; do
   command -v "$t" >/dev/null || { echo "$t が必要です" >&2; exit 2; }
 done
@@ -80,7 +100,13 @@ for ((i = 0; i < N; i++)); do
       k="$(jq -r '.key' <<<"$step")"; hold="$(jq -r '.hold_seconds // 0' <<<"$step")"
       if [ "$hold" = 0 ]; then xd key "$k"; else xd keydown "$k"; sleep "$hold"; xd keyup "$k"; fi ;;
     click)
-      b="$(jq -r '.click' <<<"$step")"; xd click "$([ "$b" = left ] && echo 1 || echo 3)" ;;
+      # 値は left / middle / right だけ。知らない値を右クリックに化けさせず、台本の誤りとして止める（#185）
+      b="$(jq -r '.click' <<<"$step")"
+      case "$b" in
+        left) btn=1 ;; middle) btn=2 ;; right) btn=3 ;;
+        *) echo "click の値が不明（$b）。left / middle / right のいずれかにしてください（台本の誤り）" >&2; exit 2 ;;
+      esac
+      xd click "$btn" ;;
     wait) sleep "$(jq -r '.wait' <<<"$step")" ;;
     move)
       mx="$(jq -r '.move[0]' <<<"$step")"; my="$(jq -r '.move[1]' <<<"$step")"
