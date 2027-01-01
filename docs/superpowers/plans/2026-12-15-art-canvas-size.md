@@ -114,6 +114,7 @@ public static bool TryCellAt(float pointX, float pointY, float originX, float or
 
 // ArtSnapshot（コンストラクタの引数は変えない。辺は layers[0].Size から取り、CreateLayers がその辺で作る）
 ```
+> 注記（#241）: `ArtCanvas.MaxSize` は実装では意図的に削除済み（`src/Core/Art/ArtCanvas.cs` には `MinSize = 16`・`DefaultSize = 32` があり、許可は 16・32・64 で `IsAllowedSize` が判定する）。この計画の `MaxSize` の記述は古い。
 
 **Consumes:** なし。
 
@@ -331,6 +332,7 @@ public void NewCanvas(int size);
 
 **Files:**
 - Create: `tests/visual/scenarios/visual-art-resolution.json`、`tests/visual/fixtures/mods/arttest/textures/res16.png`・`res32.png`・`res64.png`、`tests/visual/fixtures/mods/arttest/blocks/res16.json`・`res32.json`・`res64.json`
+> 注記（#241）: 台本は 1 本ではなく、`tests/visual/scenarios/visual-art-resolution-16.json`・`-32.json`・`-64.json` の 3 本に分かれている。この計画の台本名は古い。
 - Create（任意）: `tests/visual/scenarios/visual-art-size.json`（エディタで 64 を選んで描き保存する台本）
 
 **手順（すべて「実行して画像を開く」。実行するまでは NOT RUN）:**
