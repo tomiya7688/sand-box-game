@@ -49,6 +49,87 @@ public class ChunkMesherWaterTests
         return list;
     }
 
+    // #62: 上面の頂点 A に、固体に接する辺のビット（WaterEdge）を入れる。同じ上面の 4 頂点は同じ値
+    [Fact]
+    public void TopFace_BesideSolidWest_CarriesWestBitOnAllFourVertices()
+    {
+        var (reg, world, chunk, stone, water, _) = Setup();
+        chunk.Set(4, 5, 5, stone);
+        chunk.Set(5, 5, 5, water);
+        var mesh = Build(world, reg);
+
+        var tops = WaterDataWithNormal(mesh.Water, new Vec3(0, 1, 0));
+        Assert.Equal(4, tops.Count);
+        foreach (var t in tops) Assert.Equal(WaterEdge.West, t.EdgeMask);
+    }
+
+    [Fact]
+    public void TopFace_BesideSolidEast_CarriesEastBit()
+    {
+        var (reg, world, chunk, stone, water, _) = Setup();
+        chunk.Set(6, 5, 5, stone);
+        chunk.Set(5, 5, 5, water);
+        var mesh = Build(world, reg);
+
+        foreach (var t in WaterDataWithNormal(mesh.Water, new Vec3(0, 1, 0))) Assert.Equal(WaterEdge.East, t.EdgeMask);
+    }
+
+    [Fact]
+    public void TopFace_BesideSolidNorthAndSouth_CarriesBothBits()
+    {
+        // 北は -Z、南は +Z
+        var (reg, world, chunk, stone, water, _) = Setup();
+        chunk.Set(5, 5, 4, stone);
+        chunk.Set(5, 5, 6, stone);
+        chunk.Set(5, 5, 5, water);
+        var mesh = Build(world, reg);
+
+        foreach (var t in WaterDataWithNormal(mesh.Water, new Vec3(0, 1, 0)))
+            Assert.Equal(WaterEdge.North | WaterEdge.South, t.EdgeMask);
+    }
+
+    [Fact]
+    public void TopFace_InOpenAir_HasNoEdgeBits()
+    {
+        var (reg, world, chunk, _, water, _) = Setup();
+        chunk.Set(5, 5, 5, water);
+        var mesh = Build(world, reg);
+
+        foreach (var t in WaterDataWithNormal(mesh.Water, new Vec3(0, 1, 0))) Assert.Equal(0, t.EdgeMask);
+    }
+
+    [Fact]
+    public void SideFaces_CarryNoEdgeBits_EvenBesideSolid()
+    {
+        var (reg, world, chunk, stone, water, _) = Setup();
+        chunk.Set(4, 5, 5, stone);
+        chunk.Set(5, 5, 5, water);
+        var mesh = Build(world, reg);
+
+        foreach (var n in new[] { new Vec3(0, 0, -1), new Vec3(1, 0, 0), new Vec3(0, 0, 1) })
+            foreach (var s in WaterDataWithNormal(mesh.Water, n)) Assert.Equal(0, s.EdgeMask);
+    }
+
+    // #62: 辺までの距離は面の中の座標から出す。世界座標の fract は面の端で 0 に戻り、反対側の辺の線が出る
+    [Fact]
+    public void TopFace_CarriesLocalCoordsWithinTheCell()
+    {
+        var (reg, world, chunk, _, water, _) = Setup();
+        chunk.Set(5, 5, 7, water);
+        var mesh = Build(world, reg);
+
+        var w = mesh.Water;
+        int checkedCount = 0;
+        for (int i = 0; i < w.Vertices.Count; i++)
+        {
+            if (w.Normals[i] != new Vec3(0, 1, 0)) continue;
+            Near(w.Vertices[i].X - 5, w.Data[i].LocalX);
+            Near(w.Vertices[i].Z - 7, w.Data[i].LocalZ);
+            checkedCount++;
+        }
+        Assert.Equal(4, checkedCount);
+    }
+
     [Fact]
     public void SingleWaterBlockInAir_EmitsTopAndFourSides_NoBottom_NoSolid()
     {

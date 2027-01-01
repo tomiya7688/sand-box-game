@@ -18,8 +18,7 @@ public class WaterShadingTests
         Assert.Equal(0.80, WaterShading.AlphaDeep);
         Assert.Equal(3.0, WaterShading.FresnelPower);
         Assert.Equal(0.6, WaterShading.FresnelMax);
-        Assert.Equal(0.2, WaterShading.FoamStart);
-        Assert.Equal(1.0, WaterShading.FoamEnd);
+        Assert.Equal(0.125, WaterShading.FoamLineWidth);
         Assert.Equal(0.85, WaterShading.FoamMix);
     }
 
@@ -96,34 +95,35 @@ public class WaterShadingTests
         }
     }
 
+    // #62: 泡は岸の帯ではなく、固体に接する辺から 1/8 ブロック以内の線。式は smoothstep の反転（辺で 1、線の幅で 0）
     [Fact]
-    public void FoamAmount_IsZeroAtFoamStart()
+    public void FoamLine_IsOneAtSolidEdge()
     {
-        Assert.Equal(0.0, WaterShading.FoamAmount(0.2), 9);
+        Assert.Equal(1.0, WaterShading.FoamLine(0.0), 9);
     }
 
     [Fact]
-    public void FoamAmount_IsOneAtFoamEnd()
+    public void FoamLine_IsZeroAtAndBeyondLineWidth()
     {
-        Assert.Equal(1.0, WaterShading.FoamAmount(1.0), 9);
+        Assert.Equal(0.0, WaterShading.FoamLine(WaterShading.FoamLineWidth), 9);
+        Assert.Equal(0.0, WaterShading.FoamLine(0.5), 9);
     }
 
-    // smoothstep(0.2, 1.0, 0.5): t = 0.3 / 0.8、t² (3 − 2t) ≒ 0.316406
-    // （実機の撮影で泡が弱かったため FoamStart を 0.35 から 0.2 へ下げた。visual-water.json の C4 で確認）
+    // 1 − smoothstep(0, 0.125, 0.0625): t = 0.5 で 0.5
     [Fact]
-    public void FoamAmount_AtMiddleMatchesSmoothstep()
+    public void FoamLine_AtHalfWidthIsHalf()
     {
-        Assert.Equal(0.316406, WaterShading.FoamAmount(0.5), 5);
+        Assert.Equal(0.5, WaterShading.FoamLine(0.0625), 9);
     }
 
     [Fact]
-    public void FoamAmount_IsNonDecreasing()
+    public void FoamLine_IsNonIncreasingWithDistance()
     {
-        double previous = WaterShading.FoamAmount(0);
-        for (double shore = 0.05; shore <= 1.0 + 1e-9; shore += 0.05)
+        double previous = WaterShading.FoamLine(0);
+        for (double d = 0.005; d <= 0.25 + 1e-9; d += 0.005)
         {
-            double current = WaterShading.FoamAmount(shore);
-            Assert.True(current >= previous - 1e-12, $"shore={shore} で減少している");
+            double current = WaterShading.FoamLine(d);
+            Assert.True(current <= previous + 1e-12, $"d={d} で増加している");
             previous = current;
         }
     }
