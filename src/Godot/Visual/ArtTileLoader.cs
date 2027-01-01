@@ -13,7 +13,7 @@ public static class ArtTileLoader
     /// names の順に絵を返す。パスが無い・読めない・正方形でない・16/32/64 でない場合は警告して
     /// (232,232,232,255) の灰色の升（辺 <see cref="ArtCanvas.MinSize"/>）にする（読み込みは落とさない）。
     /// </summary>
-    public static IReadOnlyList<ArtTile> Load(IReadOnlyList<string> names, IReadOnlyDictionary<string, string> paths)
+    public static IReadOnlyList<ArtTile> Load(IReadOnlyList<string> names, IReadOnlyDictionary<string, string> paths, Action<string>? warn = null)
     {
         var result = new List<ArtTile>(names.Count);
         foreach (string name in names)
@@ -21,23 +21,23 @@ public static class ArtTileLoader
             ArtTile? tile = null;
             if (!paths.TryGetValue(name, out string? path))
             {
-                GD.PushWarning($"art:{name} の PNG が見つかりません。灰色の升にします。");
+                (warn ?? GD.PushWarning)($"art:{name} の PNG が見つかりません。灰色の升にします。");
             }
             else
             {
-                tile = TryRead(name, path);
+                tile = TryRead(name, path, warn ?? GD.PushWarning);
             }
             result.Add(tile ?? Fallback(name));
         }
         return result;
     }
 
-    private static ArtTile? TryRead(string name, string path)
+    private static ArtTile? TryRead(string name, string path, Action<string> warn)
     {
         var image = Image.LoadFromFile(path);
         if (image is null || image.IsEmpty())
         {
-            GD.PushWarning($"art:{name} の PNG を読めません: {path}。灰色の升にします。");
+            warn($"art:{name} の PNG を読めません: {path}。灰色の升にします。");
             return null;
         }
         image.Convert(Image.Format.Rgba8);
@@ -45,13 +45,13 @@ public static class ArtTileLoader
         int height = image.GetHeight();
         if (width != height || !ArtCanvas.IsAllowedSize(width))
         {
-            GD.PushWarning($"art:{name} の PNG が 16/32/64 の正方形ではありません ({width}x{height}): {path}。灰色の升にします。");
+            warn($"art:{name} の PNG が 16/32/64 の正方形ではありません ({width}x{height}): {path}。灰色の升にします。");
             return null;
         }
         byte[] data = image.GetData();
         if (data.Length != width * height * 4)
         {
-            GD.PushWarning($"art:{name} の PNG の画素数が不正です: {path}。灰色の升にします。");
+            warn($"art:{name} の PNG の画素数が不正です: {path}。灰色の升にします。");
             return null;
         }
         return new ArtTile(name, data, width);
