@@ -51,4 +51,56 @@ public class DirectionMathTests
 
         Assert.Throws<OverflowException>(() => DirectionMath.Offset(start, Direction.East));
     }
+
+    [Fact]
+    public void Offset_West_FromIntMinValueX_Throws()
+    {
+        // int.MinValue から -1 すると折り返さず例外で拒否する。
+        var start = new WorldPos(int.MinValue, 0, 0);
+
+        Assert.Throws<OverflowException>(() => DirectionMath.Offset(start, Direction.West));
+    }
+
+    [Fact]
+    public void Offset_North_FromIntMinValueZ_Throws()
+    {
+        var start = new WorldPos(0, 0, int.MinValue);
+
+        Assert.Throws<OverflowException>(() => DirectionMath.Offset(start, Direction.North));
+    }
+
+    [Fact]
+    public void Offset_South_FromIntMaxValueZ_Throws()
+    {
+        var start = new WorldPos(0, 0, int.MaxValue);
+
+        Assert.Throws<OverflowException>(() => DirectionMath.Offset(start, Direction.South));
+    }
+
+    [Fact]
+    public void Offset_Down_FromYZero_ReturnsNegativeY()
+    {
+        // Offset は高さの範囲を見ない（純粋な整数の加減算）。高さの外かどうかは呼び出し側が判定する。
+        Assert.Equal(new WorldPos(3, -1, 3), DirectionMath.Offset(new WorldPos(3, 0, 3), Direction.Down));
+    }
+
+    [Fact]
+    public void Offset_Up_FromTopLayer_ReturnsY256()
+    {
+        Assert.Equal(new WorldPos(3, 256, 3), DirectionMath.Offset(new WorldPos(3, 255, 3), Direction.Up));
+    }
+
+    [Theory]
+    [InlineData(Direction.North, Direction.South)]
+    [InlineData(Direction.East, Direction.West)]
+    [InlineData(Direction.Up, Direction.Down)]
+    public void Offset_ThereAndBack_ReturnsStart(Direction d, Direction back)
+    {
+        var start = new WorldPos(-7, 120, 42);
+
+        var there = DirectionMath.Offset(start, d);
+
+        Assert.NotEqual(start, there);
+        Assert.Equal(start, DirectionMath.Offset(there, back));
+    }
 }
