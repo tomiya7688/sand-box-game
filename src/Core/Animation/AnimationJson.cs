@@ -8,6 +8,10 @@ internal static class AnimationJson
     /// <summary>先頭が 0・末尾が duration の判定に使う許容誤差。</summary>
     public const float Tolerance = 1e-4f;
 
+    /// <summary>duration の許容範囲（秒）。これより短いと周回で姿勢が揺れ、長いと実質動かない（Issue #107）。</summary>
+    public const float MinDuration = 0.01f;
+    public const float MaxDuration = 3600f;
+
     private static readonly string[] Allowed = { "id", "duration", "loop", "keyframes", "pivot" };
     private static readonly string[] KeyframeAllowed = { "time", "position", "rotation", "scale", "ease" };
     private static readonly string[] OptionalKeyframeKeys = { "position", "rotation", "scale", "ease" };
@@ -41,6 +45,9 @@ internal static class AnimationJson
             { error = JsonPath.Error("duration", "duration が扱える範囲を超えています"); return null; }
             if (duration <= 0f)
             { error = JsonPath.Error("duration", "duration は正の数である必要があります"); return null; }
+            // 極端に短い・長い duration は周回の揺れや、動かないアニメーションになるので拒否する（Issue #107）
+            if (duration < MinDuration || duration > MaxDuration)
+            { error = JsonPath.Error("duration", $"duration は {MinDuration}〜{MaxDuration} 秒の範囲である必要があります"); return null; }
 
             // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
             BehaviorJson.NoteIfNull(root, "loop", "", notes);
