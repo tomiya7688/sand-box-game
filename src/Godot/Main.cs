@@ -672,6 +672,9 @@ public partial class Main : Node3D
             if (!_animatedBlockIds.Contains(_world.GetBlock(pos))) continue;
             if (!_animatedNodes.TryGetValue(pos, out var node))
             {
+                // 静的メッシュがこの升を作り直すまで、ノードを出さない。作り直しは MaxRebuildPerFrame で遅れうるので、
+                // 先に出すと古い静的な姿と二重に見える（#197）
+                if (!_world.IsMeshSettledAt(pos)) continue;
                 node = new AnimatedBlockNode();
                 AddChild(node);
                 var def = _registry.Get(_world.GetBlock(pos));
@@ -685,10 +688,10 @@ public partial class Main : Node3D
                 node.Play(anim, playback.StartSeconds);
         }
 
-        // 集合から外れた位置のノードを片付ける
+        // 集合から外れた位置のノードを片付ける。静的メッシュが追いつくまで残す（消したあとの穴を出さないため。#197）
         List<WorldPos>? stale = null;
         foreach (var pos in _animatedNodes.Keys)
-            if (!_active.Contains(pos)) (stale ??= new()).Add(pos);
+            if (!_active.Contains(pos) && _world.IsMeshSettledAt(pos)) (stale ??= new()).Add(pos);
         if (stale is null) return;
         foreach (var pos in stale)
         {
