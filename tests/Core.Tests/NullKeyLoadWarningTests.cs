@@ -112,7 +112,8 @@ public class NullKeyLoadWarningTests : IDisposable
     }
 
     private const string Push = "\"push\":{\"dir\":\"up\",\"limit\":1,\"ticks\":1}";
-    private const string Retract = "\"retract\":{\"dir\":\"up\",\"ticks\":1}";
+    // pull を 1 にして、clear を省いても何もしない retract（#149 で警告する）にならないようにする。このテストは null のキーの警告だけを見る
+    private const string Retract = "\"retract\":{\"dir\":\"up\",\"ticks\":1,\"pull\":1}";
 
     // json の @ を、null のキー（nullPart）か空文字に置き換えて読む
     [Theory]
