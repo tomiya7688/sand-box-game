@@ -25,6 +25,7 @@ public static class ControlsHelp
         new ControlHelpEntry("R", "構造物を回す（構造物モード中）"),
         new ControlHelpEntry("3", "角を置く（構造物モード中。二つ目で範囲をコピーとして保存し、選ぶ）。通常モードでは枠 3 を選ぶ"),
         new ControlHelpEntry("Q", "置く位置の予告を切り替える"),
+        new ControlHelpEntry("G", "置く高さを固定する（もう一度で解除。固定中は空中にも置ける）"),
         new ControlHelpEntry("Ctrl+Z", "直前の配置を元に戻す"),
         new ControlHelpEntry("F2", "描画の段階を切り替える"),
         new ControlHelpEntry("F4", "アートエディタを開く／閉じる"),

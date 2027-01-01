@@ -1,0 +1,107 @@
+{
+ "name": "feat-layer-lock",
+ "setup": {
+  "player": [
+   8.5,
+   12.5,
+   16.5
+  ],
+  "yaw_degrees": 0,
+  "pitch_degrees": -30,
+  "floor": "none",
+  "blocks": [
+   {
+    "block": "base:stone",
+    "fill": [
+     2,
+     9,
+     6,
+     14,
+     9,
+     18
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "snap": "00-aim-at-platform",
+   "expect": [
+    {
+     "selected_block": "base:stone"
+    }
+   ]
+  },
+  {
+   "key": "g"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "01-layer-locked",
+   "expect": [
+    {
+     "selected_block": "base:stone"
+    }
+   ]
+  },
+  {
+   "view": {
+    "player": [
+     10.5,
+     12.5,
+     16.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -30
+   }
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "02-moved-right-still-locked",
+   "expect": [
+    {
+     "selected_block": "base:stone"
+    }
+   ]
+  },
+  {
+   "click": "right"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "03-placed-on-locked-layer",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       10,
+       10,
+       13
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "g"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "04-unlocked",
+   "expect": [
+    {
+     "selected_block": "base:stone"
+    }
+   ]
+  }
+ ]
+}
