@@ -701,7 +701,7 @@ public partial class PlayerController : Camera3D
         if (_layerLock.Enabled)
         {
             _layerLock.Unlock();
-            _showMessage("高さ固定: オフ");
+            ShowLockToggle();
             return;
         }
         // 固定する層は、いま視線が指している置き先の高さ（固定前の判定で決める）
@@ -711,7 +711,13 @@ public partial class PlayerController : Camera3D
             return;
         }
         _layerLock.Lock(target.Y);
-        _showMessage($"高さ固定: 層 Y={target.Y}（もう一度 G で解除）");
+        ShowLockToggle();
+    }
+
+    /// <summary>G の切り替えの一言を出す。固定したときは出さない（ヒント行の「高さ固定: 層 Y=…」が出すため、二重表示になる。#75）。</summary>
+    private void ShowLockToggle()
+    {
+        if (LayerLock.ToggleMessage(_layerLock.Enabled) is { } message) _showMessage(message);
     }
 
     /// <summary>X: 断面を切り替える。入れるときは今の目の高さの段から（PageUp / PageDown で動かす）。</summary>
