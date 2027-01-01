@@ -2,10 +2,12 @@ using System.Globalization;
 
 namespace SandBox.Core;
 
-/// <summary>チャンクをファイルへ保存・読込する。保存は一時ファイル経由で原子的に行う。</summary>
+/// <summary>チャンクをファイルへ保存・読込する。保存は一時ファイル経由で原子的に行う。保存と読込は 1 つずつ実行する。</summary>
 public class WorldSaveService
 {
     private readonly string _rootDir;
+    // 下の記録（_backupBytes・_unreadableChunks）とファイルの操作を、保存と読込で 1 つずつにする（#71）
+    private readonly object _gate = new();
     private readonly ChunkSerializer _serializer = new();
     // テスト用: 一時ファイルを開いて全バイトを書いた後、移動の前に呼ばれる。例外を投げて書込失敗を再現できる
     private readonly Action<Stream>? _writeHook;
@@ -45,6 +47,11 @@ public class WorldSaveService
     /// チャンクを保存する。返り値は、保存できずに捨てた状態の警告（無ければ空）。保存の失敗は例外で知らせる。
     /// </summary>
     public IReadOnlyList<string> SaveChunk(Chunk chunk, BlockRegistry registry)
+    {
+        lock (_gate) return SaveChunkLocked(chunk, registry);
+    }
+
+    private IReadOnlyList<string> SaveChunkLocked(Chunk chunk, BlockRegistry registry)
     {
         if (SaveRefusedReason != null) throw new IOException(SaveRefusedReason);
         var path = PathOf(chunk.Pos);
@@ -125,7 +132,10 @@ public class WorldSaveService
     /// ファイルが無ければ Chunk は null（Corrupt ではない）。破損ファイルは削除しない。
     /// 内容が解析できない場合だけ Corrupt = true。読込時の IO 例外（一時的なロックなど）は破損扱いにせず、そのまま投げる。
     /// </summary>
-    public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry) => LoadChunkCore(pos, registry, out _);
+    public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry)
+    {
+        lock (_gate) return LoadChunkCore(pos, registry, out _);
+    }
 
     // raw には読んだバイト列を入れる（ファイルが無い・読めない場合は null）
     private LoadResult LoadChunkCore(ChunkPos pos, BlockRegistry registry, out byte[]? raw)
