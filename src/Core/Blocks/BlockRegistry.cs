@@ -28,6 +28,9 @@ public class BlockRegistry
     /// <summary>登録済みブロックの shape.group の集まり（形を持つブロックだけ）。</summary>
     public IReadOnlySet<string> Groups => _groups;
 
+    /// <summary>光る（Light が 1 以上の）ブロックが 1 つでも登録されていれば真。</summary>
+    public bool HasLightSources { get; private set; }
+
     /// <summary>定義を登録し、登録順に振ったIDを返す。</summary>
     public ushort Register(BlockDefinition def)
     {
@@ -48,6 +51,7 @@ public class BlockRegistry
         _idsByName[def.Name] = id;
         _artTextureNames.AddRange(newArtNames);
         if (def.Shape is { } shape) _groups.Add(shape.Group);
+        if (def.Light > 0) HasLightSources = true;
         return id;
     }
 

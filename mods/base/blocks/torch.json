@@ -1,0 +1,10 @@
+{
+  "id": "base:torch",
+  "opaque": false,
+  "color": [230, 175, 90],
+  "light": 14,
+  "shape": {
+    "group": "torch",
+    "center": { "min": [0.4375, 0, 0.4375], "max": [0.5625, 0.625, 0.5625] }
+  }
+}

@@ -34,7 +34,7 @@
 | ハーフブロック | 実装済 | 全作品（mods/base/blocks/slab.json） |
 | はしご | 未実装 #363 | 全作品 |
 | チェスト（中身） | 未実装 #69 | 全作品 |
-| 松明・光源 | 未実装 #70 | 全作品 |
+| 松明・光源 | 実装済 | 全作品（mods/base/blocks/torch.json。block の light） |
 | ベッド | 未実装 #314 | Minecraft、DQB2 |
 | 設定画面 | 未実装 #307 | 全作品（docs/superpowers/specs/2026-12-25-settings-compare.md） |
 | ポーズ画面（メニュー） | 未実装 #311 | 全作品 |
