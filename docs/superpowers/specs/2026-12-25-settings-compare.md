@@ -4,7 +4,7 @@
 - グラフィックのプリセット（Low/Medium/High、キーで巡回）: 保存する。`user://graphics.json`（Main.cs:244, 255, 302）。
 - マウス感度 0.003、移動速度 12、到達距離 8（PlayerController.cs:11-15）: 固定値。保存しない。
 - 設置の予告（Q）: 切替のみ。保存しない。
-- キー配置（WASD、Space、Shift、2、3、R、Tab、Ctrl+Z）: 固定。変更できない。
+- キー配置（WASD、Space、Shift、2、3、R、Tab、Ctrl+Z、Ctrl+Y）: 固定。変更できない。
 
 ## 比較表
 

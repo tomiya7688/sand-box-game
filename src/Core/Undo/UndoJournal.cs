@@ -16,19 +16,41 @@ public enum UndoStatus
 {
     /// <summary>直前の単位を元に戻した。</summary>
     Undone,
+    /// <summary>直前に取り消した単位をやり直した。</summary>
+    Redone,
     /// <summary>取り消せる記録が無い。</summary>
     NothingToUndo,
-    /// <summary>現在の値が記録の後の値と違うセルがある。何も変えていない。</summary>
+    /// <summary>やり直せる記録が無い。</summary>
+    NothingToRedo,
+    /// <summary>現在の値が記録の値（取り消しは後の値、やり直しは前の値）と違うセルがある。何も変えていない。</summary>
     Blocked,
     /// <summary>単位の中に未読込のチャンクのセルがある。何も変えていない。単位は残す。</summary>
     ChunkNotLoaded,
 }
 
-/// <summary>Undo の結果。Cells は Blocked / ChunkNotLoaded のときの対象セル。</summary>
-public sealed record UndoOutcome(UndoStatus Status, IReadOnlyList<WorldPos> Cells);
+/// <summary>Undo / Redo の結果。Cells は Blocked / ChunkNotLoaded のときの対象セル。</summary>
+public sealed record UndoOutcome(UndoStatus Status, IReadOnlyList<WorldPos> Cells)
+{
+    /// <summary>画面に出す一文。redo はやり直しの結果かどうか。</summary>
+    public string Describe(bool redo)
+    {
+        string refused = redo ? "やり直せません" : "戻せません";
+        return Status switch
+        {
+            UndoStatus.Undone => "元に戻しました",
+            UndoStatus.Redone => "やり直しました",
+            UndoStatus.NothingToUndo => "戻せるものがありません",
+            UndoStatus.NothingToRedo => "やり直せるものがありません",
+            UndoStatus.Blocked => $"{refused}: 後から変わったブロックがあります（{Cells.Count} 個）",
+            UndoStatus.ChunkNotLoaded => $"{refused}: 未読込のチャンクがあります",
+            _ => refused,
+        };
+    }
+}
 
 /// <summary>
-/// プレイヤーの操作を単位ごとに記録し、直前の単位を取り消す。
+/// プレイヤーの操作を単位ごとに記録し、直前の単位を取り消す・やり直す。
+/// 取り消した単位は、次の単位が履歴に入るまでやり直せる。履歴はメモリだけに持ち、保存しても消えない。
 /// BeginUnit と EndUnit で囲んだ間の World.SetBlock だけを記録する（単位の外の書き込みは記録しない）。
 /// 上限は件数（MaxUnits）と、履歴全体の変更セル数（MaxCells）の両方。古い単位から捨てる。
 /// </summary>
@@ -44,6 +66,9 @@ public sealed class UndoJournal
     private readonly int _maxCells;
     private readonly List<StoredUnit> _units = new();
     private int _totalCells;
+
+    // 取り消した単位（末尾が次にやり直す単位）。件数とセル数の合計は、_units と合わせて上限を超えない（新しい単位が入ると消えるため）。
+    private readonly List<RedoUnit> _redo = new();
 
     // 開いている単位のセル。同じ座標の後の書き込みは、最初の Before と最後の After を残す。
     private Dictionary<WorldPos, CellChange>? _open;
@@ -62,6 +87,9 @@ public sealed class UndoJournal
 
     private readonly record struct StoredUnit(UndoRecord Record, long EndSeq, Dictionary<WorldPos, long?> MovedBefore);
 
+    // Forward は、やり直しで RestoreCell に渡す変更（Before = やり直して書く値、After = 取り消し直後のはずの値）。
+    private readonly record struct RedoUnit(StoredUnit Unit, CellChange[] Forward, long UndoSeq);
+
     public UndoJournal(int maxUnits = MaxUnits, int maxCells = MaxCells)
     {
         if (maxUnits < 1) throw new ArgumentOutOfRangeException(nameof(maxUnits));
@@ -76,7 +104,10 @@ public sealed class UndoJournal
     /// <summary>履歴に入っている単位の数。</summary>
     public int UnitCount => _units.Count;
 
-    /// <summary>履歴に入っている変更セルの合計。</summary>
+    /// <summary>やり直せる単位の数。</summary>
+    public int RedoCount => _redo.Count;
+
+    /// <summary>取り消せる単位の変更セルの合計（やり直し待ちは含まない）。</summary>
     public int TotalCells => _totalCells;
 
     /// <summary>直前の単位が変更セル数の上限を超えて履歴に入らなかったときの警告。それ以外は null。</summary>
@@ -117,6 +148,11 @@ public sealed class UndoJournal
             return UndoEndResult.Rejected;
         }
 
+        // 新しい操作が入ったら、取り消した単位はやり直せない。
+        foreach (var r in _redo)
+            Forget(r.Unit.Record.Changes);
+        _redo.Clear();
+
         _units.Add(new StoredUnit(new UndoRecord(description, cells), _clock, _openMovedBefore));
         _totalCells += cells.Length;
         foreach (var c in cells)
@@ -126,14 +162,17 @@ public sealed class UndoJournal
         return UndoEndResult.Kept;
     }
 
-    private void EvictOldest() => RemoveUnit(0);
-
-    // 単位を 1 件外す。どの単位にも残らない座標は、移動の記録も消す。
-    private void RemoveUnit(int index)
+    private void EvictOldest()
     {
-        var changes = _units[index].Record.Changes;
+        var changes = _units[0].Record.Changes;
         _totalCells -= changes.Count;
-        _units.RemoveAt(index);
+        _units.RemoveAt(0);
+        Forget(changes);
+    }
+
+    // 外した単位の座標の参照を減らす。どの単位にも残らない座標は、移動の記録も消す。
+    private void Forget(IReadOnlyList<CellChange> changes)
+    {
         foreach (var c in changes)
         {
             if (--_cellRefs[c.Pos] > 0) continue;
@@ -320,13 +359,68 @@ public sealed class UndoJournal
         if (changed.Count > 0) return new UndoOutcome(UndoStatus.Blocked, changed);
 
         // 取り消しの書き込みは単位の外で行うので、記録されない。
-        foreach (var c in own)
+        // やり直しで同じ値に戻せるように、書く前の向きと動きの状態を覚える。
+        var forward = new CellChange[own.Count];
+        for (int i = 0; i < own.Count; i++)
+        {
+            var c = own[i];
+            var chunk = world.GetChunk(c.Pos.Chunk)!;
+            var facing = chunk.GetFacing(c.Pos.LocalX, c.Pos.Y, c.Pos.LocalZ);
+            var state = chunk.GetBehaviorState(c.Pos.LocalX, c.Pos.Y, c.Pos.LocalZ);
             world.RestoreCell(c);
+            forward[i] = new CellChange(c.Pos, c.AfterId, facing, c.BeforeId, world.GetFacing(c.Pos), state);
+        }
 
-        RemoveUnit(_units.Count - 1);
+        // 座標の参照は残す（やり直し待ちのセルも、後から動かされたかを覚える）。
+        _units.RemoveAt(_units.Count - 1);
+        _totalCells -= own.Count;
         // この単位の移動は無かったことになるので、移動の記録を単位の前へ戻す。
         RestoreMovedBefore(stored.MovedBefore, stored.EndSeq);
+        _redo.Add(new RedoUnit(stored, forward, ++_clock));
         return new UndoOutcome(UndoStatus.Undone, Array.Empty<WorldPos>());
+    }
+
+    /// <summary>
+    /// 直前に取り消した単位をやり直す。
+    /// 止める条件は Undo と同じ（未読込チャンク、取り消した後に変わったか動かされたセル）。止めたときは何も変えず、単位は残す。
+    /// </summary>
+    public UndoOutcome Redo(World world)
+    {
+        if (_open is not null) throw new InvalidOperationException("単位が開いている間はやり直せない。");
+        if (_redo.Count == 0) return new UndoOutcome(UndoStatus.NothingToRedo, Array.Empty<WorldPos>());
+
+        var (stored, forward, undoSeq) = _redo[^1];
+
+        var unloaded = forward
+            .Where(c => world.GetChunk(c.Pos.Chunk) is not { ReadOnly: false })
+            .Select(c => c.Pos)
+            .ToList();
+        if (unloaded.Count > 0) return new UndoOutcome(UndoStatus.ChunkNotLoaded, unloaded);
+
+        var changed = forward
+            .Where(c => world.GetBlock(c.Pos) != c.AfterId
+                     || world.GetFacing(c.Pos) != c.AfterFacing
+                     || MovedAfter(c.Pos, undoSeq))
+            .Select(c => c.Pos)
+            .ToList();
+        if (changed.Count > 0) return new UndoOutcome(UndoStatus.Blocked, changed);
+
+        foreach (var c in forward)
+            world.RestoreCell(c);
+
+        // 単位の中の移動も、もう一度起きたことにする（前の単位の取り消しの判定に使う）。
+        var movedBefore = new Dictionary<WorldPos, long?>();
+        foreach (var pos in stored.MovedBefore.Keys)
+        {
+            if (!_cellRefs.ContainsKey(pos)) continue;
+            movedBefore[pos] = _movedAt.TryGetValue(pos, out var t) ? t : null;
+            _movedAt[pos] = ++_clock;
+        }
+
+        _redo.RemoveAt(_redo.Count - 1);
+        _units.Add(new StoredUnit(stored.Record, ++_clock, movedBefore));
+        _totalCells += forward.Length;
+        return new UndoOutcome(UndoStatus.Redone, Array.Empty<WorldPos>());
     }
 
     // 無かったことにした単位の移動の記録を、単位の前の値へ戻す。単位の終わり（endSeq）より後の移動は今も有効なので残す。

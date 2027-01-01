@@ -19,7 +19,7 @@ public class ControlsHelpTests
     {
         // #286 で説明が無いと挙がった操作。どれも一覧に出る。
         var keys = ControlsHelp.Entries.Select(e => e.Keys).ToList();
-        foreach (var key in new[] { "F2", "F4", "R", "3", "Tab", "2", "Esc", "Ctrl+Z" })
+        foreach (var key in new[] { "F2", "F4", "R", "3", "Tab", "2", "Esc", "Ctrl+Z", "Ctrl+Y" })
             Assert.Contains(key, keys);
     }
 
