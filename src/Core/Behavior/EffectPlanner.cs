@@ -306,7 +306,8 @@ public sealed class EffectPlanner
         // c1 が底の固定マスなら、消せないので何もしない（先の c2 も引かない）
         if (IsLockedFloor(c1, overlay)) return;
 
-        if (retract.Clear != null)
+        // clear が空気（ID 0）なら消すものが無いので書かない（Issue #162）
+        if (clearId != 0)
         {
             edits.Add(new PlaceEdit(c1, 0, Facing.North));
             overlay[c1] = 0;
