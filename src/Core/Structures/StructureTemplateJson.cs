@@ -125,7 +125,10 @@ public static class StructureTemplateJson
         var maxDims = new[] { StructureLimits.MaxX, StructureLimits.MaxY, StructureLimits.MaxZ };
         for (var i = 0; i < 3; i++)
         {
-            if (!TryInt(sizeEl[i], out dims[i]) || dims[i] < 1 || dims[i] > maxDims[i])
+            if (!TryInt(sizeEl[i], out dims[i]))
+                return Fail(StructureParseKind.Corrupt, JsonPath.Error(JsonPath.Index("size", i), IntError(sizeEl[i],
+                    "大きさは整数である必要があります")));
+            if (dims[i] < 1 || dims[i] > maxDims[i])
                 return Fail(StructureParseKind.Corrupt, JsonPath.Error(JsonPath.Index("size", i),
                     $"大きさは 1 以上 {maxDims[i]} 以下の整数である必要があります"));
         }
@@ -143,7 +146,8 @@ public static class StructureTemplateJson
             var path = JsonPath.Index("palette", palette.Count);
             if (el.ValueKind != JsonValueKind.String)
                 return Fail(StructureParseKind.Corrupt, JsonPath.Error(path, "ブロック名が文字列ではありません"));
-            var blockName = el.GetString()!;
+            if (!TryString(el, out var blockName))
+                return Fail(StructureParseKind.Corrupt, JsonPath.Error(path, SurrogateError));
             if (blockName == "base:air")
                 return Fail(StructureParseKind.Corrupt, JsonPath.Error(path, "base:air はパレットに入れられません"));
             if (!seenNames.Add(blockName))
@@ -184,7 +188,7 @@ public static class StructureTemplateJson
             if (!el.TryGetProperty("b", out var bEl))
                 return Fail(StructureParseKind.Corrupt, JsonPath.Error(bPath, "b がありません"));
             if (!TryInt(bEl, out var b))
-                return Fail(StructureParseKind.Corrupt, JsonPath.Error(bPath, "b は整数である必要があります"));
+                return Fail(StructureParseKind.Corrupt, JsonPath.Error(bPath, IntError(bEl, "b は整数である必要があります")));
             if (b < 0 || b >= palette.Count)
                 return Fail(StructureParseKind.Corrupt, JsonPath.Error(bPath, $"b がパレットの範囲外です: {b}"));
 
@@ -192,8 +196,14 @@ public static class StructureTemplateJson
             BehaviorJson.NoteIfNull(el, "f", path, warnings);
             if (el.TryGetProperty("f", out var fEl) && fEl.ValueKind != JsonValueKind.Null)
             {
-                if (fEl.ValueKind != JsonValueKind.String || fEl.GetString() is not { } fs || !Facings.TryGetValue(fs, out var f))
-                    return Fail(StructureParseKind.Corrupt, JsonPath.Error(JsonPath.Prop(path, "f"),
+                var fPath = JsonPath.Prop(path, "f");
+                if (fEl.ValueKind != JsonValueKind.String)
+                    return Fail(StructureParseKind.Corrupt, JsonPath.Error(fPath,
+                        "f は north / east / south / west のいずれかです"));
+                if (!TryString(fEl, out var fs))
+                    return Fail(StructureParseKind.Corrupt, JsonPath.Error(fPath, SurrogateError));
+                if (!Facings.TryGetValue(fs, out var f))
+                    return Fail(StructureParseKind.Corrupt, JsonPath.Error(fPath,
                         "f は north / east / south / west のいずれかです"));
                 facing = f;
             }
@@ -209,7 +219,9 @@ public static class StructureTemplateJson
         {
             if (nameEl.ValueKind != JsonValueKind.String)
                 return Fail(StructureParseKind.Corrupt, JsonPath.Error("name", "name が文字列ではありません"));
-            name = nameEl.GetString();
+            if (!TryString(nameEl, out var nameValue))
+                return Fail(StructureParseKind.Corrupt, JsonPath.Error("name", SurrogateError));
+            name = nameValue;
         }
 
         var replaceable = new List<string>();
@@ -222,7 +234,9 @@ public static class StructureTemplateJson
                 var el = rEl[i];
                 if (el.ValueKind != JsonValueKind.String)
                     return Fail(StructureParseKind.Corrupt, JsonPath.Error(JsonPath.Index("replaceable", i), "ブロック名が文字列ではありません"));
-                replaceable.Add(el.GetString()!);
+                if (!TryString(el, out var rName))
+                    return Fail(StructureParseKind.Corrupt, JsonPath.Error(JsonPath.Index("replaceable", i), SurrogateError));
+                replaceable.Add(rName);
             }
         }
 
@@ -255,6 +269,30 @@ public static class StructureTemplateJson
             return Fail(StructureParseKind.Corrupt, error);
         return new StructureParseResult(StructureParseKind.Ok, template, "", warnings);
     }
+
+    private const string SurrogateError = "文字列が不正です（単独のサロゲートを含みます）";
+
+    // GetString は単独のサロゲートで InvalidOperationException を投げる。場所を残すため、ここで受けて false にする。
+    private static bool TryString(JsonElement el, out string value)
+    {
+        value = "";
+        if (el.ValueKind != JsonValueKind.String) return false;
+        try
+        {
+            value = el.GetString() ?? "";
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    // 整数として読めない値の文言。32 bit を超える整数は「整数ではない」と誤解させず、範囲外だと伝える（#155）。
+    private static string IntError(JsonElement el, string notInt) =>
+        el.ValueKind == JsonValueKind.Number && el.TryGetInt64(out _)
+            ? "値が 32 bit 整数の範囲を超えています"
+            : notInt;
 
     private static bool TryInt(JsonElement el, out int value)
     {
