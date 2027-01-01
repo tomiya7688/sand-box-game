@@ -299,6 +299,9 @@ color        = lerp(water_shallow, water_deep, depthFactor)
 alpha        = lerp(0.55, 0.88, depthFactor)
 ```
 
+> 注記（#214・#81）: 現在の調整値は `DepthFalloff = 2.0`・`AlphaDeep = 0.80`（コミット 0d66779「水の透明度と深さの変化を既存ゲームに近づける」で変更）。上の式の 3.0 と 0.88 は調整前の値で、今は使わない。`WaterShading.cs` と `WaterShadingTests.cs` の値が正。
+> Ruling: 水の調整値は 2.0 / 0.80 を正とする — 0d66779 が意図的な調整だったため — 間違っていた場合の費用: 定数 2 つの変更と、テストの 2 行。
+
 - `fragment()` は頂点色の R（`depth01`）から同じ式で色とアルファを決める（式の一致は uniform の定数で保つ）。
 - 空の反射: フレネル近似 `f = pow(1 - dot(N, V), 3)` で、水の色を `sky_horizon` 側へ混ぜる（`f × 0.6` まで）。SSR は使わない。
 - 太陽の光沢: `SPECULAR` と `ROUGHNESS = 0.12`。Glow が動くなら光沢が少し滲む。
