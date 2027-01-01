@@ -248,6 +248,22 @@ public class ModLoader
             var entry = new StructureEntry(id, string.IsNullOrEmpty(result.Template.Name) ? stem : result.Template.Name, result.Template, true);
             if (!_structures.AddMod(entry)) _report.Warn($"{file}: 識別名が重複しています: {id}");
         }
+        WarnJsonInSubfolders(dir);
+    }
+
+    // サブフォルダの中の構造物は読まない（ID の作り方を決めていない）。黙って消えて見えないよう、JSON を含むサブフォルダごとに警告する（#112）。
+    private void WarnJsonInSubfolders(string dir)
+    {
+        if (!Directory.Exists(dir)) return;
+        IEnumerable<string> subs;
+        try { subs = Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories).ToList(); }
+        catch (IOException) { return; }
+        catch (UnauthorizedAccessException) { return; }
+        foreach (var sub in subs)
+        {
+            if (JsonFiles(sub).Any())
+                _report.Warn($"{sub}: サブフォルダの中の構造物は読みません。structures フォルダの直下に置いてください");
+        }
     }
 
     // ID の名前空間（mod フォルダ名）の規則: 空でなく、英小文字・数字・_ だけ（NamespacedId と同じ）。
