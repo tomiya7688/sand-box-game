@@ -266,10 +266,10 @@ public partial class Main : Node3D
                         _worldGenerator, _worldGeneratorFingerprint))
                     : WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0,
                         _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint));
-                if (!created.Ok) Warn($"ワールド情報の保存に失敗した: {created.Error}");
+                if (!created.Ok) Warn(FailureText.Describe("ワールド情報の保存に失敗した", created.Error, _worldInfoPath));
             }
-            catch (System.IO.IOException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); }
-            catch (System.UnauthorizedAccessException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); }
+            catch (System.IO.IOException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); }
+            catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); }
         }
         _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
         _world = new World(_registry);
@@ -288,7 +288,7 @@ public partial class Main : Node3D
         // 解放前に編集済みチャンクを保存する（R36）
         _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
         _manager.OnSaveWarning += w => Warn(w);
-        _manager.OnSaveFailed += (pos, e) => Warn($"チャンク {pos} の保存に失敗した。理由: {e.GetType().Name}: {e.Message}");
+        _manager.OnSaveFailed += (pos, e) => Warn(FailureText.Describe($"チャンク {pos} の保存に失敗した", e, _save.FilePathOf(pos)));
         _manager.OnGenerateFailed += (pos, e) =>
             Warn($"チャンク ({pos.CX}, {pos.CZ}) の地形を生成できなかったため、空にした。ここに置いたブロックは保存され、次回以降の読込でも空の地形とともに残る: {e.Message}");
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
@@ -373,8 +373,17 @@ public partial class Main : Node3D
     private void ShowPendingWarnings()
     {
         if (_hud is null) return;
-        if (_warnings.TakeMessage() is { } message) _hud.ShowMessage(message, 8.0);
+        // 起動の間に出た警告は長めに出す（読み終える前に消えないように。#228）
+        double seconds = _starting ? StartupWarningSeconds : RuntimeWarningSeconds;
+        if (_warnings.TakeMessage() is { } message) _hud.ShowMessage(message, seconds);
     }
+
+    /// <summary>起動時（最初の _Process の前）に出す警告の表示秒数。#228。</summary>
+    private const double StartupWarningSeconds = 15.0;
+    /// <summary>起動後に出す警告の表示秒数。</summary>
+    private const double RuntimeWarningSeconds = 8.0;
+    /// <summary>起動の間は true。最初の _Process で false にする。</summary>
+    private bool _starting = true;
 
     /// <summary>F4 でアートエディタを開閉する。開いている間はプレイヤーの入力と移動を止める。</summary>
     private void ToggleArtEditor()
@@ -492,6 +501,7 @@ public partial class Main : Node3D
     public override void _Process(double delta)
     {
         if (_startRefused) return;
+        _starting = false;
         // 保存などで警告が無効になったら、表示も消す（Issue #189）
         if (_artUnsavedLabel is { Visible: true } && _artSession?.IsDiscardWarned(ArtDiscardAction.Close) != true)
             _artUnsavedLabel.Visible = false;
@@ -789,8 +799,8 @@ public partial class Main : Node3D
             ContainerFile.Save(_containersPath, _world.Containers);
             return false;
         }
-        catch (System.IO.IOException e) { GD.PushWarning($"容器の中身の保存に失敗した: {e.Message}"); return true; }
-        catch (System.UnauthorizedAccessException e) { GD.PushWarning($"容器の中身の保存に失敗した: {e.Message}"); return true; }
+        catch (System.IO.IOException e) { Warn(FailureText.Describe("容器の中身の保存に失敗した", e, _containersPath)); return true; }
+        catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("容器の中身の保存に失敗した", e, _containersPath)); return true; }
     }
 
     /// <summary>world.json を保存する。失敗や、チャンクの失敗で書かなかった場合は true（ログには残す）。書けない状態なら何もせず false。</summary>
@@ -813,10 +823,10 @@ public partial class Main : Node3D
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;
-            Warn($"ワールド情報の保存に失敗した: {saved.Error}");
+            Warn(FailureText.Describe("ワールド情報の保存に失敗した", saved.Error, _worldInfoPath));
             return true;
         }
-        catch (System.IO.IOException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
-        catch (System.UnauthorizedAccessException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
+        catch (System.IO.IOException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); return true; }
+        catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); return true; }
     }
 }
