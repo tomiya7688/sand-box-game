@@ -94,6 +94,8 @@ public sealed class ChunkMesher
 
             foreach (var (dx, dy, dz, corners) in Faces)
             {
+                // 世界の床（y=0）の下は世界の外。底面は見えないので描かない（#294）
+                if (y + dy < 0) continue;
                 // 未読込チャンクや高さ範囲外は World が Air を返すので、面は描かれる
                 var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
                 if (Covers(registry, animatedBlockIds, neighbor)) continue;
@@ -207,7 +209,7 @@ public sealed class ChunkMesher
     /// <summary>水の上面の高さ（ブロック内の y）。連なる水の側面の上端だけ 1.0 まで伸びる。</summary>
     private const float WaterSurface = 0.875f;
 
-    /// <summary>深さを数える上限（ブロック数）。</summary>
+    /// <summary>深さを数える上限（ブロック数）。深さ 1.0 は水面から 8 ブロック以上下。</summary>
     private const int MaxWaterDepth = 8;
 
     /// <summary>
@@ -266,11 +268,14 @@ public sealed class ChunkMesher
         }
     }
 
-    /// <summary>id のブロックから下へ連なる同じ液体の数（自分を含む、最大 MaxWaterDepth）。</summary>
+    /// <summary>
+    /// id のブロックの水面からの深さ（上へ連なる同じ液体の数、自分は数えない。最大 MaxWaterDepth）。
+    /// 水面の段は 0（浅い）、底に近いほど大きい（深い）。#200: 以前は下へ数えていて、水面が最も深く描かれた。
+    /// </summary>
     private static int WaterDepth(World world, IReadOnlySet<WorldPos> hiddenCells, ushort id, int wx, int y, int wz)
     {
-        int d = 1;
-        while (d < MaxWaterDepth && ReadCell(world, hiddenCells, new WorldPos(wx, y - d, wz)) == id) d++;
+        int d = 0;
+        while (d < MaxWaterDepth && ReadCell(world, hiddenCells, new WorldPos(wx, y + d + 1, wz)) == id) d++;
         return d;
     }
 
@@ -331,6 +336,8 @@ public sealed class ChunkMesher
                 (dx == 1 && box.Max.X >= 1f) || (dx == -1 && box.Min.X <= 0f) ||
                 (dy == 1 && box.Max.Y >= 1f) || (dy == -1 && box.Min.Y <= 0f) ||
                 (dz == 1 && box.Max.Z >= 1f) || (dz == -1 && box.Min.Z <= 0f);
+            // 世界の床の下は世界の外（#294）
+            if (y + dy < 0) continue;
             if (onBoundary && Covers(registry, animatedBlockIds,
                     ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz)))) continue;
 

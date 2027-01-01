@@ -112,4 +112,22 @@ public class ChunkBoundaryRemeshTests
         Assert.Equal(L2, mesh.Colors[s + 2]);
         Assert.Equal(Base, mesh.Colors[s + 3]);
     }
+
+    // #197: 動くブロックの描画ノードは、そのマスのチャンクの面が作り直し済みになってから生成・解放する
+    [Fact]
+    public void IsMeshSettledAt_FollowsChunkMeshDirtyFlag()
+    {
+        var reg = new BlockRegistry();
+        var world = new World(reg);
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        world.AddChunk(chunk);
+        var inside = new WorldPos(5, 5, 5);
+
+        chunk.MeshDirty = true;
+        Assert.False(world.IsMeshSettledAt(inside));
+        chunk.MeshDirty = false;
+        Assert.True(world.IsMeshSettledAt(inside));
+        // 読み込まれていないチャンクは作り直す対象が無いので、済みとして扱う
+        Assert.True(world.IsMeshSettledAt(new WorldPos(500, 5, 500)));
+    }
 }

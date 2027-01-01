@@ -202,37 +202,43 @@ public class ChunkMesherWaterTests
         Assert.Equal(4, toLava.Count);
     }
 
+    // #200: 深さは水面からの距離（上へ連なる同じ液体の数、最大 8）。水面は 0（浅い）、底に近いほど 1 に近い（深い）
     [Fact]
-    public void WaterColumnOnStone_DepthCountsDownIncludingSelfCappedAtEight()
+    public void WaterColumnOnStone_DepthCountsUpFromSurface()
     {
         var (reg, world, chunk, stone, water, _) = Setup();
         for (int x = 3; x <= 7; x++)
             for (int z = 3; z <= 7; z++)
                 chunk.Set(x, 4, z, stone);
-        // 3 段の水柱（y=5..7）。最上段は深さ 3、中段は 2
+        // 3 段の水柱（y=5..7）。最上段（水面）は深さ 0、中段は 1/8、底は 2/8
         for (int y = 5; y <= 7; y++) chunk.Set(5, y, 5, water);
         var mesh = Build(world, reg);
         var top = WaterDataWithNormal(mesh.Water, new Vec3(0, 1, 0));
         Assert.Equal(4, top.Count);
-        foreach (var v in top) Near(3 / 8f, v.Depth01);
+        foreach (var v in top) Near(0f, v.Depth01);
         var midSide = WaterDataWithNormal(mesh.Water, new Vec3(1, 0, 0));
-        Assert.Contains(midSide, v => MathF.Abs(v.Depth01 - 3 / 8f) < Eps);
+        Assert.Contains(midSide, v => MathF.Abs(v.Depth01 - 1 / 8f) < Eps);
         Assert.Contains(midSide, v => MathF.Abs(v.Depth01 - 2 / 8f) < Eps);
+        Assert.DoesNotContain(midSide, v => MathF.Abs(v.Depth01 - 3 / 8f) < Eps);
     }
 
     [Fact]
-    public void TallWaterColumn_DepthSaturatesAtOne()
+    public void TallWaterColumn_DepthSaturatesAtOneAtBottom()
     {
         var (reg, world, chunk, stone, water, _) = Setup();
         for (int x = 3; x <= 7; x++)
             for (int z = 3; z <= 7; z++)
                 chunk.Set(x, 4, z, stone);
-        // 10 段の水柱（y=5..14）。最上段の深さは 8 で頭打ち
+        // 10 段の水柱（y=5..14）。水面（最上段）は 0、底の段は水面から 9 つ上があるので 8 で頭打ち（1.0）
         for (int y = 5; y <= 14; y++) chunk.Set(5, y, 5, water);
         var mesh = Build(world, reg);
         var top = WaterDataWithNormal(mesh.Water, new Vec3(0, 1, 0));
         Assert.Equal(4, top.Count);
-        foreach (var v in top) Near(1.0f, v.Depth01);
+        foreach (var v in top) Near(0f, v.Depth01);
+        var bottomSide = WaterDataWithNormal(mesh.Water, new Vec3(1, 0, 0))
+            .Where(v => v.Depth01 > 0.99f).ToList();
+        Assert.NotEmpty(bottomSide);
+        foreach (var v in bottomSide) Near(1.0f, v.Depth01);
     }
 
     [Fact]

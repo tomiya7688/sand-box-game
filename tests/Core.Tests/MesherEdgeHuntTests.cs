@@ -43,7 +43,7 @@ public class MesherEdgeHuntTests
     private static bool AllVerts(Vec3[] verts, Func<Vec3, bool> pred) => verts.All(pred);
 
     // 1. 石だけで埋まったチャンクを、同じ石の隣接チャンクで囲む → 内側の面は出ない。
-    //    残るのは高さの両端（y=255 の上、y=0 の下。範囲外は空気扱い）の 512 枚だけ。
+    //    残るのは高さの上端（y=255 の上）の 256 枚だけ。y=0 の下は世界の外なので描かない（#294）。
     [Fact]
     public void MesherEdgeHunt_FullSolidChunk_SurroundedBySolid_OnlyTopAndBottomFaces()
     {
@@ -60,12 +60,12 @@ public class MesherEdgeHuntTests
         var mesh = new ChunkMesher().Build(world, new ChunkPos(0, 0), reg);
         var quads = SolidQuads(mesh);
 
-        Assert.Equal(512, quads.Count);
+        Assert.Equal(256, quads.Count);
         // 横の面（法線が上下でない）も、内側の面（Y が 0 でも 256 でもない頂点）も無いこと
         Assert.All(quads, q => Assert.True(q.Normal.X == 0f && q.Normal.Z == 0f));
         Assert.All(quads, q => Assert.True(AllVerts(q.Verts, v => v.Y == 0f || v.Y == 256f)));
         Assert.Equal(256, quads.Count(q => q.Normal.Y == 1f));
-        Assert.Equal(256, quads.Count(q => q.Normal.Y == -1f));
+        Assert.DoesNotContain(quads, q => q.Normal.Y == -1f);
     }
 
     // 2. 同じ石のチャンクが 1 つだけ（隣は未読込＝空気扱い）。境界の面は出て、チャンク内部の面は出ない。
@@ -80,8 +80,8 @@ public class MesherEdgeHuntTests
 
         var quads = SolidQuads(new ChunkMesher().Build(world, new ChunkPos(0, 0), reg));
 
-        // 側面 4 × (16 × 256) + 上下 2 × 256 = 16896
-        Assert.Equal(4 * 16 * 256 + 2 * 256, quads.Count);
+        // 側面 4 × (16 × 256) + 上面 256（底は世界の外なので出ない。#294）= 16640
+        Assert.Equal(4 * 16 * 256 + 256, quads.Count);
         Assert.Equal(4 * 16 * 256, quads.Count(q => q.Normal.Y == 0f));
     }
 

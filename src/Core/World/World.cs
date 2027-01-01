@@ -72,6 +72,12 @@ public sealed class World
 
     public Chunk? GetChunk(ChunkPos pos) => _chunks.TryGetValue(pos, out var c) ? c : null;
 
+    /// <summary>
+    /// p を含むチャンクの面（メッシュ）が作り直し済みか。読み込まれていないチャンクは作り直す対象が無いので済みとする。
+    /// 動くブロックの描画ノードは、静的メッシュが追いつくまで生成・解放を待つ（#197）。
+    /// </summary>
+    public bool IsMeshSettledAt(WorldPos p) => GetChunk(p.Chunk) is not { MeshDirty: true };
+
     public void AddChunk(Chunk chunk)
     {
         // 既存のチャンクを黙って置き換えると、保存されていない変更と動きの登録が失われる（#277）
