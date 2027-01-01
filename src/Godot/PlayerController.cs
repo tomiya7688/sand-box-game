@@ -806,6 +806,12 @@ public partial class PlayerController : Camera3D
         {
             // 容器（チェストなど）は右クリックで中身を 1 個出し入れする（#69）。それ以外は行動の操作
             if (_world.ContainerCapacityAt(h.Block) is { } capacity) { OperateContainer(h.Block, capacity); return; }
+            // 動作の対象外（有効集合に無い）のブロックは Interact が何もしないので、理由を出す（#108）
+            if (!_engine.IsActiveAt(h.Block))
+            {
+                _showMessage("この動きブロックは今は操作できません（動作の対象外）");
+                return;
+            }
             _engine.Interact(h.Block, _actor);
             return;
         }

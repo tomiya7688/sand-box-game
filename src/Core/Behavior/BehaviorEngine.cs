@@ -96,6 +96,9 @@ public sealed class BehaviorEngine
     /// actor は持ち物を使う遷移（has / take / give）の対象で、先に押した人が残る。
     /// actor が無いと、それらの遷移は飛ばされる。
     /// </summary>
+    /// <summary>位置が動作の対象（有効集合）か。対象でなければ Interact は何もしない（#108）。呼び出し側が理由を出すために使う。</summary>
+    public bool IsActiveAt(WorldPos pos) => _active.Contains(pos);
+
     public void Interact(WorldPos pos, PlayerState? actor = null)
     {
         // 有効集合にない位置は無視する（InteractPending をどこにも立てない）
