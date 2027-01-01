@@ -180,7 +180,9 @@ public partial class Main : Node3D
         var saveRoots = IsolatedSaveRoots.Resolve(IsIsolated(), Config.SaveRootDir, new SaveRoots(
             World: Config.SaveRootDir ?? ProjectSettings.GlobalizePath("user://"),
             Art: string.IsNullOrWhiteSpace(Config.ArtRootDir) ? ProjectSettings.GlobalizePath("res://") : Config.ArtRootDir,
-            Fallback: ProjectSettings.GlobalizePath("user://art")));
+            Fallback: ProjectSettings.GlobalizePath("user://art")),
+            // 視覚確認（隔離の起動）では、絵の保存先を確認用の起動で指定された一時フォルダにする。世界は隔離の一時フォルダのまま
+            artDir: Config.ArtRootDir);
         var saveDir = System.IO.Path.Combine(saveRoots.World, "world");
         _save = new WorldSaveService(saveDir);
         // 終了時の保存に失敗したら閉じずに残して画面に出す（_Notification で終了する）

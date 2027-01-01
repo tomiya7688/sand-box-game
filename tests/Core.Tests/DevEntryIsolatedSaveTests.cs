@@ -48,6 +48,38 @@ public class DevEntryIsolatedSaveTests
         Assert.Equal(new SaveRoots(temp, temp, temp), roots);
     }
 
+    [Fact]
+    public void Resolve_Isolated_WithArtDir_SendsOnlyArtToArtDir()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "devkit-test-temp", "run-art-dir");
+        var artDir = Path.Combine(Path.GetTempPath(), "devkit-test-temp", "art-dir");
+
+        var roots = IsolatedSaveRoots.Resolve(isolated: true, tempRoot: temp, Real, artDir: artDir);
+
+        // 絵だけは試験が指定した一時フォルダ（SANDBOX_ART_DIR）へ。世界と退避先は隔離の一時フォルダのまま
+        Assert.Equal(new SaveRoots(temp, artDir, temp), roots);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void Resolve_Isolated_BlankArtDir_UsesTempRootForArt(string? artDir)
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "devkit-test-temp", "run-blank-art");
+
+        var roots = IsolatedSaveRoots.Resolve(isolated: true, tempRoot: temp, Real, artDir: artDir);
+
+        Assert.Equal(new SaveRoots(temp, temp, temp), roots);
+    }
+
+    [Fact]
+    public void Resolve_NotIsolated_IgnoresArtDir()
+    {
+        var roots = IsolatedSaveRoots.Resolve(isolated: false, tempRoot: "/tmp/isolated", Real, artDir: "/tmp/art");
+
+        Assert.Equal(Real, roots);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(" ")]
