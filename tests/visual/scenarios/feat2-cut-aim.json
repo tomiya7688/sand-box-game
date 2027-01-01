@@ -1,0 +1,45 @@
+{
+  "name": "feat2-cut-aim",
+  "setup": {
+    "player": [8.5, 14.5, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -89,
+    "floor": "none",
+    "blocks": [
+      { "block": "base:oak_log", "pos": [8, 13, 8] },
+      { "block": "base:stone", "pos": [8, 11, 8] },
+      { "block": "base:stone", "fill": [14, 0, 2, 17, 11, 2] },
+      { "block": "base:brick", "fill": [14, 12, 2, 17, 16, 2] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-uncut-aims-top-log", "expect": [
+        { "look_block": "base:oak_log" },
+        { "block_at": { "pos": [8, 13, 8], "block": "base:oak_log" } } ] },
+    { "key": "x" },
+    { "wait": 0.5 },
+    { "key": "Page_Down" },
+    { "wait": 0.3 },
+    { "key": "Page_Down" },
+    { "wait": 0.5 },
+    { "snap": "01-cut-at-12-aims-through-hidden-log", "expect": [
+        { "look_block": "base:stone" },
+        { "block_at": { "pos": [8, 13, 8], "block": "base:oak_log" } } ] },
+    { "click": "right" },
+    { "wait": 0.5 },
+    { "snap": "02-placed-on-visible-layer", "expect": [
+        { "block_at": { "pos": [8, 12, 8], "block": "base:stone" } },
+        { "block_at": { "pos": [8, 13, 8], "block": "base:oak_log" } } ] },
+    { "key": "x" },
+    { "wait": 0.5 },
+    { "snap": "03-cut-off-log-back-in-aim", "expect": [
+        { "look_block": "base:oak_log" },
+        { "block_at": { "pos": [8, 13, 8], "block": "base:oak_log" } } ] },
+    { "view": { "player": [17.5, 14.5, 6.5], "yaw_degrees": 0, "pitch_degrees": -20 } },
+    { "wait": 0.5 },
+    { "key": "x" },
+    { "wait": 0.5 },
+    { "snap": "04-chunk-boundary-cut-at-x16", "expect": [
+        { "block_at": { "pos": [16, 14, 2], "block": "base:brick" } } ] }
+  ]
+}

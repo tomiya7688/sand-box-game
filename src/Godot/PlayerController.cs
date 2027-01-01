@@ -549,8 +549,9 @@ public partial class PlayerController : Camera3D
         var o = GlobalPosition;
         var d = -GlobalTransform.Basis.Z;
         var registry = _registry;
+        // 断面で隠したブロックは視線に当たらない（#76）。表示しているものだけを狙える
         return VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), (float)reach,
-            id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null);
+            id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null, _cut);
     }
 
     private void ShowSelection()
@@ -587,6 +588,8 @@ public partial class PlayerController : Camera3D
         if (_layerLock.Enabled) return LockedPlaceTarget();
         if (RaycastLook() is not { } h) return null;
         if (h.Adjacent == h.Block) return null;
+        // 断面の上（隠れた段）には置かない。置いても見えない
+        if (Hidden(h.Adjacent)) return null;
         return h.Adjacent;
     }
 
@@ -601,10 +604,14 @@ public partial class PlayerController : Camera3D
         var d = -GlobalTransform.Basis.Z;
         if (LayerLock.Crossing(new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), layer, ReachDistance) is not { } crossing)
             return null;
+        if (Hidden(crossing.Cell)) return null;
         // 交点より手前（少し手前まで）に別のブロックがあれば、その向こうには置かない。交点のマス自体は判定の対象（置けるかは CanPlace が決める）
         if (RaycastLook(crossing.Distance - LayerSightMargin) is not null) return null;
         return crossing.Cell;
     }
+
+    /// <summary>マス p が断面で隠れているか（表示されていないマス）。</summary>
+    private bool Hidden(WorldPos p) => _cut is { Enabled: true } cut && cut.Hides(p);
 
     /// <summary>高さ固定の視線判定で、交点の手前を何ブロック分まで見るか。交点のマスにある物を手前の物と数えないための余白。</summary>
     private const double LayerSightMargin = 0.01;

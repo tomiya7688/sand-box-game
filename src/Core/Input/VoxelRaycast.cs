@@ -14,8 +14,13 @@ public static class VoxelRaycast
     /// Adjacent は Block と同じ座標にする。呼び出し側は Adjacent == Block を
     /// 「設置不可」の合図として扱い、設置を拒否する（自分の体の中への設置を防ぐ）。
     /// </summary>
-    public static RayHit? Cast(World world, Vec3 origin, Vec3 direction, float maxDistance, Func<ushort, bool> isSolid)
+    /// <summary>
+    /// cut が有効なら、断面で隠れたマスは空気として扱う（#76）。隠れたブロックは視線に当たらず、その中から始まった視線も当たらない。
+    /// </summary>
+    public static RayHit? Cast(World world, Vec3 origin, Vec3 direction, float maxDistance, Func<ushort, bool> isSolid, CutView? cut = null)
     {
+        bool Solid(WorldPos p) => !(cut is not null && cut.Hides(p)) && isSolid(world.GetBlock(p));
+
         // 無限大・NaN の最大距離は「当たりなし」にする（無限ループを防ぐ）。
         if (!float.IsFinite(maxDistance)) return null;
         // NaN・無限大の方向成分と、有限でない始点は「当たりなし」にする（#152）。
@@ -37,7 +42,7 @@ public static class VoxelRaycast
         int z = (int)MathF.Floor(origin.Z);
 
         // R6: 始点が固体の内部なら、最大距離によらずそのブロックを返す（#453）。
-        if (isSolid(world.GetBlock(new WorldPos(x, y, z))))
+        if (Solid(new WorldPos(x, y, z)))
         {
             var p = new WorldPos(x, y, z);
             return new RayHit(p, p);
@@ -71,7 +76,7 @@ public static class VoxelRaycast
             if (t > maxDistance) return null;
 
             var cur = new WorldPos(x, y, z);
-            if (isSolid(world.GetBlock(cur))) return new RayHit(cur, prev);
+            if (Solid(cur)) return new RayHit(cur, prev);
         }
     }
 
