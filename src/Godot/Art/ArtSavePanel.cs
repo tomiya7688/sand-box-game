@@ -36,11 +36,12 @@ public partial class ArtSavePanel : VBoxContainer
         // LineEdit が先に受けると文字として入る環境があり、_UnhandledKeyInput まで届かないため、ここで受ける。
         nameField.GuiInput += @event =>
         {
-            if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.S } saveKey && ShortcutModifiers.IsPrimaryAlone(saveKey.CtrlPressed, saveKey.MetaPressed, saveKey.ShiftPressed, saveKey.AltPressed, OS.GetName() == "macOS"))
-            {
-                // 保存できたときだけ飲み込む。名前が不正なら通し、Ctrl+S の入力を消さない（#498）
-                if (TrySave()) nameField.AcceptEvent();
-            }
+            if (@event is not InputEventKey { Pressed: true, Echo: false } saveKey) return;
+            if (!ShortcutModifiers.IsPrimaryAlone(saveKey.CtrlPressed, saveKey.MetaPressed, saveKey.ShiftPressed, saveKey.AltPressed, OS.GetName() == "macOS")) return;
+            // Ctrl+S は名前が不正でも保存を試す（不正なら理由が出る）。どちらでも文字は入れない（#498）。
+            // 文字を入れると、Ctrl+B や Ctrl+S が名前欄に "b" や "s" として混ざる。
+            if (saveKey.Keycode == Key.S) TrySave();
+            if (!IsEditingShortcut(saveKey.Keycode)) nameField.AcceptEvent();
         };
         _name = nameField;
         AddChild(_name);
@@ -174,6 +175,10 @@ public partial class ArtSavePanel : VBoxContainer
     }
 
     // 名前の判定を表示用に返し、保存・読込ボタンの有効・無効を合わせる。有効なら null。
+    /// <summary>名前欄の標準の編集操作（全選択・コピー・貼り付け・切り取り・やり直し）。これだけは LineEdit に任せる。</summary>
+    private static bool IsEditingShortcut(Key keycode) =>
+        keycode is Key.A or Key.C or Key.V or Key.X or Key.Z or Key.Y;
+
     private string? ApplyNameCheck()
     {
         string? problem = ArtNames.DescribeProblem(_name?.Text);

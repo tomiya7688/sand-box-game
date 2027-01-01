@@ -6,7 +6,9 @@
 # 環境変数は DevKit の起動口（tools/DevKit/Godot/DevEntry.cs）だけが読む。ゲーム本体（src/）は読まない。
 # 読めない値は medium で撮り、Godot の警告に理由を出す。
 # VC_READY_TIMEOUT=<秒> で起動の待ち時間を延ばせる（既定 90。並列作業で負荷が高いとき用）。
+# VC_WINDOW=<幅>x<高さ> で Godot の窓の大きさを変える（既定 1280x720。例: 800x600。HUD の確認用）。
 set -euo pipefail
+[[ "${VC_WINDOW:-1280x720}" =~ ^[0-9]+x[0-9]+$ ]] || { echo "VC_WINDOW の形が違う（例: 800x600）: ${VC_WINDOW}" >&2; exit 2; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCENARIO="$(realpath "${1:-$ROOT/tests/visual/scenarios/door.json}")"
 OUT="$(realpath -m "${2:-$ROOT/tests/visual/out}")"
@@ -48,7 +50,9 @@ xd() { xdotool "$@" || { echo "xdotool が失敗した（終了 2）: $*" >&2; e
 
 # 仮想ディスプレイの中で自分自身を再実行する
 if [ -z "${VC_INNER:-}" ]; then
-  if [ "${SKIP_BUILD:-0}" != 1 ]; then dotnet build "$ROOT/SandBoxGame.csproj" --nologo -v q; fi
+  # ビルドの子プロセス（MSBuild のノード・コンパイラ）は flock の fd を引き継ぎ、残ると後の実行のロックを握り続ける。
+  # そのため、このビルドでは常駐させない（-nodeReuse:false・UseSharedCompilation=false）
+  if [ "${SKIP_BUILD:-0}" != 1 ]; then dotnet build "$ROOT/SandBoxGame.csproj" --nologo -v q -nodeReuse:false -p:UseSharedCompilation=false; fi
   VC_INNER=1 exec xvfb-run -a -s "-screen 0 1280x720x24" "$0" "$SCENARIO" "$OUT"
 fi
 
@@ -89,7 +93,7 @@ wait_file() { # ファイル 秒 作業名
 
 # user:// を一時フォルダに向け、普段のワールドを読み書きしない
 XDG_DATA_HOME="$DATA" "$GODOT" --path "$ROOT" res://tools/DevKit/Godot/DevEntry.tscn --rendering-method gl_compatibility \
-  --resolution 1280x720 --position 0,0 \
+  --resolution "${VC_WINDOW:-1280x720}" --position 0,0 \
   -- --visual-check "$SCENARIO" --out "$OUT" > "$OUT/godot.log" 2>&1 &
 GPID=$!
 
