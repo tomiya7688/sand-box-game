@@ -462,6 +462,9 @@ public static class ScenarioJson
                 var inner = el.GetProperty("image_mean_color");
                 if (inner.ValueKind != JsonValueKind.Object) throw Fail(kp, "image_mean_color がオブジェクトではありません");
                 CheckKeys(inner, new[] { "r", "g", "b", "saturation" }, kp);
+                // 条件が 1 つも無いと、既定の範囲（全ての値）で必ず合格になる。何も検査しない台本は誤りにする（#195）
+                if (!inner.EnumerateObject().Any())
+                    throw Fail(kp, "image_mean_color には r・g・b・saturation のどれか 1 つ以上を書いてください（空の検査は何も検査しない）");
                 return new ImageMeanColorExpect(
                     OptionalRange(inner, "r", kp, 0, 255), OptionalRange(inner, "g", kp, 0, 255),
                     OptionalRange(inner, "b", kp, 0, 255), OptionalRange(inner, "saturation", kp, 0, 1));
