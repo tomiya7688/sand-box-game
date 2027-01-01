@@ -68,7 +68,7 @@ public sealed class EffectPlanner
             switch (effect)
             {
                 case PushEffect push:
-                    if (!PlanPush(origin, facing, push, overlay, edits)) return null;
+                    if (!PlanPush(origin, facing, push, overlay, edits, warnings)) return null;
                     break;
                 case RetractEffect retract:
                     PlanRetract(origin, facing, retract, overlay, edits);
@@ -229,7 +229,7 @@ public sealed class EffectPlanner
     }
 
     private bool PlanPush(WorldPos origin, Facing facing, PushEffect push,
-        Dictionary<WorldPos, ushort> overlay, List<PlannedEdit> edits)
+        Dictionary<WorldPos, ushort> overlay, List<PlannedEdit> edits, List<string>? warnings)
     {
         var dir = DirectionMath.Resolve(push.Dir, facing);
         var c1 = DirectionMath.Offset(origin, dir);
@@ -246,7 +246,12 @@ public sealed class EffectPlanner
             // 底の固定マスは動かせないので、列に 1 つでもあれば押せない
             if (IsLockedFloor(cell, overlay)) return false;
             column.Add(cell);
-            if (column.Count > push.Limit) return false;
+            if (column.Count > push.Limit)
+            {
+                // 黙って動かないと理由が分からないので知らせる（Issue #128）
+                warnings?.Add($"({origin.X}, {origin.Y}, {origin.Z}) の押し出しは、押す列が上限（{push.Limit} 個）を超えるため動きません");
+                return false;
+            }
             cell = DirectionMath.Offset(cell, dir);
         }
 

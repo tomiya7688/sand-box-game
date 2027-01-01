@@ -36,6 +36,18 @@ public sealed class BehaviorEngine
     // 右クリックした操作者。そのブロックの次の処理で使って捨てる。保存しない
     private readonly Dictionary<WorldPos, PlayerState> _actors = new();
 
+    // 作用を計画できなかった理由。同じ文は 1 回だけ出す（信号が続くと毎ティック同じ失敗になるため）
+    private readonly HashSet<string> _warned = new();
+    private readonly List<string> _warnings = new();
+
+    /// <summary>前に取り出した後に出た警告を返して空にする。画面とログに出すのは呼び出し側。</summary>
+    public IReadOnlyList<string> DrainWarnings()
+    {
+        var result = _warnings.ToArray();
+        _warnings.Clear();
+        return result;
+    }
+
     /// <summary>ブロックの見た目の移動記録。エンジンが所有し、保存しない。</summary>
     public MotionTracker Motions { get; } = new();
 
@@ -250,7 +262,10 @@ public sealed class BehaviorEngine
             // 遷移先に入ったときの作用を計画する。失敗なら何も変えずにこの遷移を飛ばし、次の遷移を評価する
             if (onEnter.Count > 0)
             {
-                var plan = _planner.TryPlan(pos, onEnter, actor);
+                var reasons = new List<string>();
+                var plan = _planner.TryPlan(pos, onEnter, actor, reasons);
+                foreach (var reason in reasons)
+                    if (_warned.Add(reason)) _warnings.Add(reason);
                 if (plan is null) continue;
                 ApplyPlan(plan, actor, touched);
             }

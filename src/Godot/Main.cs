@@ -507,6 +507,7 @@ public partial class Main : Node3D
             _artUnsavedLabel.Visible = false;
         var ticksBefore = _ticks.TickCount;
         _ticks.Advance(delta);
+        foreach (var w in _engine.DrainWarnings()) Warn(w);
         // 今フレームで進んだ分の tick ごとに、数値の変化と死亡後の復帰カウントを 1 回ずつ進める
         for (var t = ticksBefore; t < _ticks.TickCount; t++)
         {
