@@ -68,7 +68,9 @@ public class ModLoaderTests : IDisposable
         var report = new LoadReport();
         var blocks = new BlockRegistry();
         new ModLoader(blocks, new ItemRegistry(), report).LoadMods(TestPaths.ModsRootDuplicate);
-        Assert.Single(report.Warnings);
+        // 残す側の定義は #105 で判断が未決（先勝ちをやめるかどうか）。ここでは、捨てたことが黙って起きないことだけ見る。
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("dup:same", warning);
         Assert.Equal(new Color32(1, 2, 3), blocks.Get(blocks.IdOf("dup:same")).Color);
     }
 
