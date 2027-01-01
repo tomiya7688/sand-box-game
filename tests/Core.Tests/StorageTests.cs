@@ -266,7 +266,7 @@ public class StorageTests
                 if (failNextMove)
                 {
                     failNextMove = false;
-                    File.Delete(canonical + ".tmp");
+                    File.Delete(((FileStream)s).Name);
                 }
             }, File.ReadAllBytes, () => now);
 

@@ -86,7 +86,8 @@ public static class WorldInfoStore
 
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        var tmp = path + ".tmp";
+        // 一時ファイル名は保存ごとに一意にする（同時の保存が互いの一時ファイルを壊さないように）。正式な名前は変えない
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             var json = JsonSerializer.Serialize(ToFile(info));
