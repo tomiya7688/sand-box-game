@@ -27,8 +27,14 @@ public abstract record ScenarioStep;
 /// <summary>キーを押す。HoldSeconds の間押し続ける。</summary>
 public sealed record KeyStep(string Key, double HoldSeconds) : ScenarioStep;
 
-/// <summary>マウスボタンを押す。Button は "left" または "right"。</summary>
+/// <summary>マウスボタンを押す。Button は "left" / "middle" / "right"（実際の押下は run.sh が xdotool で送る）。</summary>
 public sealed record ClickStep(string Button) : ScenarioStep;
+
+/// <summary>キーを押したままにする（down）、または離す（up）。Key は xdotool のキー名（実際の送信は run.sh）。フォーカスの手と組み合わせる（#136）。</summary>
+public sealed record KeyHoldStep(string Key, bool Down) : ScenarioStep;
+
+/// <summary>ウィンドウのフォーカスを移す。Target は "away"（別の窓へ）または "back"（Godot へ戻す）。実際の移動は run.sh（#136・#166）。</summary>
+public sealed record FocusStep(string Target) : ScenarioStep;
 
 /// <summary>マウスカーソルを画面上の座標（ピクセル）へ動かす。</summary>
 public sealed record MoveStep(int X, int Y) : ScenarioStep;

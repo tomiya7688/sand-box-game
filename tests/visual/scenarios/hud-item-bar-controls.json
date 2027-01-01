@@ -9,9 +9,12 @@
     ]
   },
   "steps": [
-    { "snap": "00-controls-above-bar", "expect": [ { "selected_block": "base:stone" } ] },
+    { "snap": "00-controls-collapsed", "expect": [ { "selected_block": "base:stone" } ] },
+    { "key": "F1" },
+    { "wait": 0.5 },
+    { "snap": "01-controls-expanded", "expect": [ { "selected_block": "base:stone" } ] },
     { "key": "1" },
     { "wait": 0.5 },
-    { "snap": "01-slot1-highlighted", "expect": [ { "selected_block": "base:button" } ] }
+    { "snap": "02-slot1-highlighted", "expect": [ { "selected_block": "base:button" } ] }
   ]
 }

@@ -58,6 +58,13 @@ DATA="$(mktemp -d)"
 MODS_ONLY_BASE="$(mktemp -d)"; cp -r "$ROOT/mods/base" "$MODS_ONLY_BASE/base"
 # 見た目の確認用の mod（tests/visual/fixtures/mods）があれば、一緒に読ませる
 [ -d "$ROOT/tests/visual/fixtures/mods" ] && cp -r "$ROOT/tests/visual/fixtures/mods/." "$MODS_ONLY_BASE/"
+# 台本が "fixture_mods": ["名前", ...] と書いたものだけ、tests/visual/fixtures/extra/<名前>/ の mod を足す（他の台本には影響しない。#207）。
+# 各フォルダの中は mod の名前空間のフォルダ（例: extra/longids/longids/blocks）
+while IFS= read -r fm; do
+  [ -z "$fm" ] && continue
+  [ -d "$ROOT/tests/visual/fixtures/extra/$fm" ] || { echo "fixture_mods の $fm が tests/visual/fixtures/extra に無い（台本の誤り）" >&2; exit 2; }
+  cp -r "$ROOT/tests/visual/fixtures/extra/$fm/." "$MODS_ONLY_BASE/"
+done < <(jq -r '(.fixture_mods // [])[] | strings' "$SCENARIO" 2>/dev/null || true)
 export SANDBOX_MODS_DIR="$MODS_ONLY_BASE"
 # アートエディタの保存先。既定は一時フォルダ（repo の mods/ を汚さない）。
 # SANDBOX_ART_KEEP=<フォルダ> を指定すると、そこに保存して実行の後も残す（保存された PNG を確かめるため）。
@@ -69,7 +76,7 @@ else
   KEEP_ART=
 fi
 export SANDBOX_ART_DIR="$ART_DIR"
-trap 'rm -rf "$DATA" "$MODS_ONLY_BASE"; [ -z "${KEEP_ART:-}" ] && rm -rf "$ART_DIR"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true' EXIT
+trap 'rm -rf "$DATA" "$MODS_ONLY_BASE"; [ -z "${KEEP_ART:-}" ] && rm -rf "$ART_DIR"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true; [ -n "${FOCUS_PID:-}" ] && kill "$FOCUS_PID" 2>/dev/null || true' EXIT
 wait_file() { # ファイル 秒 作業名
   # 表示は実際の原因に合わせる（Godot が途中で終了した場合は、時間切れとは言わない）。終了コードは呼び出し側が 3 にする
   local f="$1" n=$(( $2 * 10 ))
@@ -95,11 +102,32 @@ sleep 0.5
 N="$(jq '.steps | length' "$SCENARIO")"
 for ((i = 0; i < N; i++)); do
   step="$(jq -c ".steps[$i]" "$SCENARIO")"
-  kind="$(jq -r 'if has("key") then "key" elif has("click") then "click" elif has("wait") then "wait" elif has("snap") then "snap" elif has("move") then "move" elif has("drag") then "drag" elif has("type") then "type" elif has("view") then "view" else "?" end' <<<"$step")"
+  kind="$(jq -r 'if has("key") then "key" elif has("keydown") then "keydown" elif has("keyup") then "keyup" elif has("focus") then "focus" elif has("click") then "click" elif has("wait") then "wait" elif has("snap") then "snap" elif has("move") then "move" elif has("drag") then "drag" elif has("type") then "type" elif has("view") then "view" else "?" end' <<<"$step")"
   case "$kind" in
     key)
       k="$(jq -r '.key' <<<"$step")"; hold="$(jq -r '.hold_seconds // 0' <<<"$step")"
       if [ "$hold" = 0 ]; then xd key "$k"; else xd keydown "$k"; sleep "$hold"; xd keyup "$k"; fi ;;
+    keydown) xd keydown "$(jq -r '.keydown' <<<"$step")" ;;
+    keyup) xd keyup "$(jq -r '.keyup' <<<"$step")" ;;
+    focus)
+      # フォーカスを別の窓（xterm。無ければ作る）へ移す（away）か、Godot の窓へ戻す（back）。#136・#166 の確認用。
+      # 窓は、出したプロセス（xterm は FOCUS_PID、Godot は GPID）の pid で探す（クラス名では見つからないことがあった）
+      case "$(jq -r '.focus' <<<"$step")" in
+        away)
+          if [ -z "${FOCUS_WID:-}" ]; then
+            xterm -geometry 40x6+0+0 -e sleep 600 >/dev/null 2>&1 & FOCUS_PID=$!
+            for _ in $(seq 1 100); do FOCUS_WID="$(xdotool search --onlyvisible --pid "$FOCUS_PID" 2>/dev/null | head -1 || true)"; [ -n "$FOCUS_WID" ] && break; sleep 0.1; done
+            [ -n "${FOCUS_WID:-}" ] || { echo "フォーカスを移す窓（xterm）が出なかった（xterm が必要）" >&2; exit 2; }
+            sleep 0.5
+          fi
+          xd windowfocus "$FOCUS_WID"; sleep 0.5 ;;
+        back)
+          G="$(xdotool search --onlyvisible --pid "$GPID" 2>/dev/null | head -1 || true)"
+          [ -n "$G" ] || G="$(xdotool search --onlyvisible --class Godot 2>/dev/null | head -1 || true)"
+          [ -n "$G" ] || { echo "Godot の窓が見つからない（フォーカスを戻せない）。pid=$GPID" >&2; xdotool search --name . 2>/dev/null | head -20 | while read -r w; do echo "  窓 $w: $(xdotool getwindowname "$w" 2>/dev/null)" >&2; done; exit 2; }
+          xd windowfocus "$G"; sleep 0.5 ;;
+        *) echo "focus の値が不明。away か back にしてください（台本の誤り）" >&2; exit 2 ;;
+      esac ;;
     click)
       # 値は left / middle / right だけ。知らない値を右クリックに化けさせず、台本の誤りとして止める（#185）
       b="$(jq -r '.click' <<<"$step")"

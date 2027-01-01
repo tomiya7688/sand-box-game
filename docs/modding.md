@@ -475,7 +475,7 @@ ID の決め方は種類ごとに違う。
 - `when.neighbor_group` は登録済みの group だけ、`when.facing` と `shape.facing` は実装済み: `specs/2026-12-11-connected-blocks-design.md`
 - `liquid` と併用できないもの: `specs/2026-12-13-visual-design.md`
 - 絵の `MaxSize` は削除済み、台本は 3 本: `plans/2026-12-15-art-canvas-size.md`（#241）
-- 操作の文書（数字キー・中クリック・Q・Ctrl+Z・F1）: `specs/2026-12-12-verification-ci-license-design.md`、`specs/2026-12-12-structure-templates-design.md`、`specs/2026-12-14-art-editor-design.md`、`specs/2026-12-14-graphics-settings-design.md`（#240。F1 のヘルプは未実装で、割り当ては無い）
+- 操作の文書（数字キー・中クリック・Q・Ctrl+Z・F1）: `specs/2026-12-12-verification-ci-license-design.md`、`specs/2026-12-12-structure-templates-design.md`、`specs/2026-12-14-art-editor-design.md`、`specs/2026-12-14-graphics-settings-design.md`（#240。F1 は左下の操作一覧の表示／隠しに使う。既定は「F1: 操作を表示」の 1 行だけ）
 
 ## 15. 検査の結果
 

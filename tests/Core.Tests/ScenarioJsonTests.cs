@@ -251,7 +251,7 @@ public class ScenarioJsonTests
     [InlineData("{\"name\":\"n\"}", "steps")]
     [InlineData("{\"name\":\"n\",\"steps\":[]}", "steps")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"clik\":\"left\"}]}", "steps[0]")]
-    [InlineData("{\"name\":\"n\",\"steps\":[{\"click\":\"middle\"}]}", "steps[0].click")]
+    [InlineData("{\"name\":\"n\",\"steps\":[{\"click\":\"wheel\"}]}", "steps[0].click")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"wait\":61}]}", "steps[0].wait")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"key\":\"a b\"}]}", "steps[0].key")]
     [InlineData("{\"name\":\"n\",\"steps\":[{\"key\":\"a\",\"extra\":1}]}", "steps[0]")]

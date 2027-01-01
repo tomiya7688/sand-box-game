@@ -48,6 +48,9 @@ public class WorldSaveService
 
     private string PathOf(ChunkPos pos) => Path.Combine(_rootDir, $"chunk_{pos.CX}_{pos.CZ}.sbch");
 
+    /// <summary>チャンクのファイルのパス（保存の失敗を画面に出すときに使う。#228）。</summary>
+    public string FilePathOf(ChunkPos pos) => PathOf(pos);
+
     /// <summary>
     /// チャンクを保存する。返り値は、保存できずに捨てた状態の警告（無ければ空）。保存の失敗は例外で知らせる。
     /// </summary>

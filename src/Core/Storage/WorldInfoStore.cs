@@ -129,7 +129,7 @@ public static class WorldInfoStore
         // 読んだ "Generator" の中の孤立サロゲートは書き直せず JsonException になる。定期保存でゲームを落とさず、失敗を返す（#378）
         catch (JsonException e)
         {
-            return new WorldInfoSaveResult(false, $"JSON に書けない値があるため world.json を保存しない。（{e.Message}）");
+            return new WorldInfoSaveResult(false, $"JSON に書けない値があるため world.json を保存しない。（{e.GetType().Name}: {e.Message}）");
         }
         catch
         {
@@ -359,15 +359,15 @@ public static class WorldInfoStore
                 }
             }
         }
-        catch (JsonException e) { error = e.Message; }
+        catch (JsonException e) { error = $"{e.GetType().Name}: {e.Message}"; }
         catch (IOException e)
         {
-            // 一時的な読込失敗（ロック・権限など）は、ファイルが壊れたとは限らないので退避しない（#226）
-            return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, e.Message);
+            // 一時的な読込失敗（ロック・権限など）は、ファイルが壊れたとは限らないので退避しない（#226）。理由には例外の種類を付ける（#228）
+            return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, $"{e.GetType().Name}: {e.Message}");
         }
         catch (UnauthorizedAccessException e)
         {
-            return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, e.Message);
+            return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, $"{e.GetType().Name}: {e.Message}");
         }
 
         return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, CorruptFileBackup.TryMove(path, now ?? DateTime.Now), error);

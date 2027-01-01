@@ -71,6 +71,8 @@ public partial class Main : Node3D
     /// 同じ文は画面に一度だけ出す。ログ（GD.PushWarning）は毎回出す。
     /// </summary>
     private readonly HudWarnings _warnings = new();
+    /// <summary>ブロックの atlas（Gain 前の RGBA）。アイテムバーの枠の絵を作るのに使う（#263）。</summary>
+    private byte[]? _atlasRgba;
     /// <summary>定期保存の最後の文（保存の結果の文）の画面表示。world.json の失敗の文も、変わったときだけ出す（#228）。</summary>
     private readonly SaveFailureNotice _finalNotice = new();
     private PersistentWorldGenerator _generator = null!;
@@ -154,8 +156,10 @@ public partial class Main : Node3D
                 ? modsDir // 検査用: エンジン部分（mods/base）だけで動かすときなどに差し替える
                 : ProjectSettings.GlobalizePath("res://mods"));
         // mod の絵（art:）を載せた atlas で材質を作る
-        ChunkNode.Configure(BlockMaterialFactory.Create(AtlasTextureBuilder.Build(
-            ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths, Warn))));
+        var arts = ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths, Warn);
+        // 未加工の atlas は、アイテムバーの枠に出すブロックの絵にも使う（#263）
+        _atlasRgba = TextureAtlasLayout.BuildRgba(arts);
+        ChunkNode.Configure(BlockMaterialFactory.Create(AtlasTextureBuilder.FromRgba(_atlasRgba, arts.Count)));
         // 水の材質（波と色の定数は Core から uniform で渡す）
         ChunkNode.ConfigureWater(WaterMaterialFactory.Create());
         // 開発用の起動（DevKit の起動口）ではプレイヤーのテンプレートを読まず、保存もしない
@@ -262,10 +266,10 @@ public partial class Main : Node3D
                         _worldGenerator, _worldGeneratorFingerprint))
                     : WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0,
                         _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint));
-                if (!created.Ok) Warn($"ワールド情報の保存に失敗した: {created.Error}");
+                if (!created.Ok) Warn(FailureText.Describe("ワールド情報の保存に失敗した", created.Error, _worldInfoPath));
             }
-            catch (System.IO.IOException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); }
-            catch (System.UnauthorizedAccessException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); }
+            catch (System.IO.IOException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); }
+            catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); }
         }
         _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
         _world = new World(_registry);
@@ -284,7 +288,7 @@ public partial class Main : Node3D
         // 解放前に編集済みチャンクを保存する（R36）
         _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
         _manager.OnSaveWarning += w => Warn(w);
-        _manager.OnSaveFailed += (pos, e) => Warn($"チャンク {pos} の保存に失敗した。理由: {e.GetType().Name}: {e.Message}");
+        _manager.OnSaveFailed += (pos, e) => Warn(FailureText.Describe($"チャンク {pos} の保存に失敗した", e, _save.FilePathOf(pos)));
         _manager.OnGenerateFailed += (pos, e) =>
             Warn($"チャンク ({pos.CX}, {pos.CZ}) の地形を生成できなかったため、空にした。ここに置いたブロックは保存され、次回以降の読込でも空の地形とともに残る: {e.Message}");
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
@@ -323,7 +327,7 @@ public partial class Main : Node3D
         _player.SetWarningSink(Warn);
         _player.Setup(_world, _registry, _items, _engine, placeable, _playerState, initialBlock);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
-        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => (_registry.Get(id).Name, _registry.Get(id).Color)).ToList(), () => _player.SelectedSlotIndex);
+        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => (_registry.Get(id).Name, ItemBarIcon(_registry.Get(id)))).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
         _player.SetCutView(_cut);
@@ -350,12 +354,36 @@ public partial class Main : Node3D
         ShowPendingWarnings();
     }
 
+    /// <summary>アイテムバーの枠に出すブロックの絵。作れなければ警告して null（枠は絵を出さない）。</summary>
+    private Texture2D? ItemBarIcon(BlockDefinition def)
+    {
+        if (_atlasRgba is null) return null;
+        try
+        {
+            return BlockIconTexture.Create(BlockIcon.Rgba(_atlasRgba, def, _registry.ArtTextureNames));
+        }
+        catch (ArgumentException e)
+        {
+            Warn($"{def.Name} の絵をアイテムバーに出せない（{e.Message}）");
+            return null;
+        }
+    }
+
     /// <summary>溜めた警告を HUD に出す。HUD がまだ無ければ何もしない（溜めたまま）。</summary>
     private void ShowPendingWarnings()
     {
         if (_hud is null) return;
-        if (_warnings.TakeMessage() is { } message) _hud.ShowMessage(message, 8.0);
+        // 起動の間に出た警告は長めに出す（読み終える前に消えないように。#228）
+        double seconds = _starting ? StartupWarningSeconds : RuntimeWarningSeconds;
+        if (_warnings.TakeMessage() is { } message) _hud.ShowMessage(message, seconds);
     }
+
+    /// <summary>起動時（最初の _Process の前）に出す警告の表示秒数。#228。</summary>
+    private const double StartupWarningSeconds = 15.0;
+    /// <summary>起動後に出す警告の表示秒数。</summary>
+    private const double RuntimeWarningSeconds = 8.0;
+    /// <summary>起動の間は true。最初の _Process で false にする。</summary>
+    private bool _starting = true;
 
     /// <summary>F4 でアートエディタを開閉する。開いている間はプレイヤーの入力と移動を止める。</summary>
     private void ToggleArtEditor()
@@ -473,6 +501,7 @@ public partial class Main : Node3D
     public override void _Process(double delta)
     {
         if (_startRefused) return;
+        _starting = false;
         // 保存などで警告が無効になったら、表示も消す（Issue #189）
         if (_artUnsavedLabel is { Visible: true } && _artSession?.IsDiscardWarned(ArtDiscardAction.Close) != true)
             _artUnsavedLabel.Visible = false;
@@ -770,8 +799,8 @@ public partial class Main : Node3D
             ContainerFile.Save(_containersPath, _world.Containers);
             return false;
         }
-        catch (System.IO.IOException e) { GD.PushWarning($"容器の中身の保存に失敗した: {e.Message}"); return true; }
-        catch (System.UnauthorizedAccessException e) { GD.PushWarning($"容器の中身の保存に失敗した: {e.Message}"); return true; }
+        catch (System.IO.IOException e) { Warn(FailureText.Describe("容器の中身の保存に失敗した", e, _containersPath)); return true; }
+        catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("容器の中身の保存に失敗した", e, _containersPath)); return true; }
     }
 
     /// <summary>world.json を保存する。失敗や、チャンクの失敗で書かなかった場合は true（ログには残す）。書けない状態なら何もせず false。</summary>
@@ -794,10 +823,10 @@ public partial class Main : Node3D
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;
-            Warn($"ワールド情報の保存に失敗した: {saved.Error}");
+            Warn(FailureText.Describe("ワールド情報の保存に失敗した", saved.Error, _worldInfoPath));
             return true;
         }
-        catch (System.IO.IOException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
-        catch (System.UnauthorizedAccessException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
+        catch (System.IO.IOException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); return true; }
+        catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); return true; }
     }
 }

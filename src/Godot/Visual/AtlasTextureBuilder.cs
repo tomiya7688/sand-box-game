@@ -11,11 +11,15 @@ public static class AtlasTextureBuilder
 {
     public static ImageTexture Build() => Build(Array.Empty<ArtTile>());
 
-    public static ImageTexture Build(IReadOnlyList<ArtTile> arts)
+    public static ImageTexture Build(IReadOnlyList<ArtTile> arts) => FromRgba(TextureAtlasLayout.BuildRgba(arts), arts.Count);
+
+    /// <summary>
+    /// BuildRgba の結果（Gain を掛ける前）から材質用のテクスチャを作る。元の配列は変えない（アイテムバーの絵にも使うため）。
+    /// </summary>
+    public static ImageTexture FromRgba(byte[] unscaledRgba, int artCount)
     {
-        byte[] rgba = TextureAtlasLayout.BuildRgba(arts);
         // 材質の AlbedoColor に Gain(1.10) が掛かるので、絵のセルだけ割り戻して明るくならないようにする
-        rgba = TextureAtlasLayout.ScaleArtCellsForGain(rgba, arts.Count);
+        byte[] rgba = TextureAtlasLayout.ScaleArtCellsForGain(unscaledRgba, artCount);
         int size = TextureAtlasLayout.AtlasSize;
 
         var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, rgba);
