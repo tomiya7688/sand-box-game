@@ -49,6 +49,11 @@ public partial class Main : Node3D
     private readonly Dictionary<WorldPos, AnimatedBlockNode> _animatedNodes = new();
     /// <summary>メッシュから隠すマス（アニメーションを持たないブロックの移動記録の To）。</summary>
     private readonly HashSet<WorldPos> _hiddenCells = new();
+    /// <summary>断面ビュー（表示のみ）。切替は PlayerController が行い、ここでは段が変わったときにメッシュを作り直す。</summary>
+    private readonly CutView _cut = new();
+    private int _cutVersion;
+    /// <summary>メッシャーに渡す隠すマス（移動中のブロック ＋ 断面より上）。_player の準備で作る。</summary>
+    private CutHiddenCells _cutCells = null!;
     /// <summary>前回 _hiddenCells を作ったときの記録。増減の差分でチャンクを作り直し対象にする。</summary>
     private HashSet<MotionRecord> _knownMotions = new();
     private int _motionVersion;
@@ -306,6 +311,8 @@ public partial class Main : Node3D
         _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
+        _player.SetCutView(_cut);
+        _cutCells = new CutHiddenCells(_cut, _hiddenCells);
         _player.SetPlacementHint(text => _hud?.SetHintLine(text));
         _player.SetSelectionHint(text => _hud?.SetSelectionLine(text));
 
@@ -467,6 +474,13 @@ public partial class Main : Node3D
 
         RefreshHiddenCells();
 
+        // 断面の段が変わったら、全チャンクを作り直す（表示だけの変更。データや保存は変えない）
+        if (_cut.Version != _cutVersion)
+        {
+            _cutVersion = _cut.Version;
+            foreach (var loaded in _world.LoadedChunks) loaded.MeshDirty = true;
+        }
+
         int rebuilt = 0;
         foreach (var chunk in _world.LoadedChunks)
         {
@@ -480,7 +494,7 @@ public partial class Main : Node3D
                 _nodes[chunk.Pos] = node;
             }
             // メッシュ化の警告も読込の警告と同じ一覧に入れる（次のフレームの DrainWarnings で出る。Issue #72）
-            _generator.ReportWarnings(node.Rebuild(_world, chunk.Pos, _registry, _animatedBlockIds, _hiddenCells));
+            _generator.ReportWarnings(node.Rebuild(_world, chunk.Pos, _registry, _animatedBlockIds, _cutCells));
             chunk.MeshDirty = false;
             rebuilt++;
         }
@@ -514,6 +528,9 @@ public partial class Main : Node3D
     }
 
     /// <summary>各記録の滑らせ量（Core の SlideOffset）を、描画ノードの Slide に反映する。</summary>
+    /// <summary>断面の段より上（Y が段より大きい）のノードは隠す。断面が無ければ全部出す。</summary>
+    private bool CutShows(int y) => _cut.Level is not int level || y <= level;
+
     private void SyncMotionSlides()
     {
         var tick = _engine.TickCount; // 記録の期限と同じ Core のティック（_engine）。端数は _ticks と同じ RunTick で進むので位相が一致する。
@@ -545,6 +562,7 @@ public partial class Main : Node3D
                 _motionNodes[r] = node;
             }
             node.Slide = slide;
+            node.Visible = CutShows(r.To.Y);
         }
 
         foreach (var pos in _slidAnimated)
@@ -604,6 +622,7 @@ public partial class Main : Node3D
                 node.Setup(pos, def.Color, parts, _world.GetFacing(pos) ?? Facing.North);
                 _animatedNodes[pos] = node;
             }
+            node.Visible = CutShows(pos.Y);
             // アニメーションの無い状態では Play せず、ノードは最後の姿勢を保つ（未再生なら単位姿勢）
             if (_engine.CurrentPlayback(pos) is { } playback && _animations.TryGet(playback.AnimationId, out var anim))
                 node.Play(anim, playback.StartSeconds);

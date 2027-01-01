@@ -42,6 +42,10 @@ public partial class PlayerController : Camera3D
     private Action<string?> _showSelection = _ => { };
     /// <summary>構造物モード中の 2 行目に出す材料数。範囲を確定した時点の値で、次の角 A かモード切替で消す。</summary>
     private string? _materialLine;
+    /// <summary>高さ固定（水平層ロック）。固定中は置き先を固定した層の上に揃える（Core の LayerLock）。</summary>
+    private readonly LayerLock _layerLock = new();
+    /// <summary>断面ビュー（表示のみ）。状態は Main が持ち、ここでは切り替えと段の変更だけをする。</summary>
+    private CutView? _cut;
 
     /// <summary>Main から World と Registry を受け取る。設置するブロックは initialBlockName（mod JSON 由来）を優先し、未指定・未登録なら placeable の先頭にする。</summary>
     public void Setup(World world, BlockRegistry registry, ItemRegistry items, BehaviorEngine engine, IReadOnlyList<ushort> placeable, PlayerState actor, string? initialBlockName = null)
@@ -77,6 +81,9 @@ public partial class PlayerController : Camera3D
         _registry ??= registry;
         _showMessage = showMessage;
     }
+
+    /// <summary>断面ビューの状態を受け取る。メッシュの作り直しは Main が同じ状態を見て行う。</summary>
+    public void SetCutView(CutView cut) => _cut = cut;
 
     /// <summary>通常モードで「置く向き」を常時表示する先を受け取る。null を渡すと隠す。</summary>
     public void SetPlacementHint(Action<string?> showHint) => _showHint = showHint;
@@ -219,6 +226,21 @@ public partial class PlayerController : Camera3D
         {
             RedoLast();
         }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.G } gKey && ShortcutModifiers.IsNoModifier(gKey.CtrlPressed, gKey.MetaPressed, gKey.ShiftPressed, gKey.AltPressed))
+        {
+            ToggleLayerLock();
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.X } xKey && ShortcutModifiers.IsNoModifier(xKey.CtrlPressed, xKey.MetaPressed, xKey.ShiftPressed, xKey.AltPressed))
+        {
+            ToggleCut();
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pageup or Key.Pagedown } pageKey
+            && ShortcutModifiers.IsNoModifier(pageKey.CtrlPressed, pageKey.MetaPressed, pageKey.ShiftPressed, pageKey.AltPressed)
+            && _cut is { Enabled: true } cut)
+        {
+            cut.Move(pageKey.Keycode == Key.Pageup ? +1 : -1);
+            ShowCut();
+        }
         else if (@event is InputEventKey { Keycode: Key.Escape } esc && EscapeKeyFilter.ShouldHandle(esc.Pressed, esc.Echo))
         {
             _mouse.Escape();
@@ -304,6 +326,8 @@ public partial class PlayerController : Camera3D
     private WorldPos? PreviewTarget()
     {
         if (_world is null || _registry is null) return null;
+        // 高さ固定中は、視線が何にも当たらなくても（空中でも）固定した層の上に置ける。操作できるブロックの上だけは予告を出さない
+        if (_layerLock.Enabled) return InteractUnderCursor() ? null : LockedPlaceTarget();
         if (RaycastLook() is not { } h || h.Adjacent == h.Block) return null;
         // interact を宣言したブロックへの右クリックは設置ではなく操作になるので、予告を出さない
         if (_engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId())) return null;
@@ -400,7 +424,7 @@ public partial class PlayerController : Camera3D
         if (_selection.Active)
         {
             // 置けない理由は今すぐ直す情報なので上、材料数は範囲を確定した時点の情報なので下に並べる
-            _showHint(_ghostRefusal is not null && _materialLine is not null ? $"{_ghostRefusal}\n{_materialLine}" : _ghostRefusal ?? _materialLine);
+            _showHint(WithLockLine(_ghostRefusal is not null && _materialLine is not null ? $"{_ghostRefusal}\n{_materialLine}" : _ghostRefusal ?? _materialLine));
             return;
         }
         var d = -GlobalTransform.Basis.Z;
@@ -411,8 +435,16 @@ public partial class PlayerController : Camera3D
             && _engine.AcceptsInteract(_world.GetBlock(look.Block), HeldItemId());
         bool canPlace = target is { } t && CanPlaceAt(t);
         bool show = PlacementHintRule.ShowsFacing(hasFacing, target is not null, interact, canPlace);
-        _showHint(show ? FacingMath.PlacementText(hasFacing, d.X, d.Z) : null);
+        _showHint(WithLockLine(show ? FacingMath.PlacementText(hasFacing, d.X, d.Z) : null));
     }
+
+    /// <summary>ヒント行の先頭に「高さ固定」の一行を足す。固定していなければ text をそのまま返す。</summary>
+    private string? WithLockLine(string? text) => (_layerLock.Describe(), text) switch
+    {
+        (null, var t) => t,
+        (var line, null) => line,
+        (var line, var t) => $"{line}\n{t}",
+    };
 
     /// <summary>キーの数字（1〜9）とテンキーかどうか。数字以外のキーは null。枠を選ぶかは HotbarKeys（Core）が決める。</summary>
     private static (int Number, bool Keypad)? DigitOfKey(Key key) => key switch
@@ -502,13 +534,16 @@ public partial class PlayerController : Camera3D
     }
 
     /// <summary>視線の先のブロックを探す。</summary>
-    private RayHit? RaycastLook()
+    private RayHit? RaycastLook() => RaycastLook(ReachDistance);
+
+    /// <summary>視線の先のブロックを、距離 reach まで探す。</summary>
+    private RayHit? RaycastLook(double reach)
     {
         if (_world is null || _registry is null) return null;
         var o = GlobalPosition;
         var d = -GlobalTransform.Basis.Z;
         var registry = _registry;
-        return VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), ReachDistance,
+        return VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), (float)reach,
             id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null);
     }
 
@@ -543,10 +578,30 @@ public partial class PlayerController : Camera3D
     /// <summary>設置先のマス。視線が何にも当たらない、または視点がブロック内（Adjacent == Block）なら null。</summary>
     private WorldPos? PlaceTarget()
     {
+        if (_layerLock.Enabled) return LockedPlaceTarget();
         if (RaycastLook() is not { } h) return null;
         if (h.Adjacent == h.Block) return null;
         return h.Adjacent;
     }
+
+    /// <summary>
+    /// 高さ固定中の置き先: 視線が固定した層の中心の高さを切るマス。視点から交点まで他のブロックが無いことが条件。
+    /// 視線が何にも当たらなくてもよい（空中に並べるための機能）。届かない、交点が後ろ、手前に物があるときは null。
+    /// </summary>
+    private WorldPos? LockedPlaceTarget()
+    {
+        if (_world is null || _layerLock.Layer is not int layer) return null;
+        var o = GlobalPosition;
+        var d = -GlobalTransform.Basis.Z;
+        if (LayerLock.Crossing(new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), layer, ReachDistance) is not { } crossing)
+            return null;
+        // 交点より手前（少し手前まで）に別のブロックがあれば、その向こうには置かない。交点のマス自体は判定の対象（置けるかは CanPlace が決める）
+        if (RaycastLook(crossing.Distance - LayerSightMargin) is not null) return null;
+        return crossing.Cell;
+    }
+
+    /// <summary>高さ固定の視線判定で、交点の手前を何ブロック分まで見るか。交点のマスにある物を手前の物と数えないための余白。</summary>
+    private const double LayerSightMargin = 0.01;
 
     /// <summary>選択中のテンプレートを視線の先に置く。置く規則と回転は Core が持つ。</summary>
     private void PlaceStructure()
@@ -611,11 +666,12 @@ public partial class PlayerController : Camera3D
             var name = StructureNames.AutoName(DateTime.Now);
             _store.Save(name, capture.Template);
             var report = new LoadReport();
-            var previousId = _selection.Selected(_library.Entries)?.Id;
             _library.RefreshPlayer(_store, _registry!, report);
-            _selection.KeepSelectionById(previousId, _library.Entries);
+            // 範囲のコピーは、保存した範囲をそのまま選ぶ（右クリックですぐ置ける。#41）
+            var copyId = StructureNames.UserId(name);
+            _selection.KeepSelectionById(copyId, _library.Entries);
             foreach (var w in report.Warnings) GD.PushWarning(w);
-            var text = $"保存しました: user:{name}";
+            var text = $"コピーしました: {copyId}（右クリックで置けます）";
             _showMessage(text);
             GD.Print(text);
         }
@@ -626,10 +682,77 @@ public partial class PlayerController : Camera3D
         }
     }
 
+    /// <summary>G: 今の置き先の層を固定する。固定中に押すと解除する。</summary>
+    private void ToggleLayerLock()
+    {
+        if (_layerLock.Enabled)
+        {
+            _layerLock.Unlock();
+            _showMessage("高さ固定: オフ");
+            return;
+        }
+        // 固定する層は、いま視線が指している置き先の高さ（固定前の判定で決める）
+        if (PlaceTarget() is not { } target)
+        {
+            _showMessage("高さ固定: 置く位置が視線の先にありません");
+            return;
+        }
+        _layerLock.Lock(target.Y);
+        _showMessage($"高さ固定: 層 Y={target.Y}（もう一度 G で解除）");
+    }
+
+    /// <summary>X: 断面を切り替える。入れるときは今の目の高さの段から（PageUp / PageDown で動かす）。</summary>
+    private void ToggleCut()
+    {
+        if (_cut is null) return;
+        if (_cut.Toggle((int)Math.Floor(GlobalPosition.Y))) ShowCut();
+        else _showMessage("断面: オフ");
+    }
+
+    /// <summary>断面の段を HUD に出す。</summary>
+    private void ShowCut()
+    {
+        if (_cut?.Level is int level) _showMessage($"断面: 段 Y={level} より上を隠す（表示だけ。PageUp / PageDown で動かす）");
+    }
+
+    /// <summary>
+    /// 高さ固定中の設置（右クリック）。視線が何にも当たらなくても、固定した層の上に置く。
+    /// 操作できるブロックの上では、従来どおり操作になる。置けない理由は一言出す。
+    /// </summary>
+    private void PlaceOnLockedLayer()
+    {
+        if (_world is null) return;
+        if (InteractUnderCursor())
+        {
+            var hit = RaycastLook();
+            if (hit is { } h) _engine?.Interact(h.Block, _actor);
+            return;
+        }
+        if (LockedPlaceTarget() is not { } target)
+        {
+            _showMessage("高さ固定: この層は視線の先にありません（届かないか、手前に物があります）");
+            return;
+        }
+        if (!_hasSelection) return;
+        if (SinglePlacement.Refusal(_world, target) is { } refusal)
+        {
+            _showMessage($"置けません: {refusal}");
+            return;
+        }
+        var d = -GlobalTransform.Basis.Z;
+        RecordUnit("ブロックを置く", () => _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z)));
+    }
+
     /// <summary>視線の先のブロックを破壊（Air化）または設置する。編集は World.SetBlock のみで行う。</summary>
     private void EditBlock(bool place)
     {
         if (_world is null || _registry is null) return;
+        // 高さ固定中の設置は、視線が何にも当たらなくてもよい（空中に置く）ので、通常の経路とは分けて扱う
+        if (place && _layerLock.Enabled)
+        {
+            PlaceOnLockedLayer();
+            return;
+        }
         var d = -GlobalTransform.Basis.Z;
         var hit = RaycastLook();
         if (hit is not { } h) return;

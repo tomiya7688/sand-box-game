@@ -1,0 +1,23 @@
+{
+  "name": "feat-range-copy",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "fill": [4, 9, 10, 12, 9, 10] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-start", "expect": [ { "look_block": "base:stone" } ] },
+    { "key": "2" },
+    { "wait": 0.3 },
+    { "key": "3" },
+    { "wait": 0.3 },
+    { "key": "d", "hold_seconds": 0.3 },
+    { "wait": 0.5 },
+    { "key": "3" },
+    { "wait": 0.5 },
+    { "snap": "01-range-copied-and-selected", "expect": [ { "look_block": "base:stone" } ] }
+  ]
+}
