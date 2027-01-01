@@ -19,6 +19,18 @@ while IFS= read -r line; do
 done < <(grep -E '^\[(ENGINE|GAME)\] ' "$LICENSE_FILE")
 [ "${#PATS[@]}" -gt 0 ] || { echo "別表が空です" >&2; exit 2; }
 
+# 同じパスが [ENGINE] と [GAME] の両方に載っていると、長さで決められない矛盾になる（#187）
+conflict=0
+for ((i = 0; i < ${#PATS[@]}; i++)); do
+  for ((j = i + 1; j < ${#PATS[@]}; j++)); do
+    if [ "${PATS[i]}" = "${PATS[j]}" ] && [ "${TAGS[i]}" != "${TAGS[j]}" ]; then
+      echo "別表の衝突: ${PATS[i]} が [${TAGS[i]}] と [${TAGS[j]}] の両方にある" >&2
+      conflict=1
+    fi
+  done
+done
+[ "$conflict" -eq 0 ] || exit 1
+
 LIST="$(mktemp)"; trap 'rm -f "$LIST"' EXIT
 git -C "$ROOT" ls-files -z > "$LIST" || { echo "git ls-files に失敗" >&2; exit 2; }
 

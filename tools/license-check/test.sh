@@ -43,4 +43,14 @@ printf '%s\n' "$out" | grep -qxF $'GAME\tmods/base/skin.json' || { echo "FAIL: �
 printf '%s\n' "$out" | grep -qxF $'ENGINE\tmods/base/a.json' || { echo "FAIL: 短い行（ENGINE）の分類が変わった: $out"; rm -rf "$T6"; exit 1; }
 rm -rf "$T6"
 
-echo "OK: license-check のテスト 6 件"
+# 7. 同じパスに [ENGINE] と [GAME] の両方がある（同じ長さで矛盾する）ときは、別表の衝突として 1（#187）
+T7="$(mktemp -d)"
+git -C "$T7" init -q
+printf '[ENGINE] LICENSE\n[ENGINE] tools/DevKit/\n[GAME] tools/DevKit/\n' > "$T7/LICENSE"
+mkdir -p "$T7/tools/DevKit"; echo x > "$T7/tools/DevKit/x.cs"
+git -C "$T7" add -A
+set +e; "$CHECK" "$T7" >/dev/null 2>"$T7.err"; rc=$?; set -e
+[ "$rc" -eq 1 ] && grep -q '別表の衝突' "$T7.err" || { echo "FAIL: 同じパスの矛盾を検出しない rc=$rc"; cat "$T7.err"; rm -rf "$T7" "$T7.err"; exit 1; }
+rm -rf "$T7" "$T7.err"
+
+echo "OK: license-check のテスト 7 件"
