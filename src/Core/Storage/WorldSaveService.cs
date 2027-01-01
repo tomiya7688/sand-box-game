@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace SandBox.Core;
 
@@ -22,6 +23,10 @@ public class WorldSaveService
 
     // 読込で IO 例外が出て、まだ一度も読めていないチャンク。健全なファイルかもしれないので上書きしない（退避もしない）
     private readonly HashSet<ChunkPos> _unreadableChunks = new();
+
+    // この保存が作る一時ファイルの名前（chunk_X_Z.sbch.<32 桁の16進>.tmp）
+    private static readonly Regex TempFileName = new(@"^chunk_-?[0-9]+_-?[0-9]+\.sbch\.[0-9a-f]{32}\.tmp\z", RegexOptions.Compiled);
+    private bool _staleTempsRemoved;
 
     public WorldSaveService(string rootDir) : this(rootDir, null, File.ReadAllBytes) { }
 
@@ -78,6 +83,7 @@ public class WorldSaveService
             }
         }
         Directory.CreateDirectory(_rootDir);
+        RemoveStaleTemps();
         // 一時ファイル名は保存ごとに一意にする（同じチャンクの同時保存が互いの一時ファイルを壊さないように）。正式な名前は変えない
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var warnings = new List<string>();
@@ -121,6 +127,21 @@ public class WorldSaveService
             TryDeleteQuietly(tmp);
             throw;
         }
+    }
+
+    // 前の起動が保存の途中で止まって残した一時ファイルを消す（#93）。保存のたびにフォルダを列挙しないよう、最初の保存で 1 回だけ。
+    // このサービスはまだ一時ファイルを作っていないので、作成中のものは消さない。掃除の失敗は保存を止めない。
+    private void RemoveStaleTemps()
+    {
+        if (_staleTempsRemoved) return;
+        _staleTempsRemoved = true;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(_rootDir))
+                if (TempFileName.IsMatch(Path.GetFileName(file))) TryDeleteQuietly(file);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static void TryDeleteQuietly(string file)
