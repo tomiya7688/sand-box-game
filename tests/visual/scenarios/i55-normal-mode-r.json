@@ -1,0 +1,23 @@
+{
+  "name": "i55-normal-mode-r",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "key": "6" },
+    { "wait": 0.5 },
+    { "key": "r" },
+    { "wait": 0.5 },
+    { "snap": "00-normal-mode-r-explains", "expect": [ { "selected_block": "base:ladder" } ] },
+    { "key": "2" },
+    { "wait": 0.5 },
+    { "key": "r" },
+    { "wait": 0.5 },
+    { "snap": "01-structure-mode-r-rotates", "expect": [ { "selected_block": "base:ladder" } ] }
+  ]
+}

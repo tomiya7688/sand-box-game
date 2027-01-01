@@ -204,10 +204,19 @@ public partial class PlayerController : Camera3D
             _selection.Cycle(_library?.Entries.Count ?? 0);
             ShowSelection();
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.R } rKey && ShortcutModifiers.IsNoModifier(rKey.CtrlPressed, rKey.MetaPressed, rKey.ShiftPressed, rKey.AltPressed) && _selection.Active)
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.R } rKey)
         {
-            _selection.Rotate();
-            ShowSelection();
+            // R は構造物モードでだけ回す。通常モードでは何も回らないので、向きの決まり方を一言出す（#55）
+            switch (RotateKeyRule.Decide(_selection.Active, rKey.CtrlPressed, rKey.MetaPressed, rKey.ShiftPressed, rKey.AltPressed))
+            {
+                case RotateKeyAction.Rotate:
+                    _selection.Rotate();
+                    ShowSelection();
+                    break;
+                case RotateKeyAction.ExplainNormalMode:
+                    _showMessage(RotateKeyRule.NormalModeNotice);
+                    break;
+            }
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Key3 } key3 && ShortcutModifiers.IsNoModifier(key3.CtrlPressed, key3.MetaPressed, key3.ShiftPressed, key3.AltPressed) && _selection.Active)
         {
