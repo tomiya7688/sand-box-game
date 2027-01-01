@@ -494,6 +494,9 @@ public sealed class BehaviorEngine
                 CheckRange(r.Pull, 0, 1, "Pull", $"{defId}: 状態 {stateName} の retract の pull");
                 CheckRange(r.Ticks, 1, EffectLimits.MaxTicks, "Ticks", $"{defId}: 状態 {stateName} の retract の ticks");
                 break;
+            case FallEffect f:
+                CheckRange(f.Ticks, 1, EffectLimits.MaxTicks, "Ticks", $"{defId}: 状態 {stateName} の fall の ticks");
+                break;
             case TakeEffect t:
                 CheckRange(t.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の take の count");
                 break;

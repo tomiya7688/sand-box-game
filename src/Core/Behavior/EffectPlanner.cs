@@ -70,6 +70,9 @@ public sealed class EffectPlanner
                 case RetractEffect retract:
                     PlanRetract(origin, facing, retract, overlay, edits);
                     break;
+                case FallEffect fall:
+                    if (!PlanFall(origin, facing, fall, overlay, edits)) return null;
+                    break;
                 case ReplaceEffect replace:
                     // 底の固定マスは置き換えられないので、置換が通らない。後続の収穫も起こさないよう計画ごと失敗させる（#435）
                     if (IsLockedFloor(origin, overlay)) return null;
@@ -259,6 +262,27 @@ public sealed class EffectPlanner
             edits.Add(new PlaceEdit(c1, fillId, facing));
             overlay[c1] = fillId;
         }
+        return true;
+    }
+
+    /// <summary>
+    /// 向きの隣が読込済みの空気なら、このブロックを 1 マス移す。隣が空気でない・読み込まれていない・動かせないなら失敗（遷移を取りやめる）。
+    /// 読み込まれていない隣は空気として扱わない（チャンク境界で落ちて消えないように）。
+    /// </summary>
+    private bool PlanFall(WorldPos origin, Facing facing, FallEffect fall,
+        Dictionary<WorldPos, ushort> overlay, List<PlannedEdit> edits)
+    {
+        var dir = DirectionMath.Resolve(fall.Dir, facing);
+        var target = DirectionMath.Offset(origin, dir);
+        if (!IsLoaded(origin) || !IsLoaded(target)) return false;
+        if (IsLockedFloor(origin, overlay)) return false;
+        var id = Read(origin, overlay);
+        if (id == 0 || !_world.Registry.Get(id).Movable) return false;
+        if (Read(target, overlay) != 0) return false;
+
+        edits.Add(new MoveEdit(new[] { new PlannedMove(origin, target, id, fall.Ticks) }));
+        overlay[target] = id;
+        overlay[origin] = 0;
         return true;
     }
 

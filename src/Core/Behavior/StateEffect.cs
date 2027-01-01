@@ -9,6 +9,13 @@ public sealed record PushEffect(NeighborDir Dir, int Limit, string? Fill, int Ti
 /// <summary>向きの隣のブロックを引き戻す作用。Pull は 0 か 1。</summary>
 public sealed record RetractEffect(NeighborDir Dir, string? Clear, int Pull, int Ticks) : StateEffect;
 
+/// <summary>
+/// 向きの隣が空気なら、このブロックを 1 マス移す（重力）。隣が空気でなければ何もせず、遷移を取りやめる（積もる）。
+/// 1 回の作用で動くのは 1 マスだけ。同じティックに列の上へ連鎖して落ちることはない（移動したブロックはそのティックに処理されない）。
+/// Ticks は見た目の移動の時間（1〜20）。
+/// </summary>
+public sealed record FallEffect(NeighborDir Dir, int Ticks) : StateEffect;
+
 /// <summary>このブロックの置かれたマスを、Block（ブロック名）のブロックに置き換える。ID への解決は実行時。</summary>
 public sealed record ReplaceEffect(string Block) : StateEffect;
 

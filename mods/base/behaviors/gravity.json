@@ -1,0 +1,5 @@
+{ "id": "base:gravity", "initial": "rest", "states": {
+  "rest": { "transitions": [
+      { "when": { "neighbor": { "dir": "down", "block": "base:air" } }, "to": "fall" }] },
+  "fall": { "transitions": [], "on_enter": [
+      { "fall": { "dir": "down", "ticks": 2 } }] } } }
