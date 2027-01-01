@@ -21,6 +21,13 @@ public sealed class World
     /// <summary>底の保護が有効で、p が y=0 の空気でないマスなら true。</summary>
     public bool IsFloorLocked(WorldPos p) => ProtectFloor && p.Y == 0 && GetBlock(p) != 0;
 
+    /// <summary>p にある空気でないブロックが unbreakable（壊せない）なら true。壊す操作はここで拒否される（Issue #68）。</summary>
+    public bool IsUnbreakable(WorldPos p)
+    {
+        ushort id = GetBlock(p);
+        return id != 0 && Registry.Get(id).Unbreakable;
+    }
+
     private IReadOnlyDictionary<ushort, BehaviorDefinition>? _behaviorByBlock;
     private ActiveBehaviorSet? _active;
 
@@ -158,6 +165,8 @@ public sealed class World
 
         if (chunk.ReadOnly) return;
         if (floorGuard && IsFloorLocked(p)) return;
+        // 壊せないブロックを空気にする書き込みは拒否する（唯一の破壊経路。Issue #68）
+        if (id == 0 && IsUnbreakable(p)) return;
 
         int lx = p.LocalX, lz = p.LocalZ;
         var previous = chunk.Get(lx, p.Y, lz);

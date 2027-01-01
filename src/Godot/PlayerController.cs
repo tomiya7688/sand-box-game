@@ -575,6 +575,8 @@ public partial class PlayerController : Camera3D
         if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
         // 世界の底は壊せない。記録に残さず、理由だけを出す（保存の案内は Main が出す）
         if (_world.IsFloorLocked(target)) { _showMessage("世界の底は壊せません"); return; }
+        // 壊せないブロック（unbreakable）は記録に残さず、理由だけを出す
+        if (_world.IsUnbreakable(target)) { _showMessage("このブロックは壊せません"); return; }
         RecordUnit("ブロックを壊す", () => _world.SetBlock(target, 0));
     }
 
