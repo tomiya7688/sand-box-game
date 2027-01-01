@@ -14,9 +14,10 @@ public static class ScenarioJson
     private const int MaxFillCells = 4096;
     private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
         "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance", "region_variation",
-        "frame_diff_ratio", "point_foam_brightness", "point_color_distance", "point_blue_red_delta" };
+        "frame_diff_ratio", "point_foam_brightness", "point_color_distance", "point_blue_red_delta", "block_count" };
     private static readonly string[] ViewAllowed = { "player", "yaw_degrees", "pitch_degrees" };
     private static readonly string[] BlockAtAllowed = { "pos", "block" };
+    private static readonly string[] BlockCountAllowed = { "from", "to", "block", "count" };
     private static readonly string[] StateAtAllowed = { "pos", "state" };
 
     private static readonly Regex KeyPattern = new(@"^[A-Za-z0-9_]+(\+[A-Za-z0-9_]+)*\z", RegexOptions.Compiled);
@@ -438,6 +439,25 @@ public static class ScenarioJson
                 CheckKeys(inner, BlockAtAllowed, bp);
                 var pos = ParseVec3Int(RequireElement(inner, "pos", bp), JsonPath.Prop(bp, "pos"));
                 return new BlockAtExpect(pos, RequireId(inner, "block", bp));
+            }
+            case "block_count":
+            {
+                CheckKeys(el, new[] { "block_count" }, path);
+                var cp = JsonPath.Prop(path, "block_count");
+                var inner = el.GetProperty("block_count");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(cp, "block_count がオブジェクトではありません");
+                CheckKeys(inner, BlockCountAllowed, cp);
+                var from = ParseVec3Int(RequireElement(inner, "from", cp), JsonPath.Prop(cp, "from"));
+                var to = ParseVec3Int(RequireElement(inner, "to", cp), JsonPath.Prop(cp, "to"));
+                if (from.X > to.X || from.Y > to.Y || from.Z > to.Z)
+                    throw Fail(cp, "from は to 以下の各成分である必要があります");
+                long volume = (long)(to.X - from.X + 1) * (to.Y - from.Y + 1) * (to.Z - from.Z + 1);
+                if (volume > MaxFillCells)
+                    throw Fail(cp, $"箱が大きすぎます（{MaxFillCells} マス以下）: {volume}");
+                var countEl = RequireElement(inner, "count", cp);
+                if (countEl.ValueKind != JsonValueKind.Number || !countEl.TryGetInt32(out var count) || count < 0)
+                    throw Fail(JsonPath.Prop(cp, "count"), "count は 0 以上の整数である必要があります");
+                return new BlockCountExpect(from, to, RequireId(inner, "block", cp), count);
             }
             case "band_luminance_delta":
             case "band_blue_red_delta":

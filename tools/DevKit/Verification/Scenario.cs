@@ -67,6 +67,9 @@ public sealed record LookBlockExpect(string? Block) : Expectation;
 /// <summary>指定位置のブロックの ID。</summary>
 public sealed record BlockAtExpect(WorldPos Pos, string Block) : Expectation;
 
+/// <summary>箱（From から To まで、両端を含む）の中で、Block と同じブロックの数が Count と等しい（構造物の配置の数を確かめる。#390）。</summary>
+public sealed record BlockCountExpect(WorldPos From, WorldPos To, string Block, int Count) : Expectation;
+
 /// <summary>指定位置のブロックの状態名。</summary>
 public sealed record StateAtExpect(WorldPos Pos, string State) : Expectation;
 

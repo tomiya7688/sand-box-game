@@ -7,7 +7,7 @@ public sealed record SaveRoots(string World, string Art, string Fallback);
 public static class IsolatedSaveRoots
 {
     /// <summary>隔離モードなら 3 つとも一時フォルダ（tempRoot）。通常時は real をそのまま返す。</summary>
-    /// <param name="explicitArtDir">隔離モードでも、絵の保存先を明示した場合（SANDBOX_ART_DIR。台本の expect_files が読む）だけ、その場所へ保存する（#452）。</param>
+    /// <param name="explicitArtDir">隔離モードでも、絵の保存先を明示した場合（開発用の保存先の指定。台本の expect_files が読む）だけ、その場所へ保存する（#452）。</param>
     public static SaveRoots Resolve(bool isolated, string? tempRoot, SaveRoots real, string? explicitArtDir = null)
     {
         if (!isolated) return real;
