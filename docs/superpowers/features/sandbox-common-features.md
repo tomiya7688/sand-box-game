@@ -51,7 +51,7 @@
 | 釣り | 未実装 #332 | Minecraft、Terraria |
 | 看板（文字を書く） | 未実装 #333 | Minecraft、Terraria（src/Core/Text/SignText.cs は文字の検査のみ。看板ブロックは無し） |
 | 乗り物（ボート・トロッコ） | 未実装 #334 | Minecraft、Terraria（トロッコのみ。Terraria はボートの記載なし） |
-| 支えを失ったブロックが落ちる | 未実装 #335 | Minecraft、Terraria |
+| 支えを失ったブロックが落ちる | 実装済 | Minecraft、Terraria（砂・赤い砂・砂利。mods/base/behaviors/gravity.json の効果 fall） |
 | 隣のブロックで形が変わる（柵・ガラス板） | 未実装 #336 | Minecraft（Terraria は記載なし） |
 | レバー・感圧板による配線 | 未実装 #337 | Minecraft、Terraria（レバーとボタンは mods/base/behaviors/lever.json、button.json で実装済み。感圧板は無し） |
 | 落下ダメージ | 未実装 #467 | Minecraft、Terraria |

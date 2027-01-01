@@ -38,15 +38,16 @@ public class BaseGravelBlockTests
         Assert.Equal(new Color32(140, 132, 124), def.Color);
     }
 
+    // #92: 砂利は重力（支えを失うと落ちる）の行動を持つ。それ以外は素の立方体のまま。
     [Fact]
-    public void Gravel_IsPlainCube_WithoutTextureOrBehavior()
+    public void Gravel_IsPlainCube_WithGravityBehaviorOnly()
     {
         var (report, blocks) = Load();
 
         var def = blocks.Get(blocks.IdOf("base:gravel"));
         Assert.Null(def.Shape);
         Assert.Null(def.Texture);
-        Assert.Null(def.Behavior);
+        Assert.Equal("base:gravity", def.Behavior);
         Assert.False(def.Liquid);
         Assert.Empty(report.Warnings);
     }

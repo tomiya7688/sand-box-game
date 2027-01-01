@@ -9,7 +9,8 @@ internal static class BehaviorJson
     private static readonly string[] Allowed = { "id", "initial", "states", "interact", "interact_items", "container" };
     private static readonly string[] ContainerAllowed = { "capacity" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
-    private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn", "stat" };
+    private static readonly string[] EffectKeys = { "push", "retract", "fall", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn", "stat" };
+    private static readonly string[] FallAllowed = { "dir", "ticks" };
     private static readonly string[] ReplaceAllowed = { "block" };
     private static readonly string[] AreaReplaceAllowed = { "radius", "block" };
     private static readonly string[] CraftAllowed = { "station" };
@@ -334,6 +335,7 @@ internal static class BehaviorJson
         {
             case "push": return ParsePush(v, keyPath, notes, out error);
             case "retract": return ParseRetract(v, keyPath, notes, out error);
+            case "fall": return ParseFall(v, keyPath, out error);
             case "replace": return ParseReplace(v, keyPath, out error);
             case "area_replace": return ParseAreaReplace(v, keyPath, out error);
             case "craft": return ParseCraft(v, keyPath, out error);
@@ -473,6 +475,18 @@ internal static class BehaviorJson
             notes?.Add(JsonPath.Error(path, "clear も pull も無いため retract は何もしません"));
         if (!TryRangedInt(v, path, "ticks", 1, EffectLimits.MaxTicks, out var ticks, out error)) return null;
         return new RetractEffect(dir, clear, pull, ticks);
+    }
+
+    // fall の中身 {"dir": 方向, "ticks": 1〜20}。向きの隣が空気なら 1 マス落ちる（重力）。
+    private static FallEffect? ParseFall(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "fall がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, FallAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        if (!TryEffectDir(v, path, out var dir, out error)) return null;
+        if (!TryRangedInt(v, path, "ticks", 1, EffectLimits.MaxTicks, out var ticks, out error)) return null;
+        return new FallEffect(dir, ticks);
     }
 
     // replace の中身 {"block": ID}。block は必須。
