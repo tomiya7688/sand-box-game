@@ -393,7 +393,13 @@ public partial class PlayerController : Camera3D
         }
         var d = -GlobalTransform.Basis.Z;
         bool hasFacing = _registry.Get(_selectedId).Shape?.HasFacing == true;
-        _showHint(FacingMath.PlacementText(hasFacing, d.X, d.Z));
+        // 右クリックで実際に置かれるときだけ向きを出す（#179）。置き先・操作対象・置けるかは予告と同じ判定を使う
+        var target = _world is null ? null : PreviewTarget();
+        bool interact = _world is not null && _engine is not null && RaycastLook() is { } look
+            && _engine.AcceptsInteract(_world.GetBlock(look.Block), HeldItemId());
+        bool canPlace = target is { } t && CanPlaceAt(t);
+        bool show = PlacementHintRule.ShowsFacing(hasFacing, target is not null, interact, canPlace);
+        _showHint(show ? FacingMath.PlacementText(hasFacing, d.X, d.Z) : null);
     }
 
     /// <summary>キーの数字（1〜9）とテンキーかどうか。数字以外のキーは null。枠を選ぶかは HotbarKeys（Core）が決める。</summary>
