@@ -30,7 +30,7 @@ public sealed record NeighborCondition(NeighborDir Dir, string? Block, string? S
 /// <summary>操作したプレイヤーが Item を Count 個以上持っている。操作者がいなければ、この条件を含む遷移は飛ばす。</summary>
 public sealed record HasItemCondition(string Item, int Count) : Condition;
 
-/// <summary>操作者の数値 Stat（PlayerState.StatReaders の名前）が Value 未満。操作者がいなければ、この条件を含む遷移は飛ばす。</summary>
+/// <summary>操作者の数値 Stat（mods/&lt;ns&gt;/stats の ID か短い名前）が Value 未満。操作者がいなければ、この条件を含む遷移は飛ばす。</summary>
 public sealed record StatBelowCondition(string Stat, int Value) : Condition;
 
 /// <summary>数値（Stat）が AtLeast 以上・AtMost 以下。少なくとも一方を持つ。操作者がいなければ、この条件を含む遷移は飛ばす。</summary>

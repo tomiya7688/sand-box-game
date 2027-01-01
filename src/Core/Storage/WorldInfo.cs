@@ -10,6 +10,7 @@ namespace SandBox.Core;
 /// GeneratorFingerprint（生成定義の指紋。設計 §5.2）も任意項目。古いビルドで保存すると欄は消える。
 /// Health（プレイヤーの体力）も任意項目。省略時は null で、読む側は初期値を使う。範囲外は <see cref="PlayerState"/> が丸める。
 /// Hunger（プレイヤーの空腹）も任意項目で、扱いは Health と同じ。
+/// Stats（体力と空腹以外の数値の ID → 値。mods/&lt;ns&gt;/stats で定義する）も任意項目。
 /// SpawnX / SpawnY / SpawnZ（リスポーン地点。2027-01-06-bed-time-design §2）も任意項目。3 つそろったときだけ <see cref="Spawn"/> になり、
 /// そろっていなければ null で、読む側は初期地点を使う。
 /// WorldTime（昼夜の時刻、0..DayLength-1）は任意項目で、省略時は 0。
@@ -25,7 +26,8 @@ public sealed record WorldInfo(long Seed, double PlayerX, double PlayerY, double
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnY = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SpawnZ = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RespawnCountdown = null,
-    int WorldTime = 0)
+    int WorldTime = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? Stats = null)
 {
     /// <summary>
     /// 保存されたリスポーン地点。SpawnX / SpawnY / SpawnZ が 3 つそろっているときだけ値を返し、無ければ null。

@@ -27,7 +27,7 @@
 | 効果音 | 未実装 #280 | 全作品 |
 | モブ（敵・動物） | 未実装 #175 | 全作品 |
 | 体力・死亡・復活 | 未実装 #309 | Minecraft、Terraria |
-| 空腹 | 実装済 | Minecraft、Luanti（mods/base/behaviors/bread.json の restore_hunger、tests/Core.Tests/HungerTickTests.cs。汎用化は #310 に残る） |
+| 空腹 | 実装済 | Minecraft、Luanti（mods/base/behaviors/bread.json の restore_hunger、tests/Core.Tests/HungerTickTests.cs。数値は mods/base/stats の JSON で定義、tests/Core.Tests/StatModTests.cs、#310） |
 | 水の流れ | 未実装 #299 | 全作品 |
 | 溶岩の流れ | 未実装 #299 | Minecraft、Terraria |
 | 火の広がり | 未実装 #298 | Minecraft、Terraria |

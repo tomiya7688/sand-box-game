@@ -1,0 +1,6 @@
+{
+  "id": "base:hunger",
+  "label": "空腹",
+  "max": 20,
+  "change": [ { "every": 1200, "add": -1 } ]
+}

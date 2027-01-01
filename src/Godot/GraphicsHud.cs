@@ -13,6 +13,7 @@ public partial class GraphicsHud : CanvasLayer
     private Control? _crosshair;
     private Label? _controlsLabel;
     private Label? _selectionLabel;
+    private Label? _statLabel;
     private double _remaining;
     private HBoxContainer? _itemBar;
     private readonly List<StyleBoxFlat> _slotStyles = new();
@@ -55,6 +56,22 @@ public partial class GraphicsHud : CanvasLayer
         // 数字キーで選んでいる設置ブロックの名前（左上、ヒント行の下）。
         _selectionLabel = NewTopLeftLine(new Vector2(8, 56));
         AddChild(_selectionLabel);
+
+        // 体力と空腹などの数値。右上に、右端を基準に左へ伸ばす。
+        _statLabel = new Label { Visible = false };
+        _statLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        _statLabel.GrowHorizontal = Control.GrowDirection.Begin;
+        _statLabel.OffsetRight = -8;
+        _statLabel.OffsetTop = 8;
+        AddChild(_statLabel);
+    }
+
+    /// <summary>右上の数値の行。空文字なら隠す。</summary>
+    public void SetStatLine(string text)
+    {
+        if (_statLabel is null) return;
+        _statLabel.Visible = text.Length > 0;
+        if (_statLabel.Text != text) _statLabel.Text = text;
     }
 
     /// <summary>

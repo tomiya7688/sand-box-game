@@ -31,6 +31,9 @@ public class ModLoader
 
     public StructureLibrary Structures => _structures;
 
+    /// <summary>読み込んだ数値（stat）の定義（mods/&lt;ns&gt;/stats）。</summary>
+    public StatRegistry Stats { get; } = new();
+
     /// <summary>読み込んだバイオーム（mods/&lt;ns&gt;/biomes）。地形生成はまだ使わない。</summary>
     public BiomeRegistry Biomes => _biomes;
     /// <summary>読み込んだ worldgen 定義（mods/&lt;ns&gt;/worldgen）。terrain-1 が使う。</summary>
@@ -93,6 +96,9 @@ public class ModLoader
         Array.Sort(mods, StringComparer.Ordinal);
         WarnIgnoredEntries(modsRoot, mods);
 
+        // 数値は行動定義が参照するので先に読む
+        foreach (var mod in mods) LoadStats(mod, Path.Combine(mod, "stats"));
+        WarnUnknownStatReferences();
         // アニメーション、行動定義、ブロック、アイテムの順に読む（animation / behavior / places_block の解決のため）
         foreach (var mod in mods) LoadAnimations(mod, Path.Combine(mod, "animations"));
         foreach (var mod in mods) LoadBehaviors(mod, Path.Combine(mod, "behaviors"));
@@ -124,7 +130,7 @@ public class ModLoader
     // 読み込まれるフォルダ（mod フォルダ直下）。これ以外のフォルダは読まれないので、警告する（#203）。
     private static readonly string[] KnownModFolders =
     {
-        "animations", "behaviors", "biomes", "blocks", "entities", "items", "ores", "recipes", "structures", "textures", "worldgen",
+        "animations", "behaviors", "biomes", "blocks", "entities", "items", "ores", "recipes", "stats", "structures", "textures", "worldgen",
     };
 
     // 読まれないものを黙って捨てないよう警告する（#203）: mods 直下の JSON、mod フォルダ直下の JSON、知らないフォルダ（綴り違いなど）。
@@ -152,6 +158,52 @@ public class ModLoader
             }
         }
     }
+
+    // mods/<ns>/stats/*.json。ID は JSON の id。同じ ID は先に読んだ定義が残る。
+    private void LoadStats(string modDir, string dir)
+    {
+        foreach (var file in JsonFiles(dir))
+        {
+            var text = ReadFile(file);
+            if (text is null) continue;
+            var def = StatJson.Parse(text, out var error);
+            if (def is null) { _report.Warn($"{file}: {error}"); continue; }
+            WarnIfNamespaceDiffers(file, modDir, def.Id);
+            var localName = def.Id.Substring(def.Id.IndexOf(':') + 1);
+            var shadowed = Stats.TryResolve(localName, out var first) && first.Id != def.Id ? first.Id : null;
+            try { Stats.Register(def); }
+            catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); continue; }
+            if (shadowed is not null)
+                _report.Warn($"{file}: 短い名前 {localName} は先に読んだ {shadowed} を指します（{def.Id} は ID で指定してください）");
+        }
+    }
+
+    // change の when が存在しない数値を指していたら、その change だけを捨てる（全 mod の数値を読んでから確かめる）
+    private void WarnUnknownStatReferences()
+    {
+        foreach (var def in Stats.All)
+        {
+            var kept = new List<StatChange>();
+            foreach (var change in def.Change)
+            {
+                var unknown = change.When is null
+                    ? new List<string>()
+                    : ConditionStats(change.When).Where(id => !Stats.TryResolve(id, out _)).Distinct().ToList();
+                if (unknown.Count == 0) kept.Add(change);
+                else _report.Warn($"数値 {def.Id}: change の when が存在しない数値を指すため捨てます: {string.Join("、", unknown)}");
+            }
+            if (kept.Count != def.Change.Count) Stats.Replace(def with { Change = kept });
+        }
+    }
+
+    private static IEnumerable<string> ConditionStats(Condition c) => c switch
+    {
+        StatCondition s => new[] { s.Stat },
+        AllCondition all => all.Items.SelectMany(ConditionStats),
+        AnyCondition any => any.Items.SelectMany(ConditionStats),
+        NotCondition not => ConditionStats(not.Inner),
+        _ => Enumerable.Empty<string>(),
+    };
 
     // mods/<ns>/biomes/<stem>.json → "<ns>:<stem>"。ID はファイル名から作るので、名前空間は mod フォルダ名と必ず一致する。
     private void LoadBiomes(string modDir, string dir)
@@ -888,7 +940,7 @@ public class ModLoader
             BehaviorDefinition? def;
             string error;
             var notes = new List<string>();
-            try { def = BehaviorJson.Parse(text, out error, notes); }
+            try { def = BehaviorJson.Parse(text, out error, notes, Stats); }
             catch (Exception ex) { def = null; error = "想定外のエラー: " + ex.Message; }
             foreach (var n in notes) _report.Warn($"{file}: {n}");
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }

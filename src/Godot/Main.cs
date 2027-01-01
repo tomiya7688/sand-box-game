@@ -315,7 +315,7 @@ public partial class Main : Node3D
         // 操作者（持ち物の has / take / give の対象）。世界の開始位置をリスポーン地点にし、保存済みの持ち物を渡す（#394）
         // リスポーン地点は world.json の SpawnX/Y/Z（保存されていれば）、無ければ開始位置（旧ワールド）
         var startTile = new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z));
-        _playerState = new PlayerState(startTile, load.Info?.Inventory, health: load.Info?.Health, hunger: load.Info?.Hunger, respawnCountdown: load.Info?.RespawnCountdown);
+        _playerState = new PlayerState(startTile, load.Info?.Inventory, statDefs: loader.Stats, savedStats: load.Info?.Stats, health: load.Info?.Health, hunger: load.Info?.Hunger, respawnCountdown: load.Info?.RespawnCountdown);
         if (load.Info?.Spawn is { } savedSpawn) _playerState.RespawnPosition = savedSpawn;
         // 復帰地点が固体の中なら、立てる場所へ移してから復帰する（#492）。チャンクが未読込なら復帰地点をそのまま使う
         _playerState.RespawnResolver = p => RespawnSpot.Resolve(_world, p);
@@ -478,14 +478,14 @@ public partial class Main : Node3D
             _artUnsavedLabel.Visible = false;
         var ticksBefore = _ticks.TickCount;
         _ticks.Advance(delta);
-        // 今フレームで進んだ分の tick ごとに、空腹の減少、死亡後の復帰カウント、体力の変化を 1 回ずつ進める
+        // 今フレームで進んだ分の tick ごとに、数値の変化と死亡後の復帰カウントを 1 回ずつ進める
         for (var t = ticksBefore; t < _ticks.TickCount; t++)
         {
-            _playerState?.AdvanceHungerTicks(1);
+            _playerState?.AdvanceStatTicks(1);
             _playerState?.TickRespawn();
-            _playerState?.AdvanceHealthTicks(1);
             _dayCycle.Advance(1);
         }
+        if (_playerState != null) _hud?.SetStatLine(StatText.Line(_playerState));
         _saveTimer = FiniteCoordinate.AddElapsed(_saveTimer, delta);
         if (_saveTimer >= _saveIntervalSeconds)
         {
@@ -788,9 +788,9 @@ public partial class Main : Node3D
                 (float)FiniteCoordinate.Keep(p.Y, _lastFinitePlayer.Y),
                 (float)FiniteCoordinate.Keep(p.Z, _lastFinitePlayer.Z));
             p = _lastFinitePlayer;
-            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint, Health: _playerState?.Health, Hunger: _playerState?.Hunger,
+            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint, Health: _playerState?.HealthToSave, Hunger: _playerState?.HungerToSave, Stats: _playerState?.ExtraStatsToSave,
                 SpawnX: _playerState?.RespawnPosition.X, SpawnY: _playerState?.RespawnPosition.Y, SpawnZ: _playerState?.RespawnPosition.Z,
-                RespawnCountdown: _playerState?.Health == 0 ? _playerState.RespawnCountdown : null, WorldTime: _dayCycle.TimeOfDay) { GeneratorRawJson = _worldGeneratorRaw };
+                RespawnCountdown: _playerState?.IsDead == true ? _playerState.RespawnCountdown : null, WorldTime: _dayCycle.TimeOfDay) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;

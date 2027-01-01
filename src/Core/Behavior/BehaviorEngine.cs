@@ -235,7 +235,7 @@ public sealed class BehaviorEngine
         {
             var onEnter = def.States[t.To].OnEnter;
             // 操作者の持ち物・数値を使う遷移は、操作者がいなければ not の中でも評価せずに飛ばす
-            if (actor is null && (UsesActor(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect or DamageEffect or RestoreHungerEffect or SetRespawnEffect)))
+            if (actor is null && (UsesActor(t.When) || onEnter.Any(e => e is TakeEffect or GiveEffect or DamageEffect or RestoreHungerEffect or StatEffect or SetRespawnEffect)))
                 continue;
             if (!Evaluate(t.When, next, neighbors, pos, actor, _modSeeds[def]))
                 continue;
@@ -293,6 +293,10 @@ public sealed class BehaviorEngine
                     // 計画は actor がいるときだけ RestoreHungerEdit を作る
                     actor!.RestoreHunger(restore.Amount);
                     break;
+                case StatEdit stat:
+                    // 計画は actor がいるときだけ StatEdit を作る
+                    actor!.AddStat(stat.Stat, stat.Add);
+                    break;
                 case RespawnEdit respawn:
                     // 計画は actor がいるときだけ RespawnEdit を作る
                     actor!.RespawnPosition = respawn.Pos;
@@ -311,7 +315,7 @@ public sealed class BehaviorEngine
         AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
         NotCondition n => !Evaluate(n.Inner, s, neighbors, pos, actor, modSeed),
         HasItemCondition has => actor!.Count(has.Item) >= has.Count,
-        StatBelowCondition sb => PlayerState.StatReaders[sb.Stat](actor!) < sb.Value,
+        StatBelowCondition sb => actor!.TryGetStat(sb.Stat, out var stat) && stat < sb.Value,
         NeverCondition => false,
         NeighborCondition nb => MatchNeighbor(nb, neighbors),
         _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
@@ -511,6 +515,10 @@ public sealed class BehaviorEngine
             case RestoreHungerEffect rh:
                 CheckRange(rh.Amount, 1, EffectLimits.MaxHunger, "Amount", $"{defId}: 状態 {stateName} の restore_hunger の amount");
                 break;
+            case StatEffect se:
+                if (se.Add == 0) throw new ArgumentException($"{defId}: 状態 {stateName} の stat の add は 0 にできない。");
+                CheckRange(se.Add, -EffectLimits.MaxItemCount, EffectLimits.MaxItemCount, "Add", $"{defId}: 状態 {stateName} の stat の add");
+                break;
             case SetRespawnEffect s:
                 CheckRange(s.Up, 1, EffectLimits.MaxRespawnUp, "Up", $"{defId}: 状態 {stateName} の set_respawn の up");
                 break;
@@ -548,7 +556,7 @@ public sealed class BehaviorEngine
             case HasItemCondition h:
                 CheckRange(h.Count, 1, EffectLimits.MaxItemCount, "Count", $"{defId}: 状態 {stateName} の has の count");
                 break;
-            case StatBelowCondition sb when !PlayerState.StatReaders.ContainsKey(sb.Stat) || sb.Value < 0:
+            case StatBelowCondition sb when sb.Stat.Length == 0 || sb.Value < 0:
                 throw new ArgumentException($"{defId}: 状態 {stateName} の stat_below が不正です（stat: {sb.Stat}、値は 0 以上の整数）。");
             case ChanceCondition ch:
                 CheckRange(ch.Den, 1, EffectLimits.MaxChanceDen, "Den", $"{defId}: 状態 {stateName} の chance の den");

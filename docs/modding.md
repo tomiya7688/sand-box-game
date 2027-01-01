@@ -17,7 +17,7 @@ dotnet run --project tools/ModCheck -- new <名前> [出力先=mods]
 dotnet run --project tools/ModCheck -- new <名前> --from base:stone [出力先=mods]
 ```
 
-この文書の例は、`ModCheck new mymod` で作った雛形に、ここの JSON を足した状態で検査して通している（§12）。
+この文書の例は、`ModCheck new mymod` で作った雛形に、ここの JSON を足した状態で検査して通している（§13）。
 
 ---
 
@@ -34,6 +34,7 @@ mods/
     items/             ← アイテム（*.json）
     ores/              ← 鉱石（*.json）
     recipes/           ← レシピ（*.json）
+    stats/             ← 数値（体力・空腹など。*.json）
     structures/        ← 構造物テンプレート（*.json）
     textures/          ← 絵（*.png と、エディタ用の *.art.json）
     worldgen/          ← 地形生成（*.json）
@@ -47,7 +48,7 @@ mods/
 mod の読込順は、`mods` 直下のフォルダ名の順（序数比較）。同じフォルダの中では、ファイル名の順。
 読込は次の順で行われる。
 
-1. animations → 2. behaviors → 3. blocks → 4. items → 5. recipes → 6. biomes → 7. worldgen → 8. ores → 9. entities → 10. structures
+1. stats → 2. animations → 3. behaviors → 4. blocks → 5. items → 6. recipes → 7. biomes → 8. worldgen → 9. ores → 10. entities → 11. structures
 
 先に読まれた定義が残り、同じ ID の後の定義は捨てられて警告が出る（ID 重複）。
 
@@ -64,7 +65,7 @@ ID の決め方は種類ごとに違う。
 
 | 種類 | ID の出どころ |
 |---|---|
-| blocks / items / behaviors / animations / recipes / entities | JSON の `"id"` の値 |
+| blocks / items / behaviors / animations / recipes / entities / stats | JSON の `"id"` の値 |
 | biomes / worldgen / ores / structures | ファイル名（`<ファイル名>.json` → `<名前空間>:<ファイル名>`） |
 
 ファイル名と `"id"` の値を一致させておけば、どちらの種類でも混乱しない。
@@ -333,7 +334,7 @@ ID の決め方は種類ごとに違う。
 | `neighbor` | `{ "dir": 方向, "block": ID（任意）, "state": 状態名（任意） }` | 隣が指定のブロック／状態のとき真。`block` と `state` のどちらかは必要 |
 | `chance` | `{ "num": N, "den": M }`（0 ≤ N ≤ M、1 ≤ M ≤ 1000000） | N/M の確率で真 |
 | `has` | `{ "item": ID, "count": 1〜9999 }` | 操作者が持っているとき真（右クリックの tick だけ働く） |
-| `stat_below` | `{ "health": N }` または `{ "hunger": N }`（N は 0 以上の整数） | 操作者の体力・空腹が N 未満のとき真 |
+| `stat_below` | `{ 数値: N }`（数値は §10 の `stats` の ID か短い名前。N は 0 以上の整数） | 操作者の数値が N 未満のとき真。例: `{ "hunger": 20 }` |
 
 `neighbor` の `dir` は `north` `east` `south` `west` `up` `down` `front` `back` `left` `right`。
 
@@ -359,6 +360,7 @@ ID の決め方は種類ごとに違う。
 | `craft` | `{ "station": ID }` | その作業台のレシピを作る（§7） |
 | `damage` | `{ "amount": 1〜20 }` | 操作者の体力を減らす |
 | `restore_hunger` | `{ "amount": 1〜20 }` | 操作者の空腹を戻す |
+| `stat` | `{ "id": 数値, "add": -9999〜9999（0 以外） }` | 操作者の数値を増減する。定義の範囲に丸める |
 | `set_respawn` | `{ "up": 1〜8 }` | 操作者のリスポーン地点をこの上の位置にする |
 
 `dir` は `push` `retract` でも `north` ～ `right` の 10 個を使える（例: `base:piston` は `front`）。
@@ -406,7 +408,36 @@ ID の決め方は種類ごとに違う。
 | `scale` | `[1, 1, 1]` | 3 要素 |
 | `ease` | `linear` | `linear` `in` `out` `in_out` のどれか |
 
-## 10. そのほかのフォルダ（概要のみ）
+## 10. stats/（数値）
+
+プレイヤーの数値（体力・空腹・渇きなど）を定義する。`mods/base/stats/` の `health.json` と `hunger.json` が実例。
+
+```json
+{
+  "id": "mymod:thirst",
+  "label": "渇き",
+  "max": 20,
+  "change": [ { "every": 600, "add": -1 } ]
+}
+```
+
+| キー | 必須 | 既定・規則 |
+|---|---|---|
+| `id` | はい | 数値の ID |
+| `label` | いいえ | 画面の名前。省略は ID |
+| `min` | いいえ | 0〜9999 の整数。既定 0 |
+| `max` | はい | `min` より大きく 9999 以下 |
+| `initial` | いいえ | `min`〜`max`。既定は `max` |
+| `change` | いいえ | 時間による増減の配列。`every`（1〜72000 tick）、`add`（0 以外）、`when`（任意） |
+| `at_min` | いいえ | `{ "respawn": { "after": 1〜72000 } }`。下限になると死亡し、この tick 数の後に復帰する |
+
+- `when` は `{ "stat": { "id": 数値, "at_least": N, "at_most": M } }`（`at_least` と `at_most` はどちらか必須）と `all` / `any` / `not`。
+- `when` のある増減は、条件が外れるか、下限・上限でそれ以上変えられない間は、数えた tick を捨てる。
+- 短い名前（`hunger`）は、その名前を持つ数値のうち先に読んだものを指す。名前が `health` と `hunger` の数値は、ダメージ・`restore_hunger` と、保存の `Health` / `Hunger` 欄に使う。
+- 数値は画面の右上に ID の順で出る。死亡中でも移動はできる。
+- 体力と空腹以外の値は、`world.json` の `Stats` に保存する。
+
+## 11. そのほかのフォルダ（概要のみ）
 
 この文書では、それぞれの細かい書式を省く。正しい形は各 `*Json.cs` を見ること。
 
@@ -418,13 +449,13 @@ ID の決め方は種類ごとに違う。
 | `ores/` | `OreJson.cs` | `block` `min_y` `max_y` `attempts` `size` | ID はファイル名 |
 | `structures/` | `StructureTemplateJson`（`format`・`name`・`size`・`palette`・`cells`） | `mods/base/structures/cottage.json` が実例 | ID はファイル名。パレットのブロックは全 mod 読込後に解決する |
 
-## 11. 読込後の検査（まとめ）
+## 12. 読込後の検査（まとめ）
 
 - すべての警告は `ModCheck` の出力に「警告:」の行として出る。ファイルのパスが先頭に付く。
 - 警告が出ても、読み込みは続く（その定義だけ捨てる、または該当の部分だけ既定に戻す）。
 - 定義を捨てたり、部分を既定に戻したりするときは、必ず警告が出る。
 
-## 12. 例の検査
+## 13. 例の検査
 
 この文書の例は、`ModCheck` で検査する（出力先は作業の一時フォルダ。リポジトリには入れていない）。
 
@@ -432,9 +463,9 @@ ID の決め方は種類ごとに違う。
 2. §3 〜 §9 の例の JSON を `mymod/` の対応するフォルダに置く（ID の名前空間は `mymod`）。
 3. `mods/base` と一緒に `ModCheck` に通す。`base:workbench`・`base:planks_item`・`base:piston` などは base の定義を使う。
 
-検査の結果は §14 に書く。
+検査の結果は §15 に書く。
 
-## 13. 古い計画文書との食い違い
+## 14. 古い計画文書との食い違い
 
 `docs/superpowers/` の計画・設計文書は、書いた時点の案を残している。次の箇所には、実装に合わせた注記（`> 注記（#NNN）`）を足した。注記の無い古い記述は、書式として使わず、この文書と実装を見ること。
 
@@ -445,8 +476,8 @@ ID の決め方は種類ごとに違う。
 - 絵の `MaxSize` は削除済み、台本は 3 本: `plans/2026-12-15-art-canvas-size.md`（#241）
 - 操作の文書（数字キー・中クリック・Q・Ctrl+Z・F1）: `specs/2026-12-12-verification-ci-license-design.md`、`specs/2026-12-12-structure-templates-design.md`、`specs/2026-12-14-art-editor-design.md`、`specs/2026-12-14-graphics-settings-design.md`（#240。F1 のヘルプは未実装で、割り当ては無い）
 
-## 14. 検査の結果
+## 15. 検査の結果
 
-- §12 の例（§3 〜 §9 の JSON、`ModCheck new mymod` の雛形）を `mods/base` と一緒に `ModCheck` に通した。結果は「問題はありません」（終了コード 0）。
+- §13 の例（§3 〜 §9 の JSON、`ModCheck new mymod` の雛形）を `mods/base` と一緒に `ModCheck` に通した。結果は「問題はありません」（終了コード 0）。
 - 負の確認: `liquid` と `opaque: true` を併用した 1 件を足すと、警告 1 件になることを確かめた（ModCheck が黙って通しているのではないことの確認）。
 - 未実施（NOT RUN）: Godot 上の見た目（絵の拡大、面の向き、液体の描き方、腕の形）と、PNG の辺の検査（16・32・64 以外は Godot 起動時に拒否される）。

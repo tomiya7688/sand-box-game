@@ -1,0 +1,10 @@
+{
+  "id": "base:health",
+  "label": "体力",
+  "max": 20,
+  "change": [
+    { "every": 80, "add": 1, "when": { "stat": { "id": "base:hunger", "at_least": 18 } } },
+    { "every": 80, "add": -1, "when": { "stat": { "id": "base:hunger", "at_most": 0 } } }
+  ],
+  "at_min": { "respawn": { "after": 60 } }
+}
