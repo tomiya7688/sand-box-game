@@ -37,8 +37,8 @@
     },
     {
       "move": [
-        1148,
-        270
+        1133,
+        299
       ]
     },
     {
@@ -161,5 +161,8 @@
         }
       ]
     }
+  ],
+  "expect_files": [
+    "mods/base/textures/ab.png"
   ]
 }
