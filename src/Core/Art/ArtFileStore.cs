@@ -49,8 +49,16 @@ public sealed class ArtFileStore
         string jsonTemp = jsonPath + ".tmp";
         string pngTemp = pngPath + ".tmp";
         string pngBackup = pngPath + ".bak";
-        bool hadPng = File.Exists(pngPath);
-        bool overwrote = File.Exists(jsonPath) || hadPng;
+        // 大文字小文字だけが違う既存のファイルがあると、Windows・macOS では同じファイルを指すので、黙って上書きしない（#284）
+        string? clash = CaseOnlyClash(jsonPath) ?? CaseOnlyClash(pngPath);
+        if (clash is not null)
+        {
+            return new ArtSaveResult(false, false, false, false,
+                $"同じ名前（大文字小文字だけ違う）の絵のファイルがあるため保存しません: {clash}。別の名前にしてください。");
+        }
+
+        bool hadPng = ExactFileExists(pngPath);
+        bool overwrote = ExactFileExists(jsonPath) || hadPng;
         bool jsonTempWritten = false;
         bool pngMoved = false;
         bool keepBackup = false;
@@ -115,7 +123,7 @@ public sealed class ArtFileStore
         }
 
         string path = FullPath(ArtNames.JsonPath(name));
-        if (!File.Exists(path))
+        if (!ExactFileExists(path))
         {
             error = $"保存された絵がありません: {name}";
             return false;
@@ -192,6 +200,46 @@ public sealed class ArtFileStore
     private string FullPath(string relative)
     {
         return Path.Combine(_rootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
+    }
+
+    // path と同じフォルダにあるファイル名の一覧。フォルダが無い・読めないなら空（保存や読込を例外で止めない）。
+    private IEnumerable<string> SiblingFileNames(string path)
+    {
+        string directory = Path.GetDirectoryName(path)!;
+        if (!Directory.Exists(directory))
+        {
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            return _enumerateFiles(directory).Select(f => Path.GetFileName(f)!).ToList();
+        }
+        catch (IOException)
+        {
+            return Array.Empty<string>();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    // path と名前が完全に一致するファイルがあるか。File.Exists は Windows・macOS で大文字小文字を区別せず、
+    // Stone.art.json を stone.art.json と同じものとして扱うので、使わない（#284）。
+    private bool ExactFileExists(string path)
+    {
+        string fileName = Path.GetFileName(path);
+        return SiblingFileNames(path).Any(n => string.Equals(n, fileName, StringComparison.Ordinal));
+    }
+
+    // 大文字小文字だけが違う（完全一致ではない）既存のファイル名。無ければ null。
+    private string? CaseOnlyClash(string path)
+    {
+        string fileName = Path.GetFileName(path);
+        return SiblingFileNames(path).FirstOrDefault(n =>
+            !string.Equals(n, fileName, StringComparison.Ordinal)
+            && string.Equals(n, fileName, StringComparison.OrdinalIgnoreCase));
     }
 
     // 置き換え済みの PNG を保存前の状態（backupPath が null なら無し）に戻す。戻せなければ理由を返す。
