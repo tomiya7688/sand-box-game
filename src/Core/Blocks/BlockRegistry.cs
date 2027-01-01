@@ -65,8 +65,13 @@ public class BlockRegistry
     public bool TryIdOf(string name, out ushort id) => _idsByName.TryGetValue(name, out id);
 
     /// <summary>
-    /// IDから定義を引く。範囲外の ID は例外にせず、air（ID 0）の定義を返す。
+    /// IDから定義を引く。範囲外の ID は ArgumentOutOfRangeException（ParamName は id）。
+    /// 無効な ID を air に化けさせて混入させないため、ItemRegistry.Get と同じ扱いにする（#151）。
     /// </summary>
-    public BlockDefinition Get(ushort id) =>
-        id < _definitions.Count ? _definitions[id] : _definitions[0];
+    public BlockDefinition Get(ushort id)
+    {
+        if (id >= _definitions.Count)
+            throw new ArgumentOutOfRangeException(nameof(id), id, $"範囲外のブロック ID です: {id}（登録数 {_definitions.Count}）");
+        return _definitions[id];
+    }
 }

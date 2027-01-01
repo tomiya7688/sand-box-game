@@ -23,16 +23,15 @@ public class SetBlockValidationTests
         Assert.Equal(stone, world.GetBlock(pos));
     }
 
-    // 方針: 範囲外の ID は例外ではなく air（ID 0）の定義を返す。描画側で範囲外の ID を引いても落ちないようにするため。
+    // #151 の判断: 範囲外の ID は air に化けさせず例外にする（ItemRegistry と同じ）。
+    // 保存の読込（ChunkSerializer）と World.SetBlock は既に範囲を検査しているので、通常の経路では起きない。
     [Fact]
-    public void Get_OutOfRangeId_ReturnsAirDefinition()
+    public void Get_OutOfRangeId_Throws()
     {
         var reg = new BlockRegistry();
         reg.Register(new BlockDefinition("base:stone", true, default));
         ushort outOfRange = (ushort)(reg.Count + 5);
 
-        var def = reg.Get(outOfRange);
-
-        Assert.Equal("base:air", def.Name);
+        Assert.Throws<ArgumentOutOfRangeException>(() => reg.Get(outOfRange));
     }
 }
