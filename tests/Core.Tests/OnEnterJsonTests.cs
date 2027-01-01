@@ -51,7 +51,8 @@ public class OnEnterJsonTests : IDisposable
     public void Retract_PullDefaultsToZero()
     {
         var (report, behaviors) = LoadState("[{\"retract\":{\"dir\":\"east\",\"ticks\":3}}]");
-        Assert.Empty(report.Warnings);
+        // clear も pull も無い retract は何もしないので警告する（#149）。既定値 0 で読むこと自体は変えない
+        Assert.Contains("何もしません", Assert.Single(report.Warnings));
         var retract = Assert.IsType<RetractEffect>(Assert.Single(behaviors.Get("m:x").States["s"].OnEnter));
         Assert.Equal(0, retract.Pull);
         Assert.Null(retract.Clear);

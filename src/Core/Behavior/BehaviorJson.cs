@@ -405,6 +405,10 @@ internal static class BehaviorJson
             if (pullEl.ValueKind != JsonValueKind.Number || !pullEl.TryGetInt32(out pull) || (pull != 0 && pull != 1))
             { error = JsonPath.Error(JsonPath.Prop(path, "pull"), "0 か 1 である必要があります"); return null; }
         }
+        // clear も pull も無い retract は何も消さず、引きもしないので、黙って何もしないよう読込時に知らせる（#149）。
+        // clear を省いて pull だけ使うのは正規の書き方なので警告しない。null の clear・pull は既に「省略と同じ」と警告しているので重ねない。
+        if (clear is null && pull == 0 && !IsNullValue(v, "clear") && !IsNullValue(v, "pull"))
+            notes?.Add(JsonPath.Error(path, "clear も pull も無いため retract は何もしません"));
         if (!TryRangedInt(v, path, "ticks", 1, EffectLimits.MaxTicks, out var ticks, out error)) return null;
         return new RetractEffect(dir, clear, pull, ticks);
     }
@@ -566,6 +570,9 @@ internal static class BehaviorJson
     }
 
     // 任意キーの値が null のとき、省略と同じに扱ったうえで読込レポートに 1 件だけ残す（Issue #60）
+    private static bool IsNullValue(JsonElement el, string key)
+        => el.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Null;
+
     internal static void NoteIfNull(JsonElement el, string key, string path, List<string>? notes)
     {
         if (notes is null || !el.TryGetProperty(key, out var v) || v.ValueKind != JsonValueKind.Null) return;
