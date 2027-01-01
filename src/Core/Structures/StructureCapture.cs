@@ -1,6 +1,6 @@
 namespace SandBox.Core;
 
-public enum CaptureReason { Ok, Empty, TooLarge, OutOfHeight, ChunkNotLoaded }
+public enum CaptureReason { Ok, Empty, TooLarge, OutOfHeight, ChunkNotLoaded, FacingMissing }
 
 public sealed record CaptureResult(CaptureReason Reason, StructureTemplate? Template, string Message);
 
@@ -42,7 +42,15 @@ public static class StructureCapture
             var id = world.GetBlock(p);
             if (id == 0) continue;
             var def = world.Registry.Get(id);
-            Facing? facing = def.Shape?.HasFacing == true ? world.GetFacing(p) ?? Facing.North : null;
+            // 向きを持つ形で向きが取れないときは取り込みを止める。北向きに黙って置き換えると、設置の向きが変わってしまう（#111）。
+            Facing? facing = null;
+            if (def.Shape?.HasFacing == true)
+            {
+                if (world.GetFacing(p) is not { } stored)
+                    return Fail(CaptureReason.FacingMissing,
+                        $"向きの無いブロックがあります（{p.X}, {p.Y}, {p.Z}）。置き直してから取り込んでください");
+                facing = stored;
+            }
             cells.Add(new StructureCell((int)(x - minX), y - minY, (int)(z - minZ), def.Name, facing));
         }
 
