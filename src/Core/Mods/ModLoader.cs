@@ -511,7 +511,7 @@ public class ModLoader
                 else if (!_blocks.ArtTextureNames.Contains(artName)
                     && _blocks.ArtTextureNames.Count >= TextureAtlasLayout.ArtCapacity)
                 {
-                    _report.Warn($"{file}: 絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: {tx}");
+                    _report.Warn($"{file}: 絵を入れる場所が足りないため、texture の絵 {tx} は使いません（絵は全部で最大 {TextureAtlasLayout.ArtCapacity} 個）");
                     def = def with { Texture = null };
                     artName = null;
                 }
@@ -581,7 +581,7 @@ public class ModLoader
         var newCount = names.Count(n => !_blocks.ArtTextureNames.Contains(n));
         if (_blocks.ArtTextureNames.Count + newCount > TextureAtlasLayout.ArtCapacity)
         {
-            _report.Warn($"{file}: 絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: textures");
+            _report.Warn($"{file}: 絵を入れる場所が足りないため、textures の絵 {string.Join("、", names.Where(n => !_blocks.ArtTextureNames.Contains(n)))} は使いません（絵は全部で最大 {TextureAtlasLayout.ArtCapacity} 個）");
             paths.Clear();
             return null;
         }
@@ -820,7 +820,7 @@ public class ModLoader
                     }
                     else if (!RequiresInteract(t.When))
                     {
-                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: has / take / give は右クリックのあったティックでだけ働きます");
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: has / take / give は右クリックのあったティックでだけ判定されるため、この遷移は右クリックのあったティック以外では起きません（右クリックで起こす意図なら player_interact を書いてください）");
                     }
                 }
                 if (fixedTransitions is null) continue;
