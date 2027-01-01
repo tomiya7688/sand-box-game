@@ -103,10 +103,12 @@ Issue 番号（#70、#249、#283、#298）の内容は NOT VERIFIED。要の仕�
 { "temperature": 0.0, "humidity": 0.0, "base_height": 64, "amplitude": 8,
   "top": "base:grass", "filler": "base:dirt", "filler_depth": 3 }
 // ores/iron.json
-{ "block": "base:iron_ore", "replace": "base:stone", "min_y": 5, "max_y": 50,
+{ "block": "base:iron_ore", "min_y": 5, "max_y": 50,
   "attempts": 8, "size": 6 }
+// 鉱石は石だけを置き換える（実装: OreJson。replace キーは無い。#411）
 // worldgen/default.json
-{ "stone": "base:stone", "water": "base:water", "water_bed": "base:sand", "sea_level": 60 }
+{ "stone": "base:stone", "water": "base:water", "water_bed": "base:sand", "sea_level": 60, "noise_cell": 32 }
+// noise_cell は必須（実装: WorldGenJson。#411）
 // decorations/oak.json（第 2 段階以降）
 { "structure": "base:oak_tree", "on": "base:grass", "biomes": ["base:plains"], "per_chunk": 3 }
 ```
