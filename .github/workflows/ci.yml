@@ -11,12 +11,15 @@ permissions:
 env:
   GODOT_VERSION: "4.3-stable"
   GODOT_ZIP: "Godot_v4.3-stable_mono_linux_x86_64.zip"
+  # 公式の SHA512-SUMS.txt（4.3-stable）に載っている値。取得した zip をこれで検証する（#211）
+  GODOT_SHA512: "33d0539bc368ff6f30b5f15d64ec893da8639bd607df83050b5df746c3d30da99238c26dd03a16d7fe31b3a3e58680aeb5545af8784d8ce01edeff07b061ac80"
 
 jobs:
   license-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: bash tools/license-check/test.sh
       - run: bash tools/license-check/check.sh
       - run: bash tools/devkit-boundary-test.sh
@@ -24,8 +27,9 @@ jobs:
 
   tool-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # ゲートと検査スクリプトの試験（#177）。偽の Godot と偽の xdotool を使うので、表示や Godot は要らない
       - name: 検査スクリプトの試験（境界・ライセンス・visual-check の終了コードと安全）
         run: |
@@ -37,72 +41,88 @@ jobs:
 
   tools-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: "8.0.x"
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
       # 開発用の道具も、本体と同じく警告 0 で build できることを確かめる（#177）
       - run: dotnet build tools/ArtGen/ArtGen.csproj --nologo -warnaserror
       - run: dotnet build tools/DevKit/DevKit.csproj --nologo -warnaserror
 
   core-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: "8.0.x"
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
       - run: dotnet test tests/Core.Tests
 
   godot-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: "8.0.x"
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
       # Godot.NET.Sdk は NuGet から入るため、ビルドに Godot の実体は要らない
+      # 警告が 1 つでもあれば失敗する（-warnaserror）。終了コードで判定するので、出力の言語には依らない（#211）
       - name: Build (警告 0・エラー 0)
-        run: |
-          set -o pipefail
-          dotnet build SandBoxGame.csproj --nologo 2>&1 | tee build.log
-          grep -q ' 0 Warning(s)' build.log
-          grep -q ' 0 Error(s)' build.log
+        run: dotnet build SandBoxGame.csproj --nologo -warnaserror
 
   local-gate-checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: "8.0.x"
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
       - name: 機能一覧の検査（Stop フックと同じ）
-        run: python3 -I tools/feature-checklist/check.py
+        run: python3 -I tools/feature-checklist/check.py </dev/null
       - name: 本体のビルド
         run: dotnet build SandBoxGame.csproj --nologo -v q
 
   modcheck:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: "8.0.x"
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
       - run: dotnet run --project tools/ModCheck -- mods
 
   visual-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: "8.0.x"
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
+      # apt のパッケージは、apt の署名検証で正しさを確かめる（版の固定はしない。Ubuntu の更新に追従するため）（#211）
       - name: Install display and input tools
         run: sudo apt-get update && sudo apt-get install -y xvfb xdotool jq imagemagick
       - name: Cache Godot
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/godot
           key: godot-${{ env.GODOT_VERSION }}-mono-linux-x86_64
@@ -112,6 +132,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/godot"
           curl -fsSL -o "$RUNNER_TEMP/godot.zip" \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${GODOT_ZIP}"
+          # 取得した zip が公式の値と違えば、ここで止まる（#211）
+          echo "${GODOT_SHA512}  $RUNNER_TEMP/godot.zip" | sha512sum -c -
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
       - name: Run visual check
         run: |
@@ -121,7 +143,7 @@ jobs:
           tools/visual-check/run.sh
       - name: Upload screenshots and result
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: visual-check
           path: tests/visual/out/
