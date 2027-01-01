@@ -27,7 +27,7 @@ public abstract record ScenarioStep;
 /// <summary>キーを押す。HoldSeconds の間押し続ける。</summary>
 public sealed record KeyStep(string Key, double HoldSeconds) : ScenarioStep;
 
-/// <summary>マウスボタンを押す。Button は "left" または "right"。</summary>
+/// <summary>マウスボタンを押す。Button は "left" / "middle" / "right"（実際の押下は run.sh が xdotool で送る）。</summary>
 public sealed record ClickStep(string Button) : ScenarioStep;
 
 /// <summary>マウスカーソルを画面上の座標（ピクセル）へ動かす。</summary>

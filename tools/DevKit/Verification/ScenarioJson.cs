@@ -324,8 +324,8 @@ public static class ScenarioJson
                 CheckKeys(el, new[] { "click" }, path);
                 var cp = JsonPath.Prop(path, "click");
                 if (el.GetProperty("click").ValueKind != JsonValueKind.String
-                    || el.GetProperty("click").GetString() is not ("left" or "right"))
-                    throw Fail(cp, "click は left か right です");
+                    || el.GetProperty("click").GetString() is not ("left" or "right" or "middle"))
+                    throw Fail(cp, "click は left / middle / right のいずれかです");
                 return new ClickStep(el.GetProperty("click").GetString()!);
             }
             case "wait":

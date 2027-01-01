@@ -71,6 +71,8 @@ public partial class Main : Node3D
     /// 同じ文は画面に一度だけ出す。ログ（GD.PushWarning）は毎回出す。
     /// </summary>
     private readonly HudWarnings _warnings = new();
+    /// <summary>ブロックの atlas（Gain 前の RGBA）。アイテムバーの枠の絵を作るのに使う（#263）。</summary>
+    private byte[]? _atlasRgba;
     /// <summary>定期保存の最後の文（保存の結果の文）の画面表示。world.json の失敗の文も、変わったときだけ出す（#228）。</summary>
     private readonly SaveFailureNotice _finalNotice = new();
     private PersistentWorldGenerator _generator = null!;
@@ -154,8 +156,10 @@ public partial class Main : Node3D
                 ? modsDir // 検査用: エンジン部分（mods/base）だけで動かすときなどに差し替える
                 : ProjectSettings.GlobalizePath("res://mods"));
         // mod の絵（art:）を載せた atlas で材質を作る
-        ChunkNode.Configure(BlockMaterialFactory.Create(AtlasTextureBuilder.Build(
-            ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths, Warn))));
+        var arts = ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths, Warn);
+        // 未加工の atlas は、アイテムバーの枠に出すブロックの絵にも使う（#263）
+        _atlasRgba = TextureAtlasLayout.BuildRgba(arts);
+        ChunkNode.Configure(BlockMaterialFactory.Create(AtlasTextureBuilder.FromRgba(_atlasRgba, arts.Count)));
         // 水の材質（波と色の定数は Core から uniform で渡す）
         ChunkNode.ConfigureWater(WaterMaterialFactory.Create());
         // 開発用の起動（DevKit の起動口）ではプレイヤーのテンプレートを読まず、保存もしない
@@ -323,7 +327,7 @@ public partial class Main : Node3D
         _player.SetWarningSink(Warn);
         _player.Setup(_world, _registry, _items, _engine, placeable, _playerState, initialBlock);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
-        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => (_registry.Get(id).Name, _registry.Get(id).Color)).ToList(), () => _player.SelectedSlotIndex);
+        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => (_registry.Get(id).Name, ItemBarIcon(_registry.Get(id)))).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
         _player.SetCutView(_cut);
@@ -348,6 +352,21 @@ public partial class Main : Node3D
         GD.PushWarning(text);
         _warnings.Add(text);
         ShowPendingWarnings();
+    }
+
+    /// <summary>アイテムバーの枠に出すブロックの絵。作れなければ警告して null（枠は絵を出さない）。</summary>
+    private Texture2D? ItemBarIcon(BlockDefinition def)
+    {
+        if (_atlasRgba is null) return null;
+        try
+        {
+            return BlockIconTexture.Create(BlockIcon.Rgba(_atlasRgba, def, _registry.ArtTextureNames));
+        }
+        catch (ArgumentException e)
+        {
+            Warn($"{def.Name} の絵をアイテムバーに出せない（{e.Message}）");
+            return null;
+        }
     }
 
     /// <summary>溜めた警告を HUD に出す。HUD がまだ無ければ何もしない（溜めたまま）。</summary>

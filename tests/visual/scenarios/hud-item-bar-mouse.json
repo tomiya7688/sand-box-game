@@ -1,0 +1,20 @@
+{
+  "name": "hud-item-bar-mouse",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:oak_log", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-captured-crosshair", "expect": [ { "look_block": "base:oak_log" } ] },
+    { "click": "middle" },
+    { "wait": 0.5 },
+    { "snap": "01-middle-click-follows", "expect": [ { "selected_block": "base:oak_log" } ] },
+    { "key": "Escape" },
+    { "wait": 0.5 },
+    { "snap": "02-released-no-crosshair", "expect": [ { "selected_block": "base:oak_log" } ] }
+  ]
+}

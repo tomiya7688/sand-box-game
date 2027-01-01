@@ -28,8 +28,8 @@ public partial class GraphicsHud : CanvasLayer
     private const float BarBottomMargin = 8f;
     /// <summary>操作の一覧とアイテムバーの間の間隔。一覧はバーより上に置き、重ならないようにする（#531）。</summary>
     private const float ControlsGap = 8f;
-    /// <summary>枠の中の色見本（ブロックの色）の辺の長さ。</summary>
-    private const float SwatchSize = 20f;
+    /// <summary>枠の中のブロックの絵の辺の長さ（ピクセル）。絵は枠の中央に置く。</summary>
+    private const float IconSize = 24f;
 
     public override void _Ready()
     {
@@ -108,11 +108,11 @@ public partial class GraphicsHud : CanvasLayer
     }
 
     /// <summary>
-    /// 画面下中央のアイテムバーを作り直す。blocks は枠の順（1 枠 = 1 ブロック。Block はブロック ID、Swatch はその色）、
-    /// selectedSlot は今選んでいる枠 index（無ければ null）。枠の中: 数字（操作用の 2・3 は「操作」と付く）、色見本、名前。
+    /// 画面下中央のアイテムバーを作り直す。blocks は枠の順（1 枠 = 1 ブロック。Block はブロック ID、Icon はその絵。作れなければ null）、
+    /// selectedSlot は今選んでいる枠 index（無ければ null）。枠の中: 数字（操作用の 2・3 は「操作」と付く）、ブロックの絵、名前（#263）。
     /// 枠は毎フレーム見て、選択が変わったときだけ強調を付け替える。
     /// </summary>
-    public void SetItemBar(IReadOnlyList<(string Block, Color32 Swatch)> blocks, Func<int?> selectedSlot)
+    public void SetItemBar(IReadOnlyList<(string Block, Texture2D? Icon)> blocks, Func<int?> selectedSlot)
     {
         if (_itemBar is not null)
         {
@@ -145,11 +145,14 @@ public partial class GraphicsHud : CanvasLayer
             var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
             column.AddThemeConstantOverride("separation", 1);
             column.AddChild(NewSlotText(ItemBarSlots.KeyLabel(i), 12));
-            column.AddChild(new ColorRect
+            column.AddChild(new TextureRect
             {
-                Color = ToColor(blocks[i].Swatch),
-                CustomMinimumSize = new Vector2(SwatchSize, SwatchSize),
+                Texture = blocks[i].Icon,
+                CustomMinimumSize = new Vector2(IconSize, IconSize),
                 SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             });
             column.AddChild(NewSlotText(ItemBarSlots.DisplayName(blocks[i].Block), 11));
@@ -173,8 +176,6 @@ public partial class GraphicsHud : CanvasLayer
         label.AddThemeFontSizeOverride("font_size", fontSize);
         return label;
     }
-
-    private static Color ToColor(Color32 c) => new(c.R / 255f, c.G / 255f, c.B / 255f, 1f);
 
     /// <summary>左上の常時表示の 1 行（置く向きなど）を text に差し替える。null なら隠す。ShowMessage の一時表示とは別に持つ。</summary>
     public void SetHintLine(string? text)
