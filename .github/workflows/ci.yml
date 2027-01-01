@@ -1,8 +1,8 @@
 name: CI
 
 on:
+  # 作業ブランチへの push でも走らせる（main へ入れる前に検査を見られるように、#177）
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -21,6 +21,30 @@ jobs:
       - run: bash tools/license-check/check.sh
       - run: bash tools/devkit-boundary-test.sh
       - run: bash tools/devkit-boundary-check.sh
+
+  tool-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # ゲートと検査スクリプトの試験（#177）。偽の Godot と偽の xdotool を使うので、表示や Godot は要らない
+      - name: 検査スクリプトの試験（境界・ライセンス・visual-check の終了コードと安全）
+        run: |
+          bash tools/license-check/test.sh
+          bash tools/devkit-boundary-test.sh
+          for t in tests/tools/*.sh; do bash "$t"; done
+      - name: 予算ゲート（hook）の試験
+        run: python3 -I tests/tools/agent_budget_test.py
+
+  tools-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      # 開発用の道具も、本体と同じく警告 0 で build できることを確かめる（#177）
+      - run: dotnet build tools/ArtGen/ArtGen.csproj --nologo -warnaserror
+      - run: dotnet build tools/DevKit/DevKit.csproj --nologo -warnaserror
 
   core-tests:
     runs-on: ubuntu-latest
