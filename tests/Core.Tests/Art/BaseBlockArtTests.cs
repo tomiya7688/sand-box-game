@@ -26,9 +26,10 @@ public class BaseBlockArtTests
     // Rec.601 の輝度。
     private static double Luma(ArtColor c) => 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
 
+    // 土の 4 色（#217: 参照の約 151,107,75 に寄せた値。BaseBlockArt.DirtPalette と同じ）。
     private static readonly ArtColor[] DirtPalette =
     {
-        new(0x8B, 0x5A, 0x2B), new(0x7A, 0x4C, 0x22), new(0x6B, 0x42, 0x20), new(0x9A, 0x6A, 0x38),
+        new(0x97, 0x6D, 0x4D), new(0x87, 0x60, 0x3F), new(0x78, 0x54, 0x37), new(0xA6, 0x7B, 0x58),
     };
 
     private static ArtColor Pixel(ArtCanvas canvas, int x, int y) => canvas.CompositePixel(x, y);
@@ -142,9 +143,9 @@ public class BaseBlockArtTests
     private static double HslLightness(ArtColor c) =>
         (Math.Max(c.R, Math.Max(c.G, c.B)) + Math.Min(c.R, Math.Min(c.G, c.B))) / 2.0 / 255.0;
 
-    // 側面の草の房は元の 4 色のまま（上面の係数を側面へ掛けない）。
+    // 側面の草の房は上面と同じ明るさの 4 色（TopGrassPalette）。元の色のままだと側面が上面より明るくなる（#231）。
     [Fact]
-    public void GrassSide_TuftsKeepFullGrassPalette()
+    public void GrassSide_TuftsUseTopShadedPalette()
     {
         ArtCanvas canvas = BaseBlockArt.Create("grass_side");
         for (int x = 0; x < 32; x++)
@@ -152,9 +153,41 @@ public class BaseBlockArtTests
             int d = FirstDirtRow(canvas, x);
             for (int y = 0; y < d - 1; y++)
             {
-                Assert.Contains(Pixel(canvas, x, y), GrassPalette);
+                Assert.Contains(Pixel(canvas, x, y), TopGrassPalette);
             }
         }
+    }
+
+    // #231: 側面の房の平均輝度は、上面の平均輝度と同じ範囲に入る（側面だけ明るくならない）。
+    [Fact]
+    public void GrassSide_TuftsAreNotBrighterThanTop()
+    {
+        ArtCanvas top = BaseBlockArt.Create("grass_top");
+        ArtCanvas side = BaseBlockArt.Create("grass_side");
+        double topSum = 0;
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                topSum += Luma(Pixel(top, x, y));
+            }
+        }
+
+        double sideSum = 0;
+        int count = 0;
+        for (int x = 0; x < 32; x++)
+        {
+            int d = FirstDirtRow(side, x);
+            for (int y = 0; y < d - 1; y++)
+            {
+                sideSum += Luma(Pixel(side, x, y));
+                count++;
+            }
+        }
+
+        double topMean = topSum / (32 * 32);
+        double sideMean = sideSum / count;
+        Assert.InRange(sideMean, topMean - 5, topMean + 5);
     }
 
     [Fact]

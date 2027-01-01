@@ -45,19 +45,19 @@ public static class BaseBlockArt
     private static readonly ArtColor GrassDark = new(0x22, 0x4D, 0x1C);
     private static readonly ArtColor GrassRoot = new(0x1C, 0x3F, 0x17);
 
-    // 上面の草の明るさ。上面の各成分にこの係数を掛けて四捨五入する（側面と根元は変えない）。
+    // 上面と側面の草の明るさ。各成分にこの係数を掛けて四捨五入する（根元の帯は変えない）。
     private const double GrassTopScale = 0.80;
 
-    // 上面の草の HSL の明度（L）にかける係数。色相と彩度は変えず、L だけを 10% 下げる（側面と根元は変えない）。
+    // 上面と側面の草の HSL の明度（L）にかける係数。色相と彩度は変えず、L だけを 10% 下げる（根元の帯は変えない）。
     private const double GrassTopLightnessScale = 0.90;
 
-    // 土のパレット（4 色）。
+    // 土のパレット（4 色）。参照（約 151,107,75）に寄せ、明るさと彩度（橙の強さ）を合わせた（#217）。
     private static readonly ArtColor[] DirtPalette =
     {
-        new(0x8B, 0x5A, 0x2B),
-        new(0x7A, 0x4C, 0x22),
-        new(0x6B, 0x42, 0x20),
-        new(0x9A, 0x6A, 0x38),
+        new(0x97, 0x6D, 0x4D),
+        new(0x87, 0x60, 0x3F),
+        new(0x78, 0x54, 0x37),
+        new(0xA6, 0x7B, 0x58),
     };
 
     // 名前から絵を作る。未知の名前は ArgumentException。
@@ -83,7 +83,7 @@ public static class BaseBlockArt
                     int depth = MinGrassDepth + (int)(ProceduralTile.Hash(SideDepthSeed, x / 2, 0) % GrassDepthVariants);
                     for (int y = 0; y < canvas.Size; y++)
                     {
-                        ArtColor color = y < depth - 1 ? GrassTuft(SideSeed, x, y)
+                        ArtColor color = y < depth - 1 ? GrassSideTuft(SideSeed, x, y)
                             : y == depth - 1 ? GrassRoot
                             : DirtGrain(SideSeed, x, y);
                         canvas.Paint(x, y, color);
@@ -119,7 +119,8 @@ public static class BaseBlockArt
         return canvas;
     }
 
-    // 2 x 2 の房ごとに草の 4 色から選ぶ（中が半分、中暗が 2/8、明と暗が 1/8 ずつ）。
+    // 2 x 2 の房ごとに草の 4 色から選ぶ（中が半分、中暗が 2/8、明と暗が 1/8 ずつ）。上面と側面で同じ割合。
+    // 斑を弱める案（#57）は、visual-grass の輝度の標準偏差の下限（7.55）を割るため入れていない（オーナーの判断待ち）。
     private static ArtColor GrassTuft(int seed, int x, int y)
     {
         uint pick = (ProceduralTile.Hash(seed, x / 2, y / 2) >> 8) % 8;
@@ -132,10 +133,21 @@ public static class BaseBlockArt
         };
     }
 
-    // 上面の草の房。GrassTuft の色を GrassTopScale 倍し、さらに HSL の L を GrassTopLightnessScale 倍する（側面の GrassTuft は変えない）。
+    // 上面の草の房。GrassTuft の色を GrassTopScale 倍し、さらに HSL の L を GrassTopLightnessScale 倍する。
     private static ArtColor GrassTopTuft(int seed, int x, int y)
     {
-        ArtColor c = GrassTuft(seed, x, y);
+        return ShadeGrassTop(GrassTuft(seed, x, y));
+    }
+
+    // 側面の草の房。上面と同じ明るさに揃える（#231: 側面が上面より明るく見えたため）。根元の帯は変えない。
+    private static ArtColor GrassSideTuft(int seed, int x, int y)
+    {
+        return ShadeGrassTop(GrassTuft(seed, x, y));
+    }
+
+    // 草の 1 色を上面の明るさに落とす（GrassTopScale 倍して四捨五入し、HSL の L を GrassTopLightnessScale 倍する）。
+    private static ArtColor ShadeGrassTop(ArtColor c)
+    {
         ArtColor scaled = new(ScaleChannel(c.R), ScaleChannel(c.G), ScaleChannel(c.B));
         return ScaleLightness(scaled, GrassTopLightnessScale);
     }
