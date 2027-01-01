@@ -8,15 +8,23 @@ public static class GameSettingsStore
     // PROVISIONAL: JSON のキー名は未決定。
     private const string MouseSensitivityKey = "mouseSensitivity";
 
-    /// <summary>指定パスへ保存する。ディレクトリが無ければ作る。</summary>
+    /// <summary>
+    /// 指定パスへ保存する。ディレクトリが無ければ作る。
+    /// 範囲外・NaN の値は、読込と同じ規則で既定値にして書く（#364。NaN のまま書くと例外になり、範囲外は次の読込で既定値に戻るため）。
+    /// </summary>
     public static void Save(string path, GameSettings settings)
     {
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var value = IsValidMouseSensitivity(settings.MouseSensitivity) ? settings.MouseSensitivity : new GameSettings().MouseSensitivity;
         var json = JsonSerializer.Serialize(
-            new Dictionary<string, double> { [MouseSensitivityKey] = settings.MouseSensitivity });
+            new Dictionary<string, double> { [MouseSensitivityKey] = value });
         File.WriteAllText(path, json);
     }
+
+    // Load と同じ有効範囲の検査（NaN と無限大も範囲外）
+    private static bool IsValidMouseSensitivity(double value) =>
+        !double.IsNaN(value) && value >= GameSettings.MinMouseSensitivity && value <= GameSettings.MaxMouseSensitivity;
 
     /// <summary>
     /// 指定パスから読む。ファイルが無い・読めない・範囲外の値のときは既定値を返す。例外は外へ投げない。
@@ -36,8 +44,7 @@ public static class GameSettingsStore
                 || !p.TryGetDouble(out var value))
                 return def;
 
-            if (double.IsNaN(value) || value < GameSettings.MinMouseSensitivity || value > GameSettings.MaxMouseSensitivity)
-                return def;
+            if (!IsValidMouseSensitivity(value)) return def;
             return new GameSettings(value);
         }
         catch (JsonException) { return def; }
