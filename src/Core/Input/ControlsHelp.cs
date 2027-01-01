@@ -8,14 +8,15 @@ public readonly record struct ControlHelpEntry(string Keys, string Action);
 
 /// <summary>
 /// 操作の説明の一覧。Godot 非依存。画面の操作説明はここだけを読む。
-/// 実際のキー処理は src/Godot/PlayerController.cs と src/Godot/Main.cs にあり、
-/// ここの表記と食い違わないように、キーを変えるときは両方を直す。新しいキーはここでは足さない。
+/// 実際のキー処理は src/Godot/PlayerController.cs と src/Godot/Main.cs（F1 は src/Godot/GraphicsHud.cs）にあり、
+/// ここの表記と食い違わないように、キーを変えるときは両方を直す。
 /// </summary>
 public static class ControlsHelp
 {
     /// <summary>世界の操作。出す順に並べる。</summary>
     public static IReadOnlyList<ControlHelpEntry> Entries { get; } = new[]
     {
+        new ControlHelpEntry("F1", "操作の一覧を表示／隠す（既定は F1 の 1 行だけ）"),
         new ControlHelpEntry("WASD", "移動"),
         new ControlHelpEntry("Space / Shift", "上へ / 下へ"),
         new ControlHelpEntry("1, 4〜9", "持ち物の枠を選ぶ"),
@@ -34,6 +35,9 @@ public static class ControlsHelp
         new ControlHelpEntry("F4", "アートエディタを開く／閉じる"),
         new ControlHelpEntry("Esc", "マウスの取り込みを切り替える"),
     };
+
+    /// <summary>一覧を隠しているときに出す 1 行（F1 の案内）。</summary>
+    public const string CollapsedLine = "F1: 操作を表示";
 
     /// <summary>画面に出す一行ずつの文字列（「キー: 働き」）。</summary>
     public static IReadOnlyList<string> Lines() =>

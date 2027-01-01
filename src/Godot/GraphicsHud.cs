@@ -12,6 +12,8 @@ public partial class GraphicsHud : CanvasLayer
     private Label? _hintLabel;
     private Control? _crosshair;
     private Label? _controlsLabel;
+    /// <summary>左下の操作説明の表示状態。既定は F1 の 1 行（画面を覆わない）。F1 で切り替える。</summary>
+    private readonly ControlsHelpPanel _controlsPanel = new();
     private Label? _selectionLabel;
     private double _remaining;
     private HBoxContainer? _itemBar;
@@ -43,8 +45,8 @@ public partial class GraphicsHud : CanvasLayer
         _crosshair.Resized += _crosshair.QueueRedraw;
         AddChild(_crosshair);
 
-        // 操作の一覧（#286）。文字は ControlsHelp（Core）から読む。左下に、下端を基準に上へ伸ばす。
-        _controlsLabel = new Label { Text = string.Join("\n", ControlsHelp.Lines()) };
+        // 操作の一覧（#286）。文字は ControlsHelp（Core）から読む。既定は F1 の 1 行。左下に、下端を基準に上へ伸ばす。
+        _controlsLabel = new Label { Text = string.Join("\n", _controlsPanel.Lines) };
         _controlsLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
         _controlsLabel.GrowVertical = Control.GrowDirection.Begin;
         _controlsLabel.OffsetLeft = 8;
@@ -55,6 +57,18 @@ public partial class GraphicsHud : CanvasLayer
         // 数字キーで選んでいる設置ブロックの名前（左上、ヒント行の下）。
         _selectionLabel = NewTopLeftLine(new Vector2(8, 56));
         AddChild(_selectionLabel);
+    }
+
+    /// <summary>F1 で操作説明を全部の一覧と 1 行（F1 の案内）の間で切り替える（既定は 1 行）。他の入力は通す。</summary>
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F1 } f1
+            && ShortcutModifiers.IsNoModifier(f1.CtrlPressed, f1.MetaPressed, f1.ShiftPressed, f1.AltPressed))
+        {
+            _controlsPanel.Toggle();
+            if (_controlsLabel is not null) _controlsLabel.Text = string.Join("\n", _controlsPanel.Lines);
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     /// <summary>
