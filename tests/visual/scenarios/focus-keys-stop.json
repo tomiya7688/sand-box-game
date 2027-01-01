@@ -1,0 +1,26 @@
+{
+  "name": "focus-keys-stop",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-start", "expect": [ { "look_block": "base:stone" } ] },
+    { "keydown": "d" },
+    { "wait": 0.4 },
+    { "focus": "away" },
+    { "wait": 0.2 },
+    { "keyup": "d" },
+    { "wait": 0.3 },
+    { "focus": "back" },
+    { "wait": 0.6 },
+    { "snap": "01-after-focus-back", "expect": [ { "selected_block": "base:stone" } ] },
+    { "wait": 1.0 },
+    { "snap": "02-one-second-later", "expect": [
+        { "frame_diff_ratio": { "against": "01-after-focus-back", "region": [0, 0, 1, 1], "tolerance": 3, "max": 0.001 } } ] }
+  ]
+}

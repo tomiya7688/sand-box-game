@@ -1,0 +1,25 @@
+{
+  "name": "esc-after-focus",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-start", "expect": [ { "look_block": "base:stone" } ] },
+    { "focus": "away" },
+    { "wait": 0.3 },
+    { "focus": "back" },
+    { "wait": 0.6 },
+    { "snap": "01-captured-after-focus-back", "expect": [ { "look_block": "base:stone" } ] },
+    { "key": "Escape" },
+    { "wait": 0.5 },
+    { "snap": "02-one-esc-released", "expect": [ { "look_block": "base:stone" } ] },
+    { "key": "Escape" },
+    { "wait": 0.5 },
+    { "snap": "03-second-esc-captured", "expect": [ { "look_block": "base:stone" } ] }
+  ]
+}
