@@ -174,6 +174,20 @@ public class ImageMetricsTests
         Assert.Equal(21, r.Height);
     }
 
+    [Fact]
+    public void Band_TopAlmostOne_StaysInsideImage()
+    {
+        // 高さ 64 で top が 1 に極めて近いと、以前は y=64（画像の外の行）・高さ 1 を返していた。
+        // 帯は必ず画像の内側（y + height &lt;= H、y &gt;= 0）に収まる。
+        var img = Solid(1, 64, 0, 0, 0);
+
+        var r = ImageMetrics.Band(img, 0.999999999999, 1.0);
+
+        Assert.InRange(r.Y, 0, img.Height - 1);
+        Assert.True(r.Y + r.Height <= img.Height, $"帯が画像の外に出ている: Y={r.Y}, Height={r.Height}");
+        Assert.Equal(1, r.Height);
+    }
+
     [Theory]
     [InlineData(-0.1, 0.5)]
     [InlineData(0.0, 1.1)]
