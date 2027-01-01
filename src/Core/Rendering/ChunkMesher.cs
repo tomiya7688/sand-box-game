@@ -209,7 +209,7 @@ public sealed class ChunkMesher
     /// <summary>水の上面の高さ（ブロック内の y）。連なる水の側面の上端だけ 1.0 まで伸びる。</summary>
     private const float WaterSurface = 0.875f;
 
-    /// <summary>深さを数える上限（ブロック数）。深さ 1.0 は水面から 8 ブロック以上下。</summary>
+    /// <summary>深さを数える上限（ブロック数）。</summary>
     private const int MaxWaterDepth = 8;
 
     /// <summary>
@@ -268,14 +268,11 @@ public sealed class ChunkMesher
         }
     }
 
-    /// <summary>
-    /// id のブロックの水面からの深さ（上へ連なる同じ液体の数、自分は数えない。最大 MaxWaterDepth）。
-    /// 水面の段は 0（浅い）、底に近いほど大きい（深い）。#200: 以前は下へ数えていて、水面が最も深く描かれた。
-    /// </summary>
+    /// <summary>id のブロックから下へ連なる同じ液体の数（自分を含む、最大 MaxWaterDepth）。</summary>
     private static int WaterDepth(World world, IReadOnlySet<WorldPos> hiddenCells, ushort id, int wx, int y, int wz)
     {
-        int d = 0;
-        while (d < MaxWaterDepth && ReadCell(world, hiddenCells, new WorldPos(wx, y + d + 1, wz)) == id) d++;
+        int d = 1;
+        while (d < MaxWaterDepth && ReadCell(world, hiddenCells, new WorldPos(wx, y - d, wz)) == id) d++;
         return d;
     }
 
