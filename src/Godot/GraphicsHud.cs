@@ -19,6 +19,16 @@ public partial class GraphicsHud : CanvasLayer
     private Func<int?>? _selectedSlot;
     private int? _shownSlot;
 
+    /// <summary>アイテムバーの枠の大きさ（ピクセル）。枠の中身は固定の大きさで、長い名前は枠の中で切る（#263）。</summary>
+    private const float SlotWidth = 88f;
+    private const float SlotHeight = 64f;
+    /// <summary>画面の下端からアイテムバーまでの間隔。</summary>
+    private const float BarBottomMargin = 8f;
+    /// <summary>操作の一覧とアイテムバーの間の間隔。一覧はバーより上に置き、重ならないようにする（#531）。</summary>
+    private const float ControlsGap = 8f;
+    /// <summary>枠の中の色見本（ブロックの色）の辺の長さ。</summary>
+    private const float SwatchSize = 20f;
+
     public override void _Ready()
     {
         _label = NewTopLeftLine(new Vector2(8, 8));
@@ -38,7 +48,8 @@ public partial class GraphicsHud : CanvasLayer
         _controlsLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
         _controlsLabel.GrowVertical = Control.GrowDirection.Begin;
         _controlsLabel.OffsetLeft = 8;
-        _controlsLabel.OffsetBottom = -8;
+        // 操作の一覧は、アイテムバーの上に置く（下端をバーの上端より上へ。バーと重ねない。#531）
+        _controlsLabel.OffsetBottom = -(BarBottomMargin + SlotHeight + ControlsGap);
         AddChild(_controlsLabel);
 
         // 数字キーで選んでいる設置ブロックの名前（左上、ヒント行の下）。
@@ -83,10 +94,11 @@ public partial class GraphicsHud : CanvasLayer
     }
 
     /// <summary>
-    /// 画面下中央のアイテムバーを作り直す。names は枠の順（1 枠 = 1 ブロック）、selectedSlot は今選んでいる枠 index（無ければ null）。
+    /// 画面下中央のアイテムバーを作り直す。blocks は枠の順（1 枠 = 1 ブロック。Block はブロック ID、Swatch はその色）、
+    /// selectedSlot は今選んでいる枠 index（無ければ null）。枠の中: 数字（操作用の 2・3 は「操作」と付く）、色見本、名前。
     /// 枠は毎フレーム見て、選択が変わったときだけ強調を付け替える。
     /// </summary>
-    public void SetItemBar(IReadOnlyList<string> names, Func<int?> selectedSlot)
+    public void SetItemBar(IReadOnlyList<(string Block, Color32 Swatch)> blocks, Func<int?> selectedSlot)
     {
         if (_itemBar is not null)
         {
@@ -101,11 +113,11 @@ public partial class GraphicsHud : CanvasLayer
         _itemBar.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
         _itemBar.GrowHorizontal = Control.GrowDirection.Both;
         _itemBar.GrowVertical = Control.GrowDirection.Begin;
-        _itemBar.OffsetBottom = -8;
+        _itemBar.OffsetBottom = -BarBottomMargin;
         _itemBar.AddThemeConstantOverride("separation", 4);
         AddChild(_itemBar);
 
-        for (int i = 0; i < names.Count; i++)
+        for (int i = 0; i < blocks.Count; i++)
         {
             var style = new StyleBoxFlat
             {
@@ -114,17 +126,41 @@ public partial class GraphicsHud : CanvasLayer
                 BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
             };
             _slotStyles.Add(style);
-            var slot = new PanelContainer { CustomMinimumSize = new Vector2(72, 44) };
+            var slot = new PanelContainer { CustomMinimumSize = new Vector2(SlotWidth, SlotHeight) };
             slot.AddThemeStyleboxOverride("panel", style);
-            slot.AddChild(new Label
+            var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            column.AddThemeConstantOverride("separation", 1);
+            column.AddChild(NewSlotText(ItemBarSlots.KeyLabel(i), 12));
+            column.AddChild(new ColorRect
             {
-                Text = $"{i + 1}\n{names[i]}",
-                HorizontalAlignment = HorizontalAlignment.Center,
-                AutowrapMode = TextServer.AutowrapMode.Off,
+                Color = ToColor(blocks[i].Swatch),
+                CustomMinimumSize = new Vector2(SwatchSize, SwatchSize),
+                SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
             });
+            column.AddChild(NewSlotText(ItemBarSlots.DisplayName(blocks[i].Block), 11));
+            slot.AddChild(column);
             _itemBar.AddChild(slot);
         }
     }
+
+    /// <summary>枠の中の 1 行。幅は枠に合わせて固定し、入りきらない文は右で切る（枠が広がって隣を押さない。#263）。</summary>
+    private static Label NewSlotText(string text, int fontSize)
+    {
+        var label = new Label
+        {
+            Text = text,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.Off,
+            ClipText = true,
+            CustomMinimumSize = new Vector2(SlotWidth - 8f, 0),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        label.AddThemeFontSizeOverride("font_size", fontSize);
+        return label;
+    }
+
+    private static Color ToColor(Color32 c) => new(c.R / 255f, c.G / 255f, c.B / 255f, 1f);
 
     /// <summary>左上の常時表示の 1 行（置く向きなど）を text に差し替える。null なら隠す。ShowMessage の一時表示とは別に持つ。</summary>
     public void SetHintLine(string? text)

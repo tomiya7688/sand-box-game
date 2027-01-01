@@ -38,6 +38,8 @@ public partial class PlayerController : Camera3D
     private StructureLibrary? _library;
     private StructureStore? _store;
     private Action<string> _showMessage = _ => { };
+    /// <summary>画面に出さずに残す警告の出口（Main の Warn）。既定はログだけ。</summary>
+    private Action<string> _warn = text => GD.PushWarning(text);
     private Action<string?> _showHint = _ => { };
     private Action<string?> _showSelection = _ => { };
     /// <summary>構造物モード中の 2 行目に出す材料数。範囲を確定した時点の値で、次の角 A かモード切替で消す。</summary>
@@ -69,9 +71,12 @@ public partial class PlayerController : Camera3D
         else
         {
             // 未登録のまま既定値（0 = 空気）で置くと空気を設置してしまうため、置かずに警告する
-            GD.PushWarning($"設置ブロックの初期値 {initialBlockName ?? "(未指定)"} が未登録で、設置可能なアイテムも無いため、ブロックを置けない");
+            _warn($"設置ブロックの初期値 {initialBlockName ?? "(未指定)"} が未登録で、設置可能なアイテムも無いため、ブロックを置けない");
         }
     }
+
+    /// <summary>警告を画面にも出す出口を受け取る（#83）。Setup より前に呼ぶ。</summary>
+    public void SetWarningSink(Action<string> warn) => _warn = warn;
 
     /// <summary>構造物テンプレートの操作に必要なものを受け取る。store が null なら保存しない（確認用の起動）。</summary>
     public void SetupStructures(StructureLibrary library, StructureStore? store, BlockRegistry registry, Action<string> showMessage)
@@ -685,7 +690,7 @@ public partial class PlayerController : Camera3D
             // 範囲のコピーは、保存した範囲をそのまま選ぶ（右クリックですぐ置ける。#41）
             var copyId = StructureNames.UserId(name);
             _selection.KeepSelectionById(copyId, _library.Entries);
-            foreach (var w in report.Warnings) GD.PushWarning(w);
+            foreach (var w in report.Warnings) _warn(w);
             var text = $"コピーしました: {copyId}（右クリックで置けます）";
             _showMessage(text);
             GD.Print(text);

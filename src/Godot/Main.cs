@@ -66,8 +66,13 @@ public partial class Main : Node3D
     private readonly AutosaveRunner _autosave = new();
     /// <summary>定期保存の失敗を画面に出すかの決まり。同じ失敗の文は初回だけ出す（#228）。</summary>
     private readonly SaveFailureNotice _saveNotice = new();
-    /// <summary>起動時の読込警告（world.json など）。HUD を作った後に画面へ出す（#228）。</summary>
-    private readonly List<string> _startupWarnings = new();
+    /// <summary>
+    /// 警告の画面への出し方（#83、#228）。HUD が無い時期（MOD の読込など）の警告は溜めておき、HUD ができたら出す。
+    /// 同じ文は画面に一度だけ出す。ログ（GD.PushWarning）は毎回出す。
+    /// </summary>
+    private readonly HudWarnings _warnings = new();
+    /// <summary>定期保存の最後の文（保存の結果の文）の画面表示。world.json の失敗の文も、変わったときだけ出す（#228）。</summary>
+    private readonly SaveFailureNotice _finalNotice = new();
     private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
     // 起動時の world.json の読込結果。定期保存で書いてよいかは WorldInfoStore.SaveIfAllowed が決める（#160）
@@ -126,7 +131,7 @@ public partial class Main : Node3D
         try
         {
             var start = TerrainOneStart.Create(_registry, loader.Biomes, loader.WorldGen, loader.Ores, _seed, _worldGeneratorFingerprint, warnings, version);
-            foreach (var w in warnings) GD.PushWarning(w);
+            foreach (var w in warnings) Warn(w);
             return start;
         }
         catch (System.Exception e) when (e is System.InvalidOperationException or System.ArgumentException)
@@ -150,7 +155,7 @@ public partial class Main : Node3D
                 : ProjectSettings.GlobalizePath("res://mods"));
         // mod の絵（art:）を載せた atlas で材質を作る
         ChunkNode.Configure(BlockMaterialFactory.Create(AtlasTextureBuilder.Build(
-            ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths))));
+            ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths, Warn))));
         // 水の材質（波と色の定数は Core から uniform で渡す）
         ChunkNode.ConfigureWater(WaterMaterialFactory.Create());
         // 開発用の起動（DevKit の起動口）ではプレイヤーのテンプレートを読まず、保存もしない
@@ -160,7 +165,7 @@ public partial class Main : Node3D
             structureStore = new StructureStore(ProjectSettings.GlobalizePath("user://structures"));
             structures.RefreshPlayer(structureStore, _registry, report);
         }
-        foreach (var w in report.Warnings) GD.PushWarning(w);
+        foreach (var w in report.Warnings) Warn(w);
         for (int id = 0; id < _registry.Count; id++)
         {
             var def = _registry.Get((ushort)id);
@@ -197,17 +202,17 @@ public partial class Main : Node3D
                 _worldGenerator = info.Generator;
                 _worldGeneratorRaw = info.GeneratorRawJson;
                 _worldGeneratorFingerprint = info.GeneratorFingerprint;
-                foreach (var w in load.Warnings) { GD.PushWarning(w); _startupWarnings.Add(w); }
+                foreach (var w in load.Warnings) Warn(w);
                 playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
                 startTick = info.TickCount;
                 _dayCycle = new DayCycle(info.WorldTime);
                 break;
             case WorldInfoLoadStatus.Missing:
-                foreach (var w in load.Warnings) { GD.PushWarning(w); _startupWarnings.Add(w); }
+                foreach (var w in load.Warnings) Warn(w);
                 break;
             case WorldInfoLoadStatus.Unreadable:
                 // 復旧待ち。ワールド情報もチャンクも保存しない（#160、#396、設計 §5.1）。同じ案内を UpdateGaveUpLabel が画面に出し続ける
-                GD.PushWarning($"{load.ChunkSaveRefusedReason}\n理由: {load.Error}");
+                Warn($"{load.ChunkSaveRefusedReason}\n理由: {load.Error}");
                 break;
         }
 
@@ -257,10 +262,10 @@ public partial class Main : Node3D
                         _worldGenerator, _worldGeneratorFingerprint))
                     : WorldInfoStore.Save(_worldInfoPath, new WorldInfo(_seed, playerStart.X, playerStart.Y, playerStart.Z, 0,
                         _worldGenerator, GeneratorFingerprint: _worldGeneratorFingerprint));
-                if (!created.Ok) GD.PushWarning($"ワールド情報の保存に失敗した: {created.Error}");
+                if (!created.Ok) Warn($"ワールド情報の保存に失敗した: {created.Error}");
             }
-            catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
-            catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); }
+            catch (System.IO.IOException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); }
+            catch (System.UnauthorizedAccessException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); }
         }
         _generator = new PersistentWorldGenerator(_save, _registry, baseGenerator);
         _world = new World(_registry);
@@ -278,10 +283,10 @@ public partial class Main : Node3D
         if (containers.Warning is { } containersWarning) { GD.PushWarning(containersWarning); _startupWarnings.Add(containersWarning); }
         // 解放前に編集済みチャンクを保存する（R36）
         _manager = new ChunkManager(_world, _generator, _seed, save: _save, registry: _registry);
-        _manager.OnSaveWarning += w => GD.PushWarning(w);
-        _manager.OnSaveFailed += (pos, e) => GD.PushWarning($"チャンク {pos} の保存に失敗した。理由: {e.GetType().Name}: {e.Message}");
+        _manager.OnSaveWarning += w => Warn(w);
+        _manager.OnSaveFailed += (pos, e) => Warn($"チャンク {pos} の保存に失敗した。理由: {e.GetType().Name}: {e.Message}");
         _manager.OnGenerateFailed += (pos, e) =>
-            GD.PushWarning($"チャンク ({pos.CX}, {pos.CZ}) の地形を生成できなかったため、空にした。ここに置いたブロックは保存され、次回以降の読込でも空の地形とともに残る: {e.Message}");
+            Warn($"チャンク ({pos.CX}, {pos.CZ}) の地形を生成できなかったため、空にした。ここに置いたブロックは保存され、次回以降の読込でも空の地形とともに残る: {e.Message}");
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
         _manager.OnUnloading += chunk =>
         {
@@ -315,9 +320,10 @@ public partial class Main : Node3D
         // 復帰地点が固体の中なら、立てる場所へ移してから復帰する（#492）。チャンクが未読込なら復帰地点をそのまま使う
         _playerState.RespawnResolver = p => RespawnSpot.Resolve(_world, p);
         var initialBlock = loader.WorldGen.TryGet(TerrainOneBuilder.WorldGenId, out var defaultWg) ? defaultWg.Stone : null;
+        _player.SetWarningSink(Warn);
         _player.Setup(_world, _registry, _items, _engine, placeable, _playerState, initialBlock);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
-        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
+        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => (_registry.Get(id).Name, _registry.Get(id).Color)).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
         _player.SetCutView(_cut);
@@ -331,6 +337,24 @@ public partial class Main : Node3D
         _artScreen.Setup(_artSession, saveRoots);
 
         Config.OnReady?.Invoke(this);
+    }
+
+    /// <summary>
+    /// 警告の出口。ログに出し（毎回）、画面にも出す（同じ文は一度だけ。HUD が無ければ溜めて後で出す）。
+    /// Main と PlayerController・ArtTileLoader の警告はすべてここを通す（#83）。
+    /// </summary>
+    private void Warn(string text)
+    {
+        GD.PushWarning(text);
+        _warnings.Add(text);
+        ShowPendingWarnings();
+    }
+
+    /// <summary>溜めた警告を HUD に出す。HUD がまだ無ければ何もしない（溜めたまま）。</summary>
+    private void ShowPendingWarnings()
+    {
+        if (_hud is null) return;
+        if (_warnings.TakeMessage() is { } message) _hud.ShowMessage(message, 8.0);
     }
 
     /// <summary>F4 でアートエディタを開閉する。開いている間はプレイヤーの入力と移動を止める。</summary>
@@ -368,13 +392,8 @@ public partial class Main : Node3D
         // 確認用の起動でも HUD を作る（置く向きなどの表示を画像に写すため）。設定の読み書きだけ行わない
         _hud = new GraphicsHud();
         AddChild(_hud);
-        // 起動時の読込警告は画面にも出す（ログだけでは見えない）。長くなるので先頭 3 件だけ出し、残りは件数で示す（#228）
-        if (_startupWarnings.Count > 0)
-        {
-            var shown = _startupWarnings.Take(3).ToList();
-            if (_startupWarnings.Count > shown.Count) shown.Add($"ほか {_startupWarnings.Count - shown.Count} 件の警告（ログを見る）");
-            _hud.ShowMessage(string.Join("\n", shown), 8.0);
-        }
+        // HUD ができる前に出た警告（MOD の読込など）を、ここで画面に出す（#83）。先頭 3 件と残りの件数（HudWarnings）
+        ShowPendingWarnings();
         // 諦めた保存の件数は一時表示（ShowMessage）と違い、0 になるまで出し続ける
         var gaveUpLayer = new CanvasLayer();
         AddChild(gaveUpLayer);
@@ -391,27 +410,27 @@ public partial class Main : Node3D
         }
 
         var load = GraphicsSettingsStore.Load(_graphicsPath);
-        foreach (var w in load.Warnings) GD.PushWarning($"グラフィック設定: {w}");
+        foreach (var w in load.Warnings) Warn($"グラフィック設定: {w}");
         switch (load.Status)
         {
             case GraphicsSettingsLoadStatus.Unreadable:
                 if (load.BackupPath != null)
                 {
-                    GD.PushWarning($"グラフィック設定を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。");
+                    Warn($"グラフィック設定を読めないため既定値で起動する。元のファイルは {load.BackupPath} に退避した。");
                 }
                 else
                 {
                     _graphicsWritable = false;
-                    GD.PushWarning("グラフィック設定を読めず、退避もできなかった。既定値で起動し、このセッションでは設定を保存しない。");
+                    Warn("グラフィック設定を読めず、退避もできなかった。既定値で起動し、このセッションでは設定を保存しない。");
                 }
                 break;
             case GraphicsSettingsLoadStatus.ValueRejected:
-                GD.PushWarning("グラフィック設定の値が使えないため既定値で起動する。");
+                Warn("グラフィック設定の値が使えないため既定値で起動する。");
                 break;
             case GraphicsSettingsLoadStatus.ReadFailed:
                 // ファイルは残っている。既存のファイルは保存で上書きしないので、このセッションでは保存しない
                 _graphicsWritable = false;
-                GD.PushWarning("グラフィック設定を読めなかったため既定値で起動する。ファイルは残し、このセッションでは設定を保存しない。");
+                Warn("グラフィック設定を読めなかったため既定値で起動する。ファイルは残し、このセッションでは設定を保存しない。");
                 break;
         }
         ApplyGraphics(load.Preset, announce: true);
@@ -444,8 +463,8 @@ public partial class Main : Node3D
         ApplyGraphics(GraphicsPresets.Next(_graphics), announce: true);
         if (!_graphicsWritable) return;
         try { GraphicsSettingsStore.Save(_graphicsPath, _graphics); }
-        catch (System.IO.IOException e) { GD.PushWarning($"グラフィック設定の保存に失敗した: {e.Message}"); }
-        catch (System.UnauthorizedAccessException e) { GD.PushWarning($"グラフィック設定の保存に失敗した: {e.Message}"); }
+        catch (System.IO.IOException e) { Warn($"グラフィック設定の保存に失敗した: {e.Message}"); }
+        catch (System.UnauthorizedAccessException e) { Warn($"グラフィック設定の保存に失敗した: {e.Message}"); }
     }
 
     /// <summary>確認用の起動か。Config.Isolated のとき。</summary>
@@ -479,7 +498,7 @@ public partial class Main : Node3D
         var unloadFailed = _manager.Update(center, MaxGeneratePerFrame);
         ReportUnloadSaveFailures(unloadFailed);
         // 読込時の警告（破損ファイル・未登録ブロック）を表示する（R40）
-        foreach (var w in _generator.DrainWarnings()) GD.PushWarning(w);
+        foreach (var w in _generator.DrainWarnings()) Warn(w);
 
         RefreshHiddenCells();
 
@@ -685,7 +704,7 @@ public partial class Main : Node3D
             {
                 // 上限に達したかは ChunkManager の内部状態のため、ここからは判別できない。両方の場合を 1 文で伝える
                 string message = $"チャンク {pos} を解放前に保存できなかった。解放前の保存は連続失敗が上限に達すると止まり、チャンクは読込のまま残る。定期保存と終了時の保存も、このチャンクを試すので、終了する前に保存を済ませること。";
-                GD.PushWarning(message);
+                Warn(message);
                 // ログだけでは気づけないため、画面にも同じ文を出す（SaveAll と同じ表示経路）
                 _hud?.ShowMessage(message, 5.0);
             }
@@ -719,10 +738,12 @@ public partial class Main : Node3D
     {
         var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
         _savePending = result.Pending > 0;
-        foreach (var w in result.Warnings) GD.PushWarning(w);
-        foreach (var pos in result.GaveUp) GD.PushWarning($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
+        foreach (var w in result.Warnings) Warn(w);
+        foreach (var pos in result.GaveUp) Warn($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
         UpdateGaveUpLabel();
         string? message = result.Message;
+        // 終了時は閉じ方の文を必ず出すため、前回までの「出した」記憶を消す（#228）
+        if (retryGaveUp) { _saveNotice.ShouldShow(null); _finalNotice.ShouldShow(null); }
         // world.json の保存で例外が出ても画面に残るよう、先に画面に出す
         // 保存を止めている間は、同じ案内を一時表示で重ねず、常時表示の行を差し替える（終了時は閉じ方の文が付く）
         // 同じ失敗が 30 秒ごとに続くときは、画面の文を初回だけ出す（ログは毎回出る）（#228）
@@ -731,7 +752,8 @@ public partial class Main : Node3D
         else if (showNow) _hud?.ShowMessage(message!, 5.0);
         var worldInfoFailed = SaveWorldInfo(result);
         var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);
-        if (final != message) _hud?.ShowMessage(final!, 5.0);
+        // 結果の文も、変わったときだけ出す。同じ world.json の失敗が 30 秒ごとに続いても繰り返さない（#228）
+        if (final != message && _finalNotice.ShouldShow(final)) _hud?.ShowMessage(final!, 5.0);
         return final;
     }
 
@@ -772,10 +794,10 @@ public partial class Main : Node3D
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return false;
-            GD.PushWarning($"ワールド情報の保存に失敗した: {saved.Error}");
+            Warn($"ワールド情報の保存に失敗した: {saved.Error}");
             return true;
         }
-        catch (System.IO.IOException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
-        catch (System.UnauthorizedAccessException e) { GD.PushWarning($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
+        catch (System.IO.IOException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
+        catch (System.UnauthorizedAccessException e) { Warn($"ワールド情報の保存に失敗した: {e.Message}"); return true; }
     }
 }

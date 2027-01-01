@@ -1,0 +1,17 @@
+{
+  "name": "hud-item-bar-controls",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-controls-above-bar", "expect": [ { "selected_block": "base:stone" } ] },
+    { "key": "1" },
+    { "wait": 0.5 },
+    { "snap": "01-slot1-highlighted", "expect": [ { "selected_block": "base:button" } ] }
+  ]
+}
