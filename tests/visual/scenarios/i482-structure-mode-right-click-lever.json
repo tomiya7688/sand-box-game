@@ -1,0 +1,82 @@
+{
+  "name": "i482-structure-mode-right-click-lever",
+  "setup": {
+    "player": [
+      8.5,
+      10.5,
+      16.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      {
+        "block": "base:lever",
+        "pos": [
+          8,
+          9,
+          8
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "snap": "00-start-lever-in-view",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              8
+            ],
+            "block": "base:lever"
+          }
+        }
+      ]
+    },
+    {
+      "key": "2"
+    },
+    {
+      "key": "Tab"
+    },
+    {
+      "key": "r"
+    },
+    {
+      "click": "right"
+    },
+    {
+      "wait": 1.0
+    },
+    {
+      "snap": "01-after-right-click-in-structure-mode",
+      "expect": [
+        {
+          "state_at": {
+            "pos": [
+              8,
+              9,
+              8
+            ],
+            "state": "on"
+          }
+        },
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              8
+            ],
+            "block": "base:lever"
+          }
+        }
+      ]
+    }
+  ]
+}
