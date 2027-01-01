@@ -4,7 +4,7 @@ using SandBox.Core;
 namespace ModCheck;
 
 /// <summary>
-/// mods フォルダを読み、警告を表示する。警告が無ければ 0、あれば 1、引数の誤りは 2 を返す。
+/// mods フォルダを読み、警告を表示する。警告が無ければ 0、あれば 1、引数の誤り（存在しないフォルダを含む）は 2 を返す。
 /// "new" で MOD の雛形を作る（ModScaffold、#232）。
 /// </summary>
 public static class ModCheckRunner
@@ -27,6 +27,13 @@ public static class ModCheckRunner
     /// <summary>mods フォルダを読んで警告を表示する。警告が無ければ 0、あれば 1。</summary>
     public static int Check(string modsRoot, TextWriter output)
     {
+        // 存在しないフォルダは引数の誤り（2）。読めない・中身が無い場合の警告（1）と区別する（#203）。
+        if (!Directory.Exists(modsRoot))
+        {
+            output.WriteLine($"mods フォルダがありません: {modsRoot}");
+            return 2;
+        }
+
         var report = new LoadReport();
         var loader = new ModLoader(new BlockRegistry(), new ItemRegistry(), report, new BehaviorRegistry(), new AnimationRegistry());
         loader.LoadMods(modsRoot);

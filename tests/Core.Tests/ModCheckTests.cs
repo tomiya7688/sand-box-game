@@ -41,13 +41,14 @@ public class ModCheckTests
     }
 
     [Fact]
-    public void Run_MissingFolder_ReturnsOne()
+    public void Run_MissingFolder_ReturnsTwo()
     {
+        // 存在しないフォルダは引数の誤り（終了コード 2）。警告 1 件（1）とは区別する（#203）。
         var missing = Path.Combine(AppContext.BaseDirectory, "no_such_mods_" + Guid.NewGuid().ToString("N"));
 
         var (code, output) = Run(missing);
 
-        Assert.Equal(1, code);
+        Assert.Equal(2, code);
         Assert.Contains("mods フォルダがありません", output);
     }
 
