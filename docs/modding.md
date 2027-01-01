@@ -337,6 +337,15 @@ ID の決め方は種類ごとに違う。
 
 `neighbor` の `dir` は `north` `east` `south` `west` `up` `down` `front` `back` `left` `right`。
 
+`all` と `any` の例（`base:wheat` と `base:fire` と同じ書き方）:
+
+```json
+{ "when": { "all": [ { "player_interact": true }, { "has": { "item": "base:wheat", "count": 1 } } ] }, "to": "eaten" }
+{ "when": { "any": [ { "signal_at_least": 1 }, { "timer": 20 } ] }, "to": "idle" }
+```
+
+`all` と `any` の中の条件は、どれも条件 1 つ（キーは 1 つだけ）。`not` の中に `all` や `any` を入れてもよい。
+
 ### 8.4 作用（`on_enter`）
 
 | 作用 | 書き方 | 意味と上限 |
