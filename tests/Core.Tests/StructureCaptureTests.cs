@@ -1,4 +1,3 @@
-using System.Threading;
 using SandBox.Core;
 using Xunit;
 
@@ -6,22 +5,9 @@ namespace Core.Tests;
 
 public class StructureCaptureTests
 {
-    /// <summary>f を別スレッドで走らせ、時間内に戻らなければ失敗にする（無限ループの検出用）。</summary>
-    private static CaptureResult RunWithTimeout(Func<CaptureResult> f, int milliseconds)
-    {
-        CaptureResult? result = null;
-        Exception? error = null;
-        var thread = new Thread(() =>
-        {
-            try { result = f(); }
-            catch (Exception e) { error = e; }
-        }) { IsBackground = true };
-        thread.Start();
-        if (!thread.Join(milliseconds))
-            Assert.Fail($"{milliseconds} ms 以内に戻らなかった（座標が int の上限で折り返し、取り込みのループが終わらない）");
-        if (error is not null) throw error;
-        return result!;
-    }
+    /// <summary>f を別スレッドで走らせ、時間内に戻らなければ失敗にする（TimedRun の共通実装）。</summary>
+    private static CaptureResult RunWithTimeout(Func<CaptureResult> f, int milliseconds) =>
+        TimedRun.Run(f, milliseconds, "座標が int の上限で折り返し、取り込みのループが終わらない");
 
     [Fact]
     public void Capture_AtIntMaxValueCoordinate_WithLoadedChunk_ReturnsFinitelyAndRejects()
