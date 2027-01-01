@@ -40,11 +40,14 @@ public static class StructurePlacer
         // 向きの検査は回転の前の元テンプレートで行う。回転すると範囲外の向きが mod 4 で正規化され、通ってしまうため。
         var invalidFacing = template.Cells.Where(c => c.Facing is { } f && ((int)f < 0 || (int)f > 3)).ToList();
 
-        var rotated = StructureRotator.Rotate(template, quarterTurns);
-        var size = rotated.Size;
-        if (size.X > StructureLimits.MaxX || size.Y > StructureLimits.MaxY || size.Z > StructureLimits.MaxZ
-            || rotated.Cells.Count > StructureLimits.MaxCells)
+        // 寸法の超過は回転の前に判定する。StructureRotator.Rotate は回転後の大きさを TryCreate で検査して、超えると例外を投げるため（#159）。
+        var turns = ((quarterTurns % 4) + 4) % 4;
+        var turnedSize = turns % 2 == 1 ? new StructureSize(template.Size.Z, template.Size.Y, template.Size.X) : template.Size;
+        if (turnedSize.X > StructureLimits.MaxX || turnedSize.Y > StructureLimits.MaxY || turnedSize.Z > StructureLimits.MaxZ
+            || template.Cells.Count > StructureLimits.MaxCells)
             return (new PlaceResult(PlaceReason.TooLarge, 0, null, null, 1), null);
+
+        var rotated = StructureRotator.Rotate(template, quarterTurns);
 
         var registry = world.Registry;
         var cells = rotated.Cells;
