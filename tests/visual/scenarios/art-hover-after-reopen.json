@@ -1,0 +1,93 @@
+{
+  "name": "art-hover-after-reopen",
+  "setup": {
+    "player": [
+      8.5,
+      10.0,
+      8.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -30,
+    "blocks": [
+      {
+        "block": "base:stone",
+        "pos": [
+          8,
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "key": "F4"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "move": [
+        300,
+        200
+      ]
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "snap": "01-hover-cell-before-close",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "key": "F4"
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "move": [
+        100,
+        400
+      ]
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "key": "F4"
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "snap": "02-reopened-no-stale-hover-frame",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    }
+  ]
+}
