@@ -284,7 +284,8 @@ public partial class PlayerController : Camera3D
 
     public override void _Process(double delta)
     {
-        var move = _keys.Intent();
+        // マウスが出ている間（Esc で解放した後）は移動を止める（#484）。解放中は視点もクリックも止まり、移動だけ続くと操作が分かれるため
+        var move = _mouse.Mode == MouseCaptureMode.Captured ? _keys.Intent() : default;
         var basis = GlobalTransform.Basis;
         var dir = -basis.Z * (float)move.Walk + basis.X * (float)move.Strafe + Vector3.Up * (float)move.Vertical;
         if (!move.IsZero)
@@ -850,9 +851,17 @@ public partial class PlayerController : Camera3D
     /// <summary>1 回の配置操作を Undo の単位で囲む。単位は必ず閉じる（RunUnit の finally）。Journal が無ければそのまま実行する。</summary>
     private T RecordUnit<T>(string description, Func<T> body, out UndoEndResult result)
     {
-        if (_world?.Journal is { } journal) return journal.RunUnit(_world, description, body, out result);
+        // 世界を書き換えた後は、予告の判定（0.2 秒の再判定を待たず）を作り直す（#484）
+        if (_world?.Journal is { } journal)
+        {
+            var value = journal.RunUnit(_world, description, body, out result);
+            _ghostCheck.Forget();
+            return value;
+        }
         result = UndoEndResult.Kept;
-        return body();
+        var kept = body();
+        _ghostCheck.Forget();
+        return kept;
     }
 
     private void RecordUnit(string description, Action body) =>
@@ -863,6 +872,7 @@ public partial class PlayerController : Camera3D
     {
         if (_world?.Journal is not { } journal) return;
         _showMessage(journal.Undo(_world).Describe(redo: false));
+        _ghostCheck.Forget();
     }
 
     /// <summary>直前に取り消した操作をやり直す（Ctrl+Y）。</summary>
@@ -870,5 +880,6 @@ public partial class PlayerController : Camera3D
     {
         if (_world?.Journal is not { } journal) return;
         _showMessage(journal.Redo(_world).Describe(redo: true));
+        _ghostCheck.Forget();
     }
 }
