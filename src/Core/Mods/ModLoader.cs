@@ -228,6 +228,12 @@ public class ModLoader
                 continue;
             }
             var id = modName + ":" + stem;
+            // 読む前にサイズを判定する。大きすぎるファイルは全部読まない（#265）。
+            if (StructureLimits.IsFileTooLarge(file, out var bytes))
+            {
+                _report.Warn($"{file}: 構造物のファイルが大きすぎるので読み飛ばします（{bytes} バイト。上限 {StructureLimits.MaxFileBytes} バイト）");
+                continue;
+            }
             var text = ReadFile(file);
             if (text is null) continue;
             StructureParseResult result;

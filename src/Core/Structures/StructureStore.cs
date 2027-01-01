@@ -64,6 +64,13 @@ public sealed class StructureStore
                 continue;
             }
 
+            // 読む前にサイズを判定する。大きすぎるファイルは読まず、移さずに残す（#265）。
+            if (StructureLimits.IsFileTooLarge(path, out var bytes))
+            {
+                report.Warn($"構造物 {fileName}: 大きすぎるので読み飛ばしました（ファイルは残します）: {bytes} バイト。上限 {StructureLimits.MaxFileBytes} バイト");
+                continue;
+            }
+
             string json;
             try
             {
