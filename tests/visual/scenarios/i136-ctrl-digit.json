@@ -1,0 +1,21 @@
+{
+  "name": "i136-ctrl-digit",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "key": "7" },
+    { "wait": 0.5 },
+    { "key": "ctrl+1" },
+    { "wait": 0.5 },
+    { "snap": "00-ctrl-1-does-not-select", "expect": [ { "selected_block": "base:lever" } ] },
+    { "key": "ctrl+2" },
+    { "wait": 0.5 },
+    { "snap": "01-ctrl-2-does-not-toggle-structure", "expect": [ { "selected_block": "base:lever" } ] }
+  ]
+}
