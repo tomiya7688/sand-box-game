@@ -101,7 +101,8 @@ public class BehaviorDefinitionTests : IDisposable
         var blocks = new BlockRegistry();
         new ModLoader(blocks, new ItemRegistry(), report, new BehaviorRegistry()).LoadMods(_tmp);
         Assert.Equal("m:d", blocks.Get(blocks.IdOf("m:b")).Behavior);
-        Assert.Empty(report.Warnings);
+        // 効果の無い行動定義は登録したまま、効果が無いと警告する（#116）
+        Assert.Contains("効果が無い", Assert.Single(report.Warnings));
     }
 
     [Fact]
@@ -124,7 +125,7 @@ public class BehaviorDefinitionTests : IDisposable
         var blocks = new BlockRegistry();
         new ModLoader(blocks, new ItemRegistry(), report).LoadMods(_tmp);
         Assert.Equal("m:d", blocks.Get(blocks.IdOf("m:b")).Behavior);
-        Assert.Empty(report.Warnings);
+        Assert.Contains("効果が無い", Assert.Single(report.Warnings));
     }
 
     [Fact]

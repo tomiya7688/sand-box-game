@@ -26,6 +26,8 @@ public class ModLoader
     private readonly Dictionary<string, string> _itemFiles = new(StringComparer.Ordinal);
     // 登録に成功した形のあるブロック（ファイル名と定義）。全 mod の登録後に、腕の when.neighbor_group を検査する。
     private readonly List<(string File, BlockDefinition Def)> _shapedBlocks = new();
+    // 登録に成功した behavior 付きのブロック（ファイル、ブロック名、行動定義名）。行動定義の作用が読込で捨てられた後に検査するため、名前だけ残す。
+    private readonly List<(string File, string Block, string Behavior)> _blockBehaviors = new();
 
     public StructureLibrary Structures => _structures;
 
@@ -100,6 +102,7 @@ public class ModLoader
         foreach (var mod in mods) LoadBlocks(mods, mod, Path.Combine(mod, "blocks"), knownGroups);
         WarnUnregisteredNeighborGroups();
         ResolveBehaviorBlocks();
+        WarnEffectFreeBehaviors();
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
         // has / take / give のアイテムは、全 mod のアイテムを読んでから解決する。無効にした遷移は到達判定でもたどらない
         ResolveBehaviorItems();
@@ -279,15 +282,41 @@ public class ModLoader
     // 拒否されたブロックの group は knownGroups に入るが、ここで登録済みの集まりと照合するので、黙って一度も一致しない腕は残らない。
     private void WarnUnregisteredNeighborGroups()
     {
+        // 向き付きの形（shape.facing: true）を持つ登録済みのグループ。when.facing は隣がこのグループに入るときだけ合う（ShapeResolver）
+        var facingGroups = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (_, def) in _shapedBlocks)
+            if (def.Shape!.HasFacing) facingGroups.Add(def.Shape.Group);
         foreach (var (file, def) in _shapedBlocks)
         {
             foreach (var arm in def.Shape!.Arms)
             {
-                if (arm.When is not { } when || _blocks.Groups.Contains(when.NeighborGroup)) continue;
-                _report.Warn($"{file}: when.neighbor_group に対応する登録済みブロックがありません（グループ {when.NeighborGroup} のブロックは読み込まれていないため、この腕は一度も出ません）");
+                if (arm.When is not { } when) continue;
+                if (!_blocks.Groups.Contains(when.NeighborGroup))
+                {
+                    _report.Warn($"{file}: when.neighbor_group に対応する登録済みブロックがありません（グループ {when.NeighborGroup} のブロックは読み込まれていないため、この腕は一度も出ません）");
+                }
+                else if (when.NeighborFacing is not null && !facingGroups.Contains(when.NeighborGroup))
+                {
+                    // 隣の形が向きを持たないと、when.facing の条件は決して合わず、この腕は黙って一度も出ない（#104）
+                    _report.Warn($"{file}: when.facing を書いた腕の隣（グループ {when.NeighborGroup}）に向き付きの形がありません（shape.facing が無いので、この腕は一度も出ません）");
+                }
             }
         }
     }
+
+    // 行動定義に効果（on_enter）・見た目（animation）・信号（signal）のどれも無ければ、そのブロックは動きも見た目も出ない（#116）。
+    // 警告に留め、登録は残す（空の定義を意図して置く mod を壊さないため）。作用を捨てる検査（ResolveBehaviorBlocks）より後に調べる。
+    private void WarnEffectFreeBehaviors()
+    {
+        foreach (var (file, block, behavior) in _blockBehaviors)
+        {
+            if (!_behaviors.TryGet(behavior, out var def) || HasObservableEffect(def)) continue;
+            _report.Warn($"{file}: ブロック {block} の behavior {behavior} は効果が無い（どの状態も on_enter・animation・signal を持たない）ので、このブロックに動きは出ません");
+        }
+    }
+
+    private static bool HasObservableEffect(BehaviorDefinition def)
+        => def.States.Values.Any(s => s.OnEnter.Count > 0 || s.Animation is not null || s.Signal is not null);
 
     // 全 mod の blocks/*.json から shape.group を集める。読めない・JSON として壊れたファイルは黙って飛ばす（警告は LoadBlocks が出す）。
     private HashSet<string> CollectShapeGroups(string[] mods)
@@ -385,6 +414,7 @@ public class ModLoader
                 _blocks.Register(def);
                 _blockFiles[def.Name] = file;
                 if (def.Shape is not null) _shapedBlocks.Add((file, def));
+                if (def.Behavior is { } registeredBehavior) _blockBehaviors.Add((file, def.Name, registeredBehavior));
                 var adopted = new List<string>();
                 if (artName is not null && artPath is not null) { _artTexturePaths[artName] = artPath; adopted.Add(artName); }
                 foreach (var (name, path) in facePaths) { _artTexturePaths[name] = path; adopted.Add(name); }
