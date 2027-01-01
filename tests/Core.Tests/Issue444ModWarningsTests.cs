@@ -53,4 +53,15 @@ public class Issue444ModWarningsTests : ModWorkerTempMod
         var (_, report, _, _, _) = Load();
         Assert.Contains(report.Warnings, w => w.Contains("any.json") && w.Contains("枝だけ起きません"));
     }
+
+    // ---- #444 項目 5: 構造物の name が空文字なら、表示名はファイル名（stem）になる
+    [Fact]
+    public void Issue444_StructureEmptyName_DisplaysFileStem()
+    {
+        Write("blocks", "s.json", "{ \"id\": \"m:s\", \"color\": [1,2,3] }");
+        Write("structures", "blank.json", "{\"format\":1,\"name\":\"\",\"size\":[1,1,1],\"palette\":[\"m:s\"],\"cells\":[{\"p\":[0,0,0],\"b\":0}]}");
+        var (loader, _, _, _, _) = Load();
+        var entry = Assert.Single(loader.Structures.Entries, e => e.Id == "m:blank");
+        Assert.Equal("blank", entry.DisplayName);
+    }
 }
