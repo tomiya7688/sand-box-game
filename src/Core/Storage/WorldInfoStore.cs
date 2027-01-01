@@ -57,7 +57,10 @@ public static class WorldInfoStore
     /// 既存のファイルにある未知のキーは残す。残せない（既存のファイルを読み取れない）場合は、書かずに失敗を返す（#405）。
     /// 入出力の失敗は従来どおり例外を投げる（元のファイルには触れない）。
     /// </summary>
-    public static WorldInfoSaveResult Save(string path, WorldInfo info)
+    public static WorldInfoSaveResult Save(string path, WorldInfo info) => Save(path, info, stream => stream.Flush(true));
+
+    // flush はテスト用: 一時ファイルをディスクまで書き切る処理。置き換えの前に呼ぶ（#146）
+    internal static WorldInfoSaveResult Save(string path, WorldInfo info, Action<FileStream> flush)
     {
         if (!double.IsFinite(info.PlayerX) || !double.IsFinite(info.PlayerY) || !double.IsFinite(info.PlayerZ))
         {
@@ -117,7 +120,7 @@ public static class WorldInfoStore
             {
                 var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
                 fs.Write(bytes, 0, bytes.Length);
-                fs.Flush(true);
+                flush(fs);
             }
             File.Move(tmp, path, overwrite: true);
         }

@@ -1,11 +1,14 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace SandBox.Core;
 
-/// <summary>チャンクをファイルへ保存・読込する。保存は一時ファイル経由で原子的に行う。</summary>
+/// <summary>チャンクをファイルへ保存・読込する。保存は一時ファイル経由で原子的に行う。保存と読込は 1 つずつ実行する。</summary>
 public class WorldSaveService
 {
     private readonly string _rootDir;
+    // 下の記録（_backupBytes・_unreadableChunks）とファイルの操作を、保存と読込で 1 つずつにする（#71）
+    private readonly object _gate = new();
     private readonly ChunkSerializer _serializer = new();
     // テスト用: 一時ファイルを開いて全バイトを書いた後、移動の前に呼ばれる。例外を投げて書込失敗を再現できる
     private readonly Action<Stream>? _writeHook;
@@ -20,6 +23,10 @@ public class WorldSaveService
 
     // 読込で IO 例外が出て、まだ一度も読めていないチャンク。健全なファイルかもしれないので上書きしない（退避もしない）
     private readonly HashSet<ChunkPos> _unreadableChunks = new();
+
+    // この保存が作る一時ファイルの名前（chunk_X_Z.sbch.<32 桁の16進>.tmp）
+    private static readonly Regex TempFileName = new(@"^chunk_-?[0-9]+_-?[0-9]+\.sbch\.[0-9a-f]{32}\.tmp\z", RegexOptions.Compiled);
+    private bool _staleTempsRemoved;
 
     public WorldSaveService(string rootDir) : this(rootDir, null, File.ReadAllBytes) { }
 
@@ -46,6 +53,11 @@ public class WorldSaveService
     /// </summary>
     public IReadOnlyList<string> SaveChunk(Chunk chunk, BlockRegistry registry)
     {
+        lock (_gate) return SaveChunkLocked(chunk, registry);
+    }
+
+    private IReadOnlyList<string> SaveChunkLocked(Chunk chunk, BlockRegistry registry)
+    {
         if (SaveRefusedReason != null) throw new IOException(SaveRefusedReason);
         var path = PathOf(chunk.Pos);
         if (chunk.ReadOnly)
@@ -71,6 +83,7 @@ public class WorldSaveService
             }
         }
         Directory.CreateDirectory(_rootDir);
+        RemoveStaleTemps();
         // 一時ファイル名は保存ごとに一意にする（同じチャンクの同時保存が互いの一時ファイルを壊さないように）。正式な名前は変えない
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var warnings = new List<string>();
@@ -116,6 +129,21 @@ public class WorldSaveService
         }
     }
 
+    // 前の起動が保存の途中で止まって残した一時ファイルを消す（#93）。保存のたびにフォルダを列挙しないよう、最初の保存で 1 回だけ。
+    // このサービスはまだ一時ファイルを作っていないので、作成中のものは消さない。掃除の失敗は保存を止めない。
+    private void RemoveStaleTemps()
+    {
+        if (_staleTempsRemoved) return;
+        _staleTempsRemoved = true;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(_rootDir))
+                if (TempFileName.IsMatch(Path.GetFileName(file))) TryDeleteQuietly(file);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
     private static void TryDeleteQuietly(string file)
     {
         try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
@@ -125,7 +153,10 @@ public class WorldSaveService
     /// ファイルが無ければ Chunk は null（Corrupt ではない）。破損ファイルは削除しない。
     /// 内容が解析できない場合だけ Corrupt = true。読込時の IO 例外（一時的なロックなど）は破損扱いにせず、そのまま投げる。
     /// </summary>
-    public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry) => LoadChunkCore(pos, registry, out _);
+    public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry)
+    {
+        lock (_gate) return LoadChunkCore(pos, registry, out _);
+    }
 
     // raw には読んだバイト列を入れる（ファイルが無い・読めない場合は null）
     private LoadResult LoadChunkCore(ChunkPos pos, BlockRegistry registry, out byte[]? raw)

@@ -13,6 +13,8 @@ public class ChunkSerializer
     private const int MaxSignTextBytes = 4096;
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     private const int MaxStateNameBytes = BehaviorDefinition.MaxStateNameBytes;
+    // 辞書のブロック名の上限（UTF-8 のバイト数）。書込と読込の両方で検査する（#273）
+    private const int MaxBlockNameBytes = 1024;
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;
 
     /// <summary>
@@ -77,7 +79,11 @@ public class ChunkSerializer
         // 辞書の名前は BinaryWriter.Write(string) で書くと、対になっていないサロゲートが黙って U+FFFD になる。読込側は厳密に読むので元に戻らない。書かずに拒否する（#443）
         foreach (var n in names)
         {
-            try { StrictUtf8.GetByteCount(n); }
+            try
+            {
+                if (StrictUtf8.GetByteCount(n) > MaxBlockNameBytes)
+                    throw new ChunkNotSavableException("ブロック名が長すぎるため、チャンクを保存できません。");
+            }
             catch (EncoderFallbackException)
             {
                 throw new ChunkNotSavableException("ブロック名に対になっていないサロゲートがあるため、チャンクを保存できません。");
@@ -226,7 +232,7 @@ public class ChunkSerializer
             {
                 // ReadString は不正な UTF-8 を U+FFFD に置き換える（末尾の欠けは捨てる）ので使わない（#443）
                 int length = r.Read7BitEncodedInt();
-                if (length < 0 || length > ms.Length - ms.Position) return Corrupt();
+                if (length < 0 || length > MaxBlockNameBytes || length > ms.Length - ms.Position) return Corrupt();
                 var name = StrictUtf8.GetString(r.ReadBytes(length));
                 if (registry.TryIdOf(name, out var id)) idByIndex[k] = id;
                 else
