@@ -473,11 +473,12 @@ public static class WorldInfoStore
             root[field] = value;
             return root.ToJsonString();
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException e)
         {
             // 他の項目（Generator など）の文字列に孤立サロゲートがあると、書き直しが例外になる（#407）。
+            // ただし原因が孤立サロゲートとは限らないので、断定せず例外の文言を添える（#413）。
             // Load は例外を投げず、元のファイルに触れないまま読めないものとして返す
-            seedError = $"world.json の {field} を書き直せない。他の項目の文字列に孤立サロゲートがある。";
+            seedError = $"world.json の {field} を書き直せない。（{e.Message}）";
             return json;
         }
     }

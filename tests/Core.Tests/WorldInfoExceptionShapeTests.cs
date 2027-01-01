@@ -40,4 +40,24 @@ public class WorldInfoExceptionShapeTests
         }
         finally { File.Delete(path); }
     }
+
+    // Issue #413: 読めない扱いにするとき、world.json は 1 バイトも変えないこと（書き直しを試みても元のファイルに触れない）。
+    // 理由の文言は、書けた名前（Seed / TickCount）を含むこと。
+    [Theory]
+    [InlineData("""{"Seed":1e3,"PlayerX":0,"PlayerY":0,"PlayerZ":0,"TickCount":0,"Generator":"\ud800"}""", "Seed")]
+    [InlineData("""{"Seed":1,"PlayerX":0,"PlayerY":0,"PlayerZ":0,"TickCount":2.0,"Generator":"\ud800"}""", "TickCount")]
+    public void WorldInfoExceptionShape_RewriteFailure_LeavesFileUntouched_AndNamesField(string original, string field)
+    {
+        var path = TempPath();
+        try
+        {
+            File.WriteAllText(path, original);
+            var r = WorldInfoStore.Load(path);
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+            Assert.NotNull(r.Error);
+            Assert.Contains(field, r.Error);
+            Assert.Equal(original, File.ReadAllText(path));
+        }
+        finally { File.Delete(path); }
+    }
 }
