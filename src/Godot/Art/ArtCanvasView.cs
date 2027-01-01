@@ -163,7 +163,8 @@ public partial class ArtCanvasView : Control
             || what == NotificationVisibilityChanged
             || what == NotificationMouseExit)
         {
-            if (what == NotificationMouseExit)
+            // 閉じて開き直したとき、前回のセルの枠が残らないよう、マウスが出た・表示が変わったときはホバーを消す（#190）
+            if (what == NotificationMouseExit || what == NotificationVisibilityChanged)
             {
                 _hoverX = -1;
                 _hoverY = -1;

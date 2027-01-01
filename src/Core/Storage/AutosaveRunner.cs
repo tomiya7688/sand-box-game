@@ -154,8 +154,9 @@ public sealed class AutosaveRunner
     private static string? ExitFailureMessage(IReadOnlyList<ChunkPos> failed)
     {
         if (failed.Count == 0) return null;
-        if (failed.Count == 1) return $"終了時の保存に失敗した（チャンク {failed[0]}）。もう一度閉じると終了する。";
-        return $"終了時の保存に失敗した（チャンク {failed[0]} など {failed.Count} 件）。もう一度閉じると終了する。";
+        // 未保存の変更が残ることを明記する（終了すると失われる。#495）
+        if (failed.Count == 1) return $"終了時の保存に失敗した（チャンク {failed[0]}）。未保存の変更が残り、終了すると失われる。もう一度閉じると終了する。";
+        return $"終了時の保存に失敗した（チャンク {failed[0]} など {failed.Count} 件）。未保存の変更が残り、終了すると失われる。もう一度閉じると終了する。";
     }
 
     // 失敗が1件なら位置を、複数なら先頭と件数を書く。失敗が無ければ null

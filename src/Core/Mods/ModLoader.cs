@@ -612,14 +612,18 @@ public class ModLoader
 
     // textures フォルダの <name>.png を探す。拡張子は大文字小文字を区別しない（JSON 側の .json 判定と同じ）。
     // 名前そのもの（.png の前）は完全一致。同じ名前が大文字小文字違いで複数あれば、完全一致の .png を優先する。
-    private static string? FindPngInTextures(string dir, string name)
+    private string? FindPngInTextures(string dir, string name) =>
+        FindPngIn(dir, name, d => Directory.GetFiles(d), msg => _report.Warn(msg));
+
+    // 読めない textures フォルダは黙って無視せず、warn で理由を残す（#373）。見つからない場合の null は変えない。
+    internal static string? FindPngIn(string dir, string name, Func<string, string[]> listFiles, Action<string> warn)
     {
         try
         {
             if (!Directory.Exists(dir)) return null;
             var exactName = name + ".png";
             string? fallback = null;
-            foreach (var f in Directory.GetFiles(dir))
+            foreach (var f in listFiles(dir))
             {
                 var fileName = Path.GetFileName(f);
                 // Windows など大文字小文字を区別しない FS では File.Exists(name + ".png") が .PNG にも一致するため、
@@ -634,6 +638,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
+            warn($"{dir}: textures フォルダを読めないため、絵 '{name}' を探せませんでした ({ex.Message})");
             return null;
         }
     }

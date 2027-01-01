@@ -18,6 +18,8 @@ public partial class ArtEditorScreen : CanvasLayer
     private Label? _hint;
     private OptionButton? _sizeOption;
     private readonly Dictionary<ArtEditorTool, Button> _toolButtons = new();
+    // 辺の選択を最後に今の絵へ合わせたときの辺（#498）
+    private int _syncedSize = -1;
 
     public bool IsOpen => _root is { Visible: true };
 
@@ -101,8 +103,11 @@ public partial class ArtEditorScreen : CanvasLayer
         if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
 
         bool handled = true;
+        // 名前欄（LineEdit）に文字入力の焦点があるときは、道具のキーを使わない（#498）。
+        // 修飾付きの文字（Ctrl+B など）は LineEdit が消費しないため、ここまで届いて道具が変わってしまう。
+        bool typing = GetViewport().GuiGetFocusOwner() is LineEdit;
         // ツールキー（B/E/G/I）は修飾キーの有無に関係なく同じツールを選ぶ（判定は Core の ArtToolShortcut）。
-        if (ArtToolShortcut.ToolFor(LetterOf(key.Keycode), key.CtrlPressed, key.MetaPressed) is { } tool)
+        if (!typing && ArtToolShortcut.ToolFor(LetterOf(key.Keycode), key.CtrlPressed, key.MetaPressed) is { } tool)
         {
             _session.SetTool(tool);
         }
@@ -147,6 +152,8 @@ public partial class ArtEditorScreen : CanvasLayer
     public void Close()
     {
         _session?.Close();
+        // 焦点が名前欄に残ると、閉じた後の 1/Q/R などの入力が文字になって消える（#370）
+        GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
         if (_root is not null) _root.Visible = false;
     }
 
@@ -158,10 +165,12 @@ public partial class ArtEditorScreen : CanvasLayer
         {
             button.SetPressedNoSignal(tool == _session.Tool);
         }
-        // 読込などで別の辺の絵が来たときに、辺の選択を今の絵に合わせる
-        if (_sizeOption is not null)
+        // 読込などで別の辺の絵が来たときに、辺の選択を今の絵に合わせる。
+        // 絵の辺が変わったときだけ合わせる（#498）。毎回合わせると、選んだが確定していない辺が消える。
+        if (_sizeOption is not null && _session.Canvas.Size != _syncedSize)
         {
-            int index = IndexOfSize(_session.Canvas.Size);
+            _syncedSize = _session.Canvas.Size;
+            int index = IndexOfSize(_syncedSize);
             if (index >= 0) _sizeOption.Select(index);
         }
         _palette?.Refresh();

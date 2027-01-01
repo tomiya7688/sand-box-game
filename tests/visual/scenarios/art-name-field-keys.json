@@ -1,0 +1,165 @@
+{
+  "name": "art-name-field-keys",
+  "setup": {
+    "player": [
+      8.5,
+      10.0,
+      8.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -30,
+    "blocks": [
+      {
+        "block": "base:stone",
+        "pos": [
+          8,
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "key": "F4"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "g"
+    },
+    {
+      "wait": 0.2
+    },
+    {
+      "move": [
+        1148,
+        270
+      ]
+    },
+    {
+      "wait": 0.2
+    },
+    {
+      "click": "left"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "type": "ab"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "key": "ctrl+b"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "snap": "01-ctrl-b-in-name-field-keeps-fill-tool",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "key": "ctrl+s"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "snap": "02-ctrl-s-saved-ab",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "key": "ctrl+a"
+    },
+    {
+      "type": "Bad Name!"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "key": "ctrl+s"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "snap": "03-ctrl-s-invalid-name-refused",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    },
+    {
+      "key": "F4"
+    },
+    {
+      "wait": 0.5
+    },
+    {
+      "key": "1"
+    },
+    {
+      "wait": 0.3
+    },
+    {
+      "key": "F4"
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "snap": "04-reopened-name-not-typed-into",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              5
+            ],
+            "block": "base:stone"
+          }
+        }
+      ]
+    }
+  ]
+}
