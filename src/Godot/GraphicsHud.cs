@@ -21,9 +21,9 @@ public partial class GraphicsHud : CanvasLayer
 
     public override void _Ready()
     {
-        _label = new Label { Position = new Vector2(8, 8), Visible = false };
+        _label = NewTopLeftLine(new Vector2(8, 8));
         AddChild(_label);
-        _hintLabel = new Label { Position = new Vector2(8, 32), Visible = false };
+        _hintLabel = NewTopLeftLine(new Vector2(8, 32));
         AddChild(_hintLabel);
 
         // 画面中央の照準。マウスが捕捉されているとき（視点を動かしているとき）だけ出す。入力は通さない。
@@ -42,9 +42,23 @@ public partial class GraphicsHud : CanvasLayer
         AddChild(_controlsLabel);
 
         // 数字キーで選んでいる設置ブロックの名前（左上、ヒント行の下）。
-        _selectionLabel = new Label { Position = new Vector2(8, 56), Visible = false };
+        _selectionLabel = NewTopLeftLine(new Vector2(8, 56));
         AddChild(_selectionLabel);
     }
+
+    /// <summary>
+    /// 左上の 1 行。幅を画面の半分までに決め、入りきらない文は折り返す（#207）。長い ID（折り返し位置の無い文字列）も途中で折る。
+    /// </summary>
+    private static Label NewTopLeftLine(Vector2 position) => new()
+    {
+        Position = position,
+        Visible = false,
+        AutowrapMode = TextServer.AutowrapMode.Arbitrary,
+        CustomMinimumSize = new Vector2(MaxLineWidth, 0),
+    };
+
+    /// <summary>左上の文の最大幅（ピクセル）。画面の右端で切れないよう、これを超えたら折り返す。</summary>
+    private const float MaxLineWidth = 560f;
 
     /// <summary>中央に十字を描く。中心から少し離した 4 本の線で、中心は空けておく。</summary>
     private void DrawCrosshair()
@@ -134,6 +148,9 @@ public partial class GraphicsHud : CanvasLayer
     {
         if (_crosshair is not null) _crosshair.Visible = Input.MouseMode == Input.MouseModeEnum.Captured;
         RefreshItemBarSelection();
+        // 置く向きの行は折り返すと高さが変わるので、選択中の名前の行はその下に置く（重ならないように）
+        if (_selectionLabel is not null && _hintLabel is not null)
+            _selectionLabel.Position = new Vector2(8, _hintLabel.Visible ? _hintLabel.Position.Y + _hintLabel.Size.Y + 4 : 32);
         if (_label is null || !_label.Visible) return;
         _remaining -= delta;
         if (_remaining <= 0) _label.Visible = false;
