@@ -257,6 +257,7 @@ brightness(level) = AO_CURVE[level]   AO_CURVE = { 0.55, 0.72, 0.86, 1.00 }
 #### ブロックとデータ
 
 - 水は新しいブロック種として扱う。`mods/base/blocks/water.json`（[ENGINE]）に `"id": "base:water", "opaque": false, "color": [132,204,196], "liquid": true` を足す案。`liquid` は `BlockJson`・`BlockDefinition` に足す新しい項目で、**Core の変更**（実装計画に入れる）。
+> 注記（#259）: `liquid: true` と併用できないもの: `opaque: true`・`shape`・`textures`（`src/Core/Mods/BlockJson.cs`）。`liquid` と `texture` は併用できる。書式は `docs/modding.md` §3.4。
 - 現在の地形は平らな 1 面（`FlatTerrainGenerator`、`SurfaceY = 8`）で水域が無い。水を見るために、台本の `setup.blocks` で池を作る（既存の仕組みを使う）。地形生成に水域を入れるのは本設計の範囲外（第 7 章）。
 
 #### 水メッシュ（Core が作る）
