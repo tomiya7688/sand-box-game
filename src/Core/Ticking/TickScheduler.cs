@@ -12,6 +12,7 @@ public sealed class TickScheduler
     private readonly Dictionary<ushort, List<IBlockTicker>> _tickers = new();
     private readonly BehaviorEngine? _engine;
     private double _accumulator;
+    private readonly List<(WorldPos Pos, ushort Id)> _due = new();
 
     public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20, long startTick = 0, BehaviorEngine? engine = null)
     {
@@ -34,6 +35,8 @@ public sealed class TickScheduler
     {
         if (!_tickers.TryGetValue(blockId, out var list))
             _tickers[blockId] = list = new List<IBlockTicker>();
+        // 同じ ticker（同じインスタンス）を同じ id に 2 回登録しても、1 ティックに 2 回走らない
+        if (list.Exists(t => ReferenceEquals(t, ticker))) return;
         list.Add(ticker);
     }
 
@@ -62,7 +65,9 @@ public sealed class TickScheduler
         _engine?.Tick(TickCount); // 動きの状態機械は 1 ティックに 1 回だけ進める
         if (_tickers.Count == 0) return;
 
-        // ティック中にチャンクが増減しても安全なようにスナップショットを取る
+        // 先に「このティック開始時点で ticker を持つブロック」を集める。
+        // ティック中に動いた先のブロックは集めていないので、同じティックでもう一度 Tick されない（#153）。
+        _due.Clear();
         foreach (var chunk in _world.LoadedChunks.ToArray())
         {
             var origin = chunk.Pos.ToWorldOrigin();
@@ -71,10 +76,18 @@ public sealed class TickScheduler
             for (int x = 0; x < Chunk.SizeXZ; x++)
             {
                 var id = chunk.Get(x, y, z);
-                if (!_tickers.TryGetValue(id, out var list)) continue;
-                var pos = new WorldPos(origin.X + x, y, origin.Z + z);
-                foreach (var t in list) t.Tick(_world, pos, id);
+                if (_tickers.ContainsKey(id)) _due.Add((new WorldPos(origin.X + x, y, origin.Z + z), id));
             }
+        }
+
+        foreach (var (pos, id) in _due)
+        {
+            // ティック中に動いた・消えたブロックは、このティックでは処理しない
+            if (_world.GetBlock(pos) != id) continue;
+            if (!_tickers.TryGetValue(id, out var list)) continue;
+            // ティック中に登録が増えても例外にしない。今回は開始時点の件数だけ回す（増えた分は次のティックから）
+            int count = list.Count;
+            for (int i = 0; i < count; i++) list[i].Tick(_world, pos, id);
         }
     }
 }

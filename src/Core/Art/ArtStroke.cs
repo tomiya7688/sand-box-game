@@ -54,7 +54,18 @@ public sealed class ArtStroke
         else
         {
             (int lastX, int lastY) = _last.Value;
-            cells = LineRasterizer.Cells(lastX, lastY, x, y).Skip(1).ToArray();
+            // 範囲外まで伸びる線は、キャンバスの範囲に切ってから描く（Issue #212）。
+            // 範囲内の線は切られないので、これまでと同じセルになる。
+            if (LineRasterizer.TryClipToRect(lastX, lastY, x, y, _canvas.Size, out var start, out var end))
+            {
+                var line = LineRasterizer.Cells(start.X, start.Y, end.X, end.Y);
+                // 前のセルは描いてあるので除く。前のセルが範囲外なら、切った始点は新しいセルなので除かない
+                cells = start.X == lastX && start.Y == lastY ? line.Skip(1).ToArray() : line.ToArray();
+            }
+            else
+            {
+                cells = Array.Empty<(int X, int Y)>();
+            }
         }
 
         _last = (x, y);

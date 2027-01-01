@@ -32,6 +32,11 @@ public class ItemRegistry
     /// <summary>名前からIDを引く。未登録なら false。</summary>
     public bool TryIdOf(string name, out ushort id) => _idsByName.TryGetValue(name, out id);
 
-    /// <summary>IDから定義を引く。</summary>
-    public ItemDefinition Get(ushort id) => _definitions[id];
+    /// <summary>IDから定義を引く。範囲外の ID は ArgumentOutOfRangeException（ParamName は id）。</summary>
+    public ItemDefinition Get(ushort id)
+    {
+        if (id >= _definitions.Count)
+            throw new ArgumentOutOfRangeException(nameof(id), id, $"範囲外のアイテム ID です: {id}（登録数 {_definitions.Count}）");
+        return _definitions[id];
+    }
 }

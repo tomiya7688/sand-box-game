@@ -445,7 +445,7 @@ public partial class Main : Node3D
             _playerState?.AdvanceHealthTicks(1);
             _dayCycle.Advance(1);
         }
-        _saveTimer = FiniteCoordinate.Keep(_saveTimer + delta, _saveTimer);
+        _saveTimer = FiniteCoordinate.AddElapsed(_saveTimer, delta);
         if (_saveTimer >= _saveIntervalSeconds)
         {
             _saveTimer = 0;

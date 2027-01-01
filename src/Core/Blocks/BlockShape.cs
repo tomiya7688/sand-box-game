@@ -22,8 +22,11 @@ public sealed record BlockShape(string Group, bool HasFacing, Box Center, IReadO
 public static class FacingMath
 {
     /// <summary>水平の視線ベクトルから向きを返す。|dx| &gt; |dz| なら東西、それ以外は南北（同値は Z 軸、零ベクトルは北）。</summary>
+    /// <summary>NaN や無限大の視線は例外にする（黙って北にしない、#154）。</summary>
     public static Facing FromLook(float dx, float dz)
     {
+        if (!float.IsFinite(dx) || !float.IsFinite(dz))
+            throw new ArgumentException($"視線の値が有限ではありません: dx={dx}, dz={dz}");
         if (MathF.Abs(dx) > MathF.Abs(dz)) return dx > 0 ? Facing.East : Facing.West;
         return dz > 0 ? Facing.South : Facing.North;
     }
@@ -42,5 +45,5 @@ public static class FacingMath
 
     /// <summary>通常モードの「置く向き」表示の文言。向きを持たないブロックは null（表示しない）。視線（dx, dz）から今このまま置いたときの向きを出す。</summary>
     public static string? PlacementText(bool hasFacing, float dx, float dz)
-        => hasFacing ? "置く向き: " + Name(FromLook(dx, dz)) : null;
+        => hasFacing && float.IsFinite(dx) && float.IsFinite(dz) ? "置く向き: " + Name(FromLook(dx, dz)) : null;
 }

@@ -35,4 +35,14 @@ public class ItemRegistryTests
         Assert.False(reg.TryIdOf("base:none", out _));
         Assert.Throws<InvalidOperationException>(() => reg.IdOf("base:none"));
     }
+
+    // #151: 範囲外の ID は内部の List の例外（ParamName が index）ではなく、ID を名指しした例外にする
+    [Fact]
+    public void Get_out_of_range_id_names_the_id_parameter()
+    {
+        var reg = new ItemRegistry();
+        reg.Register(new ItemDefinition("base:stick", null));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => reg.Get(1));
+        Assert.Equal("id", ex.ParamName);
+    }
 }

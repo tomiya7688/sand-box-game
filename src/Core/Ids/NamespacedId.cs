@@ -37,5 +37,13 @@ public readonly record struct NamespacedId
         return true;
     }
 
-    public override string ToString() => $"{Namespace}:{Name}";
+    /// <summary>
+    /// "名前空間:名前" を返す。default(NamespacedId)（検証を通っていない値）は ":" にせず例外にする（#150）。
+    /// </summary>
+    public override string ToString()
+    {
+        if (Namespace is null || Name is null)
+            throw new InvalidOperationException("未初期化の NamespacedId は文字列にできません。");
+        return $"{Namespace}:{Name}";
+    }
 }

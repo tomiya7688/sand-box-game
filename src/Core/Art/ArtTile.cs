@@ -17,16 +17,27 @@ public sealed record ArtTile(string Name, byte[] Rgba, int Size)
 
         int outWidth = width * 2;
         int outHeight = height * 2;
-        var result = new byte[outWidth * outHeight * 4];
+        var result = new byte[OutputLength(width, height)];
         for (int oy = 0; oy < outHeight; oy++)
         {
             int sy = oy % height;
             for (int ox = 0; ox < outWidth; ox++)
             {
                 int sx = ox % width;
-                Array.Copy(rgba, (sy * width + sx) * 4, result, (oy * outWidth + ox) * 4, 4);
+                Array.Copy(rgba, (sy * width + sx) * 4, result, ((long)oy * outWidth + ox) * 4, 4);
             }
         }
         return result;
+    }
+
+    // 2×2 の出力のバイト数。long で計算し、配列の上限を超えたら ArgumentException（int の折り返しで負になるのを防ぐ）。
+    internal static int OutputLength(int width, int height)
+    {
+        long total = 2L * width * 2L * height * 4L;
+        if (total > Array.MaxLength)
+        {
+            throw new ArgumentException($"絵が大きすぎます。2×2 に並べると {total} バイトになり、配列の上限 {Array.MaxLength} バイトを超えます。", nameof(width));
+        }
+        return (int)total;
     }
 }

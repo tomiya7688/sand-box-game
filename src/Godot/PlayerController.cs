@@ -9,7 +9,14 @@ namespace SandBox.GodotLayer;
 public partial class PlayerController : Camera3D
 {
     [Export] public float Speed { get; set; } = 12f;
-    [Export] public float MouseSensitivity { get; set; } = 0.003f;
+    // 感度は 0 〜 LookLimits.MaxSensitivity に収める（大きすぎると視点が一瞬で飛ぶ・NaN が入る、#205）
+    [Export]
+    public float MouseSensitivity
+    {
+        get => _mouseSensitivity;
+        set => _mouseSensitivity = LookLimits.ClampSensitivity(value);
+    }
+    private float _mouseSensitivity = 0.003f;
 
     /// <summary>ブロック操作の到達距離。</summary>
     [Export] public float ReachDistance { get; set; } = 8f;
@@ -150,8 +157,8 @@ public partial class PlayerController : Camera3D
         // 視点・クリック・Esc はすべて内部の _mouse を見る（Godot の Input.MouseMode は見ない。#166）
         if (@event is InputEventMouseMotion motion && _mouse.Mode == MouseCaptureMode.Captured)
         {
-            _yaw -= motion.Relative.X * MouseSensitivity;
-            _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * MouseSensitivity, -1.5f, 1.5f);
+            _yaw = LookLimits.WrapYaw(_yaw - motion.Relative.X * MouseSensitivity, _yaw);
+            _pitch = LookLimits.ClampPitch(_pitch - motion.Relative.Y * MouseSensitivity, _pitch);
             Rotation = new Vector3(_pitch, _yaw, 0);
         }
         else if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
@@ -468,8 +475,8 @@ public partial class PlayerController : Camera3D
     /// <summary>視点を設定する。yawDegrees は 0 が北（-Z）で、正で左回り。</summary>
     public void SetLook(double yawDegrees, double pitchDegrees)
     {
-        _yaw = Mathf.DegToRad((float)yawDegrees);
-        _pitch = Mathf.DegToRad((float)pitchDegrees);
+        // 上下は ±90° を超えない（超えると画面が逆さまになる）。有限でない値は無視する
+        (_yaw, _pitch) = LookLimits.FromDegrees(yawDegrees, pitchDegrees, _yaw, _pitch);
         Rotation = new Vector3(_pitch, _yaw, 0);
     }
 

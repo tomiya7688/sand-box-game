@@ -100,4 +100,92 @@ public class TickSchedulerTests
         sched.Advance(0.05);
         Assert.Single(ticker.Calls);
     }
+
+    // ティック中に自分を隣のセルへ動かすブロック（同じティックで 2 回動かないことを見る）
+    private sealed class MoveEastTicker : IBlockTicker
+    {
+        public int Calls { get; private set; }
+        public void Tick(World world, WorldPos pos, ushort id)
+        {
+            Calls++;
+            world.SetBlock(pos, 0);
+            world.SetBlock(new WorldPos(pos.X + 1, pos.Y, pos.Z), id);
+        }
+    }
+
+    // #153 の 1: 同じティック内で、動かされた先のブロックを 2 回 Tick しない
+    [Fact]
+    public void Tick_block_moved_forward_by_its_own_ticker_is_ticked_once()
+    {
+        var (world, reg, sched) = Make();
+        var mover = reg.Register(new BlockDefinition("test:mover", true, new Color32(0, 0, 200)));
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        world.SetBlock(new WorldPos(1, 2, 3), mover);
+        var ticker = new MoveEastTicker();
+        sched.RegisterTicker(mover, ticker);
+
+        sched.Advance(0.05);
+
+        Assert.Equal(1, ticker.Calls);
+        Assert.Equal(mover, world.GetBlock(new WorldPos(2, 2, 3)));
+    }
+
+    // #153 の 2: 同じ ticker を同じ id に 2 回登録しても 1 ティックに 1 回だけ走る
+    [Fact]
+    public void Tick_same_ticker_registered_twice_runs_once_per_tick()
+    {
+        var (world, reg, sched) = Make();
+        var grass = reg.Register(new BlockDefinition("test:grass", true, new Color32(0, 200, 0)));
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        world.SetBlock(new WorldPos(1, 2, 3), grass);
+        var ticker = new CountingTicker();
+        sched.RegisterTicker(grass, ticker);
+        sched.RegisterTicker(grass, ticker);
+
+        sched.Advance(0.05);
+
+        Assert.Single(ticker.Calls);
+    }
+
+    // #153 の 2: ティック中に同じ id へ登録しても例外にならない
+    private sealed class RegistersDuringTickTicker : IBlockTicker
+    {
+        public TickScheduler? Sched { get; set; }
+        public ushort Id { get; set; }
+        public CountingTicker Added { get; } = new();
+        private bool _done;
+        public void Tick(World world, WorldPos pos, ushort id)
+        {
+            if (_done || Sched is null) return;
+            _done = true;
+            Sched.RegisterTicker(Id, Added);
+        }
+    }
+
+    [Fact]
+    public void Tick_registering_same_id_during_tick_does_not_throw()
+    {
+        var (world, reg, sched) = Make();
+        var grass = reg.Register(new BlockDefinition("test:grass", true, new Color32(0, 200, 0)));
+        world.AddChunk(new Chunk(new ChunkPos(0, 0)));
+        world.SetBlock(new WorldPos(1, 2, 3), grass);
+        var ticker = new RegistersDuringTickTicker { Sched = sched, Id = grass };
+        sched.RegisterTicker(grass, ticker);
+
+        var ex = Record.Exception(() => sched.Advance(0.05));
+
+        Assert.Null(ex);
+        Assert.Equal(1, sched.TickCount);
+    }
+
+    // #153 の 3: 経過時間が無限大でも、その後のティックが止まらない
+    [Fact]
+    public void Advance_after_infinite_delta_keeps_ticking()
+    {
+        var (_, _, sched) = Make();
+        sched.Advance(double.PositiveInfinity);
+        sched.Advance(0.05);
+        Assert.Equal(1, sched.TickCount);
+        Assert.True(double.IsFinite(sched.Fraction));
+    }
 }

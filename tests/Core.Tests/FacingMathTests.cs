@@ -40,4 +40,30 @@ public class FacingMathTests
         Assert.Equal("置く向き: 北", FacingMath.PlacementText(true, 0f, -1f));
         Assert.Null(FacingMath.PlacementText(false, 1f, 0f));
     }
+
+    // #154: NaN の視線を黙って北にせず、例外にする（表示は出さない）
+    [Fact]
+    public void FromLook_NaN_throws_instead_of_silently_facing_north()
+    {
+        Assert.Throws<ArgumentException>(() => FacingMath.FromLook(float.NaN, 1f));
+        Assert.Throws<ArgumentException>(() => FacingMath.FromLook(1f, float.NaN));
+    }
+
+    [Fact]
+    public void FromLook_infinity_throws()
+    {
+        Assert.Throws<ArgumentException>(() => FacingMath.FromLook(float.PositiveInfinity, 0f));
+    }
+
+    [Fact]
+    public void PlacementText_with_non_finite_look_shows_nothing()
+    {
+        Assert.Null(FacingMath.PlacementText(true, float.NaN, 1f));
+    }
+
+    [Fact]
+    public void PlacementText_with_finite_look_still_shows_the_direction()
+    {
+        Assert.Equal("置く向き: 東", FacingMath.PlacementText(true, 1f, 0f));
+    }
 }

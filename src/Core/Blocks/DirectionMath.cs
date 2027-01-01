@@ -21,7 +21,8 @@ public static class DirectionMath
             NeighborDir.Front => (Direction)f,
             NeighborDir.Right => (Direction)((f + 1) % 4),
             NeighborDir.Back => (Direction)((f + 2) % 4),
-            _ => (Direction)((f + 3) % 4),
+            NeighborDir.Left => (Direction)((f + 3) % 4),
+            _ => throw new ArgumentOutOfRangeException(nameof(dir), dir, "範囲外の方向です。"),
         };
     }
 

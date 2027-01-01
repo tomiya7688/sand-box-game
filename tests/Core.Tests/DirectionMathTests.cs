@@ -51,4 +51,18 @@ public class DirectionMathTests
 
         Assert.Throws<OverflowException>(() => DirectionMath.Offset(start, Direction.East));
     }
+
+    // #154: 範囲外の方向は黙って左にせず、例外にする
+    [Fact]
+    public void Resolve_out_of_range_direction_throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => DirectionMath.Resolve((NeighborDir)42, Facing.North));
+    }
+
+    [Fact]
+    public void Resolve_left_is_still_left_for_every_facing()
+    {
+        Assert.Equal((Direction)3, DirectionMath.Resolve(NeighborDir.Left, Facing.North));
+        Assert.Equal((Direction)0, DirectionMath.Resolve(NeighborDir.Left, Facing.East));
+    }
 }
