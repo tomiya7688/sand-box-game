@@ -139,4 +139,39 @@ public class BehaviorEngineEdgeRegressionTests
 
         Assert.True(chunk.SaveDirty);
     }
+
+    // #141: retract の消すブロックが向きの隣に無いときは、push の上限超過（#128）と同じく理由を 1 回だけ警告する。
+    // 遷移は成立させる（警告だけを足し、状態の動きは変えない）。
+    [Fact]
+    public void RetractWithNoClearTarget_WarnsOnceAndStillTransitions()
+    {
+        var rig = new Rig(TwoState("test:piston", new TimerCondition(1), new RetractEffect(NeighborDir.Up, "test:stone", 0, 2)));
+        var pos = new WorldPos(4, 10, 4);
+        rig.World.SetBlock(pos, rig.World.Registry.IdOf("test:piston_block"));
+
+        rig.Engine.Tick();
+        var first = rig.Engine.DrainWarnings();
+        rig.Engine.Tick();
+        var second = rig.Engine.DrainWarnings();
+
+        var warning = Assert.Single(first);
+        Assert.Contains("(4, 10, 4)", warning);
+        Assert.Contains("test:stone", warning);
+        Assert.Empty(second);
+        Assert.Equal("b", rig.StateAt(pos)!.Value.CurrentState);
+    }
+
+    [Fact]
+    public void RetractWithClearTargetPresent_DoesNotWarn()
+    {
+        var rig = new Rig(TwoState("test:piston", new TimerCondition(1), new RetractEffect(NeighborDir.Up, "test:stone", 0, 2)));
+        var pos = new WorldPos(4, 10, 4);
+        rig.World.SetBlock(pos, rig.World.Registry.IdOf("test:piston_block"));
+        rig.World.SetBlock(new WorldPos(4, 11, 4), rig.Stone);
+
+        rig.Engine.Tick();
+
+        Assert.Empty(rig.Engine.DrainWarnings());
+        Assert.Equal(0, rig.World.GetBlock(new WorldPos(4, 11, 4)));
+    }
 }

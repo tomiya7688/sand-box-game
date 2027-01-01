@@ -38,7 +38,7 @@ public class BlockRegistry
             throw new InvalidOperationException($"ブロック名が重複しています: {def.Name}");
         // ID は 0 から始まるため、Count が ushort.MaxValue + 1 に達したら満杯。
         if (_definitions.Count > ushort.MaxValue)
-            throw new InvalidOperationException("ブロックIDの上限を超えました。");
+            throw new InvalidOperationException("ブロック ID の上限を超えました。");
 
         // 絵の升が満杯なら、新しい絵の名前は 1 つも登録しない（例外で止め、何も変えない）。全か無か。
         var newArtNames = def.ArtNamesUsed().Where(name => !_artTextureNames.Contains(name)).ToList();

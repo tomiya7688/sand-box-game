@@ -92,7 +92,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"mods フォルダを読めません: {modsRoot} ({ex.Message})");
+            _report.Warn($"mods フォルダを読めません: {modsRoot}（{ex.Message}）");
             return;
         }
         Array.Sort(mods, StringComparer.Ordinal);
@@ -149,7 +149,7 @@ public class ModLoader
             try { subs = Directory.GetDirectories(mod); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
             {
-                _report.Warn($"フォルダを読めません: {mod} ({ex.Message})");
+                _report.Warn($"フォルダを読めません: {mod}（{ex.Message}）");
                 continue;
             }
             foreach (var sub in subs)
@@ -511,7 +511,7 @@ public class ModLoader
                 else if (!_blocks.ArtTextureNames.Contains(artName)
                     && _blocks.ArtTextureNames.Count >= TextureAtlasLayout.ArtCapacity)
                 {
-                    _report.Warn($"{file}: 絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: {tx}");
+                    _report.Warn($"{file}: 絵を入れる場所が足りないため、texture の絵 {tx} は使いません（絵は全部で最大 {TextureAtlasLayout.ArtCapacity} 個）");
                     def = def with { Texture = null };
                     artName = null;
                 }
@@ -581,7 +581,7 @@ public class ModLoader
         var newCount = names.Count(n => !_blocks.ArtTextureNames.Contains(n));
         if (_blocks.ArtTextureNames.Count + newCount > TextureAtlasLayout.ArtCapacity)
         {
-            _report.Warn($"{file}: 絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: textures");
+            _report.Warn($"{file}: 絵を入れる場所が足りないため、textures の絵 {string.Join("、", names.Where(n => !_blocks.ArtTextureNames.Contains(n)))} は使いません（絵は全部で最大 {TextureAtlasLayout.ArtCapacity} 個）");
             paths.Clear();
             return null;
         }
@@ -642,7 +642,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            warn($"{dir}: textures フォルダを読めないため、絵 '{name}' を探せませんでした ({ex.Message})");
+            warn($"{dir}: textures フォルダを読めないため、絵 '{name}' を探せませんでした（{ex.Message}）");
             return null;
         }
     }
@@ -698,7 +698,7 @@ public class ModLoader
                 for (var i = 0; i < state.Transitions.Count; i++)
                 {
                     var t = state.Transitions[i];
-                    var where = $"states.{name}.transitions[{i}]";
+                    var where = $"{JsonPath.Prop("states", name)}.transitions[{i}]";
                     var when = RewriteCondition(t.When, (c, negated) =>
                     {
                         if (c is not NeighborCondition { Block: { } block } || _blocks.TryIdOf(block, out _)) return c;
@@ -716,7 +716,7 @@ public class ModLoader
                 for (var i = 0; i < state.OnEnter.Count; i++)
                 {
                     var effect = state.OnEnter[i];
-                    var effectWhere = $"states.{name}.on_enter[{i}]";
+                    var effectWhere = $"{JsonPath.Prop("states", name)}.on_enter[{i}]";
                     var fixedEffect = effect;
                     if (effect is ReplaceEffect { Block: var replaceBlock } && !_blocks.TryIdOf(replaceBlock, out _))
                     {
@@ -793,7 +793,7 @@ public class ModLoader
                 for (var i = 0; i < state.Transitions.Count; i++)
                 {
                     var t = state.Transitions[i];
-                    var where = $"states.{name}.transitions[{i}]";
+                    var where = $"{JsonPath.Prop("states", name)}.transitions[{i}]";
                     var effectItems = def.States[t.To].OnEnter.Select(e => e switch
                     {
                         TakeEffect take => take.Item,
@@ -820,7 +820,7 @@ public class ModLoader
                     }
                     else if (!RequiresInteract(t.When))
                     {
-                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: has / take / give は右クリックのあったティックでだけ働きます");
+                        _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {where}: has / take / give は右クリックのあったティックでだけ判定されるため、この遷移は右クリックのあったティック以外では起きません（右クリックで起こす意図なら player_interact を書いてください）");
                     }
                 }
                 if (fixedTransitions is null) continue;
@@ -1111,7 +1111,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"フォルダを読めません: {dir} ({ex.Message})");
+            _report.Warn($"フォルダを読めません: {dir}（{ex.Message}）");
         }
     }
 
@@ -1131,7 +1131,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"フォルダを読めません: {dir} ({ex.Message})");
+            _report.Warn($"フォルダを読めません: {dir}（{ex.Message}）");
             return Array.Empty<string>();
         }
     }
@@ -1144,7 +1144,7 @@ public class ModLoader
         try { return File.ReadAllText(file, StrictUtf8); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"{file}: 読込に失敗しました ({ex.Message})");
+            _report.Warn($"{file}: 読み込みに失敗しました（{ex.Message}）");
             return null;
         }
         catch (DecoderFallbackException)

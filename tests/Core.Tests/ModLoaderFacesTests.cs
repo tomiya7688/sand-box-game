@@ -110,7 +110,7 @@ public class ModLoaderFacesTests : IDisposable
         Put("sample", "blocks", "z.json", Block("sample:z", """{"top":"art:p1","side":"art:p2","bottom":"art:p3"}"""));
         var (_, report, blocks) = Load();
         var w = Assert.Single(report.Warnings);
-        Assert.Contains("絵の升は最大 11 個です", w);
+        Assert.Contains("絵は全部で最大 11 個", w);
         Assert.True(blocks.TryIdOf("sample:z", out var id));
         Assert.Null(blocks.Get(id).Faces);
         Assert.Equal(10, blocks.ArtTextureNames.Count);

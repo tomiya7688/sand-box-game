@@ -71,7 +71,7 @@ public sealed class EffectPlanner
                     if (!PlanPush(origin, facing, push, overlay, edits, warnings)) return null;
                     break;
                 case RetractEffect retract:
-                    PlanRetract(origin, facing, retract, overlay, edits);
+                    PlanRetract(origin, facing, retract, overlay, edits, warnings);
                     break;
                 case FallEffect fall:
                     if (!PlanFall(origin, facing, fall, overlay, edits)) return null;
@@ -299,15 +299,28 @@ public sealed class EffectPlanner
         return true;
     }
 
+    /// <summary>
+    /// 消すブロックが向きの隣に無いとき（または未読込のとき）は何も消さない。遷移は成立させ、理由だけ警告する（#141）。
+    /// 警告は push の上限超過（#128）と同じく、warnings を渡したときだけ追記する。
+    /// </summary>
     private void PlanRetract(WorldPos origin, Facing facing, RetractEffect retract,
-        Dictionary<WorldPos, ushort> overlay, List<PlannedEdit> edits)
+        Dictionary<WorldPos, ushort> overlay, List<PlannedEdit> edits, List<string>? warnings)
     {
-        ushort clearId = 0;
-        if (retract.Clear != null && !_world.Registry.TryIdOf(retract.Clear, out clearId)) return;
         var dir = DirectionMath.Resolve(retract.Dir, facing);
         var c1 = DirectionMath.Offset(origin, dir);
+        ushort clearId = 0;
+        if (retract.Clear != null && !_world.Registry.TryIdOf(retract.Clear, out clearId))
+        {
+            warnings?.Add(RetractMissingWarning(origin, retract.Clear));
+            return;
+        }
         // clear を省いたときは何も消さず、c1 が空気の場合だけ先を引ける。
-        if (!IsLoaded(c1) || Read(c1, overlay) != clearId) return;
+        if (!IsLoaded(c1) || Read(c1, overlay) != clearId)
+        {
+            // clear を書いたのに、そこに消すブロックが無い（または読み込まれていない）のは、黙って何もしないと分からないので知らせる
+            if (retract.Clear != null) warnings?.Add(RetractMissingWarning(origin, retract.Clear));
+            return;
+        }
         // c1 が底の固定マスなら、消せないので何もしない（先の c2 も引かない）
         if (IsLockedFloor(c1, overlay)) return;
 
@@ -328,6 +341,9 @@ public sealed class EffectPlanner
         overlay[c1] = id;
         overlay[c2] = 0;
     }
+
+    private static string RetractMissingWarning(WorldPos origin, string clear)
+        => $"({origin.X}, {origin.Y}, {origin.Z}) の引き込みは、消すブロック {clear} が向きの隣に無い（または読み込まれていない）ため、何も消しません";
 
     private ushort Read(WorldPos p, Dictionary<WorldPos, ushort> overlay)
         => overlay.TryGetValue(p, out var id) ? id : _world.GetBlock(p);
