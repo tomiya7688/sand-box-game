@@ -698,7 +698,7 @@ public class ModLoader
                 for (var i = 0; i < state.Transitions.Count; i++)
                 {
                     var t = state.Transitions[i];
-                    var where = $"states.{name}.transitions[{i}]";
+                    var where = $"{JsonPath.Prop("states", name)}.transitions[{i}]";
                     var when = RewriteCondition(t.When, (c, negated) =>
                     {
                         if (c is not NeighborCondition { Block: { } block } || _blocks.TryIdOf(block, out _)) return c;
@@ -716,7 +716,7 @@ public class ModLoader
                 for (var i = 0; i < state.OnEnter.Count; i++)
                 {
                     var effect = state.OnEnter[i];
-                    var effectWhere = $"states.{name}.on_enter[{i}]";
+                    var effectWhere = $"{JsonPath.Prop("states", name)}.on_enter[{i}]";
                     var fixedEffect = effect;
                     if (effect is ReplaceEffect { Block: var replaceBlock } && !_blocks.TryIdOf(replaceBlock, out _))
                     {
@@ -793,7 +793,7 @@ public class ModLoader
                 for (var i = 0; i < state.Transitions.Count; i++)
                 {
                     var t = state.Transitions[i];
-                    var where = $"states.{name}.transitions[{i}]";
+                    var where = $"{JsonPath.Prop("states", name)}.transitions[{i}]";
                     var effectItems = def.States[t.To].OnEnter.Select(e => e switch
                     {
                         TakeEffect take => take.Item,
