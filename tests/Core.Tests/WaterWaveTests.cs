@@ -25,16 +25,16 @@ public class WaterWaveTests
     [Fact]
     public void Height_AtOrigin_TimeZero_MatchesHandComputedValue()
     {
-        // 0.025 * sin(1.7) + 0.012 * sin(4.1) ≒ 0.0149723（python3 で再計算: 0.014972294928538792）
-        AssertClose(0.0149723, WaterWave.Height(0, 0, 0, WaterParams.Default), 1e-6);
+        // 0.0375 * sin(1.7) + 0.018 * sin(4.1)（#48 の新振幅）≒ 0.0224584（python3 で再計算: 0.022458442392808187）
+        AssertClose(0.0224584, WaterWave.Height(0, 0, 0, WaterParams.Default), 1e-6);
     }
 
     [Fact]
     public void Height_AtNonOriginPoint_MatchesGoldenValue()
     {
         // 原点では sin(0)=0 で方向の取り違えを見抜けないので、原点以外の点も固定する。
-        // python3 で再計算した値: -0.03597149880072812
-        AssertClose(-0.0359715, WaterWave.Height(3.2, -1.4, 2.0, WaterParams.Default), 1e-6);
+        // python3 で再計算した値（#48 の新振幅）: -0.05395724820109217
+        AssertClose(-0.0539572, WaterWave.Height(3.2, -1.4, 2.0, WaterParams.Default), 1e-6);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class WaterWaveTests
                 for (double t = 0; t <= 20; t += 0.5)
                 {
                     double h = WaterWave.Height(x, z, t, p);
-                    Assert.True(Math.Abs(h) <= 0.077 + 1e-9, $"|h| = {h} at x={x}, z={z}, t={t}");
+                    Assert.True(Math.Abs(h) <= WaterParams.Default.MaxHeight + 1e-9, $"|h| = {h} at x={x}, z={z}, t={t}");
                 }
             }
         }
@@ -77,7 +77,21 @@ public class WaterWaveTests
     [Fact]
     public void Default_MaxHeight_IsSumOfAmplitudes()
     {
-        AssertClose(0.077, WaterParams.Default.MaxHeight, 1e-12);
+        AssertClose(0.1155, WaterParams.Default.MaxHeight, 1e-12);
+    }
+
+    // #48: 旧値（0.077）では波が見えにくかったため、1.5 倍以上にする
+    [Fact]
+    public void Default_MaxHeight_IsAtLeast1Point5TimesThePreviousValue()
+    {
+        Assert.True(WaterParams.Default.MaxHeight >= 0.077 * 1.5 - 1e-9, $"MaxHeight = {WaterParams.Default.MaxHeight}");
+    }
+
+    // 水面の基準高さ（y+0.875）に波の最大を足しても、ブロックの上端（y+1.0）を超えない（上面と側面の継ぎ目を割らない）
+    [Fact]
+    public void Default_PeakAtSurface_StaysBelowBlockTop()
+    {
+        Assert.True(0.875 + WaterParams.Default.MaxHeight < 1.0, $"peak = {0.875 + WaterParams.Default.MaxHeight}");
     }
 
     [Fact]

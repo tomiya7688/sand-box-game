@@ -8,7 +8,8 @@ public sealed class WaterParams
 {
     /// <summary>既定の波の定数。</summary>
     public static readonly WaterParams Default = new(
-        amplitudes: new double[] { 0.040, 0.025, 0.012 },
+        // #48: 旧値（0.040, 0.025, 0.012）は波が見えにくかったため 1.5 倍。水面の上端 0.875 + 0.1155 < 1.0 に収まる
+        amplitudes: new double[] { 0.060, 0.0375, 0.018 },
         directions: new (double X, double Z)[] { (1.0, 0.3), (-0.6, 1.0), (0.2, -1.0) },
         wavelengths: new double[] { 6.0, 3.1, 1.7 },
         speeds: new double[] { 0.8, 1.1, 1.5 },
@@ -52,6 +53,6 @@ public sealed class WaterParams
     /// <summary>各波の初期位相。</summary>
     public IReadOnlyList<double> Phases { get; }
 
-    /// <summary>波の高さの上限（振幅の和）。既定では 0.077。</summary>
+    /// <summary>波の高さの上限（振幅の和）。既定では 0.1155。</summary>
     public double MaxHeight => Amplitudes[0] + Amplitudes[1] + Amplitudes[2];
 }
