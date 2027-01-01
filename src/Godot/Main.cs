@@ -302,7 +302,7 @@ public partial class Main : Node3D
         var initialBlock = loader.WorldGen.TryGet(TerrainOneBuilder.WorldGenId, out var defaultWg) ? defaultWg.Stone : null;
         _player.Setup(_world, _registry, _items, _engine, placeable, _playerState, initialBlock);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
-        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => _registry.Get(id).Name).ToList(), () => _player.SelectedSlotIndex);
+        _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => (_registry.Get(id).Name, _registry.Get(id).Color)).ToList(), () => _player.SelectedSlotIndex);
         // _hud は SetupGraphics の後に作られる（確認用の起動でも作る）
         _player.SetupStructures(structures, structureStore, _registry, msg => _hud?.ShowMessage(msg));
         _player.SetPlacementHint(text => _hud?.SetHintLine(text));

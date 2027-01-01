@@ -22,6 +22,20 @@ public static class ItemBarSlots
         slots.Take(PlaceableSlots.Count).ToList();
 
     /// <summary>
+    /// 枠に書く数字キーの表記（0 始まりの枠 index）。2 は構造物モードの切り替え、3 は構造物モード中の角に使うので「操作」を付ける（#263）。
+    /// HotbarKeys の規則と合わせる。
+    /// </summary>
+    public static string KeyLabel(int index)
+    {
+        string digit = (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return index == 1 || index == 2 ? $"{digit} 操作" : digit;
+    }
+
+    /// <summary>枠に出すブロック名。base: の名前空間だけ省く（MaterialCountText と同じ決まり）。</summary>
+    public static string DisplayName(string block) =>
+        block.StartsWith("base:", System.StringComparison.Ordinal) ? block["base:".Length..] : block;
+
+    /// <summary>
     /// 選択中のブロックの枠 index（0 始まり）。未選択、またはバーに無いブロック（10 件目以降）なら null。
     /// null のときバーは何も強調しない。選んでいる名前は選択の一言で出す。
     /// </summary>
