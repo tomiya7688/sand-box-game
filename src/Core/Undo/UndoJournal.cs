@@ -85,6 +85,10 @@ public sealed class UndoJournal
     // 開いている単位の移動で _movedAt を書き換える前の値（無ければ null）。取り消しで戻す。
     private Dictionary<WorldPos, long?> _openMovedBefore = new();
 
+    // 開いている単位の移動（元, 先）を起きた順に覚える。巻き戻しで容器の中身を元の位置へ戻すのに使う（Issue #369）。
+    private readonly List<(WorldPos From, WorldPos To)> _openMoves = new();
+    private WorldPos _moveSource;
+
     private readonly record struct StoredUnit(UndoRecord Record, long EndSeq, Dictionary<WorldPos, long?> MovedBefore);
 
     // Forward は、やり直しで RestoreCell に渡す変更（Before = やり直して書く値、After = 取り消し直後のはずの値）。
@@ -120,6 +124,7 @@ public sealed class UndoJournal
         _open = new Dictionary<WorldPos, CellChange>();
         _openDescription = description;
         _openMovedBefore = new Dictionary<WorldPos, long?>();
+        _openMoves.Clear();
         _clock++;
     }
 
@@ -258,11 +263,32 @@ public sealed class UndoJournal
         var result = EndUnit();
         if (result == UndoEndResult.Rejected)
         {
+            // 中身のある容器は別のブロックに書き換えられないので、移動した中身を預かり、ブロックを戻してから元の位置へ戻す（Issue #369）。
+            var held = DetachMovedContents(world);
             foreach (var c in cells)
                 world.RestoreCell(c);
+            foreach (var (pos, items) in held)
+                world.Containers.Attach(pos, items);
             RestoreMovedBefore(_openMovedBefore, _clock);
         }
         return result;
+    }
+
+    // この単位で動いたブロックの中身を今の位置から外し、(単位の前の位置, 中身) の組にして返す。
+    private List<(WorldPos Pos, Dictionary<string, int> Items)> DetachMovedContents(World world)
+    {
+        var originByCurrent = new Dictionary<WorldPos, WorldPos>();
+        foreach (var (from, to) in _openMoves)
+        {
+            var origin = originByCurrent.Remove(from, out var o) ? o : from;
+            originByCurrent[to] = origin;
+        }
+
+        var held = new List<(WorldPos, Dictionary<string, int>)>();
+        foreach (var (current, origin) in originByCurrent)
+            if (world.Containers.Detach(current) is { } items)
+                held.Add((origin, items));
+        return held;
     }
 
     /// <summary>
@@ -272,6 +298,7 @@ public sealed class UndoJournal
     /// </summary>
     public void NoteMovedSource(WorldPos pos, ushort id, Facing? facing, BlockBehaviorState? state)
     {
+        _moveSource = pos;
         Merge(pos, id, facing, 0, null, state);
         MarkMoved(pos);
     }
@@ -283,6 +310,7 @@ public sealed class UndoJournal
     public void NoteMovedDestination(WorldPos pos, ushort beforeId, Facing? beforeFacing, BlockBehaviorState? beforeState,
         ushort id, Facing? facing)
     {
+        if (_open is not null) _openMoves.Add((_moveSource, pos));
         Merge(pos, beforeId, beforeFacing, id, facing, beforeState);
         MarkMoved(pos);
     }
