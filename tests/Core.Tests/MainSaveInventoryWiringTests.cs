@@ -29,7 +29,7 @@ public class MainSaveInventoryWiringTests
     {
         var source = MainSaveGateWiringTests.Code(MainSourceRaw());
 
-        int start = source.IndexOf("private bool SaveWorldInfo(", StringComparison.Ordinal);
+        int start = source.IndexOf("private WorldInfoSaveOutcome SaveWorldInfo(", StringComparison.Ordinal);
         Assert.True(start >= 0, "Main.SaveWorldInfo が見つからない");
         // 保存する WorldInfo に Inventory を渡す。渡さないと、読んだ持ち物が world.json から消える
         Assert.Matches(@"new WorldInfo\([^;]*\bInventory:\s*_playerState\?\.Inventory", source[start..]);

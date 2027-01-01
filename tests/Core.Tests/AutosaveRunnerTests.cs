@@ -157,6 +157,30 @@ public class AutosaveRunnerTests : IDisposable
         Assert.Equal("x", AutosaveRunner.ResultMessage("x", false, true));
     }
 
+    // Issue #365: 終了時にチャンクの保存だけ失敗したとき、world.json は「保存に失敗した」ではなく「書かなかった」と伝える。
+    [Fact]
+    public void ExitResult_WhenOnlyChunkFails_SaysWorldInfoWasNotWritten_NotThatItFailed()
+    {
+        var (reg, world, _, bad) = TwoChunks();
+        var result = new AutosaveRunner().Run(world, new WorldSaveService(_dir), reg, int.MaxValue, retryGaveUp: true);
+        var worldInfo = WorldInfoStore.SaveAfterChunks(Path.Combine(_dir, "world.json"), new WorldInfo(42, 1, 2, 3, 100), result, 0);
+
+        Assert.False(worldInfo.Ok);
+        Assert.True(worldInfo.SkippedForChunks);
+        var message = AutosaveRunner.ResultMessage(result.Message, retryGaveUp: true, worldInfoFailed: false, worldInfoSkipped: worldInfo.SkippedForChunks);
+        Assert.Equal(result.Message + AutosaveRunner.WorldInfoSkippedExitText, message);
+        Assert.DoesNotContain(AutosaveRunner.WorldInfoExitFailureText, message);
+        Assert.DoesNotContain("保存に失敗", AutosaveRunner.WorldInfoSkippedExitText);
+    }
+
+    [Fact]
+    public void ResultMessage_SkippedWorldInfoText_AppearsOnlyOnExit()
+    {
+        Assert.Equal(AutosaveRunner.WorldInfoSkippedExitText, AutosaveRunner.ResultMessage(null, true, false, true));
+        Assert.Null(AutosaveRunner.ResultMessage(null, false, false, true));
+        Assert.Null(AutosaveRunner.ResultMessage(null, true, false, false));
+    }
+
     // Main.cs は Godot に依存して Core のテストから実行できないため、配線はソースの文で確かめる
     [Fact]
     public void Main_ReturnsTheResultMessageBuiltWithTheWorldInfoResult()
@@ -166,8 +190,8 @@ public class AutosaveRunnerTests : IDisposable
         Assert.NotNull(dir);
         var source = File.ReadAllText(Path.Combine(dir.FullName, "src", "Godot", "Main.cs"));
 
-        Assert.Contains("var worldInfoFailed = SaveWorldInfo(result);", source);
-        Assert.Contains("var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);", source);
+        Assert.Contains("var worldInfo = SaveWorldInfo(result);", source);
+        Assert.Contains("var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfo == WorldInfoSaveOutcome.Failed, worldInfo == WorldInfoSaveOutcome.Skipped);", source);
         Assert.Contains("return final;", source);
     }
 

@@ -42,4 +42,26 @@ public class GameSettingsStoreTests : IDisposable
 
         Assert.Equal(ProvisionalDefaultMouseSensitivity, loaded.MouseSensitivity);
     }
+
+    // Issue #364: Save は Load と同じ規則（範囲外・NaN は既定値）にそろえる。例外を呼び出し元へ出さない。
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(0.5)]
+    [InlineData(-1.0)]
+    public void Save_InvalidMouseSensitivity_WritesDefaultInsteadOfThrowing(double invalid)
+    {
+        var ex = Record.Exception(() => GameSettingsStore.Save(P, new GameSettings(MouseSensitivity: invalid)));
+
+        Assert.Null(ex);
+        Assert.Equal(ProvisionalDefaultMouseSensitivity, GameSettingsStore.Load(P).MouseSensitivity);
+    }
+
+    [Fact]
+    public void Save_ValidBoundaryMouseSensitivity_IsKept()
+    {
+        GameSettingsStore.Save(P, new GameSettings(MouseSensitivity: ProvisionalMinMouseSensitivity));
+
+        Assert.Equal(ProvisionalMinMouseSensitivity, GameSettingsStore.Load(P).MouseSensitivity);
+    }
 }

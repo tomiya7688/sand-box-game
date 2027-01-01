@@ -70,7 +70,7 @@ public class MainSaveGateWiringTests
         // 判定や書き込みを Main から直接呼ばない
         Assert.DoesNotMatch(@"\b(MayWriteAfterLoad|MayWriteWorldInfo|SaveAfterChunks)\b", source);
         // 起動時の新規作成（Missing）は Save を直接呼ぶので、定期保存のメソッドに限って見る
-        int start = source.IndexOf("private bool SaveWorldInfo(", StringComparison.Ordinal);
+        int start = source.IndexOf("private WorldInfoSaveOutcome SaveWorldInfo(", StringComparison.Ordinal);
         Assert.True(start >= 0, "Main.SaveWorldInfo が見つからない");
         Assert.DoesNotMatch(@"WorldInfoStore\.Save\(", source[start..]);
     }
