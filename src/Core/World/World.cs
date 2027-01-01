@@ -39,7 +39,20 @@ public sealed class World
     {
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
+        _capacityById = behaviorByBlock
+            .Where(kv => kv.Value.ContainerCapacity is not null)
+            .ToDictionary(kv => kv.Key, kv => kv.Value.ContainerCapacity!.Value);
     }
+
+    // 容器のブロック ID → 容量（行動定義の container.capacity）。BindBehaviors で作る
+    private IReadOnlyDictionary<ushort, int> _capacityById = new Dictionary<ushort, int>();
+
+    /// <summary>容器の中身（世界ごと。chests.json に保存する）。読込時に差し替えてよい。</summary>
+    public ContainerStore Containers { get; set; } = new();
+
+    /// <summary>その位置のブロックが容器なら、その容量。容器でなければ null。</summary>
+    public int? ContainerCapacityAt(WorldPos p) =>
+        _capacityById.TryGetValue(GetBlock(p), out var c) ? c : null;
 
     // 光るブロックの位置（チャンクごと）。メモリだけに持つ索引で、保存形式には含めない（#70）
     private readonly Dictionary<ChunkPos, HashSet<WorldPos>> _lights = new();
@@ -231,9 +244,13 @@ public sealed class World
 
         int lx = p.LocalX, lz = p.LocalZ;
         var previous = chunk.Get(lx, p.Y, lz);
+        // 中身のある容器は、別のブロックに変えたり壊したりできない（中身が消えるため）。同じ ID の書き込みは中身に触れない
+        if (previous != id && _capacityById.ContainsKey(previous) && !Containers.IsEmpty(p)) return;
         var previousFacing = chunk.GetFacing(lx, p.Y, lz);
         var previousState = chunk.GetBehaviorState(lx, p.Y, lz);
         chunk.Set(lx, p.Y, lz, id);
+        // 形が変わる場所の古い中身は消す（空の場所に置いた容器が、前の中身を引き継がないように）
+        if (previous != id) Containers.Clear(p);
         Facing? storedFacing = definition.Shape?.HasFacing == true ? facing : null;
         if (storedFacing is { } sf) chunk.SetFacing(lx, p.Y, lz, sf);
         else chunk.ClearFacing(lx, p.Y, lz);
@@ -356,6 +373,8 @@ public sealed class World
             _active?.Remove(from);
 
             dst.Set(dx, to.Y, dz, id);
+            // 容器なら中身も一緒に動く（移動先は空なので、古い中身があれば Move が消す）
+            Containers.Move(from, to);
             if (facing is { } f) dst.SetFacing(dx, to.Y, dz, f);
             if (state is { } s) dst.SetBehaviorState(dx, to.Y, dz, s);
             if (_active is not null && _behaviorByBlock is not null && _behaviorByBlock.TryGetValue(id, out var def))

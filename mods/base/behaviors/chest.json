@@ -1,0 +1,8 @@
+{
+  "id": "base:chest",
+  "initial": "idle",
+  "container": { "capacity": 1728 },
+  "states": {
+    "idle": { "transitions": [] }
+  }
+}

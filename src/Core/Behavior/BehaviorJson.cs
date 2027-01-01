@@ -6,7 +6,8 @@ namespace SandBox.Core;
 internal static class BehaviorJson
 {
     private const int MaxDepth = 16;
-    private static readonly string[] Allowed = { "id", "initial", "states", "interact", "interact_items" };
+    private static readonly string[] Allowed = { "id", "initial", "states", "interact", "interact_items", "container" };
+    private static readonly string[] ContainerAllowed = { "capacity" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
     private static readonly string[] EffectKeys = { "push", "retract", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn" };
     private static readonly string[] ReplaceAllowed = { "block" };
@@ -108,7 +109,27 @@ internal static class BehaviorJson
                 }
             }
 
-            return new BehaviorDefinition(id!, initial, states) { Interact = interact, InteractItemNames = interactItems };
+            // 省略は容器ではない。"container": {"capacity": N}（1 以上、ContainerLimits.MaxCapacity 以下の整数）
+            int? containerCapacity = null;
+            if (root.TryGetProperty("container", out var containerEl))
+            {
+                if (containerEl.ValueKind != JsonValueKind.Object)
+                { error = JsonPath.Error("container", "container がオブジェクトではありません"); return null; }
+                if (JsonKeys.TryFindUnknown(containerEl, ContainerAllowed, out var unknownContainerKey))
+                { error = JsonPath.Error("container", $"未知のキーです: {unknownContainerKey}"); return null; }
+                var capacityPath = JsonPath.Prop("container", "capacity");
+                if (!containerEl.TryGetProperty("capacity", out var capEl) || !capEl.TryGetInt32(out var cap)
+                    || cap < 1 || cap > ContainerLimits.MaxCapacity)
+                { error = JsonPath.Error(capacityPath, $"capacity は 1 から {ContainerLimits.MaxCapacity} までの整数である必要があります"); return null; }
+                containerCapacity = cap;
+            }
+
+            return new BehaviorDefinition(id!, initial, states)
+            {
+                Interact = interact,
+                InteractItemNames = interactItems,
+                ContainerCapacity = containerCapacity,
+            };
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)

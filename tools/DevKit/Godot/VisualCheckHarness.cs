@@ -145,6 +145,13 @@ public sealed partial class VisualCheckHarness : Node
             if (b.Pos.Y < 0 || b.Pos.Y >= Chunk.Height) { Fail($"setup のブロックの高さが範囲外: {b.Block} {b.Pos}"); return; }
             _world.SetBlock(b.Pos, id, b.Facing);
         }
+        // 容器の中身は、容器のブロックを置いた後に入れる（容量は容器の定義から取る）
+        foreach (var c in s.Containers ?? Array.Empty<SetupContainer>())
+        {
+            if (_world.ContainerCapacityAt(c.Pos) is not { } capacity) { Fail($"setup の容器の位置に容器のブロックがない: {c.Pos}"); return; }
+            foreach (var (name, n) in c.Items)
+                if (!_world.Containers.TryDeposit(c.Pos, name, n, capacity)) { Fail($"setup の容器に入らない: {c.Pos} {name}"); return; }
+        }
         _player.GlobalPosition = new Vector3((float)s.PlayerX, (float)s.PlayerY, (float)s.PlayerZ);
         _player.SetLook(s.YawDegrees, s.PitchDegrees);
         _settleUntil = _frames + SettleFrames;

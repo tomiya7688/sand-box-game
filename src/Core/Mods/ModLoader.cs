@@ -365,7 +365,8 @@ public class ModLoader
     {
         foreach (var (file, block, behavior) in _blockBehaviors)
         {
-            if (!_behaviors.TryGet(behavior, out var def) || HasObservableEffect(def)) continue;
+            // 容器（container）は中身の出し入れで役に立つので、効果が無くても動きが出ないとは言わない
+            if (!_behaviors.TryGet(behavior, out var def) || HasObservableEffect(def) || def.ContainerCapacity is not null) continue;
             _report.Warn($"{file}: ブロック {block} の behavior {behavior} は効果が無い（どの状態も on_enter・animation・signal を持たない）ので、このブロックに動きは出ません");
         }
     }

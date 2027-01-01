@@ -17,6 +17,13 @@ public record BehaviorDefinition(string Id, string Initial, IReadOnlyDictionary<
 
     /// <summary>InteractItemNames を解決したアイテム ID。名前がすべて未知の場合は空のままになり、持ち物では操作できない。</summary>
     public IReadOnlySet<ushort> InteractItemIds { get; init; } = new HashSet<ushort>();
+
+    /// <summary>
+    /// 入れ物（容器）の容量（"container": {"capacity": N}）。null なら容器ではない。
+    /// 容器は右クリックで中身を出し入れする（操作は ContainerOperation が行い、中身は ContainerStore に保存する）。
+    /// 容量は中身の個数の合計の上限。
+    /// </summary>
+    public int? ContainerCapacity { get; init; }
 }
 
 /// <summary>状態。Signal はこの状態が出す信号（0〜15、無ければ null）。</summary>

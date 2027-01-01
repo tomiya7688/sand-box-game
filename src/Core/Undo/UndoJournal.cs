@@ -350,10 +350,12 @@ public sealed class UndoJournal
         if (unloaded.Count > 0) return new UndoOutcome(UndoStatus.ChunkNotLoaded, unloaded);
 
         // 単位の終わり（EndSeq）の後に MoveBlocks で動いたセルは、値が同じでも記録が当てにならないので止める。
+        // 中身のある容器は、ブロックを戻すと中身が消えるので止める（容器の中身は記録の対象外。#69）。
         var changed = own
             .Where(c => world.GetBlock(c.Pos) != c.AfterId
                      || world.GetFacing(c.Pos) != c.AfterFacing
-                     || MovedAfter(c.Pos, stored.EndSeq))
+                     || MovedAfter(c.Pos, stored.EndSeq)
+                     || (world.GetBlock(c.Pos) != c.BeforeId && !world.Containers.IsEmpty(c.Pos)))
             .Select(c => c.Pos)
             .ToList();
         if (changed.Count > 0) return new UndoOutcome(UndoStatus.Blocked, changed);
