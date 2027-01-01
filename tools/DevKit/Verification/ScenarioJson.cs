@@ -6,7 +6,7 @@ namespace SandBox.Core;
 /// <summary>確認用の台本 JSON の読込と検証。未知のキー・範囲外・形の誤りは、場所つきの理由で失敗させる。</summary>
 public static class ScenarioJson
 {
-    private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files", "expect_png_size" };
+    private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files", "expect_png_size", "fixture_mods" };
     private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor", "containers" };
     private static readonly string[] ContainerAllowed = { "pos", "items" };
     private static readonly string[] BlockAllowed = { "block", "pos", "fill", "facing" };
@@ -292,12 +292,26 @@ public static class ScenarioJson
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "ステップがオブジェクトではありません");
 
-        var kinds = new[] { "key", "click", "wait", "snap", "move", "drag", "type", "view" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
+        var kinds = new[] { "key", "keydown", "keyup", "focus", "click", "wait", "snap", "move", "drag", "type", "view" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
         if (kinds.Length != 1)
-            throw Fail(path, "ステップの種類（key / click / wait / snap / move / drag / type / view）は 1 つだけ指定してください");
+            throw Fail(path, "ステップの種類（key / keydown / keyup / focus / click / wait / snap / move / drag / type / view）は 1 つだけ指定してください");
 
         switch (kinds[0])
         {
+            case "keydown":
+            case "keyup":
+            {
+                CheckKeys(el, new[] { kinds[0] }, path);
+                var key = RequireMatch(el, kinds[0], path, KeyPattern, "キー名は英数字と _ と + のみです");
+                return new KeyHoldStep(key, kinds[0] == "keydown");
+            }
+            case "focus":
+            {
+                CheckKeys(el, new[] { "focus" }, path);
+                var target = el.GetProperty("focus").ValueKind == JsonValueKind.String ? el.GetProperty("focus").GetString() : null;
+                if (target is not ("away" or "back")) throw Fail(JsonPath.Prop(path, "focus"), "focus は away か back です");
+                return new FocusStep(target);
+            }
             case "view":
             {
                 CheckKeys(el, new[] { "view" }, path);
