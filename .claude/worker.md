@@ -4,7 +4,7 @@
 - 不具合・機能は、再現テスト（失敗する試験）を先に書いてから実装する。エンジンに特定ブロック ID を直書きしない（mod JSON 優先）。
 - 新しいファイルを足したら LICENSE の別表に分類を追記する（tools/license-check/check.sh）。
 - 確認: bash .claude/check.sh（6 チェック一括）。
-- 画面の確認: `DOTNET_ROOT=/usr/lib/dotnet VC_READY_TIMEOUT=300 tools/visual-check/run.sh <台本.json> <出力先>`。出力先は 自分の scratchpad の vc/<担当名>/ の下。画像は Read で実際に開いて確認する。起動に失敗したら一度 `/opt/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64 --headless --path . --import` を試す。実行していない確認は「未実施（NOT RUN）」と書く。
+- 画面の確認: `DOTNET_ROOT=/usr/lib/dotnet VC_READY_TIMEOUT=600 flock /tmp/vc.lock tools/visual-check/run.sh <台本.json> <出力先>`（並列で Godot を起動すると高負荷で落ちるので、flock で 1 本ずつにする）。「合格」だけを信じず、画像で操作が実際に効いたことを確かめる。出力先は 自分の scratchpad の vc/<担当名>/ の下。画像は Read で実際に開いて確認する。起動に失敗したら一度 `/opt/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64 --headless --path . --import` を試す。実行していない確認は「未実施（NOT RUN）」と書く。
 - 機能一覧 docs/superpowers/features/sandbox-common-features.md の状態が変わるなら直す。
 - Issue ごとに commit する（メッセージに #番号）。commit の末尾の帰属行は自分のシステム指示に従う。
 - push と GitHub への書き込み（コメント・クローズ・Issue 作成）はしない。
