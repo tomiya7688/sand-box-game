@@ -21,19 +21,19 @@
 | 持ち物（インベントリ）画面 | 未実装 #344 | 全作品 |
 | 掘ると素材が手に入る（drop） | 未実装 #297 | 全作品 |
 | 道具と採掘の段階 | 未実装 #297 | Minecraft、Terraria |
-| 作業台・クラフト | 未実装 #308 | 全作品 |
+| 作業台・クラフト | 実装済 | 全作品（mods/base/blocks/workbench.json、mods/base/recipes/、tests/Core.Tests/WorkbenchRealModCraftTests.cs） |
 | 昼と夜の変化 | 未実装 #401 | 全作品 |
 | 天気 | 未実装 #268 | Minecraft、Terraria |
 | 効果音 | 未実装 #280 | 全作品 |
 | モブ（敵・動物） | 未実装 #175 | 全作品 |
 | 体力・死亡・復活 | 未実装 #309 | Minecraft、Terraria |
-| 空腹 | 未実装 #310 | Minecraft、Luanti |
+| 空腹 | 実装済 | Minecraft、Luanti（mods/base/behaviors/bread.json の restore_hunger、tests/Core.Tests/HungerTickTests.cs。汎用化は #310 に残る） |
 | 水の流れ | 未実装 #299 | 全作品 |
 | 溶岩の流れ | 未実装 #299 | Minecraft、Terraria |
 | 火の広がり | 未実装 #298 | Minecraft、Terraria |
 | ハーフブロック | 実装済 | 全作品（mods/base/blocks/slab.json） |
 | はしご | 未実装 #363 | 全作品 |
-| チェスト（中身） | 未実装 #69 | 全作品 |
+| チェスト（中身） | 実装済 | 全作品（src/Core/Containers/、mods/base/behaviors/chest.json の container、tests/visual/scenarios/chest-contents.json。最小版: 右クリックで 1 個ずつ出し入れ） |
 | 松明・光源 | 実装済 | 全作品（mods/base/blocks/torch.json。block の light） |
 | ベッド | 未実装 #314 | Minecraft、DQB2 |
 | 設定画面 | 未実装 #307 | 全作品（docs/superpowers/specs/2026-12-25-settings-compare.md） |
