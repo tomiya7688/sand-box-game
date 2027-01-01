@@ -59,6 +59,10 @@ public partial class Main : Node3D
     private readonly HashSet<WorldPos> _slidAnimated = new();
     private WorldSaveService _save = null!;
     private readonly AutosaveRunner _autosave = new();
+    /// <summary>定期保存の失敗を画面に出すかの決まり。同じ失敗の文は初回だけ出す（#228）。</summary>
+    private readonly SaveFailureNotice _saveNotice = new();
+    /// <summary>起動時の読込警告（world.json など）。HUD を作った後に画面へ出す（#228）。</summary>
+    private readonly List<string> _startupWarnings = new();
     private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
     // 起動時の world.json の読込結果。定期保存で書いてよいかは WorldInfoStore.SaveIfAllowed が決める（#160）
@@ -184,13 +188,13 @@ public partial class Main : Node3D
                 _worldGenerator = info.Generator;
                 _worldGeneratorRaw = info.GeneratorRawJson;
                 _worldGeneratorFingerprint = info.GeneratorFingerprint;
-                foreach (var w in load.Warnings) GD.PushWarning(w);
+                foreach (var w in load.Warnings) { GD.PushWarning(w); _startupWarnings.Add(w); }
                 playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
                 startTick = info.TickCount;
                 _dayCycle = new DayCycle(info.WorldTime);
                 break;
             case WorldInfoLoadStatus.Missing:
-                foreach (var w in load.Warnings) GD.PushWarning(w);
+                foreach (var w in load.Warnings) { GD.PushWarning(w); _startupWarnings.Add(w); }
                 break;
             case WorldInfoLoadStatus.Unreadable:
                 // 復旧待ち。ワールド情報もチャンクも保存しない（#160、#396、設計 §5.1）。同じ案内を UpdateGaveUpLabel が画面に出し続ける
@@ -347,6 +351,13 @@ public partial class Main : Node3D
         // 確認用の起動でも HUD を作る（置く向きなどの表示を画像に写すため）。設定の読み書きだけ行わない
         _hud = new GraphicsHud();
         AddChild(_hud);
+        // 起動時の読込警告は画面にも出す（ログだけでは見えない）。長くなるので先頭 3 件だけ出し、残りは件数で示す（#228）
+        if (_startupWarnings.Count > 0)
+        {
+            var shown = _startupWarnings.Take(3).ToList();
+            if (_startupWarnings.Count > shown.Count) shown.Add($"ほか {_startupWarnings.Count - shown.Count} 件の警告（ログを見る）");
+            _hud.ShowMessage(string.Join("\n", shown), 8.0);
+        }
         // 諦めた保存の件数は一時表示（ShowMessage）と違い、0 になるまで出し続ける
         var gaveUpLayer = new CanvasLayer();
         AddChild(gaveUpLayer);
@@ -680,8 +691,10 @@ public partial class Main : Node3D
         string? message = result.Message;
         // world.json の保存で例外が出ても画面に残るよう、先に画面に出す
         // 保存を止めている間は、同じ案内を一時表示で重ねず、常時表示の行を差し替える（終了時は閉じ方の文が付く）
+        // 同じ失敗が 30 秒ごとに続くときは、画面の文を初回だけ出す（ログは毎回出る）（#228）
+        bool showNow = _saveNotice.ShouldShow(message);
         if (message != null && _save.SaveRefusedReason != null && _gaveUpLabel != null) _gaveUpLabel.Text = message;
-        else if (message != null) _hud?.ShowMessage(message, 5.0);
+        else if (showNow) _hud?.ShowMessage(message!, 5.0);
         var worldInfoFailed = SaveWorldInfo(result);
         var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);
         if (final != message) _hud?.ShowMessage(final!, 5.0);
