@@ -1,0 +1,22 @@
+{
+  "name": "i50-undo-redo",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-start", "expect": [
+        { "look_block": "base:stone" },
+        { "block_at": { "pos": [8, 9, 9], "block": "base:air" } } ] },
+    { "click": "right" },
+    { "snap": "01-placed", "within_seconds": 3, "expect": [ { "block_at": { "pos": [8, 9, 9], "block": "base:stone" } } ] },
+    { "key": "ctrl+z" },
+    { "snap": "02-undone", "within_seconds": 3, "expect": [ { "block_at": { "pos": [8, 9, 9], "block": "base:air" } } ] },
+    { "key": "ctrl+y" },
+    { "snap": "03-redone", "within_seconds": 3, "expect": [ { "block_at": { "pos": [8, 9, 9], "block": "base:stone" } } ] }
+  ]
+}

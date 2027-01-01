@@ -14,7 +14,7 @@ public sealed class World
 
     /// <summary>
     /// 底（y=0）の保護。有効なら、空気でない y=0 のマスは SetBlock と MoveBlocks から動かせない。既定は無効。
-    /// 取り消し（RestoreCell）だけはこの保護を飛ばす。
+    /// 取り消しとやり直し（RestoreCell）だけはこの保護を飛ばす。
     /// </summary>
     public bool ProtectFloor { get; set; }
 
@@ -207,9 +207,9 @@ public sealed class World
     /// 向きを持つ形のブロックだけ向きを保存し、それ以外では向きを消す。
     /// ReadOnly のチャンクと、底の保護が有効な固定マスへの書き込みは拒否する（何も変えない）。
     /// </summary>
-    public void SetBlock(WorldPos p, ushort id, Facing facing) => SetBlockCore(p, id, facing, floorGuard: true);
+    public void SetBlock(WorldPos p, ushort id, Facing facing) => SetBlockCore(p, id, facing, guard: true);
 
-    private void SetBlockCore(WorldPos p, ushort id, Facing facing, bool floorGuard)
+    private void SetBlockCore(WorldPos p, ushort id, Facing facing, bool guard)
     {
         if (p.Y < 0 || p.Y >= Chunk.Height)
             throw new ArgumentOutOfRangeException(nameof(p), "Y は 0〜255 の範囲で指定する。");
@@ -225,9 +225,9 @@ public sealed class World
         var definition = Registry.Get(id);
 
         if (chunk.ReadOnly) return;
-        if (floorGuard && IsFloorLocked(p)) return;
+        if (guard && IsFloorLocked(p)) return;
         // 壊せないブロックを空気にする書き込みは拒否する（唯一の破壊経路。Issue #68）
-        if (id == 0 && IsUnbreakable(p)) return;
+        if (guard && id == 0 && IsUnbreakable(p)) return;
 
         int lx = p.LocalX, lz = p.LocalZ;
         var previous = chunk.Get(lx, p.Y, lz);
@@ -247,12 +247,12 @@ public sealed class World
     }
 
     /// <summary>
-    /// 取り消し用。記録した変更前の値に戻し、動きの状態と経過 tick も戻す（SetBlock は初期状態を作るため）。
-    /// 底の保護は飛ばす（保護が有効になった後に置かれた石も、取り消しで消せるように）。
+    /// 取り消しとやり直し用。記録した変更前の値に戻し、動きの状態と経過 tick も戻す（SetBlock は初期状態を作るため）。
+    /// 底の保護と壊せない（unbreakable）の拒否は飛ばす（置いた操作を取り消せるように）。
     /// </summary>
     internal void RestoreCell(CellChange c)
     {
-        SetBlockCore(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North, floorGuard: false);
+        SetBlockCore(c.Pos, c.BeforeId, c.BeforeFacing ?? Facing.North, guard: false);
         // 形が向き無しのとき SetBlockCore は向きを消すので、変更前に保存されていた向きを戻す（GetFacing は null のまま）。
         if (c.BeforeFacing is { } beforeFacing)
             GetChunk(c.Pos.Chunk)!.SetFacing(c.Pos.LocalX, c.Pos.Y, c.Pos.LocalZ, beforeFacing);

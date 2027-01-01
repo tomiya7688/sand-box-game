@@ -215,6 +215,10 @@ public partial class PlayerController : Camera3D
         {
             UndoLast();
         }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Y } redoKey && ShortcutModifiers.IsPrimaryAlone(redoKey.CtrlPressed, redoKey.MetaPressed, redoKey.ShiftPressed, redoKey.AltPressed, OS.GetName() == "macOS"))
+        {
+            RedoLast();
+        }
         else if (@event is InputEventKey { Keycode: Key.Escape } esc && EscapeKeyFilter.ShouldHandle(esc.Pressed, esc.Echo))
         {
             _mouse.Escape();
@@ -682,14 +686,13 @@ public partial class PlayerController : Camera3D
     private void UndoLast()
     {
         if (_world?.Journal is not { } journal) return;
-        var outcome = journal.Undo(_world);
-        _showMessage(outcome.Status switch
-        {
-            UndoStatus.Undone => "元に戻しました",
-            UndoStatus.NothingToUndo => "戻せるものがありません",
-            UndoStatus.Blocked => $"戻せません: 後から変わったブロックがあります（{outcome.Cells.Count} 個）",
-            UndoStatus.ChunkNotLoaded => "戻せません: 未読込のチャンクがあります",
-            _ => "戻せません",
-        });
+        _showMessage(journal.Undo(_world).Describe(redo: false));
+    }
+
+    /// <summary>直前に取り消した操作をやり直す（Ctrl+Y）。</summary>
+    private void RedoLast()
+    {
+        if (_world?.Journal is not { } journal) return;
+        _showMessage(journal.Redo(_world).Describe(redo: true));
     }
 }

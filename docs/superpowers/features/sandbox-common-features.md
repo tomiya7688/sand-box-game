@@ -17,7 +17,7 @@
 | 扉 | 実装済 | 全作品（mods/base/blocks/door.json） |
 | 階段 | 実装済 | 全作品（mods/base/blocks/stairs.json） |
 | セーブとロード | 実装済 | 全作品（WorldSaveService） |
-| 元に戻す（Undo） | 実装済 | Luanti、建築系 MOD（UndoJournal） |
+| 元に戻す・やり直し（Undo / Redo） | 実装済 | Luanti、建築系 MOD（UndoJournal。Ctrl+Z / Ctrl+Y） |
 | 持ち物（インベントリ）画面 | 未実装 #344 | 全作品 |
 | 掘ると素材が手に入る（drop） | 未実装 #297 | 全作品 |
 | 道具と採掘の段階 | 未実装 #297 | Minecraft、Terraria |
