@@ -16,8 +16,7 @@
 - `xvfb-run -a -s "-screen 0 1280x720x24"` と `--rendering-method gl_compatibility`（Mesa llvmpipe）で描画でき、`import -window root` で撮った画像に地面が見えた。ヘッドレス起動（`--headless --quit-after 300`）は通る。
 - `xdotool` は未インストール（`apt-get install -y xdotool`）。`jq`、`import` はある。
 - Godot の公式配布 URL `https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_mono_linux_x86_64.zip` は HTTP 200 を返した（取得先の存在は確認。中身の展開は CI で初めて行う）。zip の中身の構成は、手元の展開済みの配置から `Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64` と推定（未確認）。
-- 今のゲームの入力: 数字キー 1 で設置ブロックの切替、左クリックで破壊、右クリックで設置（動きを持つブロックなら操作 = `BehaviorEngine.Interact`）、WASD / Space / Shift で移動、マウス移動で視点。マウスは起動時に捕捉（Captured）される。
-> 注記（#240）: 数字キーは今は循環しない。`1` と `4`〜`9` は、押した枠を直接選ぶ（`PlayerController.cs`）。`2` と `3` は構造物モードが使う。中クリックは視線の先の枠を選ぶ（Pick Block）。動作は読み取りによる確認（NOT RUN）。
+- 今のゲームの入力: 数字キーで設置ブロックの枠を直接選ぶ（1 と 4〜9。3 は通常モードのみ、2 は構造物モードの切替、3 は構造物モード中は角。テンキーの 1〜9 は常に枠を選ぶ。循環はしない。#240）、中クリックで視線の先のブロックを選ぶ、ホイールで前後に送る、Q で置く位置の予告の切替、左クリックで破壊、右クリックで設置（動きを持つブロックなら操作 = `BehaviorEngine.Interact`）、WASD / Space / Shift で移動、マウス移動で視点。マウスは起動時に捕捉（Captured）される。
 
 ## 3. 境界（ライセンス）
 
