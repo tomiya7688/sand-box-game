@@ -46,7 +46,7 @@ public class ModLoaderRealDataTests
 
         Assert.Equal("base:door_open", door.States["opening"].Animation);
         var opening = Assert.Single(door.States["opening"].Transitions);
-        Assert.Equal(new TimerCondition(20), opening.When);
+        Assert.Equal(new TimerCondition(5), opening.When);
         Assert.Equal("open", opening.To);
 
         var open = Assert.Single(door.States["open"].Transitions);
@@ -55,7 +55,7 @@ public class ModLoaderRealDataTests
 
         Assert.Equal("base:door_close", door.States["closing"].Animation);
         var closing = Assert.Single(door.States["closing"].Transitions);
-        Assert.Equal(new TimerCondition(20), closing.When);
+        Assert.Equal(new TimerCondition(5), closing.When);
         Assert.Equal("closed", closing.To);
 
         Assert.True(blocks.TryIdOf("base:door", out var id));
@@ -67,13 +67,13 @@ public class ModLoaderRealDataTests
     {
         var (_, _, _, _, animations) = Load();
         Assert.True(animations.TryGet("base:door_open", out var open));
-        Assert.Equal(1.0f, open.Duration);
+        Assert.Equal(0.25f, open.Duration);
         Assert.False(open.Loop);
         Assert.Equal(2, open.Keyframes.Count);
         Assert.Equal(0f, open.Keyframes[0].Time);
         Assert.Equal(0f, open.Keyframes[0].Rotation.Y);
-        Assert.Equal(1.0f, open.Keyframes[1].Time);
-        Assert.Equal(-90f, open.Keyframes[1].Rotation.Y);
+        Assert.Equal(0.25f, open.Keyframes[1].Time);
+        Assert.Equal(90f, open.Keyframes[1].Rotation.Y);
         Assert.True(animations.TryGet("base:door_close", out _));
     }
 

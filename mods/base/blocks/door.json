@@ -6,7 +6,7 @@
   "shape": {
     "group": "hinged_door",
     "facing": true,
-    "center": { "min": [0, 0, 0.4375], "max": [1, 1, 0.5625] },
+    "center": { "min": [0, 0, 0.875], "max": [1, 1, 1] },
     "arms": []
   }
 }
