@@ -458,6 +458,7 @@ public class ModLoader
 
     private void LoadBlocks(string[] mods, string modDir, string dir, IReadOnlySet<string> knownGroups)
     {
+        WarnIgnoredEntries(dir, "ブロック");
         foreach (var file in JsonFiles(dir))
         {
             var text = ReadFile(file);
@@ -953,6 +954,7 @@ public class ModLoader
 
     private void LoadItems(string modDir, string dir)
     {
+        WarnIgnoredEntries(dir, "アイテム");
         foreach (var file in JsonFiles(dir))
         {
             var text = ReadFile(file);
@@ -1080,6 +1082,32 @@ public class ModLoader
     }
 
     // フォルダが無ければ空。ファイル名順。
+    // 直下の .json 以外のファイルと、JSON を含むサブフォルダを警告する。読まれないので、黙って消えて見えないように（#132）。
+    // 隠しファイル（"." で始まる）は macOS などが作るため警告しない（JsonFiles と同じ）。
+    private void WarnIgnoredEntries(string dir, string kind)
+    {
+        if (!Directory.Exists(dir)) return;
+        try
+        {
+            foreach (var f in Directory.GetFiles(dir))
+            {
+                if (Path.GetFileName(f).StartsWith('.')) continue;
+                if (!string.Equals(Path.GetExtension(f), ".json", StringComparison.OrdinalIgnoreCase))
+                    _report.Warn($"{f}: .json ではないので読みません（{kind}は JSON の定義だけ読みます）");
+            }
+            foreach (var sub in Directory.GetDirectories(dir))
+            {
+                if (Path.GetFileName(sub).StartsWith('.')) continue;
+                if (JsonFiles(sub).Any())
+                    _report.Warn($"{sub}: サブフォルダの中の{kind}は読みません。{Path.GetFileName(dir)} フォルダの直下に置いてください");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
+        {
+            _report.Warn($"フォルダを読めません: {dir} ({ex.Message})");
+        }
+    }
+
     private IEnumerable<string> JsonFiles(string dir)
     {
         try
