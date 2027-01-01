@@ -83,6 +83,8 @@ internal static class BehaviorJson
                 }
             }
 
+            NoteAlwaysCycles(states, notes);
+
             stats ??= StatRegistry.BuiltIn();
             foreach (var (name, st) in states)
             {
@@ -648,6 +650,41 @@ internal static class BehaviorJson
     // 任意キーの値が null のとき、省略と同じに扱ったうえで読込レポートに 1 件だけ残す（Issue #60）
     private static bool IsNullValue(JsonElement el, string key)
         => el.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Null;
+
+    // 先頭の遷移が常に成り立つ状態どうしが輪になると、毎ティック入れ替わって on_enter も毎回走るので知らせる（#165）。
+    // 自分へ戻るだけの遷移は、毎ティック作用を走らせる書き方として扱い、知らせない。
+    private static void NoteAlwaysCycles(Dictionary<string, StateDefinition> states, List<string>? notes)
+    {
+        if (notes is null) return;
+        var checkedStates = new HashSet<string>();
+        foreach (var start in states.Keys)
+        {
+            var chain = new List<string>();
+            var name = start;
+            while (checkedStates.Add(name))
+            {
+                chain.Add(name);
+                var transitions = states[name].Transitions;
+                if (transitions.Count == 0 || !IsAlways(transitions[0].When)) break;
+                name = transitions[0].To;
+            }
+            var at = chain.IndexOf(name);
+            if (at < 0 || chain.Count - at < 2) continue;
+            var last = chain[^1];
+            if (states[last].Transitions.Count == 0 || states[last].Transitions[0].To != name) continue;
+            notes.Add(JsonPath.Error(JsonPath.Prop("states", name),
+                $"常に成り立つ遷移が輪になっていて、状態が毎ティック入れ替わります: {string.Join(" -> ", chain.Skip(at).Append(name))}"));
+        }
+    }
+
+    private static bool IsAlways(Condition c) => c switch
+    {
+        SignalAtLeastCondition s => s.Level <= SignalCalculator.MinSignal,
+        ChanceCondition ch => ch.Num >= ch.Den,
+        AllCondition all => all.Items.All(IsAlways),
+        AnyCondition any => any.Items.Any(IsAlways),
+        _ => false,
+    };
 
     internal static void NoteIfNull(JsonElement el, string key, string path, List<string>? notes)
     {

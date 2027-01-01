@@ -84,6 +84,21 @@ public sealed class ContainerStore
         else Clear(to);
     }
 
+    /// <summary>その位置の中身を外して返す（無ければ null）。取り消しの巻き戻しで、ブロックを書き戻す間だけ預かる。</summary>
+    internal Dictionary<string, int>? Detach(WorldPos p)
+    {
+        if (!_contents.Remove(p, out var d)) return null;
+        IsDirty = true;
+        return d;
+    }
+
+    /// <summary>Detach で預かった中身を p に戻す。</summary>
+    internal void Attach(WorldPos p, Dictionary<string, int> items)
+    {
+        _contents[p] = items;
+        IsDirty = true;
+    }
+
     /// <summary>保存した後に呼ぶ。IsDirty を戻す。</summary>
     public void MarkSaved() => IsDirty = false;
 

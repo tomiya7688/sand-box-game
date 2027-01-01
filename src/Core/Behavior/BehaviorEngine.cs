@@ -36,6 +36,18 @@ public sealed class BehaviorEngine
     // 右クリックした操作者。そのブロックの次の処理で使って捨てる。保存しない
     private readonly Dictionary<WorldPos, PlayerState> _actors = new();
 
+    // 作用を計画できなかった理由。同じ文は 1 回だけ出す（信号が続くと毎ティック同じ失敗になるため）
+    private readonly HashSet<string> _warned = new();
+    private readonly List<string> _warnings = new();
+
+    /// <summary>前に取り出した後に出た警告を返して空にする。画面とログに出すのは呼び出し側。</summary>
+    public IReadOnlyList<string> DrainWarnings()
+    {
+        var result = _warnings.ToArray();
+        _warnings.Clear();
+        return result;
+    }
+
     /// <summary>ブロックの見た目の移動記録。エンジンが所有し、保存しない。</summary>
     public MotionTracker Motions { get; } = new();
 
@@ -60,21 +72,28 @@ public sealed class BehaviorEngine
         _planner = new EffectPlanner(_world, items, recipes);
         _seed = seed;
 
-        // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
-        foreach (var def in _behaviorByBlock.Values)
-        {
-            Validate(def);
-            _modSeeds[def] = ModSeed(def.Id);
-            var dirs = new HashSet<NeighborDir>();
-            foreach (var st in def.States.Values)
-                foreach (var t in st.Transitions) CollectDirs(t.When, dirs);
-            _neighborDirs[def] = dirs.ToArray();
+        foreach (var def in _behaviorByBlock.Values) Register(def);
+    }
 
-            // 状態名の順に数えるので、辞書の並びによらず同じ番号になる
-            int salt = 0;
-            foreach (var name in def.States.Keys.Order(StringComparer.Ordinal))
-                foreach (var t in def.States[name].Transitions) AssignSalts(t.When, ref salt);
-        }
+    /// <summary>
+    /// 定義ごとの索引（modSeed・neighbor の dir・chance の番号）を作る。
+    /// コンストラクタの後に足された定義は、最初に引いたときにここを通る（Issue #328）。
+    /// </summary>
+    private void Register(BehaviorDefinition def)
+    {
+        // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
+        Validate(def);
+        _modSeeds[def] = ModSeed(def.Id);
+        var dirs = new HashSet<NeighborDir>();
+        foreach (var st in def.States.Values)
+            foreach (var t in st.Transitions) CollectDirs(t.When, dirs);
+
+        // 状態名の順に数えるので、辞書の並びによらず同じ番号になる
+        int salt = 0;
+        foreach (var name in def.States.Keys.Order(StringComparer.Ordinal))
+            foreach (var t in def.States[name].Transitions) AssignSalts(t.When, ref salt);
+
+        _neighborDirs[def] = dirs.ToArray();
     }
 
     /// <summary>
@@ -173,6 +192,8 @@ public sealed class BehaviorEngine
             if (!before.InteractPending) actor = null;
             var after = Step(def, pos, before, received.GetValueOrDefault(pos),
                 neighbors.GetValueOrDefault(pos) ?? NoNeighbors, actor, touched);
+            // 作用でこのブロックが動いたときは、状態は MoveBlocks が遷移前のまま移動先へ運ぶ（重力の mod は、
+            // これで移動先が元の状態に戻ることを使う）。空いた位置は下の分岐で状態を消すので、孤立した状態は残らない（#222）。
             if (chunk.Get(pos.LocalX, pos.Y, pos.LocalZ) != blockBefore)
             {
                 // この位置のブロックが作用（replace）で置き換わった。古いブロックの状態は新しいブロックに持ち越さない。
@@ -243,7 +264,10 @@ public sealed class BehaviorEngine
             // 遷移先に入ったときの作用を計画する。失敗なら何も変えずにこの遷移を飛ばし、次の遷移を評価する
             if (onEnter.Count > 0)
             {
-                var plan = _planner.TryPlan(pos, onEnter, actor);
+                var reasons = new List<string>();
+                var plan = _planner.TryPlan(pos, onEnter, actor, reasons);
+                foreach (var reason in reasons)
+                    if (_warned.Add(reason)) _warnings.Add(reason);
                 if (plan is null) continue;
                 ApplyPlan(plan, actor, touched);
             }
@@ -456,6 +480,7 @@ public sealed class BehaviorEngine
         var c = _world.GetChunk(pos.Chunk);
         if (c is null) return false;
         if (!_behaviorByBlock.TryGetValue(c.Get(pos.LocalX, pos.Y, pos.LocalZ), out var d)) return false;
+        if (!_neighborDirs.ContainsKey(d)) Register(d);
         chunk = c;
         def = d;
         return true;
