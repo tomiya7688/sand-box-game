@@ -234,6 +234,7 @@ public class ModLoader
             if (def is null) { _report.Warn($"{file}: {error}"); continue; }
             WarnMissingBlock(file, "バイオーム " + def.Id, def.Top);
             WarnMissingBlock(file, "バイオーム " + def.Id, def.Filler);
+            foreach (var plant in def.Plants) WarnMissingBlock(file, "バイオーム " + def.Id + " の plants", plant);
             try { _biomes.Register(def); }
             catch (InvalidOperationException ex) { _report.Warn($"{file}: 登録できません: {ex.Message}"); }
         }
