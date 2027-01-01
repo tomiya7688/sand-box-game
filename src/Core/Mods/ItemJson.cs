@@ -18,7 +18,7 @@ internal static class ItemJson
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) { error = "ルートがオブジェクトではありません"; return null; }
             if (JsonKeys.TryFindUnknown(root, Allowed, out var unknownKey))
-            { error = $"未知のキーです: {unknownKey}"; return null; }
+            { error = $"未知のキーです: {unknownKey}（使えるキー: {string.Join(", ", Allowed)}）"; return null; }
             // 重複したキーは後勝ちで黙って片方が消えるので拒否する（Issue #163。ShapeJson と同じ扱い）
             if (JsonKeys.TryFindDuplicate(root, out var dupKey))
             { error = $"キーが重複しています: {dupKey}（1 つだけ書いてください）"; return null; }
