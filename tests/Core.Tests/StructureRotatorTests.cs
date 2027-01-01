@@ -165,4 +165,74 @@ public class StructureRotatorTests
         Assert.Equal("house", rotated.Name);
         Assert.Contains("base:grass", rotated.Replaceable);
     }
+
+    // #274: 単一セル・非対称の大きさを 1 回回す。箱 (3,2,2)、セル (2,1,0) -> 大きさ (2,2,3)、セル (1,1,2)。
+    [Fact]
+    public void Rotate_SingleCellAsymmetricBox_OneTurnMovesCellAndSwapsSize()
+    {
+        var t = Make(new StructureSize(3, 2, 2), null, null,
+            new StructureCell(2, 1, 0, "base:stone", null));
+
+        var rotated = StructureRotator.Rotate(t, 1);
+
+        Assert.Equal(new StructureSize(2, 2, 3), rotated.Size);
+        var c = Assert.Single(rotated.Cells);
+        Assert.Equal((1, 1, 2), (c.X, c.Y, c.Z));
+    }
+
+    // #242: 向きの付いた箱（stairs の向きを含む）。
+    private static StructureTemplate FacedBox() => Make(
+        new StructureSize(4, 2, 3),
+        null,
+        null,
+        new StructureCell(3, 1, 0, "base:corner", Facing.East),
+        new StructureCell(0, 0, 0, "base:stairs", Facing.North),
+        new StructureCell(1, 0, 1, "base:stone", null),
+        new StructureCell(2, 1, 2, "base:stairs", Facing.West));
+
+    // #242: 4 回（1 回ずつ・一度に）回すと、向き（Facing）も元に戻る。
+    [Fact]
+    public void Rotate_FourTurnsRestoresFacing()
+    {
+        var original = FacedBox();
+
+        var stepped = original;
+        for (var i = 0; i < 4; i++)
+            stepped = StructureRotator.Rotate(stepped, 1);
+        var direct = StructureRotator.Rotate(original, 4);
+
+        Assert.Equal(original.Cells, stepped.Cells);
+        Assert.Equal(original.Cells, direct.Cells);
+    }
+
+    // #242: 開始の向きごとに、1・2・3 回の結果を全部検査する（+1 mod 4 の規則）。
+    [Theory]
+    [InlineData(0, 0, 0)] [InlineData(0, 1, 1)] [InlineData(0, 2, 2)] [InlineData(0, 3, 3)]
+    [InlineData(1, 0, 1)] [InlineData(1, 1, 2)] [InlineData(1, 2, 3)] [InlineData(1, 3, 0)]
+    [InlineData(2, 0, 2)] [InlineData(2, 1, 3)] [InlineData(2, 2, 0)] [InlineData(2, 3, 1)]
+    [InlineData(3, 0, 3)] [InlineData(3, 1, 0)] [InlineData(3, 2, 1)] [InlineData(3, 3, 2)]
+    public void Rotate_FacingAdvancesByEveryTurnCountFromEveryStart(int from, int turns, int expected)
+    {
+        var t = Make(new StructureSize(2, 1, 2), null, null,
+            new StructureCell(0, 0, 0, "base:stairs", (Facing)from));
+
+        var rotated = StructureRotator.Rotate(t, turns);
+
+        Assert.Equal((Facing)expected, rotated.Cells.Single().Facing);
+    }
+
+    // #242: 逆回転と往復。1 回と -1 回、1 回と 3 回で、セルと大きさが元に戻る。
+    [Fact]
+    public void Rotate_ForwardThenBackwardRestoresOriginal()
+    {
+        var original = FacedBox();
+
+        var back = StructureRotator.Rotate(StructureRotator.Rotate(original, 1), -1);
+        var viaThree = StructureRotator.Rotate(StructureRotator.Rotate(original, 1), 3);
+
+        Assert.Equal(original.Size, back.Size);
+        Assert.Equal(original.Cells, back.Cells);
+        Assert.Equal(original.Size, viaThree.Size);
+        Assert.Equal(original.Cells, viaThree.Cells);
+    }
 }

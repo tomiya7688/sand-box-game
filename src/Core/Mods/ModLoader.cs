@@ -264,6 +264,12 @@ public class ModLoader
                 continue;
             }
             var id = modName + ":" + stem;
+            // 読む前にサイズを判定する。大きすぎるファイルは全部読まない（#265）。
+            if (StructureLimits.IsFileTooLarge(file, out var bytes))
+            {
+                _report.Warn($"{file}: 構造物のファイルが大きすぎるので読み飛ばします（{bytes} バイト。上限 {StructureLimits.MaxFileBytes} バイト）");
+                continue;
+            }
             var text = ReadFile(file);
             if (text is null) continue;
             StructureParseResult result;
@@ -283,6 +289,22 @@ public class ModLoader
             foreach (var w in result.Warnings) _report.Warn($"{file}: {w}");
             var entry = new StructureEntry(id, string.IsNullOrEmpty(result.Template.Name) ? stem : result.Template.Name, result.Template, true);
             if (!_structures.AddMod(entry)) _report.Warn($"{file}: 識別名が重複しています: {id}");
+        }
+        WarnJsonInSubfolders(dir);
+    }
+
+    // サブフォルダの中の構造物は読まない（ID の作り方を決めていない）。黙って消えて見えないよう、JSON を含むサブフォルダごとに警告する（#112）。
+    private void WarnJsonInSubfolders(string dir)
+    {
+        if (!Directory.Exists(dir)) return;
+        IEnumerable<string> subs;
+        try { subs = Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories).ToList(); }
+        catch (IOException) { return; }
+        catch (UnauthorizedAccessException) { return; }
+        foreach (var sub in subs)
+        {
+            if (JsonFiles(sub).Any())
+                _report.Warn($"{sub}: サブフォルダの中の構造物は読みません。structures フォルダの直下に置いてください");
         }
     }
 

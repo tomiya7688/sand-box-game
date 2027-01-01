@@ -133,6 +133,9 @@ public static class StructureTemplateJson
 
         if (!root.TryGetProperty("palette", out var palEl) || palEl.ValueKind != JsonValueKind.Array)
             return Fail(StructureParseKind.Corrupt, JsonPath.Error("palette", "palette は文字列の配列である必要があります"));
+        // パレットの件数は、箱のセル数の上限と同じで止める（#265）。超えてから List を伸ばさない。
+        if (palEl.GetArrayLength() > StructureLimits.MaxCells)
+            return Fail(StructureParseKind.Corrupt, JsonPath.Error("palette", $"パレットは最大 {StructureLimits.MaxCells} 件です"));
         var palette = new List<string>();
         var seenNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var el in palEl.EnumerateArray())
