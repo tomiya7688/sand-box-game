@@ -167,11 +167,14 @@ public sealed class ChunkMesher
     private static ushort ReadCell(World world, IReadOnlySet<WorldPos> hiddenCells, WorldPos p) =>
         hiddenCells.Contains(p) ? (ushort)0 : world.GetBlock(p);
 
-    /// <summary>隣の面を完全に覆えるのは、不透明・形なし・非アニメのブロックだけ。</summary>
+    /// <summary>
+    /// 隣の面を完全に覆えるのは、不透明・形なし・非アニメ・液体でないブロックだけ。
+    /// 液体は固体のメッシュに入らず水のサーフェスへ出るため、不透明でも隣の固体の面を隠してはいけない（#182）。
+    /// </summary>
     private static bool Covers(BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds, ushort id)
     {
         var d = registry.Get(id);
-        return d.IsOpaque && d.Shape is null && !animatedBlockIds.Contains(id);
+        return d.IsOpaque && d.Shape is null && !d.Liquid && !animatedBlockIds.Contains(id);
     }
 
     /// <summary>水の上面の高さ（ブロック内の y）。連なる水の側面の上端だけ 1.0 まで伸びる。</summary>
