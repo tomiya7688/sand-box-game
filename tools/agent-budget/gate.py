@@ -3,7 +3,7 @@
 
 CLAUDE.md §2 の使用割合（呼び出し回数の目安）: haiku 90 / sonnet 10 / opus 0（使用量の都合で変更）。
 - haiku は常に許可する（目安より多い分には問題ない、という指示どおり）。
-- sonnet / opus は、目安の割合に余裕（sonnet 5 点、opus 2 点）を足した上限を超えると拒否する。
+- sonnet / opus は、目安の割合を上限とし、超えると拒否する（余裕は 0。MARGIN を参照）。
   ただし、役割の接頭辞がある起動は上限の判定を受けない（計画の作成・設計・修正・大きな差分のレビュー・複雑な作業）。
 - 許可したら .superpowers/agent-budget.log に 1 行追記する（この台帳は git 管理外）。
 
@@ -16,6 +16,7 @@ import sys
 from datetime import datetime, timezone
 
 TARGET = {"haiku": 0.90, "sonnet": 0.10, "opus": 0.0}
+FAMILIES = ("haiku", "sonnet", "opus")
 MARGIN = {"haiku": 1.0, "sonnet": 0.0, "opus": 0.0}  # 余裕なし: 目安をそのまま上限にする（必ず守らせる）
 MIN_SAMPLE = 10  # これ未満の件数では割合で止めない（序盤の偏りを避ける）
 SANCTIONED = {
@@ -45,7 +46,18 @@ def read_counts() -> dict:
     return counts
 
 
+def family(model: str) -> str:
+    """モデル指定を家系（haiku / sonnet / opus）にする。完全な ID（claude-haiku-5-5 など）も受ける（#184）。"""
+    if model in FAMILIES:
+        return model
+    for part in model.replace(".", "-").split("-"):
+        if part in FAMILIES:
+            return part
+    return model
+
+
 def decide(model: str, description: str, counts: dict) -> tuple[bool, str]:
+    model = family(model)
     if model == "haiku":
         return True, ""
     if model not in TARGET:
@@ -85,8 +97,12 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0  # 入力が読めないときは止めない（フックの障害で作業を止めないため）
+    if not isinstance(payload, dict):
+        return 0  # オブジェクトでない入力も、読めない入力と同じく止めない（例外で落ちない）
     tool_input = payload.get("tool_input") or {}
-    model = str(tool_input.get("model") or "").strip().lower()
+    if not isinstance(tool_input, dict):
+        return 0
+    model = family(str(tool_input.get("model") or "").strip().lower())  # 台帳にも家系で記録する
     description = str(tool_input.get("description") or "").strip()
     ok, reason = decide(model, description, read_counts())
     if not ok:
