@@ -15,7 +15,7 @@ public class ItemRegistry
         if (_idsByName.ContainsKey(def.Name))
             throw new InvalidOperationException($"アイテム名が重複しています: {def.Name}");
         if (_definitions.Count > ushort.MaxValue)
-            throw new InvalidOperationException("アイテムIDの上限を超えました。");
+            throw new InvalidOperationException("アイテム ID の上限を超えました。");
 
         var id = (ushort)_definitions.Count;
         _definitions.Add(def);

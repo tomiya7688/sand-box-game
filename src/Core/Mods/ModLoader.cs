@@ -92,7 +92,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"mods フォルダを読めません: {modsRoot} ({ex.Message})");
+            _report.Warn($"mods フォルダを読めません: {modsRoot}（{ex.Message}）");
             return;
         }
         Array.Sort(mods, StringComparer.Ordinal);
@@ -149,7 +149,7 @@ public class ModLoader
             try { subs = Directory.GetDirectories(mod); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
             {
-                _report.Warn($"フォルダを読めません: {mod} ({ex.Message})");
+                _report.Warn($"フォルダを読めません: {mod}（{ex.Message}）");
                 continue;
             }
             foreach (var sub in subs)
@@ -642,7 +642,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            warn($"{dir}: textures フォルダを読めないため、絵 '{name}' を探せませんでした ({ex.Message})");
+            warn($"{dir}: textures フォルダを読めないため、絵 '{name}' を探せませんでした（{ex.Message}）");
             return null;
         }
     }
@@ -1111,7 +1111,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"フォルダを読めません: {dir} ({ex.Message})");
+            _report.Warn($"フォルダを読めません: {dir}（{ex.Message}）");
         }
     }
 
@@ -1131,7 +1131,7 @@ public class ModLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"フォルダを読めません: {dir} ({ex.Message})");
+            _report.Warn($"フォルダを読めません: {dir}（{ex.Message}）");
             return Array.Empty<string>();
         }
     }
@@ -1144,7 +1144,7 @@ public class ModLoader
         try { return File.ReadAllText(file, StrictUtf8); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"{file}: 読込に失敗しました ({ex.Message})");
+            _report.Warn($"{file}: 読み込みに失敗しました（{ex.Message}）");
             return null;
         }
         catch (DecoderFallbackException)

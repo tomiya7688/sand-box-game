@@ -251,7 +251,7 @@ public partial class Main : Node3D
         if (baseGenerator is null)
         {
             // 必須ブロックが欠けて地形を作れない。欠けた理由は上の警告に出ているので、ここでは起動を止めるだけにする（例外で落とさない）
-            GD.PushError("地形を作れないため起動を中止する。本体 mod（mods/base）の読込を確認してほしい。");
+            GD.PushError("地形を作れないため起動を中止する。本体 mod（mods/base）の読み込みを確認してほしい。");
             _startRefused = true;
             GetTree().Quit();
             return;
