@@ -31,4 +31,16 @@ printf '[ENGINE] LICENSE\n[ENGINE] src/\n[GAME] mods/demo/\n' > "$T/LICENSE"
 mkdir -p "$T/mods/demo"; echo d > "$T/mods/demo/日本語.json"; rm -f "$T/extra.txt" "$T/err"
 git -C "$T" add -A
 "$CHECK" "$T" >/dev/null 2>&1 || { echo "FAIL: 非 ASCII 名を分類できない"; exit 1; }
-echo "OK: license-check のテスト 5 件"
+# 6. 複数の行に当たるときは、最も長く一致する行の分類を使う（LICENSE の定め）。
+#    ENGINE の mods/base/ の下に GAME の 1 ファイルを置いたとき、分類は GAME になる（#106）
+T6="$(mktemp -d)"
+git -C "$T6" init -q
+printf '[ENGINE] LICENSE\n[ENGINE] mods/base/\n[GAME] mods/base/skin.json\n' > "$T6/LICENSE"
+mkdir -p "$T6/mods/base"; echo a > "$T6/mods/base/a.json"; echo s > "$T6/mods/base/skin.json"
+git -C "$T6" add -A
+out="$("$CHECK" --list "$T6" 2>/dev/null)" || { echo "FAIL: 最長一致の分類で失敗"; rm -rf "$T6"; exit 1; }
+printf '%s\n' "$out" | grep -qxF $'GAME\tmods/base/skin.json' || { echo "FAIL: 最長一致の行（GAME）が効かない: $out"; rm -rf "$T6"; exit 1; }
+printf '%s\n' "$out" | grep -qxF $'ENGINE\tmods/base/a.json' || { echo "FAIL: 短い行（ENGINE）の分類が変わった: $out"; rm -rf "$T6"; exit 1; }
+rm -rf "$T6"
+
+echo "OK: license-check のテスト 6 件"
