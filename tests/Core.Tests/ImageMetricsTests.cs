@@ -175,6 +175,66 @@ public class ImageMetricsTests
     }
 
     [Fact]
+    public void DiffRatio_IdenticalImages_IsZero()
+    {
+        var a = Solid(4, 4, 10, 20, 30);
+        var b = Solid(4, 4, 10, 20, 30);
+
+        Assert.Equal(0.0, ImageMetrics.DiffRatio(a, b, new PixelRect(0, 0, 4, 4), 0));
+    }
+
+    [Fact]
+    public void DiffRatio_OneOfSixteenPixelsChanged_IsOneSixteenth()
+    {
+        var a = Solid(4, 4, 0, 0, 0);
+        var b = Solid(4, 4, 0, 0, 0);
+        SetPixel(b, 2, 1, 255, 0, 0);
+
+        Assert.Equal(1.0 / 16.0, ImageMetrics.DiffRatio(a, b, new PixelRect(0, 0, 4, 4), 0), 9);
+    }
+
+    [Fact]
+    public void DiffRatio_DifferenceWithinTolerance_CountsAsSame()
+    {
+        var a = Solid(2, 2, 100, 100, 100);
+        var b = Solid(2, 2, 103, 100, 100);
+
+        Assert.Equal(0.0, ImageMetrics.DiffRatio(a, b, new PixelRect(0, 0, 2, 2), 3));
+        Assert.Equal(1.0, ImageMetrics.DiffRatio(a, b, new PixelRect(0, 0, 2, 2), 2));
+    }
+
+    [Fact]
+    public void DiffRatio_OnlyCountsInsideRect()
+    {
+        var a = Solid(4, 4, 0, 0, 0);
+        var b = Solid(4, 4, 0, 0, 0);
+        SetPixel(b, 0, 0, 255, 255, 255);
+
+        // 左上の変化は、右下だけの矩形には入らない。
+        Assert.Equal(0.0, ImageMetrics.DiffRatio(a, b, new PixelRect(2, 2, 2, 2), 0));
+    }
+
+    [Fact]
+    public void DiffRatio_SizeMismatch_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ImageMetrics.DiffRatio(Solid(4, 4, 0, 0, 0), Solid(4, 3, 0, 0, 0), new PixelRect(0, 0, 4, 3), 0));
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 2, 2)]
+    [InlineData(0, 0, 5, 2)]
+    [InlineData(0, 0, 0, 2)]
+    [InlineData(3, 3, 2, 2)]
+    public void DiffRatio_RectOutsideOrEmpty_Throws(int x, int y, int w, int h)
+    {
+        var a = Solid(4, 4, 0, 0, 0);
+        var b = Solid(4, 4, 0, 0, 0);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ImageMetrics.DiffRatio(a, b, new PixelRect(x, y, w, h), 0));
+    }
+
+    [Fact]
     public void Band_TopAlmostOne_StaysInsideImage()
     {
         // 高さ 64 で top が 1 に極めて近いと、以前は y=64（画像の外の行）・高さ 1 を返していた。
