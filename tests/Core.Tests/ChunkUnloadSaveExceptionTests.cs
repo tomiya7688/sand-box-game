@@ -40,7 +40,7 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
     public void Update_IoSaveException_DoesNotStopUnload()
     {
         var save = FailingSave();
-        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
         mgr.Update(new ChunkPos(0, 0), 100);
         _world.SetBlock(new WorldPos(3, 20, 4), _stone); // チャンク (0,0) を編集済みにする
@@ -58,7 +58,7 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
     public void SaveDirtyChunks_IoSaveException_ReportsFailureAndContinues()
     {
         var save = FailingSave();
-        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
         mgr.Update(new ChunkPos(0, 0), 100);
         _world.SetBlock(new WorldPos(3, 20, 4), _stone); // (0,0) は失敗する
@@ -79,7 +79,7 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
     public void Update_NotSavableChunk_DoesNotStopUnloadAndReportsFailure()
     {
         var reported = new List<(ChunkPos Pos, Exception Error)>();
-        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 1,
             save: new WorldSaveService(_dir), registry: _reg);
         mgr.OnSaveFailed += (p, e) => reported.Add((p, e));
         mgr.Update(new ChunkPos(0, 0), 100);
@@ -100,7 +100,7 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
     {
         var reported = new List<(ChunkPos Pos, Exception Error)>();
         var save = new WorldSaveService(_dir);
-        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
         mgr.OnSaveFailed += (p, e) => reported.Add((p, e));
         mgr.Update(new ChunkPos(0, 0), 100);
@@ -122,7 +122,7 @@ public class ChunkUnloadSaveExceptionTests : IDisposable
     {
         // #371: ArgumentException の派生（範囲外）はバグなので、チャンク単位の失敗として握りつぶさず伝える
         var save = new WorldSaveService(_dir);
-        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
         mgr.Update(new ChunkPos(0, 0), 100);
         _world.GetChunk(new ChunkPos(0, 0))!.BehaviorStates[-1] = new BlockBehaviorState("closed", 0, false, 0);

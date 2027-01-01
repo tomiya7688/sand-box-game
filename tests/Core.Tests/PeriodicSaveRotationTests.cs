@@ -33,7 +33,7 @@ public class PeriodicSaveRotationTests : IDisposable
             world.AddChunk(new Chunk(p) { SaveDirty = true });
         }
         var save = new WorldSaveService(_dir);
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 8), seed: 1, loadRadius: 0,
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 0,
             save: save, registry: reg);
 
         // 毎ティック dirty になり続けるチャンク（待機中の挙動）を模す：保存されたものは直後にまた dirty にする
@@ -77,7 +77,7 @@ public class PeriodicSaveRotationTests : IDisposable
             world.AddChunk(new Chunk(p) { SaveDirty = true });
         }
         var save = new WorldSaveService(_dir);
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 8), seed: 1, loadRadius: 0,
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 0,
             save: save, registry: reg);
 
         var savedCount = positions.ToDictionary(p => p, _ => 0);

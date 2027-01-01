@@ -47,7 +47,7 @@ public class FlatTerrainSubstitutesTests
     {
         var reg = RegistryWithout("base:grass");
 
-        var gen = new FlatTerrainGenerator(reg, 10, BaseSubstitutes());
+        var gen = new FlatTerrainGenerator(reg, 10, FlatTestNames.Base, BaseSubstitutes());
 
         var warning = Assert.Single(gen.Report.Warnings);
         Assert.Contains("base:grass", warning);
@@ -57,7 +57,7 @@ public class FlatTerrainSubstitutesTests
     [Fact]
     public void DirectConstruction_AllBlocksPresent_HasNoWarnings()
     {
-        var gen = new FlatTerrainGenerator(RegistryWithout(), 10, BaseSubstitutes());
+        var gen = new FlatTerrainGenerator(RegistryWithout(), 10, FlatTestNames.Base, BaseSubstitutes());
 
         Assert.Empty(gen.Report.Warnings);
     }
@@ -71,7 +71,7 @@ public class FlatTerrainSubstitutesTests
         var reg = RegistryWithout("base:grass");
         var stoneId = reg.IdOf("base:stone");
 
-        var chunk = new FlatTerrainGenerator(reg, 10, wg!.FlatSubstitutes).Generate(new ChunkPos(0, 0), 1);
+        var chunk = new FlatTerrainGenerator(reg, 10, FlatTestNames.Base, wg!.FlatSubstitutes).Generate(new ChunkPos(0, 0), 1);
 
         // 草の層（y=10）は JSON の代わり base:stone。C# 表なら base:dirt になる
         Assert.Equal(stoneId, chunk.Get(0, 10, 0));
@@ -83,7 +83,7 @@ public class FlatTerrainSubstitutesTests
     {
         var reg = RegistryWithout("base:grass");
 
-        var ex = Assert.Throws<InvalidOperationException>(() => new FlatTerrainGenerator(reg, 10, null));
+        var ex = Assert.Throws<InvalidOperationException>(() => new FlatTerrainGenerator(reg, 10, FlatTestNames.Base, null));
 
         Assert.Contains("base:grass", ex.Message);
     }
@@ -94,7 +94,7 @@ public class FlatTerrainSubstitutesTests
         var reg = RegistryWithout("base:grass");
         var report = new LoadReport();
 
-        Assert.False(FlatTerrainGenerator.TryCreate(reg, 10, null, report, out var gen));
+        Assert.False(FlatTerrainGenerator.TryCreate(reg, 10, FlatTestNames.Base, null, report, out var gen));
         Assert.Null(gen);
         var warning = Assert.Single(report.Warnings);
         Assert.Contains("base:grass", warning);
@@ -106,7 +106,7 @@ public class FlatTerrainSubstitutesTests
     {
         var reg = RegistryWithout(Required);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => new FlatTerrainGenerator(reg, 10, BaseSubstitutes()));
+        var ex = Assert.Throws<InvalidOperationException>(() => new FlatTerrainGenerator(reg, 10, FlatTestNames.Base, BaseSubstitutes()));
 
         foreach (var name in Required) Assert.Contains(name, ex.Message);
     }
@@ -117,7 +117,7 @@ public class FlatTerrainSubstitutesTests
         var reg = RegistryWithout(Required);
         var report = new LoadReport();
 
-        var ok = FlatTerrainGenerator.TryCreate(reg, 10, BaseSubstitutes(), report, out var gen);
+        var ok = FlatTerrainGenerator.TryCreate(reg, 10, FlatTestNames.Base, BaseSubstitutes(), report, out var gen);
 
         Assert.False(ok);
         Assert.Null(gen);

@@ -30,7 +30,7 @@ public class FinalReviewFixTests : IDisposable
         var reg = MakeRegistry(out var stone, out _);
         var world = new World(reg);
         var save = new WorldSaveService(_dir);
-        var gen = new PersistentWorldGenerator(save, reg, new FlatTerrainGenerator(reg, 8));
+        var gen = new PersistentWorldGenerator(save, reg, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base));
         var mgr = new ChunkManager(world, gen, seed: 1, loadRadius: 1, save: save, registry: reg);
         mgr.Update(new ChunkPos(0, 0), 100);
 
@@ -53,7 +53,7 @@ public class FinalReviewFixTests : IDisposable
         // 別の World / ChunkManager で同じディレクトリから読み直しても編集が残る（R42）
         var world2 = new World(reg);
         var mgr2 = new ChunkManager(world2,
-            new PersistentWorldGenerator(save, reg, new FlatTerrainGenerator(reg, 8)), seed: 1, loadRadius: 1,
+            new PersistentWorldGenerator(save, reg, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base)), seed: 1, loadRadius: 1,
             save: save, registry: reg);
         mgr2.Update(new ChunkPos(0, 0), 100);
         Assert.Equal(stone, world2.GetBlock(edit));
@@ -69,7 +69,7 @@ public class FinalReviewFixTests : IDisposable
         {
             if (((FileStream)s).Name.Contains("chunk_0_0")) throw new IOException("injected");
         });
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 8), seed: 1, loadRadius: 1,
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 1,
             save: save, registry: reg);
         mgr.Update(new ChunkPos(0, 0), 100);
         world.SetBlock(new WorldPos(3, 20, 4), stone);
@@ -98,7 +98,7 @@ public class FinalReviewFixTests : IDisposable
         var reg = MakeRegistry(out var stone, out _);
         Assert.False(new Chunk(new ChunkPos(0, 0)).SaveDirty);
 
-        var gen = new PersistentWorldGenerator(new WorldSaveService(_dir), reg, new FlatTerrainGenerator(reg, 8));
+        var gen = new PersistentWorldGenerator(new WorldSaveService(_dir), reg, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base));
         var world = new World(reg);
         var mgr = new ChunkManager(world, gen, seed: 1, loadRadius: 1);
         mgr.Update(new ChunkPos(0, 0), 100);
@@ -199,7 +199,7 @@ public class FinalReviewFixTests : IDisposable
         var reg = MakeRegistry(out _, out _);
         Directory.CreateDirectory(_dir);
         File.WriteAllBytes(Path.Combine(_dir, "chunk_0_0.sbch"), new byte[] { 1, 2, 3 });
-        var gen = new PersistentWorldGenerator(new WorldSaveService(_dir), reg, new FlatTerrainGenerator(reg, 8));
+        var gen = new PersistentWorldGenerator(new WorldSaveService(_dir), reg, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base));
 
         gen.Generate(new ChunkPos(0, 0), 1);
         var first = gen.DrainWarnings();
@@ -217,7 +217,7 @@ public class FinalReviewFixTests : IDisposable
     {
         var reg = MakeRegistry(out _, out _);
         Directory.CreateDirectory(_dir);
-        var gen = new PersistentWorldGenerator(new WorldSaveService(_dir), reg, new FlatTerrainGenerator(reg, 8));
+        var gen = new PersistentWorldGenerator(new WorldSaveService(_dir), reg, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base));
 
         // 同じ破損チャンクを繰り返し読み込んでも、未取り出しの警告は1件だけ
         File.WriteAllBytes(Path.Combine(_dir, "chunk_0_0.sbch"), new byte[] { 1 });

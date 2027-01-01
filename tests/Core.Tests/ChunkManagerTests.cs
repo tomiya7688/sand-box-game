@@ -18,7 +18,7 @@ public class ChunkManagerTests
     public void Update_LoadsChunksWithinRadius()
     {
         var (reg, world) = Setup();
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60), seed: 1, loadRadius: 2);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1, loadRadius: 2);
         mgr.Update(new ChunkPos(0, 0), maxGeneratePerFrame: 100);
         Assert.NotNull(world.GetChunk(new ChunkPos(2, 2)));
         Assert.Null(world.GetChunk(new ChunkPos(3, 0)));
@@ -28,7 +28,7 @@ public class ChunkManagerTests
     public void Update_RespectsPerFrameBudget()
     {
         var (reg, world) = Setup();
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60), seed: 1, loadRadius: 2);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1, loadRadius: 2);
         mgr.Update(new ChunkPos(0, 0), maxGeneratePerFrame: 3);
         Assert.Equal(3, world.LoadedChunks.Count());
     }
@@ -37,7 +37,7 @@ public class ChunkManagerTests
     public void Update_GeneratesNearestFirst()
     {
         var (reg, world) = Setup();
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60), seed: 1, loadRadius: 3);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1, loadRadius: 3);
         mgr.Update(new ChunkPos(0, 0), maxGeneratePerFrame: 1);
         Assert.NotNull(world.GetChunk(new ChunkPos(0, 0)));
     }
@@ -46,7 +46,7 @@ public class ChunkManagerTests
     public void Update_UnloadsChunksOutsideRadius_AndFiresOnUnloadingBeforeRemoval()
     {
         var (reg, world) = Setup();
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60), seed: 1, loadRadius: 1);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1, loadRadius: 1);
         mgr.Update(new ChunkPos(0, 0), 100);
         var unloaded = new List<ChunkPos>();
         bool stillLoadedAtEvent = true;
@@ -65,7 +65,7 @@ public class ChunkManagerTests
     public void LoadRadius_Shrink_UnloadsFarChunksOnNextUpdate()
     {
         var (reg, world) = Setup();
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60), seed: 1, loadRadius: 3);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1, loadRadius: 3);
         mgr.Update(new ChunkPos(0, 0), 100);
         Assert.NotNull(world.GetChunk(new ChunkPos(3, 0)));
         mgr.LoadRadius = 2;
@@ -78,7 +78,7 @@ public class ChunkManagerTests
     public void LoadRadius_Grow_LoadsMoreOnNextUpdate()
     {
         var (reg, world) = Setup();
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60), seed: 1, loadRadius: 1);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1, loadRadius: 1);
         mgr.Update(new ChunkPos(0, 0), 100);
         Assert.Null(world.GetChunk(new ChunkPos(2, 0)));
         mgr.LoadRadius = 2;
@@ -91,7 +91,7 @@ public class ChunkManagerTests
     public void LoadRadius_Negative_Throws()
     {
         var (reg, world) = Setup();
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60), seed: 1, loadRadius: 2);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1, loadRadius: 2);
         Assert.Throws<ArgumentOutOfRangeException>(() => mgr.LoadRadius = -1);
         Assert.Equal(2, mgr.LoadRadius);
     }
@@ -100,7 +100,7 @@ public class ChunkManagerTests
     public void LoadRadius_DefaultIsEight()
     {
         var (reg, world) = Setup();
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60), seed: 1);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1);
         Assert.Equal(8, mgr.LoadRadius);
         mgr.Update(new ChunkPos(0, 0), 1000);
         Assert.NotNull(world.GetChunk(new ChunkPos(8, 0)));
@@ -111,7 +111,7 @@ public class ChunkManagerTests
     public void Generator_IsDeterministic()
     {
         var (reg, _) = Setup();
-        var gen = new FlatTerrainGenerator(reg, 60);
+        var gen = new FlatTerrainGenerator(reg, 60, FlatTestNames.Base);
         var a = gen.Generate(new ChunkPos(4, -2), 1);
         var b = gen.Generate(new ChunkPos(4, -2), 1);
         Assert.Equal(a.Get(3, 60, 3), b.Get(3, 60, 3));
@@ -130,7 +130,7 @@ public class ChunkManagerTests
         var grass = reg.Register(new BlockDefinition("base:grass", true, new Color32(0, 200, 0)));
         var stone = reg.Register(new BlockDefinition("base:stone", true, new Color32(128, 128, 128)));
         var dirt = reg.Register(new BlockDefinition("base:dirt", true, new Color32(134, 96, 67)));
-        var chunk = new FlatTerrainGenerator(reg, 10).Generate(new ChunkPos(0, 0), 1);
+        var chunk = new FlatTerrainGenerator(reg, 10, FlatTestNames.Base).Generate(new ChunkPos(0, 0), 1);
         Assert.Equal(grass, chunk.Get(0, 10, 0));
         Assert.Equal(dirt, chunk.Get(0, 9, 0));
         Assert.Equal(stone, chunk.Get(0, 4, 0));

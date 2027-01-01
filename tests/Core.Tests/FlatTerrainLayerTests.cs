@@ -19,7 +19,7 @@ public class FlatTerrainLayerTests
     public void DefaultSurface_HasStoneBelow_DirtLayer_GrassOnTop()
     {
         var reg = MakeRegistry(out var stone, out var dirt, out var grass);
-        var chunk = new FlatTerrainGenerator(reg, 8).Generate(new ChunkPos(0, 0), 1);
+        var chunk = new FlatTerrainGenerator(reg, 8, FlatTestNames.Base).Generate(new ChunkPos(0, 0), 1);
 
         Assert.Equal(stone, chunk.Get(3, 4, 3));
         Assert.Equal(stone, chunk.Get(3, 0, 3));
@@ -34,7 +34,7 @@ public class FlatTerrainLayerTests
     public void DefaultSurface_DirtLayer_IsPresentAtEveryColumn()
     {
         var reg = MakeRegistry(out var stone, out var dirt, out var grass);
-        var chunk = new FlatTerrainGenerator(reg, 8).Generate(new ChunkPos(0, 0), 1);
+        var chunk = new FlatTerrainGenerator(reg, 8, FlatTestNames.Base).Generate(new ChunkPos(0, 0), 1);
 
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)

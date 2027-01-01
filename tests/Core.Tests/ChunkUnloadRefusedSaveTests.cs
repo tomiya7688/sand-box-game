@@ -34,7 +34,7 @@ public class ChunkUnloadRefusedSaveTests : IDisposable
     public void Update_RefusedSave_KeepsDirtyChunkLoaded_AndReportsPosition()
     {
         var save = new WorldSaveService(_dir) { SaveRefusedReason = "world.json が無いため保存を止めている" };
-        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8, FlatTestNames.Base), seed: 1, loadRadius: 1,
             save: save, registry: _reg);
         mgr.Update(new ChunkPos(0, 0), 100);
         _world.SetBlock(new WorldPos(3, 20, 4), _stone); // チャンク (0,0) を編集済みにする

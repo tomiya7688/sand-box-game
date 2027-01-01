@@ -41,7 +41,7 @@ public partial class DevEntry : Node
                 { NoFloor: true } => config with { WorldGeneratorFactory = _ => new EmptyWorldGenerator() },
                 { TerrainOne: true, TerrainTwo: true } => config with { WorldGeneratorFactory = registry => CreateTerrainOne(registry, WorldGenSelection.Terrain2) },
                 { TerrainOne: true } => config with { WorldGeneratorFactory = registry => CreateTerrainOne(registry, WorldGenSelection.Terrain1) },
-                _ => config with { WorldGeneratorFactory = registry => new FlatTerrainGenerator(registry, 8) },
+                _ => config with { WorldGeneratorFactory = registry => CreateFlat(registry) },
             };
         }
 
@@ -66,16 +66,39 @@ public partial class DevEntry : Node
     /// <summary>地形の生成に失敗したときの理由（無ければ null）。SetupVisualCheck が result.json に残す（#500）。</summary>
     private string? _generationError;
 
-    /// <summary>terrain-1 / terrain-2 の生成器を作る（seed は Main.DefaultSeed と同じ 12345。version で洞窟の有無を選ぶ）。mod は使い捨てのレジストリで読み、ブロック ID は引数の registry で引く。</summary>
-    private IWorldGenerator CreateTerrainOne(BlockRegistry registry, string version)
+    /// <summary>平らな地面の生成器。石・土・草の名前は mod の worldgen（既定）から受け取る（#530）。作れなければ空の世界にして失敗を残す。</summary>
+    private IWorldGenerator CreateFlat(BlockRegistry registry)
     {
-        const long TerrainOneSeed = 12345;
+        var loader = LoadModDefinitions();
+        var worldGen = loader.WorldGen.TryGet(TerrainOneBuilder.WorldGenId, out var wg) ? wg : null;
+        var report = new LoadReport();
+        if (FlatTerrainGenerator.TryCreate(registry, 8, worldGen?.Surface, worldGen?.FlatSubstitutes, report, out var flat))
+        {
+            foreach (var w in report.Warnings) GD.PushWarning(w);
+            return flat!;
+        }
+        foreach (var w in report.Warnings) GD.PushError(w);
+        _generationError = string.Join("、", report.Warnings);
+        return new EmptyWorldGenerator();
+    }
+
+    /// <summary>mods を使い捨てのレジストリで読む（SANDBOX_MODS_DIR か res://mods）。警告は GD に出す。</summary>
+    private ModLoader LoadModDefinitions()
+    {
         var report = new LoadReport();
         var loader = new ModLoader(new BlockRegistry(), new ItemRegistry(), report,
             new BehaviorRegistry(), new AnimationRegistry(), new StructureLibrary());
         var modsDir = System.Environment.GetEnvironmentVariable("SANDBOX_MODS_DIR");
         loader.LoadMods(modsDir is { Length: > 0 } ? modsDir : ProjectSettings.GlobalizePath("res://mods"));
         foreach (var w in report.Warnings) GD.PushWarning(w);
+        return loader;
+    }
+
+    /// <summary>terrain-1 / terrain-2 の生成器を作る（seed は Main.DefaultSeed と同じ 12345。version で洞窟の有無を選ぶ）。mod は使い捨てのレジストリで読み、ブロック ID は引数の registry で引く。</summary>
+    private IWorldGenerator CreateTerrainOne(BlockRegistry registry, string version)
+    {
+        const long TerrainOneSeed = 12345;
+        var loader = LoadModDefinitions();
 
         var warnings = new System.Collections.Generic.List<string>();
         var created = GeneratorCreation<IWorldGenerator>.Try(

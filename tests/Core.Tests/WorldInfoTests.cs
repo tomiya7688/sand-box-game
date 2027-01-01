@@ -249,7 +249,7 @@ public class WorldInfoTests
             var good = new Chunk(new ChunkPos(1, 0)) { SaveDirty = true };
             world.AddChunk(bad);
             world.AddChunk(good);
-            var manager = new ChunkManager(world, new FlatTerrainGenerator(reg, 8), 1);
+            var manager = new ChunkManager(world, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base), 1);
 
             // chunk_0_0 の保存だけ失敗させる
             var save = new WorldSaveService(dir, s =>
@@ -281,7 +281,7 @@ public class WorldInfoTests
             var world = new World(reg);
             // R37: 新規チャンクは既定で SaveDirty=false なので、編集済みとして明示的に立てる
             for (int i = 0; i < 3; i++) world.AddChunk(new Chunk(new ChunkPos(i, 0)) { SaveDirty = true });
-            var manager = new ChunkManager(world, new FlatTerrainGenerator(reg, 8), 1);
+            var manager = new ChunkManager(world, new FlatTerrainGenerator(reg, 8, FlatTestNames.Base), 1);
 
             var failed = manager.SaveDirtyChunks(new WorldSaveService(dir), reg, maxChunks: 2);
 

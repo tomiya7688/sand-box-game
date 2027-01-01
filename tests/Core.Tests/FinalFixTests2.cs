@@ -105,7 +105,7 @@ public class FinalFixTests2 : IDisposable
     {
         var (reg, world, good, bad) = TwoChunks();
         var save = new WorldSaveService(Path.Combine(_tmp, "save"));
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 1), 1, 1, save, reg);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 1, FlatTestNames.Base), 1, 1, save, reg);
         var failed = mgr.SaveDirtyChunks(save, reg);
         Assert.Equal(new[] { bad.Pos }, failed.ToArray());
         Assert.True(bad.SaveDirty);
@@ -117,7 +117,7 @@ public class FinalFixTests2 : IDisposable
     {
         var (reg, world, good, bad) = TwoChunks();
         var save = new WorldSaveService(Path.Combine(_tmp, "save"));
-        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 1), 1, 0, save, reg);
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 1, FlatTestNames.Base), 1, 0, save, reg);
         var failed = mgr.Update(new ChunkPos(100, 100), 0);
         Assert.Equal(new[] { bad.Pos }, failed.ToArray());
         Assert.NotNull(world.GetChunk(bad.Pos));

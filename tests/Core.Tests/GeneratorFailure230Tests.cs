@@ -43,7 +43,7 @@ public class GeneratorFailure230Tests
         reg.Register(new BlockDefinition("base:dirt", true, new Color32(134, 96, 67)));
         reg.Register(new BlockDefinition("base:grass", true, new Color32(0, 200, 0)));
         var world = new World(reg);
-        var gen = new ThrowingAtGenerator(new FlatTerrainGenerator(reg, 8), new ChunkPos(0, 0));
+        var gen = new ThrowingAtGenerator(new FlatTerrainGenerator(reg, 8, FlatTestNames.Base), new ChunkPos(0, 0));
         var mgr = new ChunkManager(world, gen, seed: 1, loadRadius: 1);
 
         // 期待: 生成器の例外で Update が落ちず、失敗したチャンク以外は読み込まれる。
@@ -67,7 +67,7 @@ public class GeneratorFailure230Tests
         reg.Register(new BlockDefinition("base:grass", true, new Color32(0, 200, 0)));
         var world = new World(reg);
         var failAt = new ChunkPos(0, 0);
-        var gen = new ThrowingAtGenerator(new FlatTerrainGenerator(reg, 8), failAt);
+        var gen = new ThrowingAtGenerator(new FlatTerrainGenerator(reg, 8, FlatTestNames.Base), failAt);
         var mgr = new ChunkManager(world, gen, seed: 1, loadRadius: 1);
         var reported = new List<ChunkPos>();
         mgr.OnGenerateFailed += (pos, _) => reported.Add(pos);

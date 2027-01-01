@@ -106,7 +106,8 @@ public partial class Main : Node3D
     private IWorldGenerator? CreateGenerator(string name, LoadReport report, WorldGenRegistry worldGen) => name switch
     {
         WorldGeneratorNames.Flat => FlatTerrainGenerator.TryCreate(_registry, SurfaceY,
-            worldGen.TryGet(TerrainOneBuilder.WorldGenId, out var wg) ? wg.FlatSubstitutes : null, report, out var flat) ? flat : null,
+            worldGen.TryGet(TerrainOneBuilder.WorldGenId, out var wg) ? wg.Surface : null,
+            worldGen.TryGet(TerrainOneBuilder.WorldGenId, out var wg2) ? wg2.FlatSubstitutes : null, report, out var flat) ? flat : null,
         _ => throw new System.InvalidOperationException($"生成器「{name}」の作り方が未登録。"),
     };
 

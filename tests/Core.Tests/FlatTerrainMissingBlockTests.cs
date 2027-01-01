@@ -46,7 +46,7 @@ public class FlatTerrainMissingBlockTests
         var reg = RegistryWithout(missing);
         var report = new LoadReport();
 
-        var ok = FlatTerrainGenerator.TryCreate(reg, 10, Subs(), report, out var gen);
+        var ok = FlatTerrainGenerator.TryCreate(reg, 10, FlatTestNames.Base, Subs(), report, out var gen);
 
         Assert.True(ok);
         Assert.NotNull(gen);
@@ -66,7 +66,7 @@ public class FlatTerrainMissingBlockTests
         // 代わりのブロックを使う層だけ置き換え、それ以外は元のブロックのまま
         ushort Expect(string name) => reg.IdOf(name == missing ? fallback : name);
 
-        var chunk = new FlatTerrainGenerator(reg, 10, Subs()).Generate(new ChunkPos(0, 0), 1);
+        var chunk = new FlatTerrainGenerator(reg, 10, FlatTestNames.Base, Subs()).Generate(new ChunkPos(0, 0), 1);
 
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)
@@ -84,7 +84,7 @@ public class FlatTerrainMissingBlockTests
         var reg = RegistryWithout();
         var report = new LoadReport();
 
-        var ok = FlatTerrainGenerator.TryCreate(reg, 10, Subs(), report, out var gen);
+        var ok = FlatTerrainGenerator.TryCreate(reg, 10, FlatTestNames.Base, Subs(), report, out var gen);
 
         Assert.True(ok);
         Assert.NotNull(gen);
@@ -97,7 +97,7 @@ public class FlatTerrainMissingBlockTests
         var reg = RegistryWithout(Required);
         var report = new LoadReport();
 
-        var ok = FlatTerrainGenerator.TryCreate(reg, 10, Subs(), report, out var gen);
+        var ok = FlatTerrainGenerator.TryCreate(reg, 10, FlatTestNames.Base, Subs(), report, out var gen);
 
         Assert.False(ok);
         Assert.Null(gen);

@@ -1,6 +1,6 @@
 namespace SandBox.Core;
 
-/// <summary>平らな地形を作る生成器。乱数を使わないためシードは無視する。石・土・草の ID は読込済みレジストリから引く。
+/// <summary>平らな地形を作る生成器。乱数を使わないためシードは無視する。石・土・草のブロック名は worldgen の surface 節から受け取り、読込済みレジストリから ID を引く（#530。C# に名前を書かない）。
 /// 層: 地表（SurfaceY）が草、その下 3 層が土、さらに下が石。SurfaceY=8 なら y=0〜4 が石、y=5〜7 が土、y=8 が草。
 /// 必須ブロックが欠けたときの代わりは mod の worldgen JSON（flat_substitutes）から受け取る（Issue #366。C# は ID を決めない）。
 /// JSON に代わりが無ければ、その役割で起動できない旨を報告して例外にする（空気では埋めない）。
@@ -10,13 +10,13 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
     /// <summary>地表の草の直下から石までの土の層の厚さ（SurfaceY=8 のとき y=5〜7）。</summary>
     private const int DirtDepth = 3;
 
-    /// <summary>役割（flat_substitutes のキー）と、その役割の既定の ID。既定の ID は本体 mod の命名に合わせた検索名。</summary>
-    private static readonly (string Role, string Name)[] Roles =
-    {
-        ("stone", "base:stone"),
-        ("dirt", "base:dirt"),
-        ("grass", "base:grass"),
-    };
+    /// <summary>役割（flat_substitutes のキー）と、その役割のブロック名（worldgen の surface 節）。</summary>
+    private static (string Role, string Name)[] Roles(SurfaceBlockNames names) =>
+    [
+        ("stone", names.Stone),
+        ("dirt", names.Dirt),
+        ("grass", names.Grass),
+    ];
 
     private readonly int _surfaceY;
     private readonly ushort _stone;
@@ -30,7 +30,7 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
     /// 必須ブロックを解決して生成器を作る。欠けたものは substitutes（役割 → 代わりの ID の順）で埋め、代わりを使った旨を <see cref="Report"/> に書く。
     /// 代わりも無い役割が 1 つでもあれば、欠けた役割をすべて挙げた例外を投げる（空気では起動しない）。
     /// </summary>
-    public FlatTerrainGenerator(BlockRegistry registry, int surfaceY, IReadOnlyDictionary<string, IReadOnlyList<string>>? substitutes = null, LoadReport? report = null)
+    public FlatTerrainGenerator(BlockRegistry registry, int surfaceY, SurfaceBlockNames names, IReadOnlyDictionary<string, IReadOnlyList<string>>? substitutes = null, LoadReport? report = null)
     {
         if (surfaceY < 0 || surfaceY >= Chunk.Height)
             throw new ArgumentOutOfRangeException(nameof(surfaceY));
@@ -39,7 +39,7 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
 
         var ids = new Dictionary<string, ushort>(StringComparer.Ordinal);
         var unresolved = new List<string>();
-        foreach (var (role, name) in Roles)
+        foreach (var (role, name) in Roles(names))
         {
             if (TryResolve(registry, substitutes, role, name, Report, out var id)) ids[role] = id;
             else unresolved.Add(name);
@@ -57,18 +57,23 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
     /// 生成器を作って true を返す。欠けた役割が代わりで埋まるなら起動し、代わりを使った旨を警告に書く。
     /// 代わりも無い役割があれば生成器を作らず false を返し、その役割ごとに警告を書く（例外にしない）。
     /// </summary>
-    public static bool TryCreate(BlockRegistry registry, int surfaceY, IReadOnlyDictionary<string, IReadOnlyList<string>>? substitutes, LoadReport report, out FlatTerrainGenerator? generator)
+    public static bool TryCreate(BlockRegistry registry, int surfaceY, SurfaceBlockNames? names, IReadOnlyDictionary<string, IReadOnlyList<string>>? substitutes, LoadReport report, out FlatTerrainGenerator? generator)
     {
         generator = null;
+        if (names is null)
+        {
+            report.Warn("地形生成に必要な石・土・草のブロック名（worldgen の surface 節）がありません");
+            return false;
+        }
         bool resolvable = true;
-        foreach (var (role, name) in Roles)
+        foreach (var (role, name) in Roles(names))
         {
             if (TryResolve(registry, substitutes, role, name, null, out _)) continue;
             resolvable = false;
             report.Warn($"地形生成に必要なブロックが未登録で、代わりもありません: {name}（本体 mod の読込に失敗している可能性があります）");
         }
         if (!resolvable) return false;
-        generator = new FlatTerrainGenerator(registry, surfaceY, substitutes, report);
+        generator = new FlatTerrainGenerator(registry, surfaceY, names, substitutes, report);
         return true;
     }
 
