@@ -29,6 +29,10 @@ public static class KeyframeSampler
         var pivot = def.Pivot;
         if (frames.Count == 0) return new AnimationPose(new Vec3(0, 0, 0), new Vec3(0, 0, 0), new Vec3(1, 1, 1), pivot, 0f);
 
+        // 時刻が NaN、または周回中の無限大は姿勢を決められないので先頭の姿勢にする（Issue #118）。
+        // 周回しない ±∞ は下の端への丸めで有限な姿勢になる。
+        if (float.IsNaN(time) || (def.Loop && float.IsInfinity(time))) return ToPose(frames[0], pivot);
+
         if (def.Loop && def.Duration > 0f)
         {
             time %= def.Duration;
