@@ -779,8 +779,8 @@ public partial class Main : Node3D
         bool showNow = _saveNotice.ShouldShow(message);
         if (message != null && _save.SaveRefusedReason != null && _gaveUpLabel != null) _gaveUpLabel.Text = message;
         else if (showNow) _hud?.ShowMessage(message!, 5.0);
-        var worldInfoFailed = SaveWorldInfo(result);
-        var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfoFailed);
+        var worldInfo = SaveWorldInfo(result);
+        var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfo == WorldInfoSaveOutcome.Failed, worldInfo == WorldInfoSaveOutcome.Skipped);
         // 結果の文も、変わったときだけ出す。同じ world.json の失敗が 30 秒ごとに続いても繰り返さない（#228）
         if (final != message && _finalNotice.ShouldShow(final)) _hud?.ShowMessage(final!, 5.0);
         return final;
@@ -803,11 +803,14 @@ public partial class Main : Node3D
         catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("容器の中身の保存に失敗した", e, _containersPath)); return true; }
     }
 
-    /// <summary>world.json を保存する。失敗や、チャンクの失敗で書かなかった場合は true（ログには残す）。書けない状態なら何もせず false。</summary>
-    private bool SaveWorldInfo(AutosaveResult result)
+    /// <summary>
+    /// world.json を保存する。失敗は Failed（ログと終了時の文に残す）。チャンクの保存が残っていて書かなかったのは Skipped（失敗ではない。#365）。
+    /// 読めなかった world.json などで書かない状態（SaveIfAllowed が null）は、失敗ではないので Written を返す。
+    /// </summary>
+    private WorldInfoSaveOutcome SaveWorldInfo(AutosaveResult result)
     {
         // 容器の中身は world.json より先に書く。書けなければ world.json も書かない（持ち物と中身の食い違いを残さないため）
-        if (SaveContainers(result)) return true;
+        if (SaveContainers(result)) return WorldInfoSaveOutcome.Failed;
         try
         {
             var p = _player.GlobalPosition;
@@ -822,11 +825,17 @@ public partial class Main : Node3D
                 RespawnCountdown: _playerState?.IsDead == true ? _playerState.RespawnCountdown : null, WorldTime: _dayCycle.TimeOfDay) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
-            if (saved is null || saved.Ok) return false;
+            if (saved is null || saved.Ok) return WorldInfoSaveOutcome.Written;
+            if (saved.SkippedForChunks)
+            {
+                // チャンクの保存が残っているための見送り。失敗の文にしない（#365）
+                Warn(FailureText.Describe("ワールド情報は書かなかった（チャンクの保存が残っている）", saved.Error, _worldInfoPath));
+                return WorldInfoSaveOutcome.Skipped;
+            }
             Warn(FailureText.Describe("ワールド情報の保存に失敗した", saved.Error, _worldInfoPath));
-            return true;
+            return WorldInfoSaveOutcome.Failed;
         }
-        catch (System.IO.IOException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); return true; }
-        catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); return true; }
+        catch (System.IO.IOException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); return WorldInfoSaveOutcome.Failed; }
+        catch (System.UnauthorizedAccessException e) { Warn(FailureText.Describe("ワールド情報の保存に失敗した", e, _worldInfoPath)); return WorldInfoSaveOutcome.Failed; }
     }
 }

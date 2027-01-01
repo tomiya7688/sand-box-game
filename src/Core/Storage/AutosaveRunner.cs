@@ -19,6 +19,14 @@ public sealed record AutosaveResult(IReadOnlyList<ChunkPos> Failed, IReadOnlyLis
 /// チャンクごとに連続失敗を数え、上限（既定 5 回）に達したら、それ以後の定期保存では試さない。
 /// 保存に成功すると、そのチャンクの回数はリセットされる。
 /// </summary>
+/// <summary>終了時などの world.json の保存の結果。Skipped は失敗ではなく、チャンクの保存が残っていて書かなかったこと（#365）。</summary>
+public enum WorldInfoSaveOutcome
+{
+    Written,
+    Skipped,
+    Failed,
+}
+
 public sealed class AutosaveRunner
 {
     /// <summary>連続失敗の上限（この回数に達したチャンクは再試行を止める）。</summary>
@@ -116,12 +124,21 @@ public sealed class AutosaveRunner
     /// <summary>終了時に world.json の保存が失敗したときの文。終了後は再試行されないので、その旨を書く。</summary>
     public const string WorldInfoExitFailureText = "ワールド情報（world.json）の保存に失敗した。もう一度閉じると終了する。";
 
+    /// <summary>終了時にチャンクの失敗で world.json を書かなかったときの文（失敗ではない。Issue #365）。</summary>
+    public const string WorldInfoSkippedExitText = "ワールド情報（world.json）は、チャンクの保存が終わっていないため書かなかった。前の内容が残っている。";
+
     /// <summary>
     /// 保存全体の結果の文。終了時（retryGaveUp）に world.json の保存が失敗していたら、その文を足す。
+    /// 失敗ではなくチャンクの失敗で書かなかった場合（worldInfoSkipped）は、別の文を足す（#365）。
     /// それ以外は saveMessage をそのまま返す。
     /// </summary>
-    public static string? ResultMessage(string? saveMessage, bool retryGaveUp, bool worldInfoFailed) =>
-        retryGaveUp && worldInfoFailed ? (saveMessage ?? "") + WorldInfoExitFailureText : saveMessage;
+    public static string? ResultMessage(string? saveMessage, bool retryGaveUp, bool worldInfoFailed, bool worldInfoSkipped = false)
+    {
+        if (!retryGaveUp) return saveMessage;
+        if (worldInfoFailed) return (saveMessage ?? "") + WorldInfoExitFailureText;
+        if (worldInfoSkipped) return (saveMessage ?? "") + WorldInfoSkippedExitText;
+        return saveMessage;
+    }
 
     // 今回、再試行を止めたチャンクがあるときの通知。位置と上限の回数を書く
     private static string? GiveUpMessage(IReadOnlyList<ChunkPos> gaveUp, int limit)

@@ -47,7 +47,11 @@ public sealed record WorldInfoLoadResult(
 /// world.json の保存結果。Ok が false のとき Error に理由を入れる（成功時は空文字）。
 /// 値が保存できない（NaN や無限大を含む）場合は例外を投げず、このレコードで失敗を返す。元のファイルには触れない。
 /// </summary>
-public sealed record WorldInfoSaveResult(bool Ok, string Error);
+public sealed record WorldInfoSaveResult(bool Ok, string Error)
+{
+    /// <summary>チャンクの保存が残っているため、書かずに止めた（失敗ではない。前の world.json を残す）。Issue #365。</summary>
+    public bool SkippedForChunks { get; init; }
+}
 
 /// <summary>WorldInfo を JSON ファイルとして保存・読込する。</summary>
 public static class WorldInfoStore
@@ -203,7 +207,7 @@ public static class WorldInfoStore
     public static WorldInfoSaveResult SaveAfterChunks(string path, WorldInfo info, AutosaveResult chunks, int gaveUpCount)
     {
         if (chunks.Failed.Count > 0 || gaveUpCount > 0 || chunks.Pending > 0)
-            return new WorldInfoSaveResult(false, "チャンクの保存が残っている（失敗・上限・保存停止）ため、world.json を書かない（前の world.json を残す）。");
+            return new WorldInfoSaveResult(false, "チャンクの保存が残っている（失敗・上限・保存停止）ため、world.json を書かない（前の world.json を残す）。") { SkippedForChunks = true };
         return Save(path, info);
     }
 
