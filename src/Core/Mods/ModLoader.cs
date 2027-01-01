@@ -247,6 +247,22 @@ public class ModLoader
     {
         var modName = Path.GetFileName(modDir);
         var modNameValid = IsValidNamespace(modName);
+        // #112: サブフォルダの中の構造物は読まない（ID の作り方を決めていない）。黙って消えないよう、サブフォルダごとに警告する。
+        try
+        {
+            if (Directory.Exists(dir))
+            {
+                foreach (var sub in Directory.GetDirectories(dir))
+                {
+                    if (Path.GetFileName(sub).StartsWith('.')) continue;
+                    _report.Warn($"{sub}: 構造物のサブフォルダの中の JSON は読み込まれません（structures の直下に置いてください）");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
+        {
+            _report.Warn($"フォルダを読めません: {dir} ({ex.Message})");
+        }
         foreach (var file in JsonFiles(dir))
         {
             var stem = Path.GetFileNameWithoutExtension(file);

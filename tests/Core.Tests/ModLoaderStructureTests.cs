@@ -49,6 +49,19 @@ public class ModLoaderStructureTests : IDisposable
     }
 
     [Fact]
+    public void LoadMods_TemplateInSubfolder_IsNotLoadedButWarned()
+    {
+        // #112: サブフォルダは読まない（ID の作り方を決めていないため）。黙って消えないよう警告する。
+        Put("base", "blocks", "stone.json", Stone);
+        Put("sample", Path.Combine("structures", "houses"), "hut.json", Hut);
+        var (loader, report) = Load();
+        Assert.Empty(loader.Structures.Entries);
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("houses", warning);
+        Assert.Contains("読み込まれません", warning);
+    }
+
+    [Fact]
     public void LoadMods_EmptyName_FallsBackToFileStem()
     {
         Put("base", "blocks", "stone.json", Stone);
