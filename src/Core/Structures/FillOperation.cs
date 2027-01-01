@@ -75,9 +75,7 @@ public static class FillOperation
     /// <summary>範囲の検証。通れば null、拒否なら理由を返す。Fill と ReplaceBlocks で共通。</summary>
     private static FillResult? Validate(World world, Box box, ushort blockId)
     {
-        if (box.Volume > FillLimits.MaxVolume)
-            return Fail(FillReason.TooLarge,
-                $"範囲が大きすぎます（{box.Volume} セル。上限は {FillLimits.MaxVolume} セル）");
+        // 寸法（座標の範囲・高さ）を体積より先に判定する（#74）。
         // 終端の次の値（MaxX + 1、MaxZ + 1）が int.MaxValue を超える範囲は TooLarge で拒否する。int.MaxValue ちょうどは通す。
         if ((long)box.MaxX + 1 > int.MaxValue || (long)box.MaxZ + 1 > int.MaxValue)
             return Fail(FillReason.TooLarge, "範囲が座標の上限を超えます");
@@ -85,6 +83,9 @@ public static class FillOperation
             return Fail(FillReason.UnknownBlock, $"未登録のブロック ID です（{blockId}）");
         if (box.MinY < 0 || box.MaxY >= Chunk.Height)
             return Fail(FillReason.OutOfHeight, "範囲が高さの外にあります");
+        if (box.Volume > FillLimits.MaxVolume)
+            return Fail(FillReason.TooLarge,
+                $"範囲が大きすぎます（{box.Volume} セル。上限は {FillLimits.MaxVolume} セル）");
 
         var minChunk = new WorldPos(box.MinX, 0, box.MinZ).Chunk;
         var maxChunk = new WorldPos(box.MaxX, 0, box.MaxZ).Chunk;

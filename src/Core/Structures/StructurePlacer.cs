@@ -50,7 +50,7 @@ public static class StructurePlacer
         var cells = rotated.Cells;
         // 座標の加算の前に溢れを検査する。溢れるセルがあれば、折り返して別の場所に書かないよう拒否する（何も書かない）。
         if (cells.Any(c => !FitsInInt(origin.X, c.X) || !FitsInInt(origin.Y, c.Y) || !FitsInInt(origin.Z, c.Z)))
-            return (new PlaceResult(PlaceReason.TooLarge, 0, null, null, 1), null);
+            return (new PlaceResult(PlaceReason.Overflow, 0, null, null, 1), null);
 
         var positions = new WorldPos[cells.Count];
         for (var i = 0; i < cells.Count; i++)

@@ -25,14 +25,15 @@ public static class MaterialCount
         long sx = (long)maxX - minX + 1, sy = (long)maxY - minY + 1, sz = (long)maxZ - minZ + 1;
         long volume = sx * sy * sz;
 
-        if (volume > FillLimits.MaxVolume)
-            return Fail(MaterialReason.TooLarge,
-                $"範囲が大きすぎます（{volume} セル。上限は {FillLimits.MaxVolume} セル）");
+        // 寸法（座標の範囲・高さ）を体積より先に判定する（#74）。
         // 終端の次の値が int を超える範囲は、FillOperation と同じく TooLarge で拒否する。
         if ((long)maxX + 1 > int.MaxValue || (long)maxZ + 1 > int.MaxValue)
             return Fail(MaterialReason.TooLarge, "範囲が座標の上限を超えます");
         if (minY < 0 || maxY >= Chunk.Height)
             return Fail(MaterialReason.OutOfHeight, "範囲が高さの外にあります");
+        if (volume > FillLimits.MaxVolume)
+            return Fail(MaterialReason.TooLarge,
+                $"範囲が大きすぎます（{volume} セル。上限は {FillLimits.MaxVolume} セル）");
 
         var minChunk = new WorldPos(minX, 0, minZ).Chunk;
         var maxChunk = new WorldPos(maxX, 0, maxZ).Chunk;
