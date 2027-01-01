@@ -192,6 +192,8 @@ public sealed class BehaviorEngine
             if (!before.InteractPending) actor = null;
             var after = Step(def, pos, before, received.GetValueOrDefault(pos),
                 neighbors.GetValueOrDefault(pos) ?? NoNeighbors, actor, touched);
+            // 作用でこのブロックが動いたときは、状態は MoveBlocks が遷移前のまま移動先へ運ぶ（重力の mod は、
+            // これで移動先が元の状態に戻ることを使う）。空いた位置は下の分岐で状態を消すので、孤立した状態は残らない（#222）。
             if (chunk.Get(pos.LocalX, pos.Y, pos.LocalZ) != blockBefore)
             {
                 // この位置のブロックが作用（replace）で置き換わった。古いブロックの状態は新しいブロックに持ち越さない。
