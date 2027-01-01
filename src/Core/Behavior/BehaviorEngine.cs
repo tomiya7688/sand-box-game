@@ -60,21 +60,28 @@ public sealed class BehaviorEngine
         _planner = new EffectPlanner(_world, items, recipes);
         _seed = seed;
 
-        // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
-        foreach (var def in _behaviorByBlock.Values)
-        {
-            Validate(def);
-            _modSeeds[def] = ModSeed(def.Id);
-            var dirs = new HashSet<NeighborDir>();
-            foreach (var st in def.States.Values)
-                foreach (var t in st.Transitions) CollectDirs(t.When, dirs);
-            _neighborDirs[def] = dirs.ToArray();
+        foreach (var def in _behaviorByBlock.Values) Register(def);
+    }
 
-            // 状態名の順に数えるので、辞書の並びによらず同じ番号になる
-            int salt = 0;
-            foreach (var name in def.States.Keys.Order(StringComparer.Ordinal))
-                foreach (var t in def.States[name].Transitions) AssignSalts(t.When, ref salt);
-        }
+    /// <summary>
+    /// 定義ごとの索引（modSeed・neighbor の dir・chance の番号）を作る。
+    /// コンストラクタの後に足された定義は、最初に引いたときにここを通る（Issue #328）。
+    /// </summary>
+    private void Register(BehaviorDefinition def)
+    {
+        // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
+        Validate(def);
+        _modSeeds[def] = ModSeed(def.Id);
+        var dirs = new HashSet<NeighborDir>();
+        foreach (var st in def.States.Values)
+            foreach (var t in st.Transitions) CollectDirs(t.When, dirs);
+
+        // 状態名の順に数えるので、辞書の並びによらず同じ番号になる
+        int salt = 0;
+        foreach (var name in def.States.Keys.Order(StringComparer.Ordinal))
+            foreach (var t in def.States[name].Transitions) AssignSalts(t.When, ref salt);
+
+        _neighborDirs[def] = dirs.ToArray();
     }
 
     /// <summary>
@@ -456,6 +463,7 @@ public sealed class BehaviorEngine
         var c = _world.GetChunk(pos.Chunk);
         if (c is null) return false;
         if (!_behaviorByBlock.TryGetValue(c.Get(pos.LocalX, pos.Y, pos.LocalZ), out var d)) return false;
+        if (!_neighborDirs.ContainsKey(d)) Register(d);
         chunk = c;
         def = d;
         return true;
