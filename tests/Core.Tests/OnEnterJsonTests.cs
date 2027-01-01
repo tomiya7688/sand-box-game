@@ -48,6 +48,34 @@ public class OnEnterJsonTests : IDisposable
     }
 
     [Fact]
+    public void Push_TicksAtMax_Loads()
+    {
+        // 上限 EffectLimits.MaxTicks（20）ちょうどは受理する（21 の拒否とペアで境界を固定する）。
+        var (report, behaviors) = LoadState("[{\"push\":{\"dir\":\"front\",\"limit\":1,\"ticks\":20}}]");
+        Assert.Empty(report.Warnings);
+        var only = Assert.Single(behaviors.Get("m:x").States["s"].OnEnter);
+        Assert.Equal(new PushEffect(NeighborDir.Front, 1, null, EffectLimits.MaxTicks), only);
+    }
+
+    [Fact]
+    public void Retract_TicksAtMax_Loads()
+    {
+        var (report, behaviors) = LoadState("[{\"retract\":{\"dir\":\"east\",\"pull\":1,\"ticks\":20}}]");
+        Assert.Empty(report.Warnings);
+        var only = Assert.Single(behaviors.Get("m:x").States["s"].OnEnter);
+        Assert.Equal(new RetractEffect(NeighborDir.East, null, 1, EffectLimits.MaxTicks), only);
+    }
+
+    [Fact]
+    public void Retract_TicksOverMax_Rejected()
+    {
+        var (report, behaviors) = LoadState("[{\"retract\":{\"dir\":\"east\",\"pull\":1,\"ticks\":21}}]");
+        var warning = Assert.Single(report.Warnings);
+        Assert.Contains("states.s.on_enter[0].retract.ticks", warning);
+        Assert.False(behaviors.TryGet("m:x", out _));
+    }
+
+    [Fact]
     public void Retract_PullDefaultsToZero()
     {
         var (report, behaviors) = LoadState("[{\"retract\":{\"dir\":\"east\",\"ticks\":3}}]");

@@ -31,6 +31,27 @@ public class UnloadSaveRetryCapTests : IDisposable
     }
 
     [Fact]
+    public void Update_UnloadSaveAlwaysFails_ReportsFailureOnlyOnceAcrossFrames()
+    {
+        // #135: 失敗が続いても、同じ位置の失敗の通知は最初の 1 回だけ（毎フレーム通知しない）。
+        var save = new WorldSaveService(_dir, s =>
+        {
+            if (((FileStream)s).Name.Contains("chunk_0_0")) throw new IOException("injected");
+        });
+        var mgr = new ChunkManager(_world, new FlatTerrainGenerator(_reg, 8), seed: 1, loadRadius: 1,
+            save: save, registry: _reg);
+        var reported = new List<ChunkPos>();
+        mgr.OnSaveFailed += (p, _) => reported.Add(p);
+        mgr.Update(new ChunkPos(0, 0), 100);
+        _world.SetBlock(new WorldPos(3, 20, 4), _stone);
+
+        for (int frame = 0; frame < AutosaveRunner.DefaultMaxConsecutiveFailures + 3; frame++)
+            mgr.Update(new ChunkPos(10, 0), 0);
+
+        Assert.Equal(new[] { new ChunkPos(0, 0) }, reported);
+    }
+
+    [Fact]
     public void Update_UnloadSaveAlwaysFails_RetriesAtMostFiveTimesThenKeepsChunkLoaded()
     {
         int attempts = 0;

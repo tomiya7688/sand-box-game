@@ -105,6 +105,17 @@ public class MotionTrackerTests
     }
 
     [Fact]
+    public void Add_TicksAtMax_DoesNotThrow()
+    {
+        // 上限 MaxTicks（20）ちょうどは受理する。21 の拒否（Add_InvalidTicks_Throws）とペア。
+        var tracker = new MotionTracker();
+
+        tracker.Add(Rec(new WorldPos(0, 0, 0), new WorldPos(1, 0, 0), ticks: MotionTracker.MaxTicks));
+
+        Assert.Equal(MotionTracker.MaxTicks, Assert.Single(tracker.Records).Ticks);
+    }
+
+    [Fact]
     public void Version_IncreasesOnEveryChange()
     {
         var tracker = new MotionTracker();
