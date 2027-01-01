@@ -1,0 +1,28 @@
+{
+  "name": "feat-cut-view",
+  "setup": {
+    "player": [8.5, 12.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -25,
+    "floor": "none",
+    "blocks": [
+      { "block": "base:stone", "fill": [4, 8, 4, 12, 8, 12] },
+      { "block": "base:stone", "fill": [8, 9, 8, 8, 14, 8] }
+    ]
+  },
+  "steps": [
+    { "snap": "00-uncut", "expect": [ { "block_at": { "pos": [8, 14, 8], "block": "base:stone" } } ] },
+    { "key": "x" },
+    { "wait": 0.5 },
+    { "snap": "01-cut-at-eye-layer-12", "expect": [ { "block_at": { "pos": [8, 13, 8], "block": "base:stone" } } ] },
+    { "key": "Page_Down" },
+    { "wait": 0.5 },
+    { "snap": "02-cut-lowered-to-11", "expect": [ { "block_at": { "pos": [8, 14, 8], "block": "base:stone" } } ] },
+    { "key": "Page_Up" },
+    { "wait": 0.5 },
+    { "snap": "03-cut-raised-back-to-12", "expect": [ { "block_at": { "pos": [8, 13, 8], "block": "base:stone" } } ] },
+    { "key": "x" },
+    { "wait": 0.5 },
+    { "snap": "04-cut-off-again", "expect": [ { "block_at": { "pos": [8, 14, 8], "block": "base:stone" } } ] }
+  ]
+}

@@ -44,6 +44,8 @@ public partial class PlayerController : Camera3D
     private string? _materialLine;
     /// <summary>高さ固定（水平層ロック）。固定中は置き先を固定した層の上に揃える（Core の LayerLock）。</summary>
     private readonly LayerLock _layerLock = new();
+    /// <summary>断面ビュー（表示のみ）。状態は Main が持ち、ここでは切り替えと段の変更だけをする。</summary>
+    private CutView? _cut;
 
     /// <summary>Main から World と Registry を受け取る。設置するブロックは initialBlockName（mod JSON 由来）を優先し、未指定・未登録なら placeable の先頭にする。</summary>
     public void Setup(World world, BlockRegistry registry, ItemRegistry items, BehaviorEngine engine, IReadOnlyList<ushort> placeable, PlayerState actor, string? initialBlockName = null)
@@ -80,6 +82,8 @@ public partial class PlayerController : Camera3D
         _showMessage = showMessage;
     }
 
+    /// <summary>断面ビューの状態を受け取る。メッシュの作り直しは Main が同じ状態を見て行う。</summary>
+    public void SetCutView(CutView cut) => _cut = cut;
 
     /// <summary>通常モードで「置く向き」を常時表示する先を受け取る。null を渡すと隠す。</summary>
     public void SetPlacementHint(Action<string?> showHint) => _showHint = showHint;
@@ -221,6 +225,17 @@ public partial class PlayerController : Camera3D
         else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.G } gKey && ShortcutModifiers.IsNoModifier(gKey.CtrlPressed, gKey.MetaPressed, gKey.ShiftPressed, gKey.AltPressed))
         {
             ToggleLayerLock();
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.X } xKey && ShortcutModifiers.IsNoModifier(xKey.CtrlPressed, xKey.MetaPressed, xKey.ShiftPressed, xKey.AltPressed))
+        {
+            ToggleCut();
+        }
+        else if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pageup or Key.Pagedown } pageKey
+            && ShortcutModifiers.IsNoModifier(pageKey.CtrlPressed, pageKey.MetaPressed, pageKey.ShiftPressed, pageKey.AltPressed)
+            && _cut is { Enabled: true } cut)
+        {
+            cut.Move(pageKey.Keycode == Key.Pageup ? +1 : -1);
+            ShowCut();
         }
         else if (@event is InputEventKey { Keycode: Key.Escape } esc && EscapeKeyFilter.ShouldHandle(esc.Pressed, esc.Echo))
         {
@@ -680,6 +695,20 @@ public partial class PlayerController : Camera3D
         }
         _layerLock.Lock(target.Y);
         _showMessage($"高さ固定: 層 Y={target.Y}（もう一度 G で解除）");
+    }
+
+    /// <summary>X: 断面を切り替える。入れるときは今の目の高さの段から（PageUp / PageDown で動かす）。</summary>
+    private void ToggleCut()
+    {
+        if (_cut is null) return;
+        if (_cut.Toggle((int)Math.Floor(GlobalPosition.Y))) ShowCut();
+        else _showMessage("断面: オフ");
+    }
+
+    /// <summary>断面の段を HUD に出す。</summary>
+    private void ShowCut()
+    {
+        if (_cut?.Level is int level) _showMessage($"断面: 段 Y={level} より上を隠す（表示だけ。PageUp / PageDown で動かす）");
     }
 
     /// <summary>
