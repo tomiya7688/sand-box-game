@@ -97,6 +97,9 @@ public partial class PlayerController : Camera3D
     {
         if (editing == _mouse.Editing) return;
         _mouse.SetEditing(editing);
+        // 開閉のどちらでも、入力が止まっている間に離された移動キーは届かない。古い判定も残さない（#136）
+        _keys.Clear();
+        _ghostCheck.Forget();
         if (editing)
         {
             _showHint(null);
@@ -115,6 +118,26 @@ public partial class PlayerController : Camera3D
         ApplyMouseMode();
     }
 
+    /// <summary>
+    /// フォーカスの変化。フォーカスを外すと移動キーの離しが届かないことがあるので、押下は全部離した扱いにする（#136）。
+    /// 戻ったときは、内部のマウス状態を Godot に押し直す。視点とクリックは内部の状態を見るので、両者をそろえる（#166）。
+    /// </summary>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut)
+        {
+            _keys.Clear();
+        }
+        else if (what == NotificationApplicationFocusIn)
+        {
+            _keys.Clear();
+            ApplyMouseMode();
+        }
+    }
+
+    /// <summary>移動キーの押下状態。入力イベントから更新する（Godot の Input.IsKeyPressed は、フォーカス喪失で残ることがある）。</summary>
+    private readonly MovementKeys _keys = new();
+
     private void ApplyMouseMode()
     {
         Input.MouseMode = _mouse.Mode == MouseCaptureMode.Captured
@@ -124,20 +147,21 @@ public partial class PlayerController : Camera3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventMouseMotion motion && Input.MouseMode == Input.MouseModeEnum.Captured)
+        // 視点・クリック・Esc はすべて内部の _mouse を見る（Godot の Input.MouseMode は見ない。#166）
+        if (@event is InputEventMouseMotion motion && _mouse.Mode == MouseCaptureMode.Captured)
         {
             _yaw -= motion.Relative.X * MouseSensitivity;
             _pitch = Mathf.Clamp(_pitch - motion.Relative.Y * MouseSensitivity, -1.5f, 1.5f);
             Rotation = new Vector3(_pitch, _yaw, 0);
         }
         else if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
-            && Input.MouseMode == Input.MouseModeEnum.Visible)
+            && _mouse.Mode == MouseCaptureMode.Visible)
         {
             // Esc で解放したあとの左クリックは、ブロックを壊さずに取り込み直すだけ（#287）
             _mouse.Click();
             ApplyMouseMode();
         }
-        else if (@event is InputEventMouseButton { Pressed: true } button && Input.MouseMode == Input.MouseModeEnum.Captured)
+        else if (@event is InputEventMouseButton { Pressed: true } button && _mouse.Mode == MouseCaptureMode.Captured)
         {
             if (button.ButtonIndex == MouseButton.Left) EditBlock(place: false);
             else if (button.ButtonIndex == MouseButton.Right)
@@ -148,7 +172,9 @@ public partial class PlayerController : Camera3D
             }
             else if (button.ButtonIndex == MouseButton.Middle) PickBlock();
         }
-        else if (@event is InputEventKey { Pressed: true, Echo: false } digit && ShortcutModifiers.IsNoModifier(digit.CtrlPressed, digit.MetaPressed, digit.ShiftPressed, digit.AltPressed) && SlotOfKey(digit.Keycode) is int slot)
+        else if (@event is InputEventKey { Pressed: true, Echo: false } digit
+            && DigitOfKey(digit.Keycode) is var (number, keypad)
+            && HotbarKeys.SlotFor(number, keypad, _selection.Active, digit.CtrlPressed, digit.MetaPressed, digit.ShiftPressed, digit.AltPressed) is int slot)
         {
             SelectSlot(slot);
         }
@@ -186,18 +212,30 @@ public partial class PlayerController : Camera3D
             _mouse.Escape();
             ApplyMouseMode();
         }
+        else if (@event is InputEventKey { Echo: false } moveKey && MoveKeyOf(moveKey.Keycode) is { } mk)
+        {
+            _keys.Set(mk, moveKey.Pressed);
+        }
     }
+
+    /// <summary>移動に使うキー（WASD・Space・Shift）。それ以外は null。</summary>
+    private static MoveKey? MoveKeyOf(Key key) => key switch
+    {
+        Key.W => MoveKey.Forward,
+        Key.S => MoveKey.Back,
+        Key.A => MoveKey.Left,
+        Key.D => MoveKey.Right,
+        Key.Space => MoveKey.Up,
+        Key.Shift => MoveKey.Down,
+        _ => null,
+    };
 
     public override void _Process(double delta)
     {
-        var dir = Vector3.Zero;
-        if (Input.IsKeyPressed(Key.W)) dir -= GlobalTransform.Basis.Z;
-        if (Input.IsKeyPressed(Key.S)) dir += GlobalTransform.Basis.Z;
-        if (Input.IsKeyPressed(Key.A)) dir -= GlobalTransform.Basis.X;
-        if (Input.IsKeyPressed(Key.D)) dir += GlobalTransform.Basis.X;
-        if (Input.IsKeyPressed(Key.Space)) dir += Vector3.Up;
-        if (Input.IsKeyPressed(Key.Shift)) dir += Vector3.Down;
-        if (dir != Vector3.Zero)
+        var move = _keys.Intent();
+        var basis = GlobalTransform.Basis;
+        var dir = -basis.Z * (float)move.Walk + basis.X * (float)move.Strafe + Vector3.Up * (float)move.Vertical;
+        if (!move.IsZero)
             GlobalPosition += dir.Normalized() * Speed * (float)delta;
 
         UpdateStructureGhost(delta);
@@ -267,10 +305,9 @@ public partial class PlayerController : Camera3D
     private StructureGhostNode? _ghost;
     private StructureTemplate? _ghostTemplate;
     private int _ghostTurns;
-    private WorldPos? _ghostTarget;
-    private PlaceResult? _ghostResult;
+    /// <summary>判定の結果と、作り直す時期の決まり（Core）。アートエディタの開閉で捨てる（#136）。</summary>
+    private readonly StructureGhostCheck _ghostCheck = new();
     private string? _ghostRefusal;
-    private double _ghostClock;
     private string? _ghostLoggedError;
 
     /// <summary>
@@ -281,7 +318,7 @@ public partial class PlayerController : Camera3D
     private void UpdateStructureGhost(double delta)
     {
         if (_ghost is null) return;
-        _ghostClock += delta;
+        _ghostCheck.Advance(delta);
 
         var entry = _selection.Active && _preview.Enabled && _world is not null && _library is not null
             ? _selection.Selected(_library.Entries)
@@ -292,29 +329,25 @@ public partial class PlayerController : Camera3D
         {
             _ghost.HideGhost();
             _ghostRefusal = null;
-            _ghostTarget = null;
+            _ghostCheck.Forget();
             return;
         }
 
         var turns = _selection.QuarterTurns;
         var shapeChanged = !ReferenceEquals(entry.Template, _ghostTemplate) || turns != _ghostTurns;
         // Build・SetShape・Check を守る。_Process から毎フレーム呼ばれるため、例外を外へ出すと Godot が落ちる。失敗時は予告を隠し、理由だけ出す
-        IReadOnlyList<MeshData>? shape = null;
         var shapeSet = false;
         try
         {
             if (shapeChanged)
             {
-                shape = StructureGhost.Build(entry.Template, turns, _registry!);
-                _ghost.SetShape(shape);
+                _ghost.SetShape(StructureGhost.Build(entry.Template, turns, _registry!));
                 shapeSet = true;
             }
 
-            if (shapeChanged || target != _ghostTarget || _ghostClock >= 0.2)
+            if (_ghostCheck.NeedsCheck(target, shapeChanged))
             {
-                _ghostClock = 0;
-                _ghostTarget = target;
-                _ghostResult = StructurePlacer.Check(_world!, entry.Template, turns, target);
+                _ghostCheck.Store(target, StructurePlacer.Check(_world!, entry.Template, turns, target));
                 _ghostLoggedError = null;
             }
         }
@@ -326,7 +359,7 @@ public partial class PlayerController : Camera3D
                 _ghostLoggedError = e.Message;
                 GD.PushError($"構造物の予告を作れなかった: {e.Message}");
             }
-            _ghostResult = null;
+            _ghostCheck.Store(target, null);
         }
 
         if (shapeSet)
@@ -336,7 +369,7 @@ public partial class PlayerController : Camera3D
             _ghostTurns = turns;
         }
 
-        if (_ghostResult is not { } shown)
+        if (_ghostCheck.Result is not { } shown)
         {
             _ghost.HideGhost();
             _ghostRefusal = "構造物の予告を作れません";
@@ -363,23 +396,39 @@ public partial class PlayerController : Camera3D
         _showHint(FacingMath.PlacementText(hasFacing, d.X, d.Z));
     }
 
-    /// <summary>数字キーの枠 index（0〜8）。キー 2・3 は構造物モードの操作に使うので枠にしない。範囲外や対象外のキーは null。</summary>
-    private static int? SlotOfKey(Key key) => key switch
+    /// <summary>キーの数字（1〜9）とテンキーかどうか。数字以外のキーは null。枠を選ぶかは HotbarKeys（Core）が決める。</summary>
+    private static (int Number, bool Keypad)? DigitOfKey(Key key) => key switch
     {
-        Key.Key1 => 0,
-        Key.Key4 => 3,
-        Key.Key5 => 4,
-        Key.Key6 => 5,
-        Key.Key7 => 6,
-        Key.Key8 => 7,
-        Key.Key9 => 8,
+        Key.Key1 => (1, false),
+        Key.Key2 => (2, false),
+        Key.Key3 => (3, false),
+        Key.Key4 => (4, false),
+        Key.Key5 => (5, false),
+        Key.Key6 => (6, false),
+        Key.Key7 => (7, false),
+        Key.Key8 => (8, false),
+        Key.Key9 => (9, false),
+        Key.Kp1 => (1, true),
+        Key.Kp2 => (2, true),
+        Key.Kp3 => (3, true),
+        Key.Kp4 => (4, true),
+        Key.Kp5 => (5, true),
+        Key.Kp6 => (6, true),
+        Key.Kp7 => (7, true),
+        Key.Kp8 => (8, true),
+        Key.Kp9 => (9, true),
         _ => null,
     };
 
-    /// <summary>枠 index の設置ブロックを選ぶ。範囲外の枠は何もしない。</summary>
+    /// <summary>枠 index の設置ブロックを選ぶ。空の枠は選ばず、選択を変えずに一言出す（#119）。</summary>
     private void SelectSlot(int slot)
     {
-        if (_registry is null || PlaceableSlots.AtSlot(_placeable, slot) is not { } id) return;
+        if (_registry is null) return;
+        if (PlaceableSlots.AtSlot(_placeable, slot) is not { } id)
+        {
+            _showMessage($"枠 {slot + 1} は空です");
+            return;
+        }
         _selectedId = id;
         _hasSelection = true;
         var def = _registry.Get(_selectedId);
