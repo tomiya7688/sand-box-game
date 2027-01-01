@@ -119,8 +119,7 @@ public static class BaseBlockArt
         return canvas;
     }
 
-    // 2 x 2 の房ごとに草の 4 色から選ぶ（中が半分、中暗が 2/8、明と暗が 1/8 ずつ）。上面と側面で同じ割合。
-    // 斑を弱める案（#57）は、visual-grass の輝度の標準偏差の下限（7.55）を割るため入れていない（オーナーの判断待ち）。
+    // 2 x 2 の房ごとに草の 4 色から選ぶ（中が半分、中暗が 2/8、明と暗が 1/8 ずつ）。側面で使う（#57 で上面だけ変えた）。
     private static ArtColor GrassTuft(int seed, int x, int y)
     {
         uint pick = (ProceduralTile.Hash(seed, x / 2, y / 2) >> 8) % 8;
@@ -133,10 +132,21 @@ public static class BaseBlockArt
         };
     }
 
-    // 上面の草の房。GrassTuft の色を GrassTopScale 倍し、さらに HSL の L を GrassTopLightnessScale 倍する。
+    // 上面の草の房（#57 案 B）。中間色を基調にし、暗い斑（旧: 中暗 4/16・暗 2/16 → 新: 中暗 2/16・暗 1/16）と明るい斑（旧 2/16 → 新 1/16）を約半分にする。
+    // 4 色は残す（全色が出ることを既存のテストが見る）。2 x 2 の単位、側面、根元の帯は変えない。
+    // 16 通りの選び方で、中 12/16（0〜10 と 15）、中暗 2/16（11, 12）、明 1/16（13）、暗 1/16（14）。
     private static ArtColor GrassTopTuft(int seed, int x, int y)
     {
-        return ShadeGrassTop(GrassTuft(seed, x, y));
+        uint pick = (ProceduralTile.Hash(seed, x / 2, y / 2) >> 8) % 16;
+        ArtColor color = pick switch
+        {
+            < 11 => GrassMid,
+            < 13 => GrassMidDark,
+            13 => GrassLight,
+            14 => GrassDark,
+            _ => GrassMid,
+        };
+        return ShadeGrassTop(color);
     }
 
     // 側面の草の房。上面と同じ明るさに揃える（#231: 側面が上面より明るく見えたため）。根元の帯は変えない。
