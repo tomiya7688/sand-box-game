@@ -14,6 +14,18 @@ public static class KeyframeSampler
     /// </summary>
     public static AnimationPose Sample(AnimationDefinition def, float time) => Sample(def, time, Facing.North);
 
+    /// <summary>
+    /// 経過時間を delta 秒進める。周回するアニメーションは Duration で巻き戻す。
+    /// 巻き戻さないと float が大きくなって増えなくなり、約 4.8 日でループが止まる（Issue #245）。
+    /// </summary>
+    public static float Advance(AnimationDefinition def, float time, float delta)
+    {
+        var next = time + delta;
+        if (!def.Loop || def.Duration <= 0f || !float.IsFinite(next)) return next;
+        next %= def.Duration;
+        return next < 0f ? next + def.Duration : next;
+    }
+
     /// <summary>向きつきの標本化。Position の (x, z) を向きの回転数だけ (x, z) → (-z, x) で回す。</summary>
     public static AnimationPose Sample(AnimationDefinition def, float time, Facing facing)
     {
@@ -28,6 +40,10 @@ public static class KeyframeSampler
         var frames = def.Keyframes;
         var pivot = def.Pivot;
         if (frames.Count == 0) return new AnimationPose(new Vec3(0, 0, 0), new Vec3(0, 0, 0), new Vec3(1, 1, 1), pivot, 0f);
+
+        // 時刻が NaN、または周回中の無限大は姿勢を決められないので先頭の姿勢にする（Issue #118）。
+        // 周回しない ±∞ は下の端への丸めで有限な姿勢になる。
+        if (float.IsNaN(time) || (def.Loop && float.IsInfinity(time))) return ToPose(frames[0], pivot);
 
         if (def.Loop && def.Duration > 0f)
         {
@@ -62,6 +78,10 @@ public static class KeyframeSampler
         _ => t,
     };
 
-    private static Vec3 Lerp(Vec3 a, Vec3 b, float t) =>
-        new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
+    // 差 (b - a) を取らない形にする。差が float の上限を超えて無限大になるのを防ぐ（Issue #137）。
+    private static Vec3 Lerp(Vec3 a, Vec3 b, float t)
+    {
+        var u = 1f - t;
+        return new(a.X * u + b.X * t, a.Y * u + b.Y * t, a.Z * u + b.Z * t);
+    }
 }

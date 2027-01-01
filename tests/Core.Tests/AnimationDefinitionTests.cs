@@ -50,7 +50,8 @@ public class AnimationDefinitionTests : IDisposable
         Write("animations", "a.json", """
         {"id":"t:a","duration":2,"loop":true,"keyframes":[
           {"time":0,"position":[1,2,3],"scale":[2,2,2]},
-          {"time":2,"position":[4,5,6]}]}
+          {"time":1,"position":[4,5,6]},
+          {"time":2,"position":[1,2,3],"scale":[2,2,2]}]}
         """);
         var (report, anims, _) = Load(_tmp);
         Assert.True(anims.TryGet("t:a", out var a));

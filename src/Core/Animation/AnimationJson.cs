@@ -8,6 +8,10 @@ internal static class AnimationJson
     /// <summary>先頭が 0・末尾が duration の判定に使う許容誤差。</summary>
     public const float Tolerance = 1e-4f;
 
+    /// <summary>duration の許容範囲（秒）。これより短いと周回で姿勢が揺れ、長いと実質動かない（Issue #107）。</summary>
+    public const float MinDuration = 0.01f;
+    public const float MaxDuration = 3600f;
+
     private static readonly string[] Allowed = { "id", "duration", "loop", "keyframes", "pivot" };
     private static readonly string[] KeyframeAllowed = { "time", "position", "rotation", "scale", "ease" };
     private static readonly string[] OptionalKeyframeKeys = { "position", "rotation", "scale", "ease" };
@@ -41,6 +45,9 @@ internal static class AnimationJson
             { error = JsonPath.Error("duration", "duration が扱える範囲を超えています"); return null; }
             if (duration <= 0f)
             { error = JsonPath.Error("duration", "duration は正の数である必要があります"); return null; }
+            // 極端に短い・長い duration は周回の揺れや、動かないアニメーションになるので拒否する（Issue #107）
+            if (duration < MinDuration || duration > MaxDuration)
+            { error = JsonPath.Error("duration", $"duration は {MinDuration}〜{MaxDuration} 秒の範囲である必要があります"); return null; }
 
             // 任意キーの null は省略と同じ扱いにして、警告を 1 件残す（Issue #60）
             BehaviorJson.NoteIfNull(root, "loop", "", notes);
@@ -75,10 +82,16 @@ internal static class AnimationJson
                 if (frames[i].Time < frames[i - 1].Time)
                 { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", i), "time"), "keyframes が time の昇順ではありません"); return null; }
             }
-            if (MathF.Abs(frames[0].Time) > Tolerance)
+            // 許容差は duration に比例して縮める。短い duration で絶対 1e-4 は緩すぎる（Issue #137 項目 2）
+            var tolerance = MathF.Min(Tolerance, duration * 1e-3f);
+            if (MathF.Abs(frames[0].Time) > tolerance)
             { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", 0), "time"), "先頭の keyframe の time が 0 ではありません"); return null; }
-            if (MathF.Abs(frames[^1].Time - duration) > Tolerance)
+            if (MathF.Abs(frames[^1].Time - duration) > tolerance)
             { error = JsonPath.Error(JsonPath.Prop(JsonPath.Index("keyframes", frames.Count - 1), "time"), "末尾の keyframe の time が duration と一致しません"); return null; }
+
+            // loop の末尾→先頭の区間は補間されず、周回の境目で姿勢が跳ぶ。挙動は変えず警告だけ出す（Issue #156 項目 1）
+            if (loop && !SamePose(frames[0], frames[^1]))
+                notes?.Add(JsonPath.Error("loop", "loop の末尾の姿勢と先頭の姿勢が違うため、周回の境目で姿勢が跳びます（その区間は補間されません）"));
 
             return new AnimationDefinition(id!, duration, loop, frames, pivot);
         }
@@ -87,6 +100,17 @@ internal static class AnimationJson
             error = "JSON 不正: " + ex.Message;
             return null;
         }
+    }
+
+    // 見た目が同じかを判定する。回転は 360 度の整数倍を同じとみなす（0 度と 360 度は同じ姿勢）。
+    private static bool SamePose(Keyframe a, Keyframe b) =>
+        a.Position == b.Position && a.Scale == b.Scale
+        && SameAngle(a.Rotation.X, b.Rotation.X) && SameAngle(a.Rotation.Y, b.Rotation.Y) && SameAngle(a.Rotation.Z, b.Rotation.Z);
+
+    private static bool SameAngle(float a, float b)
+    {
+        var d = MathF.Abs((a - b) % 360f);
+        return d < 1e-3f || 360f - d < 1e-3f;
     }
 
     private static Keyframe? ParseKeyframe(JsonElement el, string path, List<string>? notes, out string error)

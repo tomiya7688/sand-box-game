@@ -26,6 +26,9 @@ public class AnimationRegistry
     /// <summary>登録する。ID が重複していれば例外。</summary>
     public void Register(AnimationDefinition def)
     {
+        // キーフレーム 0 件は静止姿勢になって黙るので、JSON を通らない直接生成も拒否する（Issue #156 項目 2）
+        if (def.Keyframes.Count == 0)
+            throw new ArgumentException($"キーフレームが 0 件のアニメーションは登録できません: {def.Id}", nameof(def));
         if (!_byId.TryAdd(def.Id, def))
             throw new InvalidOperationException($"アニメーションの ID が重複しています: {def.Id}");
     }

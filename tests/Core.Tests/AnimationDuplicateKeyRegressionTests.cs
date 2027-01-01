@@ -19,6 +19,21 @@ public class AnimationDuplicateKeyRegressionTests
         Assert.Contains("duration", error);
     }
 
+    // Issue #194（項目 3）: duration の型の誤りと範囲の超過を、別のメッセージで区別する。
+    [Theory]
+    [InlineData("\"1\"", "数値である必要があります")]
+    [InlineData("1e39", "範囲を超えています")]
+    [InlineData("-1", "正の数である必要があります")]
+    public void DurationErrors_ReportTypeRangeAndSign_Separately(string duration, string expected)
+    {
+        var def = AnimationJson.Parse(
+            "{\"id\":\"t:a\",\"duration\":" + duration + ",\"keyframes\":[{\"time\":0},{\"time\":1}]}",
+            out var error);
+
+        Assert.Null(def);
+        Assert.Contains(expected, error);
+    }
+
     // Issue #194: 同じ時刻の keyframe は「昇順でない」ではなく「重複」と報告し、時刻を名前に含める。
     [Fact]
     public void KeyframesWithSameTime_ReportDuplicate_NotAscending()

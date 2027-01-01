@@ -69,7 +69,7 @@ public partial class AnimatedBlockNode : Node3D
     public override void _Process(double delta)
     {
         if (_def is null) return;
-        _time += (float)delta;
+        _time = KeyframeSampler.Advance(_def!, _time, (float)delta);
         Apply();
     }
 
