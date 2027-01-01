@@ -89,6 +89,7 @@ public class ModLoader
             return;
         }
         Array.Sort(mods, StringComparer.Ordinal);
+        WarnIgnoredEntries(modsRoot, mods);
 
         // アニメーション、行動定義、ブロック、アイテムの順に読む（animation / behavior / places_block の解決のため）
         foreach (var mod in mods) LoadAnimations(mod, Path.Combine(mod, "animations"));
@@ -115,6 +116,38 @@ public class ModLoader
         foreach (var mod in mods) LoadEntities(mod, Path.Combine(mod, "entities"));
         // 構造物は全 mod のブロックが登録された後に読む（パレットのブロック名を解決するため）
         foreach (var mod in mods) LoadStructures(mod, Path.Combine(mod, "structures"));
+    }
+
+    // 読み込まれるフォルダ（mod フォルダ直下）。これ以外のフォルダは読まれないので、警告する（#203）。
+    private static readonly string[] KnownModFolders =
+    {
+        "animations", "behaviors", "biomes", "blocks", "entities", "items", "ores", "recipes", "structures", "textures", "worldgen",
+    };
+
+    // 読まれないものを黙って捨てないよう警告する（#203）: mods 直下の JSON、mod フォルダ直下の JSON、知らないフォルダ（綴り違いなど）。
+    // 隠しフォルダ・隠しファイルは従来どおり警告しない。
+    private void WarnIgnoredEntries(string modsRoot, string[] mods)
+    {
+        foreach (var file in JsonFiles(modsRoot))
+            _report.Warn($"{file}: mods 直下の JSON は読み込まれません（mod のフォルダの中の blocks などに置いてください）");
+        foreach (var mod in mods)
+        {
+            foreach (var file in JsonFiles(mod))
+                _report.Warn($"{file}: mod フォルダ直下の JSON は読み込まれません（blocks などのフォルダに置いてください）");
+            string[] subs;
+            try { subs = Directory.GetDirectories(mod); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
+            {
+                _report.Warn($"フォルダを読めません: {mod} ({ex.Message})");
+                continue;
+            }
+            foreach (var sub in subs)
+            {
+                var name = Path.GetFileName(sub);
+                if (name.StartsWith('.') || Array.IndexOf(KnownModFolders, name) >= 0) continue;
+                _report.Warn($"{sub}: 不明なフォルダは読み込まれません（綴りを確認してください。読むフォルダ: {string.Join("、", KnownModFolders)}）");
+            }
+        }
     }
 
     // mods/<ns>/biomes/<stem>.json → "<ns>:<stem>"。ID はファイル名から作るので、名前空間は mod フォルダ名と必ず一致する。
