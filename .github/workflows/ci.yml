@@ -147,7 +147,8 @@ jobs:
           export GODOT="$RUNNER_TEMP/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64"
           chmod +x "$GODOT"
           export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
-          tools/visual-check/run.sh
+          # ソフトウェア描画は起動に 90 秒前後かかり、既定の上限（90 秒）を超えることがある
+          VC_READY_TIMEOUT=300 tools/visual-check/run.sh
       - name: Upload screenshots and result
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
