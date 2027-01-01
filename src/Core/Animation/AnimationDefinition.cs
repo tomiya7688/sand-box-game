@@ -1,10 +1,32 @@
 namespace SandBox.Core;
 
 /// <summary>キーフレームアニメーション。回転は度数。PivotOrNull が無いときは Pivot が既定値になる。</summary>
-public record AnimationDefinition(string Id, float Duration, bool Loop, IReadOnlyList<Keyframe> Keyframes, Vec3? PivotOrNull = null)
+public sealed record AnimationDefinition
 {
     /// <summary>pivot の既定値（パーツの中心）。位置引数の既定値には定数しか書けないため、null 許容の PivotOrNull を持つ。</summary>
     public static readonly Vec3 DefaultPivot = new(0.5f, 0.5f, 0.5f);
+
+    /// <summary>
+    /// キーフレーム 0 件は Sample が静止姿勢を黙って返すので、JSON の読込でも直接生成でも拒否する（Issue #156 項目 2）。
+    /// （位置引数の record は、コンパイラがこの環境で compact constructor を受け付けないため、通常のコンストラクタで書く。）
+    /// </summary>
+    public AnimationDefinition(string id, float duration, bool loop, IReadOnlyList<Keyframe> keyframes, Vec3? pivotOrNull = null)
+    {
+        ArgumentNullException.ThrowIfNull(keyframes);
+        if (keyframes.Count == 0)
+            throw new ArgumentException($"キーフレームが 0 件のアニメーションは作れません: {id}", nameof(keyframes));
+        Id = id;
+        Duration = duration;
+        Loop = loop;
+        Keyframes = keyframes;
+        PivotOrNull = pivotOrNull;
+    }
+
+    public string Id { get; init; }
+    public float Duration { get; init; }
+    public bool Loop { get; init; }
+    public IReadOnlyList<Keyframe> Keyframes { get; init; }
+    public Vec3? PivotOrNull { get; init; }
 
     /// <summary>回転の中心（各成分 0〜1、ブロック内の相対位置）。</summary>
     public Vec3 Pivot => PivotOrNull ?? DefaultPivot;
@@ -26,9 +48,7 @@ public class AnimationRegistry
     /// <summary>登録する。ID が重複していれば例外。</summary>
     public void Register(AnimationDefinition def)
     {
-        // キーフレーム 0 件は静止姿勢になって黙るので、JSON を通らない直接生成も拒否する（Issue #156 項目 2）
-        if (def.Keyframes.Count == 0)
-            throw new ArgumentException($"キーフレームが 0 件のアニメーションは登録できません: {def.Id}", nameof(def));
+        // キーフレーム 0 件は AnimationDefinition の生成の時点で拒否する（Issue #156 項目 2）
         if (!_byId.TryAdd(def.Id, def))
             throw new InvalidOperationException($"アニメーションの ID が重複しています: {def.Id}");
     }
