@@ -1,0 +1,93 @@
+{
+  "name": "i108-moving-piston-right-click",
+  "setup": {
+    "player": [
+      8.5,
+      10.0,
+      11.5
+    ],
+    "yaw_degrees": 0,
+    "pitch_degrees": -10,
+    "blocks": [
+      {
+        "block": "base:piston",
+        "pos": [
+          8,
+          9,
+          8
+        ],
+        "facing": "north"
+      },
+      {
+        "block": "base:stone",
+        "pos": [
+          8,
+          9,
+          7
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "wait": 1.0
+    },
+    {
+      "snap": "00-start",
+      "expect": [
+        {
+          "state_at": {
+            "pos": [
+              8,
+              9,
+              8
+            ],
+            "state": "idle"
+          }
+        }
+      ]
+    },
+    {
+      "click": "right"
+    },
+    {
+      "wait": 0.1
+    },
+    {
+      "snap": "01-while-extending",
+      "expect": [
+        {
+          "block_at": {
+            "pos": [
+              8,
+              9,
+              8
+            ],
+            "block": "base:piston"
+          }
+        }
+      ]
+    },
+    {
+      "click": "right"
+    },
+    {
+      "wait": 1.5
+    },
+    {
+      "snap": "02-after-right-click-while-moving",
+      "expect": [
+        {
+          "state_at": {
+            "pos": [
+              8,
+              9,
+              8
+            ],
+            "state": "idle"
+          }
+        }
+      ]
+    }
+  ]
+}
