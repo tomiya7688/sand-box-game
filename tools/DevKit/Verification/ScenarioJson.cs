@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace SandBox.Core;
 
-/// <summary>確認用の台本 JSON の読込と検証。未知のキー・範囲外・形の誤りは、場所つきの理由で失敗させる。</summary>
+/// <summary>確認用の台本 JSON の読み込みと検証。未知のキー・範囲外・形の誤りは、場所つきの理由で失敗させる。</summary>
 public static class ScenarioJson
 {
     private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files", "expect_png_size", "fixture_mods" };
@@ -35,7 +35,7 @@ public static class ScenarioJson
         try
         {
             using var doc = JsonDocument.Parse(json);
-            // System.Text.Json は重複キーを後勝ちで黙って捨てるので、ルートも入れ子も読込の前に拒否する
+            // System.Text.Json は重複キーを後勝ちで黙って捨てるので、ルートも入れ子も読み込みの前に拒否する
             var dupError = BehaviorJson.FindDuplicateKey(json);
             if (dupError is not null) { error = dupError; return null; }
             var scenario = ParseRoot(doc.RootElement);

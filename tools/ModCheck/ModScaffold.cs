@@ -76,7 +76,7 @@ internal static class ModScaffold
             var path = Path.Combine(modDir, rel);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, bytes);
-            output.WriteLine($"作成しました: {path}");
+            output.WriteLine($"作成した: {path}");
         }
 
         return ModCheckRunner.Check(outDir, output);
@@ -102,7 +102,7 @@ internal static class ModScaffold
         var blockFile = FindBlockFile(srcMod, from);
         if (blockFile is null)
         {
-            output.WriteLine($"--from のブロックが見つかりません: {from}（{srcMod} の blocks を探しました）");
+            output.WriteLine($"--from のブロックが見つかりません: {from}（{srcMod} の blocks を探した）");
             return null;
         }
 

@@ -224,7 +224,7 @@ touch "$OUT/cmd/finish"
 wait "$GPID" && rc=0 || rc=$?
 GPID=
 if [ ! -f "$OUT/result.json" ]; then echo "result.json が無い（godot.log を見る）" >&2; exit 3; fi
-jq -r '"結果: " + (if .passed then "合格" else "不合格" end) + " (" + .scenario + ")"' "$OUT/result.json"
+jq -r '"結果: " + (if .passed then "合格" else "不合格" end) + "（" + .scenario + "）"' "$OUT/result.json"
 # 台本の "expect_files"（SANDBOX_ART_DIR からの相対パス）が全て在るか検査する
 files_ok=1
 expect_files="$(jq -r '(.expect_files // [])[]' "$SCENARIO")" || { echo "台本の expect_files が読めない（台本の誤り）" >&2; exit 2; }

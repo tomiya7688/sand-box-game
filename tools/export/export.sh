@@ -50,7 +50,7 @@ for os in "$@"; do
     linux|windows)
       if [ "$os" = linux ]; then preset=Linux exe=SandBoxGame.x86_64 rid=linux-x64; else preset=Windows exe=SandBoxGame.exe rid=win-x64; fi
       "$GODOT" --headless --path "$ROOT" --export-release "$preset" "$dir/$exe"
-      [ -f "$dir/$exe" ] && [ -f "$dir/SandBoxGame.pck" ] || { echo "$preset の出力に失敗しました" >&2; exit 1; }
+      [ -f "$dir/$exe" ] && [ -f "$dir/SandBoxGame.pck" ] || { echo "$preset の出力に失敗した" >&2; exit 1; }
       rc_file="$(find "$dir" -name SandBoxGame.runtimeconfig.json | head -1)"
       [ -n "$rc_file" ] || { echo "$preset の出力に C# の実行ファイル群がありません" >&2; exit 1; }
       data="$(dirname "$rc_file")"
@@ -61,7 +61,7 @@ for os in "$@"; do
     macos)
       zipfile="$dir/SandBoxGame.zip"
       "$GODOT" --headless --path "$ROOT" --export-release macOS "$zipfile"
-      [ -f "$zipfile" ] || { echo "macOS の出力に失敗しました" >&2; exit 1; }
+      [ -f "$zipfile" ] || { echo "macOS の出力に失敗した" >&2; exit 1; }
       stage="$(mktemp -d)"
       res="$stage/SandBoxGame.app/Contents/Resources"
       add_content "$res"
@@ -74,5 +74,5 @@ for os in "$@"; do
     *) echo "知らない OS です: $os" >&2; exit 2 ;;
   esac
   check_output "$OUT/$os.files"
-  echo "出力しました: $dir"
+  echo "出力した: $dir"
 done
