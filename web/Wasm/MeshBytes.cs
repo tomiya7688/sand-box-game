@@ -27,6 +27,20 @@ internal static class MeshBytes
         return MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(f)).ToArray();
     }
 
+    /// <summary>動くブロックの形。絵は無く単色（Godot 版の AnimatedBlockNode と同じ）。</summary>
+    public static byte[] Vertices(AnimatedBlockMesh m)
+    {
+        var f = new List<float>(m.Vertices.Count * 11);
+        for (int v = 0; v < m.Vertices.Count; v++)
+        {
+            var p = m.Vertices[v];
+            var c = m.Colors[v];
+            var n = m.Normals[v];
+            f.AddRange(new[] { p.X, p.Y, p.Z, c.R / 255f, c.G / 255f, c.B / 255f, -1f, -1f, n.X, n.Y, n.Z });
+        }
+        return MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(f)).ToArray();
+    }
+
     public static int[] Indices(MeshData m)
     {
         var result = new List<int>(m.Indices);

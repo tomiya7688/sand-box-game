@@ -1,5 +1,6 @@
 // #532 のブラウザ版。?bench なら計測だけ。無ければ遊ぶ（ゲーム本体は worker.js、ここは入力と描画）。
-// WASD・Space（2 回で飛行）・Shift（しゃがみ）・Ctrl（走り）、矢印かマウスで視点、E で見ているドアの開閉。
+// WASD・Space（2 回で飛行）・Shift（しゃがみ）・Ctrl（走り）、画面をクリックしてマウスで視点（矢印でも可）、
+// 左クリックで壊す・右クリック（E）で置くか操作・中クリックで選ぶ・数字とホイールで持ち替え・Ctrl+Z / Y で取り消し・Esc でポーズ。
 const log = document.getElementById('log');
 const times = { start: performance.now() };
 window.sbx = { times };
@@ -65,19 +66,61 @@ async function play() {
   const meshes = new Map();
 
   const keys = {}, presses = [];
-  let interact = false, yaw = 0.6, pitch = -0.25, waiting = false, eye = null, flying = false, frames = 0;
+  let actions = [], paused = false, animated = null, yaw = 0.6, pitch = -0.25, waiting = false, eye = null, flying = false, frames = 0;
   // 番号は MoveKey の順
   const moveKeys = { KeyW: 0, KeyS: 1, KeyA: 2, KeyD: 3, Space: 4, ShiftLeft: 5, ShiftRight: 5, ControlLeft: 6, ControlRight: 6 };
   addEventListener('keydown', e => {
     // 押した瞬間は別に伝える（短い押下のジャンプと、2 回押しの飛行切り替え・走り）
     if (e.code in moveKeys) { e.preventDefault(); if (!e.repeat) presses.push(moveKeys[e.code]); }
-    // E は見ているブロックの操作（ドアの開閉など）。Godot 版の右クリックに当たる（#534）
-    if (e.code === 'KeyE' && !e.repeat) interact = true;
+    if (!e.repeat && !paused) {
+      // E は右クリックと同じ（操作か設置）
+      if (e.code === 'KeyE') actions.push({ type: 'click', place: true });
+      const digit = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+      if (digit) {
+        e.preventDefault();
+        actions.push({ type: 'digit', digit: Number(digit[2]), keypad: digit[1] === 'Numpad', ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, alt: e.altKey });
+      }
+      if ((e.code === 'KeyZ' || e.code === 'KeyY') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); actions.push({ type: 'undo', redo: e.code === 'KeyY' }); }
+    }
     keys[e.code] = true;
   });
   addEventListener('keyup', e => keys[e.code] = false);
   // フォーカスを外すと離しが届かないので、全部離した扱いにする（Godot 版と同じ、#136）
-  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  const release = () => { for (const k in keys) keys[k] = false; };
+  addEventListener('blur', release);
+  // 画面をクリックするとマウスを取り込む。取り込みが外れたら（Esc）ポーズ
+  const pause = document.getElementById('pause');
+  const setPaused = value => { paused = value; pause.style.display = value ? 'flex' : 'none'; release(); };
+  document.addEventListener('pointerlockchange', () => setPaused(document.pointerLockElement !== canvas));
+  pause.addEventListener('mousedown', () => { canvas.requestPointerLock(); setPaused(false); });
+  canvas.addEventListener('mousedown', e => {
+    e.preventDefault();
+    if (document.pointerLockElement !== canvas) { canvas.requestPointerLock(); return; }
+    if (e.button === 1) actions.push({ type: 'pick' });
+    else actions.push({ type: 'click', place: e.button === 2 });
+  });
+  addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('mousemove', e => {
+    if (document.pointerLockElement !== canvas) return;
+    yaw -= e.movementX * 0.0025;
+    pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0025));
+  });
+  addEventListener('wheel', e => { if (!paused) actions.push({ type: 'cycle', delta: e.deltaY < 0 ? 1 : -1 }); });
+
+  // 画面下の持ち物の枠（絵は Godot 版と同じ Core の BlockIcon）
+  const hotbar = document.getElementById('hotbar'), stats = document.getElementById('stats'), message = document.getElementById('message');
+  let messageTimer = 0;
+  function showHotbar(slots) {
+    hotbar.replaceChildren(...slots.map((slot, i) => {
+      const box = document.createElement('div'), icon = document.createElement('canvas'), label = document.createElement('span');
+      icon.width = icon.height = 64;
+      icon.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(slot.icon), 64, 64), 0, 0);
+      // 2 は構造物モードのキー（Godot 版と同じ）。枠 2 はテンキーかホイールで選ぶ
+      label.textContent = `${i + 1} ${slot.name}`;
+      box.append(icon, label);
+      return box;
+    }));
+  }
 
   const worker = new Worker('./worker.js', { type: 'module' });
   worker.onerror = e => { log.textContent = 'worker error: ' + e.message; console.error(e.message); };
@@ -94,7 +137,20 @@ async function play() {
   });
   worker.onmessage = e => {
     const m = e.data;
+    if (m.type === 'started') { showHotbar(m.hotbar); return; }
     waiting = false;
+    if (m.animated) {
+      if (animated) deleteMesh(animated);
+      animated = createMesh(m.animated.vertices, m.animated.indices);
+    }
+    stats.textContent = m.stats;
+    [...hotbar.children].forEach((box, i) => box.classList.toggle('selected', i === m.slot));
+    if (m.messages.length) {
+      message.textContent = window.sbx.message = m.messages.join('\n');
+      clearTimeout(messageTimer);
+      messageTimer = setTimeout(() => message.textContent = '', 4000);
+    }
+    window.sbx.stats = m.stats; window.sbx.slot = m.slot;
     eye = m.position; flying = m.flying;
     for (const k of m.dropped) { if (meshes.has(k)) { deleteMesh(meshes.get(k)); meshes.delete(k); } }
     for (const d of m.meshes) {
@@ -105,6 +161,7 @@ async function play() {
     if (!m.pending && !times.allMeshed) times.allMeshed = performance.now() - times.start;
   };
   worker.postMessage({ type: 'start', radius });
+  window.sbx.look = (y, p) => { yaw = y; pitch = p; };
 
   let last = performance.now();
   // 画面が固まらないことの計測（描画フレームの間隔の最大。ms）
@@ -117,15 +174,15 @@ async function play() {
     if (!waiting) {
       let bits = 0;
       for (const code in moveKeys) if (keys[code]) bits |= 1 << moveKeys[code];
-      worker.postMessage({ type: 'frame', yaw, pitch, keys: bits, presses: presses.splice(0), interact });
-      interact = false; waiting = true;
+      worker.postMessage({ type: 'frame', yaw, pitch, keys: bits, presses: presses.splice(0), actions, paused });
+      actions = []; waiting = true;
     }
     if (eye) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(.62, .75, .9, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(uM, false, viewProjection(eye, yaw, pitch, canvas.width / canvas.height));
       gl.uniform3fv(uEye, eye);
-      for (const m of meshes.values()) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
+      for (const m of [...meshes.values(), ...(animated ? [animated] : [])]) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
       window.sbx.frames = ++frames;
       log.textContent = `pos ${eye[0].toFixed(1)} ${eye[1].toFixed(1)} ${eye[2].toFixed(1)}${flying ? ' fly' : ''}`;
     }

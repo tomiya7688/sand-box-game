@@ -108,7 +108,54 @@ public static partial class Exports
     [JSExport]
     public static int[] TakeDropped() => _game.TakeDropped();
 
-    /// <summary>見ている方向（yaw・pitch はラジアン）の操作できるブロックを操作する（ドアの開閉など）。</summary>
+    /// <summary>左クリック（place = false）と右クリック。yaw・pitch はラジアン。</summary>
     [JSExport]
-    public static bool InteractLooked(double yaw, double pitch) => _game.InteractLooked(yaw, pitch);
+    public static void Click(bool place, double yaw, double pitch) => _game.Click(place, yaw, pitch);
+
+    [JSExport]
+    public static void Pick(double yaw, double pitch) => _game.Pick(yaw, pitch);
+
+    [JSExport]
+    public static void Digit(int digit, bool keypad, bool ctrl, bool meta, bool shift, bool alt) =>
+        _game.Digit(digit, keypad, ctrl, meta, shift, alt);
+
+    [JSExport]
+    public static void Cycle(int delta) => _game.Cycle(delta);
+
+    [JSExport]
+    public static void Undo(bool redo) => _game.Undo(redo);
+
+    [JSExport]
+    public static string[] TakeMessages() => _game.TakeMessages();
+
+    [JSExport]
+    public static string StatLine() => _game.StatLine;
+
+    [JSExport]
+    public static int SelectedSlot() => _game.SelectedSlot;
+
+    /// <summary>画面下の枠の名前。</summary>
+    [JSExport]
+    public static string[] HotbarNames() =>
+        _game.HotbarBlocks.Select(id => ItemBarSlots.DisplayName(_scenario.Blocks.Get(id).Name)).ToArray();
+
+    /// <summary>画面下の枠 i の絵（Godot 版のアイテムバーと同じ Core の BlockIcon。64×64 の RGBA）。</summary>
+    [JSExport]
+    public static byte[] HotbarIcon(int i) =>
+        BlockIcon.Rgba(Atlas(), _scenario.Blocks.Get(_game.HotbarBlocks[i]), _scenario.Blocks.ArtTextureNames.ToList());
+
+    /// <summary>動くブロック（ドアなど）の形。1 頂点の並びは <see cref="Vertices"/> と同じ。</summary>
+    [JSExport]
+    public static byte[] AnimatedVertices()
+    {
+        var m = _game.BuildAnimated();
+        _animatedIndices = m.Indices.ToArray();
+        return MeshBytes.Vertices(m);
+    }
+
+    private static int[] _animatedIndices = Array.Empty<int>();
+
+    /// <summary>直前の <see cref="AnimatedVertices"/> の添字。</summary>
+    [JSExport]
+    public static int[] AnimatedIndices() => _animatedIndices;
 }

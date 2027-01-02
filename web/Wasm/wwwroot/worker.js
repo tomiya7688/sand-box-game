@@ -15,13 +15,16 @@ await Promise.all(files.map(async f => api.WriteFile(f, new Uint8Array(await (aw
 times.blocks = api.Load();
 for (const name of api.ArtNames()) await decodeArt(name);
 
-let last = performance.now();
+let last = performance.now(), sentAnimated = new Uint8Array(0);
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 onmessage = e => {
   const m = e.data;
   if (m.type === 'start') {
     api.Start(m.radius);
     times.ready = performance.now() - times.start;
     last = performance.now();
+    const hotbar = api.HotbarNames().map((name, i) => ({ name, icon: api.HotbarIcon(i) }));
+    postMessage({ type: 'started', hotbar });
   } else if (m.type === 'frame') frame(m);
 };
 const atlas = api.Atlas();
@@ -39,8 +42,15 @@ function frame(m) {
   // 上限は PlayerMotion がまとめて進める時間（0.5 秒）
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.5)); last = now;
   for (const key of m.presses) api.Press(key);
-  if (m.interact) api.InteractLooked(m.yaw, m.pitch);
-  const [x, y, z, flying] = api.Step(dt, m.yaw, m.keys);
+  for (const a of m.actions) {
+    if (a.type === 'click') api.Click(a.place, m.yaw, m.pitch);
+    else if (a.type === 'pick') api.Pick(m.yaw, m.pitch);
+    else if (a.type === 'digit') api.Digit(a.digit, a.keypad, a.ctrl, a.meta, a.shift, a.alt);
+    else if (a.type === 'cycle') api.Cycle(a.delta);
+    else if (a.type === 'undo') api.Undo(a.redo);
+  }
+  // ポーズ中は時間を進めない（チャンクの生成は続ける）
+  const [x, y, z, flying] = api.Step(m.paused ? 0 : dt, m.yaw, m.keys);
   const meshes = [], transfer = [];
   let pending = true;
   do {
@@ -55,5 +65,14 @@ function frame(m) {
   } while (performance.now() - now < WorkBudgetMs);
   const drops = api.TakeDropped(), dropped = [];
   for (let i = 0; i < drops.length; i += 2) dropped.push(drops[i] + ',' + drops[i + 1]);
-  postMessage({ type: 'state', position: [x, y, z], flying: !!flying, meshes, dropped, pending }, transfer);
+  // 動くブロックは、形が変わったときだけ送る
+  let animated = null;
+  const vertices = api.AnimatedVertices();
+  if (!sameBytes(vertices, sentAnimated)) {
+    sentAnimated = vertices;
+    animated = { vertices: vertices.slice(), indices: new Uint32Array(api.AnimatedIndices()) };
+    transfer.push(animated.vertices.buffer, animated.indices.buffer);
+  }
+  postMessage({ type: 'state', position: [x, y, z], flying: !!flying, meshes, dropped, pending, animated,
+    stats: api.StatLine(), slot: api.SelectedSlot(), messages: api.TakeMessages() }, transfer);
 }
