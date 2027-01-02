@@ -40,7 +40,7 @@ public sealed class ArtEditorSession
     // 開いているストロークは先に閉じてから呼ぶ（Close）。
     public bool HasUnsavedChanges => ArtProjectJson.Save(Canvas) != _savedBaseline;
 
-    // 保存に成功した、または読み込みんだ直後に呼ぶ。今の絵を保存済みの基準にする。
+    // 保存に成功した、または読み込んだ直後に呼ぶ。今の絵を保存済みの基準にする。
     public void MarkSaved()
     {
         ReleasePointer();

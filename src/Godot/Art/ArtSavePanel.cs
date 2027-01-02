@@ -130,9 +130,9 @@ public partial class ArtSavePanel : VBoxContainer
 
         string kind = result.Overwrote ? "上書き" : "新規";
         string tail = fellBack
-            ? "。user:// に保存した。ゲームの art: からは読み込まれない。"
-            : "。反映は再起動後になる。";
-        ShowMessage($"保存した（{kind}）: {name}{tail}");
+            ? "user:// に保存した。ゲームの art: からは読み込まれない。"
+            : "反映は再起動後になる。";
+        ShowMessage($"保存した（{kind}）: {name}。{tail}");
 
         // 保存した内容を基準にする。以後の未保存の判定（閉じる前の警告）はこの時点からになる（Issue #189）
         _session.MarkSaved();
@@ -141,7 +141,7 @@ public partial class ArtSavePanel : VBoxContainer
         return true;
     }
 
-    // 読み込みむ。失敗したら編集中の絵は置き換えず、理由を表示する。
+    // 読み込む。失敗したら編集中の絵は置き換えず、理由を表示する。
     private void TryLoadNamed()
     {
         if (_session is null || _name is null) return;
@@ -159,7 +159,7 @@ public partial class ArtSavePanel : VBoxContainer
             return;
         }
 
-        // 読み込みめると分かってから、未保存の絵を捨ててよいか確かめる（Issue #189）
+        // 読み込めると分かってから、未保存の絵を捨ててよいか確かめる（Issue #189）
         if (!_session.ConfirmDiscard(ArtDiscardAction.Load))
         {
             ShowMessage("保存していない絵があります。もう一度 Load を押すと、破棄して読み込みます");
@@ -168,9 +168,9 @@ public partial class ArtSavePanel : VBoxContainer
 
         // ReplaceCanvas が開いているストロークを先に閉じる（R-10）。
         _session.ReplaceCanvas(canvas);
-        // 読み込みんだ内容は保存済みの基準。未保存の警告は出さない（Issue #189）
+        // 読み込んだ内容は保存済みの基準。未保存の警告は出さない（Issue #189）
         _session.MarkSaved();
-        ShowMessage($"読み込みんだ: {name}");
+        ShowMessage($"読み込んだ: {name}");
         _changed?.Invoke();
     }
 

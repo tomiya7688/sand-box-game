@@ -104,6 +104,6 @@ public sealed class StructureStore
         var moved = CorruptFileBackup.TryMove(path, now ?? DateTime.Now);
         report.Warn(moved is null
             ? $"構造物 {fileName}: 壊れているため読み飛ばした。退避できませんでした（Error）: {error}"
-            : $"構造物 {fileName}: 壊れているため読み飛ばした。{moved} に退避しました: {error}");
+            : $"構造物 {fileName}: 壊れているため読み飛ばした。{moved} に退避した: {error}");
     }
 }
