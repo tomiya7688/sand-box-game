@@ -109,7 +109,7 @@ public sealed class AutosaveRunner
                 var next = retryGaveUp ? "終了後は再試行されないため、この変更は失われる可能性がある。" : "次回再試行する。";
                 // ディスクや権限、形式の都合は警告。それ以外はプログラムの不具合の可能性があるので別の区分にする（#379）
                 if (ChunkManager.IsSaveIoException(e))
-                    warnings.Add($"チャンク {c.Pos} の保存に失敗した。{next}理由: {e.GetType().Name}: {e.Message}");
+                    warnings.Add($"チャンク {c.Pos} の保存に失敗した。{next}理由: {FailureText.Reason(e)}");
                 else
                     internalErrors.Add($"チャンク {c.Pos} の保存で内部エラーが起きた。{next}{e}");
                 int n = _streak.GetValueOrDefault(c.Pos) + 1;

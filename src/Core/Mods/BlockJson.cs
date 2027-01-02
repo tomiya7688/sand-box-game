@@ -6,8 +6,8 @@ namespace SandBox.Core;
 /// <summary>ブロック定義 JSON の読み込みと検証。</summary>
 internal static class BlockJson
 {
-    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light", "collision", "collision_height", "climbable" };
-    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light", "collision", "collision_height", "climbable" };
+    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light", "collision", "collision_height", "climbable", "fall_multiplier" };
+    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light", "collision", "collision_height", "climbable", "fall_multiplier" };
 
     /// <summary>
     /// 成功なら定義を返す。失敗なら null を返し、理由を error に入れる。
@@ -161,6 +161,13 @@ internal static class BlockJson
                 { error = "climbable が真偽値ではありません"; return null; }
                 climbable = clEl.GetBoolean();
             }
+            // 落下の係数（fall_multiplier）は任意。既定 1。0 以上 10 以下の数（0 は落下ダメージを無くす。#467）。
+            double fallMultiplier = 1.0;
+            if (root.TryGetProperty("fall_multiplier", out var fmEl) && fmEl.ValueKind != JsonValueKind.Null)
+            {
+                if (fmEl.ValueKind != JsonValueKind.Number || !fmEl.TryGetDouble(out fallMultiplier) || !(fallMultiplier >= 0 && fallMultiplier <= 10))
+                { error = "fall_multiplier は 0 以上 10 以下の数である必要があります"; return null; }
+            }
             // 表示名（name）は任意。無ければ null（画面では ID を出す）。文字列以外は拒否する。
             string? displayName = null;
             if (root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind != JsonValueKind.Null)
@@ -169,7 +176,7 @@ internal static class BlockJson
                 { error = "name が文字列ではありません"; return null; }
                 displayName = nameEl.GetString();
             }
-            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces, displayName, translucent, unbreakable, light, collides, collisionHeight, climbable);
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces, displayName, translucent, unbreakable, light, collides, collisionHeight, climbable, fallMultiplier);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
