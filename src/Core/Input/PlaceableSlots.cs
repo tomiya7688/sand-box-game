@@ -20,6 +20,9 @@ public static class PlaceableSlots
         return placeable[index];
     }
 
+    /// <summary>空の枠（範囲外・候補不足）を押したときに画面へ出す文。選択は変えない（#119）。index は 0 始まり。</summary>
+    public static string EmptySlotNotice(int index) => $"枠 {index + 1} は空です";
+
     /// <summary>
     /// 中クリック（Pick Block）で、id と同じ設置候補の index を返す（一覧の全体から探す。#170）。
     /// 空気、または一覧に無い id は null。一覧の内容は変えない。

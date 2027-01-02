@@ -60,21 +60,15 @@ public partial class PlayerController : Camera3D
         _engine = engine;
         _placeable = placeable;
         _actor = actor;
-        if (!string.IsNullOrEmpty(initialBlockName) && registry.TryIdOf(initialBlockName, out var id))
+        // 初期値が未登録・空気のときの決め方と警告は Core（InitialBlockChoice）。空気は置かない（#180）
+        ushort? initialId = !string.IsNullOrEmpty(initialBlockName) && registry.TryIdOf(initialBlockName, out var id) ? id : null;
+        var choice = InitialBlockChoice.Choose(initialId, initialBlockName, placeable);
+        if (choice.Id is { } chosen)
         {
-            _selectedId = id;
+            _selectedId = chosen;
             _hasSelection = true;
         }
-        else if (placeable.Count > 0 && placeable[0] != 0)
-        {
-            _selectedId = placeable[0];
-            _hasSelection = true;
-        }
-        else
-        {
-            // 未登録のまま既定値（0 = 空気）で置くと空気を設置してしまうため、置かずに警告する
-            _warn($"設置ブロックの初期値 {initialBlockName ?? "(未指定)"} が未登録で、設置可能なアイテムも無いため、ブロックを置けない");
-        }
+        if (choice.Warning is { } warning) _warn(warning);
     }
 
     /// <summary>警告を画面にも出す出口を受け取る（#83）。Setup より前に呼ぶ。</summary>
@@ -504,7 +498,7 @@ public partial class PlayerController : Camera3D
         if (_registry is null) return;
         if (PlaceableSlots.AtSlot(_placeable, slot) is not { } id)
         {
-            _showMessage($"枠 {slot + 1} は空です");
+            _showMessage(PlaceableSlots.EmptySlotNotice(slot));
             return;
         }
         SelectBlock(id);
@@ -777,7 +771,11 @@ public partial class PlayerController : Camera3D
             _showMessage("高さ固定: この層は視線の先にありません（届かないか、手前に物があります）");
             return;
         }
-        if (!_hasSelection) return;
+        if (!_hasSelection)
+        {
+            _showMessage(InitialBlockChoice.NoSelectionNotice);
+            return;
+        }
         if (SinglePlacement.Refusal(_world, target) is { } refusal)
         {
             _showMessage($"置けません: {refusal}");
@@ -827,7 +825,11 @@ public partial class PlayerController : Camera3D
         if (place)
         {
             // 設置ブロック未決定（初期値の登録なし）のときは置かない（空気を置かないため）
-            if (!_hasSelection) return;
+            if (!_hasSelection)
+            {
+                _showMessage(InitialBlockChoice.NoSelectionNotice);
+                return;
+            }
             // 予告と同じ規則（空気のマスだけ、範囲内、読込済み）。空気でないマスには置かない。理由を一言出す（#101）
             if (SinglePlacement.Refusal(_world, target) is { } refusal)
             {
