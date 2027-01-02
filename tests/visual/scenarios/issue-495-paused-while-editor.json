@@ -1,0 +1,126 @@
+{
+ "name": "issue-495-paused-while-editor",
+ "setup": {
+  "player": [
+   8.5,
+   10.0,
+   8.5
+  ],
+  "yaw_degrees": 0,
+  "pitch_degrees": -30,
+  "blocks": [
+   {
+    "block": "base:stone",
+    "pos": [
+     8,
+     9,
+     5
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "wait": 1.0
+  },
+  {
+   "snap": "00-start",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "wait": 37.5
+  },
+  {
+   "wait": 37.5
+  },
+  {
+   "snap": "01-closed-after-75s-control-hunger-should-drop",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "02-editor-open-start",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "wait": 37.5
+  },
+  {
+   "wait": 37.5
+  },
+  {
+   "snap": "03-editor-open-after-75s-should-equal-02",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "04-closed-again",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  }
+ ]
+}

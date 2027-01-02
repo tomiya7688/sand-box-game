@@ -1,0 +1,141 @@
+{
+ "name": "issue-370-ctrl-z-in-name-field",
+ "setup": {
+  "player": [
+   8.5,
+   10.0,
+   8.5
+  ],
+  "yaw_degrees": 0,
+  "pitch_degrees": -30,
+  "blocks": [
+   {
+    "block": "base:stone",
+    "pos": [
+     8,
+     9,
+     5
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "wait": 1.0
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "move": [
+    38,
+    27
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "move": [
+    500,
+    300
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "01-painted-pixel",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "move": [
+    1133,
+    300
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "type": "ab"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "key": "ctrl+z"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "02-ctrl-z-in-name-field-canvas-keeps-pixel",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "ctrl+y"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "03-ctrl-y-in-name-field-canvas-keeps-pixel",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,132 @@
+{
+ "name": "issue-370-close-releases-focus",
+ "setup": {
+  "player": [
+   8.5,
+   10.0,
+   8.5
+  ],
+  "yaw_degrees": 0,
+  "pitch_degrees": -30,
+  "blocks": [
+   {
+    "block": "base:stone",
+    "pos": [
+     8,
+     9,
+     5
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "wait": 1.0
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "move": [
+    1133,
+    300
+   ]
+  },
+  {
+   "wait": 0.25
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.35
+  },
+  {
+   "type": "xy"
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "snap": "01-name-typed-xy",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "02-closed",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "3"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "03-after-3-hotbar-slot-3-selected",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "04-reopened-name-is-xy-not-xy3",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  }
+ ]
+}
