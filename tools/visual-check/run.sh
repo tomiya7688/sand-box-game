@@ -12,9 +12,22 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCENARIO="$(realpath "${1:-$ROOT/tests/visual/scenarios/door.json}")"
 OUT="$(realpath -m "${2:-$ROOT/tests/visual/out}")"
+# 既定の場所を順に探す（#494）。見つからなければ下の確認で、指定の方法を示して 2 で止まる。
+if [ -z "${GODOT:-}" ]; then
+  for c in /opt/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64 "$(command -v godot 2>/dev/null || true)"; do
+    if [ -n "$c" ] && [ -x "$c" ]; then GODOT="$c"; break; fi
+  done
+fi
 GODOT="${GODOT:-/opt/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64}"
-export DOTNET_ROOT="${DOTNET_ROOT:-/opt/dotnet}"
+if [ -z "${DOTNET_ROOT:-}" ]; then
+  if [ -d /opt/dotnet ]; then DOTNET_ROOT=/opt/dotnet
+  elif [ -n "$(command -v dotnet 2>/dev/null || true)" ]; then DOTNET_ROOT="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+  else DOTNET_ROOT="$HOME/.dotnet"; fi
+fi
+export DOTNET_ROOT
 export PATH="$DOTNET_ROOT:$PATH"
+# 開発用の取り込み（DevKit の Godot 側）を有効にする。出荷ビルドには入らない（#261）
+export SANDBOX_DEVKIT=1
 
 # 消してよいフォルダかを、rm -rf の前に確かめる（#185）。
 # リポジトリ自身・その親・/・ホーム、追跡ファイルのあるフォルダ（src/ など）は拒否する。
