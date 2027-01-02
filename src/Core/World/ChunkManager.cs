@@ -71,6 +71,20 @@ public sealed class ChunkManager
     public event Action<ChunkPos, Exception>? OnSaveFailed;
 
     /// <summary>
+    /// 中心の半径内のチャンクが全部読み込まれ、メッシュも作り終えたか（操作できる状態。起動の警告を消す時期。#228）。
+    /// </summary>
+    public bool IsAreaReady(ChunkPos center)
+    {
+        for (int dz = -LoadRadius; dz <= LoadRadius; dz++)
+        for (int dx = -LoadRadius; dx <= LoadRadius; dx++)
+        {
+            var chunk = _world.GetChunk(new ChunkPos(center.CX + dx, center.CZ + dz));
+            if (chunk is null || chunk.MeshDirty) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
     /// 半径内のチャンクを読み込み、半径外のチャンクを解放する。
     /// 解放前の保存で I/O 例外が起きたチャンクは、データを失わないよう
     /// 読み込んだまま残し（SaveDirty も残る）、その位置を一覧で返す（空なら全て成功）。次回の Update で再試行する。

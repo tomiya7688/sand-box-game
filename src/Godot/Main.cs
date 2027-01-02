@@ -401,21 +401,15 @@ public partial class Main : Node3D
         }
     }
 
-    /// <summary>溜めた警告を HUD に出す。HUD がまだ無ければ何もしない（溜めたまま）。</summary>
+    /// <summary>
+    /// 溜めた警告を HUD に出す。HUD がまだ無ければ何もしない（溜めたまま）。
+    /// 起動の読み込みの間は消さず、読み込みが終わってから 15 秒数える（HudWarnings の決まり。#228）。
+    /// </summary>
     private void ShowPendingWarnings()
     {
         if (_hud is null) return;
-        // 起動の間に出た警告は長めに出す（読み終える前に消えないように。#228）
-        double seconds = _starting ? StartupWarningSeconds : RuntimeWarningSeconds;
-        if (_warnings.TakeMessage() is { } message) _hud.ShowMessage(message, seconds);
+        if (_warnings.TakeScreen() is { } screen) _hud.ShowMessage(screen.Text, screen.Seconds);
     }
-
-    /// <summary>起動時（最初の _Process の前）に出す警告の表示秒数。#228。</summary>
-    private const double StartupWarningSeconds = 15.0;
-    /// <summary>起動後に出す警告の表示秒数。</summary>
-    private const double RuntimeWarningSeconds = 8.0;
-    /// <summary>起動の間は true。最初の _Process で false にする。</summary>
-    private bool _starting = true;
 
     /// <summary>F4 でアートエディタを開閉する。開いている間はプレイヤーの入力と移動を止める。</summary>
     private void ToggleArtEditor()
@@ -554,7 +548,6 @@ public partial class Main : Node3D
     private void ProcessBody(double delta)
     {
         if (_startRefused) return;
-        _starting = false;
         _pauseMenu.Show(_player.Paused);
         // 保存などで警告が無効になったら、表示も消す（Issue #189）
         if (_artUnsavedLabel is { Visible: true } && _artSession?.IsDiscardWarned(ArtDiscardAction.Close) != true)
@@ -615,6 +608,10 @@ public partial class Main : Node3D
             chunk.MeshDirty = false;
             rebuilt++;
         }
+
+        // 半径内が読み込み済みでメッシュも作り終えたら、起動の警告を 15 秒数え始める（#228）
+        if (_warnings.Loading && _hud is not null && _manager.IsAreaReady(center))
+            if (_warnings.FinishLoading() is { } ready) _hud.ShowMessage(ready.Text, ready.Seconds);
 
         SyncAnimatedBlocks();
         SyncMotionSlides();

@@ -136,4 +136,19 @@ public class ChunkManagerTests
         Assert.Equal(stone, chunk.Get(0, 4, 0));
         Assert.Equal(5, reg.Count); // air, filler, grass, stone, dirt のみ。生成器は登録しない
     }
+
+    [Fact]
+    public void IsAreaReady_FalseUntilAllChunksInRadiusAreLoadedAndMeshed()
+    {
+        // #228: 起動の警告を消す時期（操作できる状態）。半径内が全部読み込まれ、メッシュも作り終えたら true
+        var (reg, world) = Setup();
+        var mgr = new ChunkManager(world, new FlatTerrainGenerator(reg, 60, FlatTestNames.Base), seed: 1, loadRadius: 2);
+        Assert.False(mgr.IsAreaReady(new ChunkPos(0, 0)));
+        mgr.Update(new ChunkPos(0, 0), maxGeneratePerFrame: 1);
+        Assert.False(mgr.IsAreaReady(new ChunkPos(0, 0)));
+        mgr.Update(new ChunkPos(0, 0), maxGeneratePerFrame: 100);
+        Assert.False(mgr.IsAreaReady(new ChunkPos(0, 0))); // 生成直後はメッシュが未作成（MeshDirty）
+        foreach (var c in world.LoadedChunks) c.MeshDirty = false;
+        Assert.True(mgr.IsAreaReady(new ChunkPos(0, 0)));
+    }
 }

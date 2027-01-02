@@ -12,6 +12,18 @@ public sealed class HudWarnings
 {
     /// <summary>一度に画面へ出す件数。残りは件数だけ示す（画面に収めるため）。</summary>
     public const int MaxShownLines = 3;
+    /// <summary>起動の読み込みが終わった（操作できる）時点から、起動の警告を出す秒数（#228）。</summary>
+    public const double StartupShowSeconds = 15.0;
+    /// <summary>起動の後に出す警告の秒数。</summary>
+    public const double RuntimeShowSeconds = 8.0;
+
+    /// <summary>画面に出す文と、出す秒数。秒数が無限大のときは消えない（読み込みの間）。</summary>
+    public readonly record struct ScreenMessage(string Text, double Seconds);
+
+    /// <summary>起動の読み込みの間は true。FinishLoading で false になる。</summary>
+    public bool Loading { get; private set; } = true;
+    // 読み込みの間に画面へ出した文。消さずに残し、新しい文は後ろに足して並べる（#228）
+    private readonly List<string> _loadingLines = new();
 
     private readonly HashSet<string> _seen = new();
     private readonly List<string> _pending = new();
@@ -50,11 +62,56 @@ public sealed class HudWarnings
     /// </summary>
     public string? TakeMessage()
     {
-        if (_pending.Count == 0) return null;
-        var shown = new List<string>(_pending.Count < MaxShownLines ? _pending.Count : MaxShownLines + 1);
-        for (int i = 0; i < _pending.Count && i < MaxShownLines; i++) shown.Add(_pending[i]);
-        if (_pending.Count > MaxShownLines) shown.Add($"ほか {_pending.Count - MaxShownLines} 件の警告（ログを見る）");
+        var lines = TakePendingLines();
+        return lines.Count == 0 ? null : Format(lines);
+    }
+
+    /// <summary>
+    /// 画面に出す文と秒数を決める。新しく溜まった文が無ければ null。
+    /// 読み込みの間は、前に出した文も残したまま秒数は無限大（消えない）。読み込みの後は RuntimeShowSeconds。
+    /// </summary>
+    public ScreenMessage? TakeScreen()
+    {
+        var fresh = TakePendingLines();
+        if (fresh.Count == 0) return null;
+        if (!Loading) return new ScreenMessage(Format(fresh), RuntimeShowSeconds);
+        AddLoadingLines(fresh);
+        return new ScreenMessage(Format(_loadingLines), double.PositiveInfinity);
+    }
+
+    /// <summary>
+    /// 起動の読み込みが終わった（操作できる）ことを伝える。読み込みの間に出した文を、ここから StartupShowSeconds 秒出す文として返す。
+    /// 2 回目以降と、出す文が無いときは null。
+    /// </summary>
+    public ScreenMessage? FinishLoading()
+    {
+        if (!Loading) return null;
+        AddLoadingLines(TakePendingLines());
+        Loading = false;
+        if (_loadingLines.Count == 0) return null;
+        var text = Format(_loadingLines);
+        _loadingLines.Clear();
+        return new ScreenMessage(text, StartupShowSeconds);
+    }
+
+    private void AddLoadingLines(List<string> lines)
+    {
+        foreach (var text in lines)
+            if (!_loadingLines.Contains(text)) _loadingLines.Add(text);
+    }
+
+    private List<string> TakePendingLines()
+    {
+        var lines = new List<string>(_pending);
         _pending.Clear();
+        return lines;
+    }
+
+    private static string Format(IReadOnlyList<string> lines)
+    {
+        var shown = new List<string>(lines.Count < MaxShownLines ? lines.Count : MaxShownLines + 1);
+        for (int i = 0; i < lines.Count && i < MaxShownLines; i++) shown.Add(lines[i]);
+        if (lines.Count > MaxShownLines) shown.Add($"ほか {lines.Count - MaxShownLines} 件の警告（ログを見る）");
         return string.Join("\n", shown);
     }
 }
