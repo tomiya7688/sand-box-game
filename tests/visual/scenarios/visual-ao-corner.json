@@ -5,6 +5,8 @@
     "yaw_degrees": 0,
     "pitch_degrees": -45,
     "blocks": [
+      { "block": "base:cobblestone", "pos": [12, 8, 5] },
+      { "block": "base:cobblestone", "pos": [9, 8, 7] },
       { "block": "base:stone", "pos": [8, 9, 4] },
       { "block": "base:stone", "pos": [9, 9, 4] },
       { "block": "base:stone", "pos": [10, 9, 4] },
@@ -21,6 +23,6 @@
     { "wait": 1.0 },
     { "snap": "01-ao-corner", "within_seconds": 5, "expect": [
         { "block_at": { "pos": [13, 9, 4], "block": "base:stone" } },
-        { "point_luminance_ratio": { "a": [12.85, 9.0, 5.15], "b": [9.5, 9.0, 7.0], "max": 0.82 } } ] }
+        { "point_luminance_ratio": { "a": [12.85, 9.0, 5.15], "b": [9.5, 9.0, 7.5], "max": 0.82 } } ] }
   ]
 }

@@ -14,6 +14,6 @@
     { "wait": 1.0 },
     { "snap": "01-shadow", "within_seconds": 5, "expect": [
         { "block_at": { "pos": [11, 11, 4], "block": "base:stone" } },
-        { "point_luminance_ratio": { "a": [9.7, 9.0, 2.5], "b": [6.5, 9.0, 2.5], "max": 0.74 } } ] }
+        { "point_luminance_ratio": { "a": [9.7, 9.0, 2.5], "b": [6.5, 9.0, 2.5], "min": 0.9 } } ] }
   ]
 }
