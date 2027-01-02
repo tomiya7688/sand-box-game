@@ -1,0 +1,1 @@
+{ "id": "base:bamboo_stem", "opaque": false, "color": [108, 146, 60], "shape": { "group": "bamboo", "center": { "min": [0.40625, 0, 0.40625], "max": [0.59375, 1, 0.59375] } } }
