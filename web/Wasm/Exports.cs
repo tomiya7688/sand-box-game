@@ -166,6 +166,10 @@ public static partial class Exports
     [JSExport]
     public static bool Flying() => Motion.Flying;
 
+    /// <summary>前回の呼び出し以降の着地で受けた落下ダメージ（#479。ブラウザ版の体力の表示はまだ無い）。</summary>
+    [JSExport]
+    public static int TakeFallDamage() => Motion.TakeFallDamage();
+
     // 開いたドアの姿勢（Godot 版の PlayerController.AnimationPoseAt と同じ）
     private static (AnimationDefinition, float)? PoseAt(WorldPos p) =>
         _engine.CurrentPlayback(p) is { } playback && _scenario.Animations.TryGet(playback.AnimationId, out var def)

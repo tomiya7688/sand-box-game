@@ -58,7 +58,7 @@
 | 支えを失ったブロックが落ちる | 実装済 | Minecraft、Terraria（砂・赤い砂・砂利。mods/base/behaviors/gravity.json の効果 fall） |
 | 隣のブロックで形が変わる（柵・ガラス板） | 未実装 #336 | Minecraft（Terraria は記載なし） |
 | レバー・感圧板による配線 | 未実装 #337 | Minecraft、Terraria（レバーとボタンは mods/base/behaviors/lever.json、button.json で実装済み。感圧板は無し） |
-| 落下ダメージ | 未実装 #467 | Minecraft、Terraria |
+| 落下ダメージ | 実装済 | Minecraft、Terraria（3 ブロックを超えた分だけ 1 ずつ。規則は src/Core/Player/FallDamage.cs、着地の配線は src/Core/Player/PlayerMotion.cs。ブラウザ版は体力の表示が無いので減りは見えない。#467・#479） |
 | かまど | 未実装 #468 | Minecraft、Terraria |
 | バケツ（液体をすくう、置く） | 未実装 #469 | Minecraft、Terraria |
 | 爆発物（TNT など） | 未実装 #470 | Minecraft、Terraria |

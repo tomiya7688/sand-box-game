@@ -3,7 +3,7 @@ namespace SandBox.Core;
 /// <summary>
 /// 落下ダメージの規則（Issue #479）。落下距離（ブロック単位）だけから決まる純粋な関数。
 /// 設計 docs/superpowers/specs/2026-12-28-player-survival-numbers-design.md 第 4 節: ダメージ = max(0, floor(落下距離) - 3)。
-/// 歩行と重力の配線は含まない（Godot 側の移動は未対応）。
+/// 配線: <see cref="PlayerMotion"/> が着地のたびに落下距離をここに渡し、PC 版とブラウザ版が同じ規則で体力を減らす（#479）。
 /// </summary>
 public static class FallDamage
 {
