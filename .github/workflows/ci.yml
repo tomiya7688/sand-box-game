@@ -56,8 +56,7 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/*.csproj"
+          # NuGet のパッケージが無いので、キャッシュは使わない（保存先が無くて後処理が失敗する）
       # 開発用の道具も、本体と同じく警告 0 で build できることを確かめる（#177）
       - run: dotnet build tools/ArtGen/ArtGen.csproj --nologo -warnaserror
       - run: dotnet build tools/DevKit/DevKit.csproj --nologo -warnaserror
@@ -156,8 +155,7 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: "**/*.csproj"
+          # NuGet のパッケージが無いので、キャッシュは使わない（保存先が無くて後処理が失敗する）
       - run: dotnet run --project tools/ModCheck -- mods
 
   visual-check:
