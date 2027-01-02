@@ -109,9 +109,11 @@ public sealed class AutosaveRunner
 
         // 諦めた chunk の文に、今回だけ失敗した chunk の文を続ける（諦めの文で失敗を隠さない）
         var otherFailed = failed.Where(p => !gaveUpNow.Contains(p)).ToList();
-        var message = (GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? "")
-            + ((retryGaveUp ? ExitFailureMessage(otherFailed) : FailureMessage(otherFailed)) ?? "");
-        if (message.Length == 0) message = null;
+        // 終了時は、今回上限に達したチャンクも「終了時の失敗」に含める（諦めの文には閉じ方と失われる旨が無い。#331）
+        string? message = retryGaveUp
+            ? ExitFailureMessage(failed)
+            : (GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? "") + (FailureMessage(otherFailed) ?? "");
+        if (message?.Length == 0) message = null;
         // 今回試さなかったダーティなチャンク（上限で次回へ持ち越した分）。world.json の判断に使う（#198）
         // 諦めたチャンクは今回の定期保存で試さないと決めたものなので、持ち越しに数えない（#495）
         return new AutosaveResult(failed, gaveUpNow, message, warnings, eligible.Count - targets.Count);
