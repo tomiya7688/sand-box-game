@@ -55,12 +55,15 @@ public sealed partial class VisualCheckHarness : Node
     private int _viewFrames;
     // 閉じる要求（{"close": ...} の手順）を渡す先。Main。無ければ閉じる手順は失敗にする
     private Node? _closeTarget;
+    private RandomTickEngine? _randomTicks;
     // 保存済みの撮影の画素（frame_diff_ratio の比較用）。キーは snap の名前
     private readonly Dictionary<string, PixelBuffer> _pastShots = new();
 
     public void Setup(VisualCheckArgs args, Scenario scenario, World world, BlockRegistry registry,
-        BehaviorEngine engine, PlayerController player, string? generationError = null, Node? closeTarget = null)
+        BehaviorEngine engine, PlayerController player, string? generationError = null, Node? closeTarget = null,
+        RandomTickEngine? randomTicks = null)
     {
+        _randomTicks = randomTicks;
         _generationError = generationError;
         _closeTarget = closeTarget;
         _args = args;
@@ -161,6 +164,12 @@ public sealed partial class VisualCheckHarness : Node
         _player.SetLook(s.YawDegrees, s.PitchDegrees);
         _player.Flying = s.Flying;
         if (s.Reach is { } reach) _player.ReachDistance = (float)reach;
+        if (_randomTicks is not null)
+        {
+            // 台本で指定した速さにする。読み込み中の全区画を毎 tick 回れるように上限も上げる
+            _randomTicks.SamplesPerSection = s.RandomTickSpeed;
+            _randomTicks.MaxSamplesPerTick = s.RandomTickSpeed * 5000;
+        }
         _settleUntil = _frames + SettleFrames;
         _phase = Phase.Settle;
     }

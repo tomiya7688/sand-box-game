@@ -7,7 +7,7 @@ namespace SandBox.Core;
 public static class ScenarioJson
 {
     private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files", "expect_png_size", "fixture_mods" };
-    private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor", "containers", "flying", "reach" };
+    private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor", "containers", "flying", "reach", "random_tick_speed" };
     private static readonly string[] ContainerAllowed = { "pos", "items" };
     private static readonly string[] BlockAllowed = { "block", "pos", "fill", "facing" };
     /// <summary>setup.blocks の fill で置くマスの合計の上限。</summary>
@@ -215,7 +215,8 @@ public static class ScenarioJson
             flying = flyingEl.GetBoolean();
         }
         double? reach = el.TryGetProperty("reach", out _) ? Number(el, "reach", "setup", 0, 64, 0) : null;
-        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor, terrainOne, terrainTwo, containers, flying, reach);
+        int tickSpeed = el.TryGetProperty("random_tick_speed", out _) ? (int)Number(el, "random_tick_speed", "setup", 0, 4096, 0) : 0;
+        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor, terrainOne, terrainTwo, containers, flying, reach, tickSpeed);
     }
 
     /// <summary>setup.blocks の 1 件を読み、置くマスを blocks に足す。pos は 1 マス、fill は範囲内の全マス。</summary>

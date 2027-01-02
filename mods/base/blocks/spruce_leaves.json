@@ -1,1 +1,19 @@
-{ "id": "base:spruce_leaves", "opaque": false, "color": [36, 66, 48], "texture": "leafy", "translucent": false }
+{
+  "id": "base:spruce_leaves",
+  "opaque": false,
+  "color": [36, 66, 48],
+  "texture": "leafy",
+  "translucent": false,
+  "random_tick": [
+    {
+      "when": {
+        "disconnected": {
+          "from": ["base:oak_log", "base:spruce_log"],
+          "through": ["base:leaves", "base:spruce_leaves"],
+          "distance": 6
+        }
+      },
+      "replace": "base:air"
+    }
+  ]
+}

@@ -1,0 +1,848 @@
+{
+ "name": "i475-random-tick",
+ "setup": {
+  "floor": "none",
+  "player": [
+   8.5,
+   18.0,
+   17.5
+  ],
+  "yaw_degrees": 0,
+  "pitch_degrees": -45,
+  "random_tick_speed": 200,
+  "blocks": [
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     4,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     5,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     6,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     7,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     8,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     8,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     8,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     8,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:grass",
+    "pos": [
+     8,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     8,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     8,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     8,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     8,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     9,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     10,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     11,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     4
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     5
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     6
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     7
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     8
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     9
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     10
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     11
+    ]
+   },
+   {
+    "block": "base:dirt",
+    "pos": [
+     12,
+     10,
+     12
+    ]
+   },
+   {
+    "block": "base:stone",
+    "pos": [
+     10,
+     11,
+     8
+    ]
+   },
+   {
+    "block": "base:oak_log",
+    "pos": [
+     2,
+     11,
+     8
+    ]
+   },
+   {
+    "block": "base:leaves",
+    "pos": [
+     2,
+     12,
+     8
+    ]
+   },
+   {
+    "block": "base:leaves",
+    "pos": [
+     2,
+     13,
+     8
+    ]
+   },
+   {
+    "block": "base:leaves",
+    "pos": [
+     14,
+     11,
+     8
+    ]
+   },
+   {
+    "block": "base:leaves",
+    "pos": [
+     14,
+     12,
+     8
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "snap": "01-start",
+   "within_seconds": 5,
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       10,
+       8
+      ],
+      "block": "base:grass"
+     }
+    },
+    {
+     "block_at": {
+      "pos": [
+       2,
+       13,
+       8
+      ],
+      "block": "base:leaves"
+     }
+    }
+   ]
+  },
+  {
+   "wait": 6
+  },
+  {
+   "snap": "02-spreading",
+   "within_seconds": 5,
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       14,
+       11,
+       8
+      ],
+      "block": "base:air"
+     }
+    },
+    {
+     "block_at": {
+      "pos": [
+       14,
+       12,
+       8
+      ],
+      "block": "base:air"
+     }
+    },
+    {
+     "block_at": {
+      "pos": [
+       2,
+       12,
+       8
+      ],
+      "block": "base:leaves"
+     }
+    },
+    {
+     "block_at": {
+      "pos": [
+       2,
+       13,
+       8
+      ],
+      "block": "base:leaves"
+     }
+    }
+   ]
+  },
+  {
+   "wait": 60
+  },
+  {
+   "snap": "03-spread",
+   "within_seconds": 10,
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       7,
+       10,
+       8
+      ],
+      "block": "base:grass"
+     }
+    },
+    {
+     "block_at": {
+      "pos": [
+       5,
+       10,
+       5
+      ],
+      "block": "base:grass"
+     }
+    },
+    {
+     "block_at": {
+      "pos": [
+       11,
+       10,
+       11
+      ],
+      "block": "base:grass"
+     }
+    },
+    {
+     "block_at": {
+      "pos": [
+       10,
+       10,
+       8
+      ],
+      "block": "base:dirt"
+     }
+    },
+    {
+     "block_at": {
+      "pos": [
+       2,
+       13,
+       8
+      ],
+      "block": "base:leaves"
+     }
+    }
+   ]
+  }
+ ]
+}

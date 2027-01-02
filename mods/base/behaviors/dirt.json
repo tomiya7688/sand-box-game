@@ -6,20 +6,7 @@
   "states": {
     "idle": {
       "transitions": [
-        { "when": { "neighbor": { "dir": "up", "block": "base:grass" } }, "to": "growing" },
         { "when": { "player_interact": true }, "to": "tilled" }
-      ]
-    },
-    "growing": {
-      "transitions": [
-        { "when": { "not": { "neighbor": { "dir": "up", "block": "base:grass" } } }, "to": "idle" },
-        { "when": { "timer": 60 }, "to": "spread" }
-      ]
-    },
-    "spread": {
-      "transitions": [],
-      "on_enter": [
-        { "replace": { "block": "base:grass" } }
       ]
     },
     "tilled": {
