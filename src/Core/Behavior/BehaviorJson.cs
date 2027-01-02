@@ -618,6 +618,9 @@ internal static class BehaviorJson
             case "player_interact":
                 if (v.ValueKind != JsonValueKind.True) { error = JsonPath.Error(keyPath, "player_interact は true である必要があります"); return null; }
                 return new PlayerInteractCondition();
+            case "player_on":
+                if (v.ValueKind != JsonValueKind.True) { error = JsonPath.Error(keyPath, "player_on は true である必要があります"); return null; }
+                return new PlayerOnCondition();
             case "not":
             {
                 if (v.ValueKind != JsonValueKind.Object)
