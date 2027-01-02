@@ -7,7 +7,7 @@ public sealed record AnimationDefinition
     public static readonly Vec3 DefaultPivot = new(0.5f, 0.5f, 0.5f);
 
     /// <summary>
-    /// キーフレーム 0 件は Sample が静止姿勢を黙って返すので、JSON の読込でも直接生成でも拒否する（Issue #156 項目 2）。
+    /// キーフレーム 0 件は Sample が静止姿勢を黙って返すので、JSON の読み込みでも直接生成でも拒否する（Issue #156 項目 2）。
     /// （位置引数の record は、コンパイラがこの環境で compact constructor を受け付けないため、通常のコンストラクタで書く。）
     /// </summary>
     public AnimationDefinition(string id, float duration, bool loop, IReadOnlyList<Keyframe> keyframes, Vec3? pivotOrNull = null)

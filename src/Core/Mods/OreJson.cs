@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>鉱石定義 JSON の読込と検証（BiomeJson と同じ扱い）。y=0 は掘らないので min_y は 1 以上。</summary>
+/// <summary>鉱石定義 JSON の読み込みと検証（BiomeJson と同じ扱い）。y=0 は掘らないので min_y は 1 以上。</summary>
 internal static class OreJson
 {
     private static readonly string[] Allowed = { "block", "min_y", "max_y", "attempts", "size" };

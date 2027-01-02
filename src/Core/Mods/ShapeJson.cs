@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>ブロック定義の shape 部分の読込と検証。</summary>
+/// <summary>ブロック定義の shape 部分の読み込みと検証。</summary>
 internal static class ShapeJson
 {
     private static readonly string[] ShapeKeys = { "group", "facing", "center", "arms" };
@@ -103,7 +103,7 @@ internal static class ShapeJson
         return new ArmCondition(ngEl.GetString()!, dir, nf);
     }
 
-    // 任意キーの値が null のとき、省略と同じに扱ったうえで読込レポートに 1 件だけ残す（Issue #60）
+    // 任意キーの値が null のとき、省略と同じに扱ったうえで読み込みレポートに 1 件だけ残す（Issue #60）
     private static void NoteIfNull(JsonElement el, string key, string label, List<string>? notes)
     {
         if (notes is null || !el.TryGetProperty(key, out var v) || v.ValueKind != JsonValueKind.Null) return;

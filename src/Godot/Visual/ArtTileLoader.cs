@@ -11,7 +11,7 @@ public static class ArtTileLoader
 {
     /// <summary>
     /// names の順に絵を返す。パスが無い・読めない・正方形でない・16/32/64 でない場合は警告して
-    /// (232,232,232,255) の灰色の升（辺 <see cref="ArtCanvas.MinSize"/>）にする（読み込みは落とさない）。
+    /// (232,232,232,255) の灰色の絵（辺 <see cref="ArtCanvas.MinSize"/>）にする（読み込みは落とさない）。
     /// </summary>
     public static IReadOnlyList<ArtTile> Load(IReadOnlyList<string> names, IReadOnlyDictionary<string, string> paths, Action<string>? warn = null)
     {
@@ -21,7 +21,7 @@ public static class ArtTileLoader
             ArtTile? tile = null;
             if (!paths.TryGetValue(name, out string? path))
             {
-                (warn ?? GD.PushWarning)($"art:{name} の PNG が見つかりません。灰色の升にします。");
+                (warn ?? GD.PushWarning)($"art:{name} の PNG が見つかりません。灰色の絵にします。");
             }
             else
             {
@@ -37,7 +37,7 @@ public static class ArtTileLoader
         var image = Image.LoadFromFile(path);
         if (image is null || image.IsEmpty())
         {
-            warn($"art:{name} の PNG を読めません: {path}。灰色の升にします。");
+            warn($"art:{name} の PNG を読めません: {path}。灰色の絵にします。");
             return null;
         }
         image.Convert(Image.Format.Rgba8);
@@ -45,19 +45,19 @@ public static class ArtTileLoader
         int height = image.GetHeight();
         if (width != height || !ArtCanvas.IsAllowedSize(width))
         {
-            warn($"art:{name} の PNG が 16/32/64 の正方形ではありません ({width}x{height}): {path}。灰色の升にします。");
+            warn($"art:{name} の PNG が 16/32/64 の正方形ではありません ({width}x{height}): {path}。灰色の絵にします。");
             return null;
         }
         byte[] data = image.GetData();
         if (data.Length != width * height * 4)
         {
-            warn($"art:{name} の PNG の画素数が不正です: {path}。灰色の升にします。");
+            warn($"art:{name} の PNG の画素数が不正です: {path}。灰色の絵にします。");
             return null;
         }
         return new ArtTile(name, data, width);
     }
 
-    // 灰色の升。辺は最小の 16 にする（PNG の実寸を読めないときの代わり）。
+    // 灰色の絵。辺は最小の 16 にする（PNG の実寸を読めないときの代わり）。
     private static ArtTile Fallback(string name)
     {
         int size = ArtCanvas.MinSize;

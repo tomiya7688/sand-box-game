@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// Issue #145: 読込の不一致の修正。
+// Issue #145: 読み込みの不一致の修正。
 // (a) 絵の PNG は拡張子の大文字小文字を区別しない（JSON 側の .json 判定と同じ）。
 // (b) macOS の AppleDouble（"._" で始まるファイル）は定義として読まない。
 // (c) mods フォルダが空のときは警告を 1 件出す。

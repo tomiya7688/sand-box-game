@@ -44,7 +44,7 @@ public class BlockRegistry
         var newArtNames = def.ArtNamesUsed().Where(name => !_artTextureNames.Contains(name)).ToList();
         if (_artTextureNames.Count + newArtNames.Count > TextureAtlasLayout.ArtCapacity)
             throw new InvalidOperationException(
-                $"絵の升は最大 {TextureAtlasLayout.ArtCapacity} 個です: {def.Name}");
+                $"絵は全部で最大 {TextureAtlasLayout.ArtCapacity} 個です: {def.Name}");
 
         var id = (ushort)_definitions.Count;
         _definitions.Add(def);

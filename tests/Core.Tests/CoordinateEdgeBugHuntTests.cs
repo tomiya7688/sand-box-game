@@ -6,8 +6,8 @@ namespace Core.Tests;
 // ワールド座標の境界値の現在の振る舞いを固定する（バグ探し用。意図された仕様は推測していない）。
 // 読んだ結論:
 //  - WorldPos.Chunk は >> 4（算術シフト）なので負の座標は床除算、LocalX/LocalZ は & 15 で 0〜15。
-//  - World.GetBlock は Y の範囲外と未読込チャンクで 0（Air）を返す。
-//  - World.SetBlock は Y の範囲外で ArgumentOutOfRangeException、未読込チャンクで InvalidOperationException。
+//  - World.GetBlock は Y の範囲外と未読み込みチャンクで 0（Air）を返す。
+//  - World.SetBlock は Y の範囲外で ArgumentOutOfRangeException、未読み込みチャンクで InvalidOperationException。
 //  - ChunkPos.ToWorldOrigin は checked なので、チャンク座標の範囲外のみ OverflowException。
 public class CoordinateEdgeBugHuntTests
 {
@@ -107,7 +107,7 @@ public class CoordinateEdgeBugHuntTests
         var (world, stone) = NewWorld();
         world.AddChunk(new Chunk(new ChunkPos(-1, 0)));
 
-        // チャンク -2 は未読込。GetBlock は 0、SetBlock は例外。
+        // チャンク -2 は未読み込み。GetBlock は 0、SetBlock は例外。
         Assert.Equal((ushort)0, world.GetBlock(new WorldPos(-17, 5, 0)));
         Assert.Throws<InvalidOperationException>(() => world.SetBlock(new WorldPos(-17, 5, 0), stone));
     }

@@ -4,7 +4,7 @@ using Xunit;
 namespace Core.Tests;
 
 // #164 / 残り: graphics.json・構造物・world.json の保存は、一時ファイルへ書き切ってから置き換える。
-// 読込で一時的に読めなかったファイルは退避せず残す（#164）。異常終了で残った古い一時ファイルは次の保存で消す。
+// 読み込みで一時的に読めなかったファイルは退避せず残す（#164）。異常終了で残った古い一時ファイルは次の保存で消す。
 public class SaveReplaceDurabilityTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "sdur-" + Guid.NewGuid().ToString("N"));

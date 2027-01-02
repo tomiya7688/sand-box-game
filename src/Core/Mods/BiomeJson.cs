@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>バイオーム定義 JSON の読込と検証（BlockJson と同じ扱い: 未知のキーや不正な値は定義ごと拒否する）。</summary>
+/// <summary>バイオーム定義 JSON の読み込みと検証（BlockJson と同じ扱い: 未知のキーや不正な値は定義ごと拒否する）。</summary>
 internal static class BiomeJson
 {
     private static readonly string[] Allowed = { "temperature", "humidity", "base_height", "amplitude", "top", "filler", "filler_depth", "plants" };

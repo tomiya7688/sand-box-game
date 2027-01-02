@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-/// <summary>#51 (b)(c)(d): 範囲選択中の材料数の予告と、未読込の表示。数は欠けたまま出さない。</summary>
+/// <summary>#51 (b)(c)(d): 範囲選択中の材料数の予告と、未読み込みの表示。数は欠けたまま出さない。</summary>
 public class MaterialPreviewTests
 {
     private static (World World, BlockRegistry Blocks) Setup(params (int cx, int cz)[] chunks)
@@ -89,13 +89,13 @@ public class MaterialPreviewTests
     [Fact]
     public void Update_WhenAChunkIsNotLoaded_SaysUnloadedAndShowsNoNumbers()
     {
-        // 読込済みのチャンクは (0,0) だけ。箱は (1,0) のチャンクまで届くので、未読込と出し数は出さない
+        // 読み込み済みのチャンクは (0,0) だけ。箱は (1,0) のチャンクまで届くので、未読み込みと出し数は出さない
         var (w, _) = Setup((0, 0));
         var p = new MaterialPreview();
 
         var line = p.Update(w, new WorldPos(15, 5, 1), new WorldPos(17, 5, 3));
 
-        Assert.StartsWith("材料: 未読込あり", line);
+        Assert.StartsWith("材料: 未読み込みあり", line);
         Assert.DoesNotContain("合計", line);
     }
 

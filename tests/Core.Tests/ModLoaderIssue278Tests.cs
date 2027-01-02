@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// #278: MOD 読込の名前空間検査、絵の重複警告の出し方、未到達状態の検出。
+// #278: MOD 読み込みの名前空間検査、絵の重複警告の出し方、未到達状態の検出。
 public class ModLoaderIssue278Tests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "modload278_" + Guid.NewGuid().ToString("N"));

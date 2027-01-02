@@ -6,7 +6,7 @@ namespace Core.Tests;
 
 public class Issue124ReplaceableWarningTests : ModWorkerTempMod
 {
-    // ---- #124: 構造物の replaceable に未登録の名前を入れたら警告する（読込は Ok のまま）
+    // ---- #124: 構造物の replaceable に未登録の名前を入れたら警告する（読み込みは Ok のまま）
     [Theory]
     [InlineData("base:nope")]
     [InlineData("")]

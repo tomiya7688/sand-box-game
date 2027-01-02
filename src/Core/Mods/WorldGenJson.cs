@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>worldgen 定義 JSON の読込と検証（BiomeJson と同じ扱い: 未知のキーや不正な値は定義ごと拒否する）。</summary>
+/// <summary>worldgen 定義 JSON の読み込みと検証（BiomeJson と同じ扱い: 未知のキーや不正な値は定義ごと拒否する）。</summary>
 internal static class WorldGenJson
 {
     private static readonly string[] Allowed = { "stone", "water", "water_bed", "sea_level", "noise_cell", "shore_band", "caves", "flat_substitutes", "surface" };
@@ -68,7 +68,7 @@ internal static class WorldGenJson
             }
 
             // flat_substitutes: { "stone": [ID, ...], "dirt": [...], "grass": [...] }。節が無ければ代わりなし（null）。
-            // 役割名と ID の形だけを検査する。ID が登録されているかは読込側（平らな地形の生成器）で確かめる
+            // 役割名と ID の形だけを検査する。ID が登録されているかは読み込み側（平らな地形の生成器）で確かめる
             IReadOnlyDictionary<string, IReadOnlyList<string>>? flatSubstitutes = null;
             if (root.TryGetProperty("flat_substitutes", out var subs) && subs.ValueKind != JsonValueKind.Null)
             {

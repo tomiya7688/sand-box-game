@@ -44,7 +44,7 @@ public class ChunkMesherTests
         var stone = reg.Register(new BlockDefinition("base:stone", true, default));
         var world = new World(reg);
         var chunk = new Chunk(new ChunkPos(0, 0));
-        chunk.Set(0, 5, 5, stone); // x=0 の面は隣 (-1,0) が未読込なので描く
+        chunk.Set(0, 5, 5, stone); // x=0 の面は隣 (-1,0) が未読み込みなので描く
         world.AddChunk(chunk);
 
         var mesh = new ChunkMesher().Build(world, new ChunkPos(0, 0), reg);

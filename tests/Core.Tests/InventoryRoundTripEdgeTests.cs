@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 持ち物の保存と読込の境界（空の項目、個数 0、個数の上限、項目の順序）。
+// 持ち物の保存と読み込みの境界（空の項目、個数 0、個数の上限、項目の順序）。
 // PlayerInventoryTests にある基本の往復（Add / TryTake / 省略された旧形式）とは重ねない。
 public class InventoryRoundTripEdgeTests
 {
@@ -71,7 +71,7 @@ public class InventoryRoundTripEdgeTests
         var path = TempPath();
         try
         {
-            // 個数 0 の項目は読込でも破損扱いになるため、保存側も書かずに失敗を返す（FindInvalidValue）。
+            // 個数 0 の項目は読み込みでも破損扱いになるため、保存側も書かずに失敗を返す（FindInvalidValue）。
             var inventory = new Dictionary<string, int> { [Stone] = 0 };
 
             var result = WorldInfoStore.Save(path, InfoWith(inventory));
@@ -93,7 +93,7 @@ public class InventoryRoundTripEdgeTests
         Assert.Empty(player.Inventory);
     }
 
-    // 負の個数は破損データ。保存側（WorldInfoStore.Save）は負の個数を拒否するため、読込側も残さない。
+    // 負の個数は破損データ。保存側（WorldInfoStore.Save）は負の個数を拒否するため、読み込み側も残さない。
     [Fact]
     public void NegativeCountStack_PassedToPlayerStateConstructor_IsNotKept()
     {
@@ -120,7 +120,7 @@ public class InventoryRoundTripEdgeTests
         var path = TempPath();
         try
         {
-            // Add は int の上限で止める。その上限の値が保存と読込で変わらないこと。
+            // Add は int の上限で止める。その上限の値が保存と読み込みで変わらないこと。
             var player = new PlayerState(new WorldPos(0, 0, 0));
             player.Add(Stone, int.MaxValue);
             player.Add(Stone, 1);

@@ -4,7 +4,7 @@ using Xunit;
 namespace Core.Tests;
 
 // Issue #72 項目 2: 向きを持つ隣の向きの記録が無いとき、North とみなして条件を満たさせない。
-// 向きの行の欠落は読込で拒否する（ChunkSerializerFacingRecordTests）。
+// 向きの行の欠落は読み込みで拒否する（ChunkSerializerFacingRecordTests）。
 public class ShapeResolverMissingFacingTests
 {
     private static readonly Box C = new(new Vec3(0.375f, 0, 0.375f), new Vec3(0.625f, 1, 0.625f));

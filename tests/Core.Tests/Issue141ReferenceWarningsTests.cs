@@ -6,7 +6,7 @@ namespace Core.Tests;
 
 public class Issue141ReferenceWarningsTests : ModWorkerTempMod
 {
-    // ---- #141: push の fill・retract の clear に存在しないブロックがあれば、読込時に警告する
+    // ---- #141: push の fill・retract の clear に存在しないブロックがあれば、読み込み時に警告する
     [Fact]
     public void Issue141_PushFillUnknownBlock_WarnsWithFile()
     {

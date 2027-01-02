@@ -79,7 +79,7 @@ public sealed class EffectPlanner
                 case ReplaceEffect replace:
                     // 底の固定マスは置き換えられないので、置換が通らない。後続の収穫も起こさないよう計画ごと失敗させる（#435）
                     if (IsLockedFloor(origin, overlay)) return null;
-                    // 読込時に存在しないブロックは捨てているので、ここで見つからなければ何もしない（fill と同じ扱い）
+                    // 読み込み時に存在しないブロックは捨てているので、ここで見つからなければ何もしない（fill と同じ扱い）
                     if (_world.Registry.TryIdOf(replace.Block, out var targetId))
                     {
                         edits.Add(new PlaceEdit(origin, targetId, facing));
@@ -89,10 +89,10 @@ public sealed class EffectPlanner
                 case AreaReplaceEffect area:
                     // 起点は replace と同じく、ロックされた床なら計画ごと失敗させる（#435）
                     if (IsLockedFloor(origin, overlay)) return null;
-                    // 読込時に存在しないブロックは捨てているので、ここで見つからなければ何もしない（replace と同じ扱い）
+                    // 読み込み時に存在しないブロックは捨てているので、ここで見つからなければ何もしない（replace と同じ扱い）
                     if (_world.Registry.TryIdOf(area.Block, out var areaId))
                     {
-                        // 起点以外は、読込済みで、ロックされた床でないマスだけ置き換える（床は飛ばす）
+                        // 起点以外は、読み込み済みで、ロックされた床でないマスだけ置き換える（床は飛ばす）
                         foreach (var cell in CellsWithin(origin, area.Radius))
                         {
                             if (!IsLoaded(cell) || IsLockedFloor(cell, overlay)) continue;
@@ -279,7 +279,7 @@ public sealed class EffectPlanner
     }
 
     /// <summary>
-    /// 向きの隣が読込済みの空気なら、このブロックを 1 マス移す。隣が空気でない・読み込まれていない・動かせないなら失敗（遷移を取りやめる）。
+    /// 向きの隣が読み込み済みの空気なら、このブロックを 1 マス移す。隣が空気でない・読み込まれていない・動かせないなら失敗（遷移を取りやめる）。
     /// 読み込まれていない隣は空気として扱わない（チャンク境界で落ちて消えないように）。
     /// </summary>
     private bool PlanFall(WorldPos origin, Facing facing, FallEffect fall,
@@ -300,7 +300,7 @@ public sealed class EffectPlanner
     }
 
     /// <summary>
-    /// 消すブロックが向きの隣に無いとき（または未読込のとき）は何も消さない。遷移は成立させ、理由だけ警告する（#141）。
+    /// 消すブロックが向きの隣に無いとき（または未読み込みのとき）は何も消さない。遷移は成立させ、理由だけ警告する（#141）。
     /// 警告は push の上限超過（#128）と同じく、warnings を渡したときだけ追記する。
     /// </summary>
     private void PlanRetract(WorldPos origin, Facing facing, RetractEffect retract,
@@ -352,7 +352,7 @@ public sealed class EffectPlanner
     private bool IsLockedFloor(WorldPos p, Dictionary<WorldPos, ushort> overlay)
         => _world.ProtectFloor && p.Y == 0 && Read(p, overlay) != 0;
 
-    /// <summary>Y が 0〜255 でチャンクが読込済みなら true。</summary>
+    /// <summary>Y が 0〜255 でチャンクが読み込み済みなら true。</summary>
     private bool IsLoaded(WorldPos p)
         => p.Y >= 0 && p.Y < Chunk.Height && _world.GetChunk(p.Chunk) is { ReadOnly: false };
 }

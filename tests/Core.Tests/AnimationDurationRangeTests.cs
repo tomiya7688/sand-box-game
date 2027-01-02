@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// Issue #107: duration の極端な値（1e-30 や 1e38）は黙って壊れるので、読込時に拒否する。
+// Issue #107: duration の極端な値（1e-30 や 1e38）は黙って壊れるので、読み込み時に拒否する。
 // 範囲は AnimationJson.MinDuration〜MaxDuration（既存の mod の値 0.2〜4.0 を含む）。
 public class AnimationDurationRangeTests
 {

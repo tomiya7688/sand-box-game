@@ -25,7 +25,7 @@ public class HudWarningsTests
     [Fact]
     public void MoreThanThree_ShowsFirstThreeAndCountOfTheRest()
     {
-        // 起動時の読込警告は先頭 3 件と残りの件数（#83、#228）
+        // 起動時の読み込み警告は先頭 3 件と残りの件数（#83、#228）
         var w = new HudWarnings();
         foreach (var t in new[] { "a", "b", "c", "d", "e" }) w.Add(t);
         Assert.Equal("a\nb\nc\nほか 2 件の警告（ログを見る）", w.TakeMessage());
@@ -35,11 +35,11 @@ public class HudWarningsTests
     [Fact]
     public void WarningsAddedBeforeFlush_AreKeptUntilTaken()
     {
-        // HUD を作る前に出た警告（MOD の読込など）は、作った後に一度に出せる（#83）
+        // HUD を作る前に出た警告（MOD の読み込みなど）は、作った後に一度に出せる（#83）
         var w = new HudWarnings();
-        w.Add("MOD の読込の警告");
+        w.Add("MOD の読み込みの警告");
         w.Add("ワールド情報の警告");
-        Assert.Equal("MOD の読込の警告\nワールド情報の警告", w.TakeMessage());
+        Assert.Equal("MOD の読み込みの警告\nワールド情報の警告", w.TakeMessage());
     }
 
     [Fact]

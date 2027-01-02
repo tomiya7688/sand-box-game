@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>行動定義 JSON の読込と検証。未知のキーを含め、違反は定義ごと捨てる。誤りの警告にはルートからの JSON パスを付ける。</summary>
+/// <summary>行動定義 JSON の読み込みと検証。未知のキーを含め、違反は定義ごと捨てる。誤りの警告にはルートからの JSON パスを付ける。</summary>
 internal static class BehaviorJson
 {
     private const int MaxDepth = 16;
@@ -159,7 +159,7 @@ internal static class BehaviorJson
 
     /// <summary>
     /// 同じオブジェクト内に同じキーがあれば、その場所（ルートからの JSON パス）を付けた理由を返す。無ければ null。
-    /// skipRoot が true のときはルート直下の重複を見ない（ルートの重複は警告して後の値を使う、と決めた読込用）。入れ子は常に見る。
+    /// skipRoot が true のときはルート直下の重複を見ない（ルートの重複は警告して後の値を使う、と決めた読み込み用）。入れ子は常に見る。
     /// </summary>
     internal static string? FindDuplicateKey(string json, bool skipRoot = false)
     {
@@ -471,7 +471,7 @@ internal static class BehaviorJson
             if (pullEl.ValueKind != JsonValueKind.Number || !pullEl.TryGetInt32(out pull) || (pull != 0 && pull != 1))
             { error = JsonPath.Error(JsonPath.Prop(path, "pull"), "0 か 1 である必要があります"); return null; }
         }
-        // clear も pull も無い retract は何も消さず、引きもしないので、黙って何もしないよう読込時に知らせる（#149）。
+        // clear も pull も無い retract は何も消さず、引きもしないので、黙って何もしないよう読み込み時に知らせる（#149）。
         // clear を省いて pull だけ使うのは正規の書き方なので警告しない。null の clear・pull は既に「省略と同じ」と警告しているので重ねない。
         if (clear is null && pull == 0 && !IsNullValue(v, "clear") && !IsNullValue(v, "pull"))
             notes?.Add(JsonPath.Error(path, "clear も pull も無いため retract は何もしません"));
@@ -647,7 +647,7 @@ internal static class BehaviorJson
         }
     }
 
-    // 任意キーの値が null のとき、省略と同じに扱ったうえで読込レポートに 1 件だけ残す（Issue #60）
+    // 任意キーの値が null のとき、省略と同じに扱ったうえで読み込みレポートに 1 件だけ残す（Issue #60）
     private static bool IsNullValue(JsonElement el, string key)
         => el.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Null;
 

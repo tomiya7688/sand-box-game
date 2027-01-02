@@ -104,7 +104,7 @@ public class StructureGhostTests
     public void Check_ChunkNotLoaded_ReportsCell()
     {
         var (w, _) = Setup();
-        // x = 14..16 のうち 16 は隣のチャンク（未読込）に入る。
+        // x = 14..16 のうち 16 は隣のチャンク（未読み込み）に入る。
         var r = StructurePlacer.Check(w, Slab(), 0, new WorldPos(14, 10, 4));
         Assert.Equal(PlaceReason.ChunkNotLoaded, r.Reason);
         Assert.NotNull(r.FirstPos);

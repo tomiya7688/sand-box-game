@@ -207,7 +207,7 @@ public class FinalReviewFixTests : IDisposable
         Assert.Contains(new ChunkPos(0, 0).ToString(), first[0]);
         Assert.Empty(gen.DrainWarnings());
 
-        // 解放後の再読込ではもう一度警告が出る
+        // 解放後の再読み込みではもう一度警告が出る
         gen.Generate(new ChunkPos(0, 0), 1);
         Assert.Single(gen.DrainWarnings());
     }

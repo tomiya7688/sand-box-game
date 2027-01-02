@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// terrain-1 の定義（mods/<ns>/worldgen・ores）の読込と検証。値は docs/superpowers/specs/2026-12-26-world-generation-design.md §4・§5.5。
+// terrain-1 の定義（mods/<ns>/worldgen・ores）の読み込みと検証。値は docs/superpowers/specs/2026-12-26-world-generation-design.md §4・§5.5。
 public class WorldGenDataLoadTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "worldgenload_" + Guid.NewGuid().ToString("N"));

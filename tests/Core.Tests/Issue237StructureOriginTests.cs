@@ -5,7 +5,7 @@ namespace Core.Tests;
 
 public class Issue237StructureOriginTests
 {
-    // ---- #237: 原点は箱の最小角 [0,0,0]。箱の外（負・箱の大きさ以上）のセルは読込で拒否する
+    // ---- #237: 原点は箱の最小角 [0,0,0]。箱の外（負・箱の大きさ以上）のセルは読み込みで拒否する
     // 形式に origin の欄は無い。セルは箱の中の座標で、箱の最小角が原点になる。
     private const string Base =
         """{"format":1,"name":"hut","size":[3,2,3],"palette":["base:stone"],"cells":[{"p":[0,0,0],"b":0}]}""";

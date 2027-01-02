@@ -99,7 +99,7 @@ public class ShapeJsonTests : IDisposable
     [Fact]
     public void UnknownNeighborGroup_DropsDefinitionWithWarning()
     {
-        // 綴りの誤り（fense）。どのブロックも group "fense" を持たないので、読込で拒否する（Issue #72）。
+        // 綴りの誤り（fense）。どのブロックも group "fense" を持たないので、読み込みで拒否する（Issue #72）。
         var (report, blocks) = LoadBlock(Block(@"{
   ""group"": ""fence"",
   ""center"": { ""min"": [0.375, 0, 0.375], ""max"": [0.625, 1, 0.625] },

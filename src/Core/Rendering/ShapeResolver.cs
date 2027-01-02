@@ -6,7 +6,7 @@ public static class ShapeResolver
     /// <summary>
     /// 形が無ければ空。あれば Center、続けて条件を満たす腕を定義の順で返す（ブロック内 0〜1 の座標）。
     /// 向きを持つ形は自分の向きの分だけ時計回りに回す。NeighborFacing は自分の向きからの相対で比べる。
-    /// 未読込の隣は World.GetBlock が Air を返すので接続なしになる。
+    /// 未読み込みの隣は World.GetBlock が Air を返すので接続なしになる。
     /// hidden のマスは空気として扱う（移動中のブロックの移動先。#5）。
     /// </summary>
     /// <param name="hidden">空気として扱うマスの集合（移動中のブロックの移動先。#5）。null なら隠すマスは無い。</param>
@@ -34,7 +34,7 @@ public static class ShapeResolver
             if (arm.When.NeighborFacing is { } want)
             {
                 if (!nShape.HasFacing) continue;
-                // 向きの記録が無い隣は条件を満たさない（North とみなさない。読込で North を補うので通常は起きない。Issue #72 項目 2）
+                // 向きの記録が無い隣は条件を満たさない（North とみなさない。読み込みで North を補うので通常は起きない。Issue #72 項目 2）
                 if (world.GetFacing(n) is not { } nfFacing) continue;
                 int nf = (int)nfFacing;
                 if ((nf - turns + 4) % 4 != (int)want) continue;

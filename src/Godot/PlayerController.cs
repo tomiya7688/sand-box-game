@@ -716,7 +716,7 @@ public partial class PlayerController : Camera3D
         catch (Exception e)
         {
             GD.PushError($"構造物の保存に失敗した: {e.Message}");
-            _showMessage($"保存に失敗しました: {e.Message}");
+            _showMessage($"保存に失敗した: {e.Message}");
         }
     }
 
@@ -828,7 +828,7 @@ public partial class PlayerController : Camera3D
         {
             // 設置ブロック未決定（初期値の登録なし）のときは置かない（空気を置かないため）
             if (!_hasSelection) return;
-            // 予告と同じ規則（空気のマスだけ、範囲内、読込済み）。空気でないマスには置かない。理由を一言出す（#101）
+            // 予告と同じ規則（空気のマスだけ、範囲内、読み込み済み）。空気でないマスには置かない。理由を一言出す（#101）
             if (SinglePlacement.Refusal(_world, target) is { } refusal)
             {
                 _showMessage($"置けません: {refusal}");
@@ -837,7 +837,7 @@ public partial class PlayerController : Camera3D
             RecordUnit("ブロックを置く", () => _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z)));
             return;
         }
-        // 未読込チャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
+        // 未読み込みチャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
         if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
         // 世界の底は壊せない。記録に残さず、理由だけを出す（保存の案内は Main が出す）
         if (_world.IsFloorLocked(target)) { _showMessage("世界の底は壊せません"); return; }
@@ -897,7 +897,7 @@ public partial class PlayerController : Camera3D
                 _guardLoggedError = e.Message;
                 GD.PushError($"{what}に失敗: {e.Message}");
             }
-            _showMessage($"{what}に失敗しました");
+            _showMessage($"{what}に失敗した");
         }
     }
 

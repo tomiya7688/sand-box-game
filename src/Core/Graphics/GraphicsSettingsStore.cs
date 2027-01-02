@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>graphics.json の読込結果の種類。</summary>
+/// <summary>graphics.json の読み込み結果の種類。</summary>
 public enum GraphicsSettingsLoadStatus
 {
     /// <summary>ファイルが無い。</summary>
@@ -14,16 +14,16 @@ public enum GraphicsSettingsLoadStatus
     ValueRejected,
     /// <summary>JSON として読めない、またはルートが object でない。退避する。</summary>
     Unreadable,
-    /// <summary>読込中の一時的な I/O 例外（ロックなど）。ファイルは退避せず残す（#164）。既定値で起動し、保存はしない。</summary>
+    /// <summary>読み込み中の一時的な I/O 例外（ロックなど）。ファイルは退避せず残す（#164）。既定値で起動し、保存はしない。</summary>
     ReadFailed,
 }
 
-/// <summary>読込結果。BackupPath は Unreadable のときの退避先（失敗時は null）。</summary>
+/// <summary>読み込み結果。BackupPath は Unreadable のときの退避先（失敗時は null）。</summary>
 public sealed record GraphicsSettingsLoadResult(
     GraphicsSettingsLoadStatus Status, GraphicsPresetId Preset,
     IReadOnlyList<string> Warnings, string? BackupPath = null);
 
-/// <summary>グラフィック設定を JSON ファイルとして保存・読込する。</summary>
+/// <summary>グラフィック設定を JSON ファイルとして保存・読み込みする。</summary>
 public static class GraphicsSettingsStore
 {
     private const int CurrentVersion = 1;

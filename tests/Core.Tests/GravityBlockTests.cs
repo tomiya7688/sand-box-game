@@ -168,7 +168,7 @@ public class GravityBlockTests
     [Fact]
     public void Sand_AtChunkCorner_FallsInItsColumn_WhenNeighborChunksAreNotLoaded()
     {
-        // (15, 15) は読込済みのチャンク (0,0) の角。隣のチャンクは読み込まれていないが、落下は同じ列なので影響しない
+        // (15, 15) は読み込み済みのチャンク (0,0) の角。隣のチャンクは読み込まれていないが、落下は同じ列なので影響しない
         var rig = new Rig();
         rig.Place(15, 3, 15, "base:stone");
         rig.Place(15, 8, 15, "base:sand");

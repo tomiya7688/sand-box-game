@@ -9,7 +9,7 @@ public class GameSettingsStoreTests : IDisposable
 {
     // PROVISIONAL: マウス感度の既定値（未決定）。
     private const double ProvisionalDefaultMouseSensitivity = 0.003;
-    // PROVISIONAL: マウス感度の有効範囲（未決定）。範囲外の読込は既定値に戻す。
+    // PROVISIONAL: マウス感度の有効範囲（未決定）。範囲外の読み込みは既定値に戻す。
     private const double ProvisionalMinMouseSensitivity = 0.0005;
     private const double ProvisionalMaxMouseSensitivity = 0.02;
 

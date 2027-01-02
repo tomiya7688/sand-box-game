@@ -186,7 +186,7 @@ public class ArtProjectJsonLoadTests
         Assert.Contains(expectedPart, error, StringComparison.Ordinal);
     }
 
-    // 重複キー・非標準の数値・末尾のゴミ・壊れた文書（段階 2 の読込の厳格さ）。
+    // 重複キー・非標準の数値・末尾のゴミ・壊れた文書（段階 2 の読み込みの厳格さ）。
     public static TheoryData<string, string> MalformedDocuments()
     {
         string valid = ValidJson();

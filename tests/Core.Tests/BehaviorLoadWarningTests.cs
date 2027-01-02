@@ -3,8 +3,8 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 行動定義・形・ブロック ID 重複の読込時の警告（Issue #116 / #149 / #104 / #105 / #130 / #141）。
-// 読込時に分かる誤りは警告にし、読み込みは止めない。
+// 行動定義・形・ブロック ID 重複の読み込み時の警告（Issue #116 / #149 / #104 / #105 / #130 / #141）。
+// 読み込み時に分かる誤りは警告にし、読み込みは止めない。
 public class BehaviorLoadWarningTests : IDisposable
 {
     private readonly string _tmp = Path.Combine(Path.GetTempPath(), "behwarn_" + Guid.NewGuid().ToString("N"));
@@ -93,7 +93,7 @@ public class BehaviorLoadWarningTests : IDisposable
         Assert.Empty(report.Warnings);
     }
 
-    // ---- #149: clear も pull も無い retract は何もしないので、読込時に警告する ----
+    // ---- #149: clear も pull も無い retract は何もしないので、読み込み時に警告する ----
 
     [Fact]
     public void RetractWithoutClearAndPull_WarnsAtLoad()
@@ -118,7 +118,7 @@ public class BehaviorLoadWarningTests : IDisposable
         Assert.DoesNotContain(report.Warnings, w => w.Contains("何もしません"));
     }
 
-    // ---- #141 項目 1: push.fill の未知の ID は読込時に警告し、作用だけ捨てる（既に実装済みの確認） ----
+    // ---- #141 項目 1: push.fill の未知の ID は読み込み時に警告し、作用だけ捨てる（既に実装済みの確認） ----
 
     [Fact]
     public void PushWithUnknownFill_WarnsAtLoad()

@@ -47,7 +47,7 @@ public sealed class World
     // 容器のブロック ID → 容量（行動定義の container.capacity）。BindBehaviors で作る
     private IReadOnlyDictionary<ushort, int> _capacityById = new Dictionary<ushort, int>();
 
-    /// <summary>容器の中身（世界ごと。chests.json に保存する）。読込時に差し替えてよい。</summary>
+    /// <summary>容器の中身（世界ごと。chests.json に保存する）。読み込み時に差し替えてよい。</summary>
     public ContainerStore Containers { get; set; } = new();
 
     /// <summary>その位置のブロックが容器なら、その容量。容器でなければ null。</summary>
@@ -101,7 +101,7 @@ public sealed class World
 
     /// <summary>
     /// 追加されたチャンク内の動きを持つブロックを有効集合に登録する。
-    /// 保存済みの状態があれば保持し、無い位置だけ初期状態を作る。生成経路と読込経路の両方がここを通る。
+    /// 保存済みの状態があれば保持し、無い位置だけ初期状態を作る。生成経路と読み込み経路の両方がここを通る。
     /// </summary>
     private void RegisterBehaviors(Chunk chunk)
     {
@@ -200,7 +200,7 @@ public sealed class World
     /// <summary>読み込み済みで、編集を拒否するチャンクなら true。</summary>
     public bool IsReadOnly(ChunkPos pos) => GetChunk(pos)?.ReadOnly == true;
 
-    /// <summary>未読込チャンクや高さ範囲外は Air(0) を返す。</summary>
+    /// <summary>未読み込みチャンクや高さ範囲外は Air(0) を返す。</summary>
     public ushort GetBlock(WorldPos p)
     {
         if (p.Y < 0 || p.Y >= Chunk.Height) return 0;
@@ -209,7 +209,7 @@ public sealed class World
     }
 
     /// <summary>
-    /// 向きを返す。未読込・範囲外・向き無しは null。
+    /// 向きを返す。未読み込み・範囲外・向き無しは null。
     /// 形が向き無し（HasFacing でない）なら、チャンクに向きが残っていても null（残した向きは保存と移動だけが引き継ぐ）。
     /// </summary>
     public Facing? GetFacing(WorldPos p)

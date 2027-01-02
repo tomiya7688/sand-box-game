@@ -38,7 +38,7 @@ public class SplitSaveConsistencyTests : IDisposable
     [Fact]
     public void CappedPeriodicSave_LeavingDirtyChunks_DoesNotWriteWorldJson()
     {
-        // 前回の world.json（tick 100）を用意し、起動時の読込結果を持つ
+        // 前回の world.json（tick 100）を用意し、起動時の読み込み結果を持つ
         Assert.True(WorldInfoStore.Save(WorldJson, new WorldInfo(1, 0, 0, 0, 100)).Ok);
         var loadStatus = WorldInfoStore.Load(WorldJson).Status;
         var runner = new AutosaveRunner();

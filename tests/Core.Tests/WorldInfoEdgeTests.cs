@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// world.json の読込・保存の境界（空、空白だけ、未知のルートキー、数値でない退避接尾辞）。
+// world.json の読み込み・保存の境界（空、空白だけ、未知のルートキー、数値でない退避接尾辞）。
 // コードが明示的に扱う場合だけを確かめる。
 public class WorldInfoEdgeTests : IDisposable
 {
@@ -38,7 +38,7 @@ public class WorldInfoEdgeTests : IDisposable
         Assert.Equal(content, File.ReadAllText(r.BackupPath!));
     }
 
-    // 未知のルートキーは読込で捨てず、保存のときに元の値のまま残す
+    // 未知のルートキーは読み込みで捨てず、保存のときに元の値のまま残す
     [Fact]
     public void UnknownRootKey_IsCarriedOverOnSave()
     {

@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace SandBox.Core;
 
 /// <summary>
-/// レシピ定義 JSON（mods/&lt;ns&gt;/recipes/*.json）の読込と検証。項目と作業台の名前は文字列のまま返し、解決は呼び出し側が行う。
+/// レシピ定義 JSON（mods/&lt;ns&gt;/recipes/*.json）の読み込みと検証。項目と作業台の名前は文字列のまま返し、解決は呼び出し側が行う。
 /// 形: {"id": ID, "station": ID, "ingredients": [{"item": ID, "count": 1〜9999}, ...], "result": {"item": ID, "count": 1〜9999}}
 /// </summary>
 internal static class RecipeJson

@@ -144,7 +144,7 @@ public class EffectPlannerTests
         var p = new WorldPos(14, 5, 5);
         r.Piston(p, Facing.East);
         r.World.SetBlock(new WorldPos(15, 5, 5), r.Stone);
-        // c1 = (15,5,5) の石の先 (16,5,5) が未読込チャンク。
+        // c1 = (15,5,5) の石の先 (16,5,5) が未読み込みチャンク。
         Assert.Null(Plan(r, p, Push()));
     }
 
@@ -282,7 +282,7 @@ public class EffectPlannerTests
         var p = new WorldPos(13, 5, 5);
         r2.Piston(p, Facing.East);
         r2.World.SetBlock(new WorldPos(14, 5, 5), r2.Head, Facing.East);
-        // c2 = (15,5,5) は読込済みの空気、さらに c1 を (15,5,5) にして c2 を未読込にする。
+        // c2 = (15,5,5) は読み込み済みの空気、さらに c1 を (15,5,5) にして c2 を未読み込みにする。
         Assert.IsType<PlaceEdit>(Assert.Single(Plan(r2, p, Retract(pull: 1))!));
         var p2 = new WorldPos(14, 5, 5);
         r2.World.SetBlock(p2, r2.Wall, Facing.East);

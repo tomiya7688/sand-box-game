@@ -4,7 +4,7 @@ namespace Core.Tests;
 
 /// <summary>
 /// 実の mods/base を読み、作業台（base:workbench）の craft で板が作られることを確かめる。
-/// レシピ base:planks（丸太 1 → 板 4、station base:workbench）が、読込から計画まで通ることを見る。
+/// レシピ base:planks（丸太 1 → 板 4、station base:workbench）が、読み込みから計画まで通ることを見る。
 /// </summary>
 public class WorkbenchRealModCraftTests
 {

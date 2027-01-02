@@ -43,7 +43,7 @@ public class UnregisteredBlockIdChunkTests
         Assert.Contains("未登録のブロック ID です: 5", ex.Message);
     }
 
-    // 現在の挙動: 読込時に未登録の名前は Air（ID 0）として読み込まれ、警告が 1 件出る（ChunkSerializer.cs:213-229）。
+    // 現在の挙動: 読み込み時に未登録の名前は Air（ID 0）として読み込まれ、警告が 1 件出る（ChunkSerializer.cs:213-229）。
     // 例外にはならず、元の名前は Chunk.UnknownNames に残る。
     [Fact]
     public void UnregisteredId_CurrentBehaviour_LoadByUnknownName_LoadsAsAirWithWarning()

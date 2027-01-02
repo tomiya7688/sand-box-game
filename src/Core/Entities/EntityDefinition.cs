@@ -1,9 +1,9 @@
 namespace SandBox.Core;
 
-/// <summary>エンティティ定義（mods/&lt;ns&gt;/entities/*.json）。読込と検証だけを表し、出現や移動はまだ行わない。</summary>
+/// <summary>エンティティ定義（mods/&lt;ns&gt;/entities/*.json）。読み込みと検証だけを表し、出現や移動はまだ行わない。</summary>
 public sealed record EntityDefinition(string Id, int Health, double Speed, EntitySpawn? Spawn, string? Behavior);
 
-/// <summary>出現条件。On は読込時にブロックとして存在を確かめない（解決は後の段階）。</summary>
+/// <summary>出現条件。On は読み込み時にブロックとして存在を確かめない（解決は後の段階）。</summary>
 public sealed record EntitySpawn(string? On, EntityLightRange? Light, int? Limit);
 
 /// <summary>明るさ（0〜15）の範囲。</summary>

@@ -31,7 +31,7 @@ public class VisualCheckResultTests
     [Fact]
     public void Passed_False_WhenErrorSet()
     {
-        var r = new VisualCheckResult("door", new[] { PassingSnap() }, "台本の読込に失敗");
+        var r = new VisualCheckResult("door", new[] { PassingSnap() }, "台本の読み込みに失敗");
         Assert.False(r.Passed);
     }
 
@@ -68,10 +68,10 @@ public class VisualCheckResultTests
     [Fact]
     public void ToJson_ErrorSet_WritesErrorAndFailsPassed()
     {
-        var r = new VisualCheckResult("door", Array.Empty<SnapResult>(), "台本の読込に失敗");
+        var r = new VisualCheckResult("door", Array.Empty<SnapResult>(), "台本の読み込みに失敗");
         using var doc = JsonDocument.Parse(r.ToJson());
         Assert.False(doc.RootElement.GetProperty("passed").GetBoolean());
-        Assert.Equal("台本の読込に失敗", doc.RootElement.GetProperty("error").GetString());
+        Assert.Equal("台本の読み込みに失敗", doc.RootElement.GetProperty("error").GetString());
     }
 
     [Fact]

@@ -81,7 +81,7 @@ public sealed class BehaviorEngine
     /// </summary>
     private void Register(BehaviorDefinition def)
     {
-        // 定義は読込時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
+        // 定義は読み込み時に検証済みだが、直接組み立てた定義も受け付けるため、ここでも範囲を確かめる
         Validate(def);
         _modSeeds[def] = ModSeed(def.Id);
         var dirs = new HashSet<NeighborDir>();
@@ -111,7 +111,7 @@ public sealed class BehaviorEngine
 
     /// <summary>
     /// プレイヤーの右クリックを記録する。次の Tick の player_interact で使われる。
-    /// 動きを持たないブロックや未読込チャンクでは何もしない。
+    /// 動きを持たないブロックや未読み込みチャンクでは何もしない。
     /// actor は持ち物を使う遷移（has / take / give）の対象で、先に押した人が残る。
     /// actor が無いと、それらの遷移は飛ばされる。
     /// </summary>
@@ -179,9 +179,9 @@ public sealed class BehaviorEngine
             if (touched.Contains(pos)) continue;
             if (!TryResolve(pos, out var chunk, out var def))
             {
-                // 動きを持たないブロックに置き換わった位置、および未読込チャンクの位置は集合から外す。
-                // 未読込チャンクの除去はエンジンのここで行う（ChunkManager 側は変更しない）。
-                // 再読込時の再登録はチャンク読込側の責務。
+                // 動きを持たないブロックに置き換わった位置、および未読み込みチャンクの位置は集合から外す。
+                // 未読み込みチャンクの除去はエンジンのここで行う（ChunkManager 側は変更しない）。
+                // 再読み込み時の再登録はチャンク読み込み側の責務。
                 _active.Remove(pos);
                 _actors.Remove(pos);
                 continue;
@@ -208,7 +208,7 @@ public sealed class BehaviorEngine
     }
 
     /// <summary>
-    /// 位置のブロックが今の状態で再生するアニメーションの ID。動きを持たない・未読込・指定なしなら null。
+    /// 位置のブロックが今の状態で再生するアニメーションの ID。動きを持たない・未読み込み・指定なしなら null。
     /// 描画側が再生を切り替えるために使う。
     /// </summary>
     public string? CurrentAnimationId(WorldPos pos)
@@ -219,7 +219,7 @@ public sealed class BehaviorEngine
     }
 
     /// <summary>
-    /// 位置のブロックの今の状態名。動きを持たない・未読込なら null。保存された状態が無ければ初期状態の名前。
+    /// 位置のブロックの今の状態名。動きを持たない・未読み込みなら null。保存された状態が無ければ初期状態の名前。
     /// 確認用の検査が状態を読むために使う。
     /// </summary>
     public string? CurrentStateName(WorldPos pos)
@@ -230,7 +230,7 @@ public sealed class BehaviorEngine
 
     /// <summary>
     /// 位置のブロックが今の状態で再生するアニメーションと、その開始時刻（状態に入ってからの経過秒）。
-    /// アニメーションを持たない状態・動きを持たない・未読込なら null。再読込後も保存された経過から続きを出せる。
+    /// アニメーションを持たない状態・動きを持たない・未読み込みなら null。再読み込み後も保存された経過から続きを出せる。
     /// </summary>
     public AnimationPlayback? CurrentPlayback(WorldPos pos)
     {
@@ -273,7 +273,7 @@ public sealed class BehaviorEngine
                     if (_warned.Add(reason)) _warnings.Add(reason);
                 if (plan is null)
                 {
-                    // 理由が無い失敗（未読込・動かせないブロック・持ち物不足など）も黙って次の遷移へ行かない（#165 項目1・#128）
+                    // 理由が無い失敗（未読み込み・動かせないブロック・持ち物不足など）も黙って次の遷移へ行かない（#165 項目1・#128）
                     if (reasons.Count == 0)
                     {
                         var generic = $"({pos.X}, {pos.Y}, {pos.Z}) の状態 {t.To} への作用が今は行えないため、遷移を飛ばしました";
@@ -449,7 +449,7 @@ public sealed class BehaviorEngine
         foreach (var dir in dirs)
         {
             var np = DirectionMath.Offset(pos, DirectionMath.Resolve(dir, facing));
-            // 高さ範囲外・未読込チャンクは Air で状態なし（GetBlock が 0 を返し、TryResolve が false になる）
+            // 高さ範囲外・未読み込みチャンクは Air で状態なし（GetBlock が 0 を返し、TryResolve が false になる）
             string? state = null;
             if (TryResolve(np, out var chunk, out var def))
                 state = CurrentOrInitial(chunk, np, def).CurrentState;

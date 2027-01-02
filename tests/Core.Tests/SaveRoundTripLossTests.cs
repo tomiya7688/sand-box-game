@@ -11,7 +11,7 @@ public class SaveRoundTripLossTests : IDisposable
     private const string PreCommitBytes =
         "U0JDSAQAAAAAAAAAAAIAAAAIYmFzZTphaXIKdGVzdDpzdG9uZR+LCAAAAAAAAAPtzjENAAAIA7Dh3zQelhCeVkETgCvzHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEoLDF7IqQgAAgA=";
 
-    private const string DroppedWarning = "チャンク {0} の向きを持たないブロックにある向きを 1 件捨てて保存しました。";
+    private const string DroppedWarning = "チャンク {0} の向きを持たないブロックにある向きを 1 件捨てて保存した。";
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "sbg-loss-" + Guid.NewGuid().ToString("N"));
 

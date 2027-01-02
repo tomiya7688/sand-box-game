@@ -11,7 +11,7 @@ public static class SignalCalculator
 
     /// <summary>
     /// 隣接 6 面（自分は含まない）の出力信号の最大値を返す。
-    /// 隣が未読込チャンク、または高さ範囲外なら 0 とみなす。
+    /// 隣が未読み込みチャンク、または高さ範囲外なら 0 とみなす。
     /// </summary>
     public static int ReceivedAt(World world, WorldPos pos, Func<WorldPos, int> emittedAt)
     {

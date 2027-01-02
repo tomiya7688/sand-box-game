@@ -5,8 +5,8 @@ using SandBox.Core.Art;
 namespace SandBox.GodotLayer;
 
 /// <summary>
-/// 名前の欄、保存・読込ボタン、保存済みの一覧、1 行のメッセージ。
-/// 名前の判定（ArtNames）と保存・読込（ArtFileStore）は Core が行い、ここは呼んで結果を表示するだけ。
+/// 名前の欄、保存・読み込みボタン、保存済みの一覧、1 行のメッセージ。
+/// 名前の判定（ArtNames）と保存・読み込み（ArtFileStore）は Core が行い、ここは呼んで結果を表示するだけ。
 /// </summary>
 public partial class ArtSavePanel : VBoxContainer
 {
@@ -20,7 +20,7 @@ public partial class ArtSavePanel : VBoxContainer
     private ItemList? _names;
     private Label? _message;
 
-    /// <param name="changed">保存・読込の後に、画面を作り直すための通知。</param>
+    /// <param name="changed">保存・読み込みの後に、画面を作り直すための通知。</param>
     /// <param name="roots">保存先と退避先（IsolatedSaveRoots.Resolve の結果）。</param>
     public void Setup(ArtEditorSession session, Action changed, SaveRoots roots)
     {
@@ -54,7 +54,7 @@ public partial class ArtSavePanel : VBoxContainer
         AddChild(row);
 
         var names = new ItemList { CustomMinimumSize = new Vector2(0, 120), FocusMode = Control.FocusModeEnum.None };
-        // 一覧を選ぶと、その名前を名前欄に入れる（読込の手間を減らすだけ）。
+        // 一覧を選ぶと、その名前を名前欄に入れる（読み込みの手間を減らすだけ）。
         // 代入では TextChanged が出ないため、判定を明示的に合わせる（#188: 選んだ名前で Save・Load が押せないのを防ぐ）。
         names.ItemSelected += index =>
         {
@@ -130,8 +130,8 @@ public partial class ArtSavePanel : VBoxContainer
 
         string kind = result.Overwrote ? "上書き" : "新規";
         string tail = fellBack
-            ? "。user:// に保存した。ゲームの art: からは読まれない"
-            : "。反映は再起動後";
+            ? "。user:// に保存した。ゲームの art: からは読み込まれない。"
+            : "。反映は再起動後になる。";
         ShowMessage($"保存した（{kind}）: {name}{tail}");
 
         // 保存した内容を基準にする。以後の未保存の判定（閉じる前の警告）はこの時点からになる（Issue #189）
@@ -141,7 +141,7 @@ public partial class ArtSavePanel : VBoxContainer
         return true;
     }
 
-    // 読込む。失敗したら編集中の絵は置き換えず、理由を表示する。
+    // 読み込みむ。失敗したら編集中の絵は置き換えず、理由を表示する。
     private void TryLoadNamed()
     {
         if (_session is null || _name is null) return;
@@ -159,22 +159,22 @@ public partial class ArtSavePanel : VBoxContainer
             return;
         }
 
-        // 読込めると分かってから、未保存の絵を捨ててよいか確かめる（Issue #189）
+        // 読み込みめると分かってから、未保存の絵を捨ててよいか確かめる（Issue #189）
         if (!_session.ConfirmDiscard(ArtDiscardAction.Load))
         {
-            ShowMessage("保存していない絵があります。もう一度 Load を押すと、破棄して読込みます");
+            ShowMessage("保存していない絵があります。もう一度 Load を押すと、破棄して読み込みます");
             return;
         }
 
         // ReplaceCanvas が開いているストロークを先に閉じる（R-10）。
         _session.ReplaceCanvas(canvas);
-        // 読込んだ内容は保存済みの基準。未保存の警告は出さない（Issue #189）
+        // 読み込みんだ内容は保存済みの基準。未保存の警告は出さない（Issue #189）
         _session.MarkSaved();
-        ShowMessage($"読込んだ: {name}");
+        ShowMessage($"読み込みんだ: {name}");
         _changed?.Invoke();
     }
 
-    // 名前の判定を表示用に返し、保存・読込ボタンの有効・無効を合わせる。有効なら null。
+    // 名前の判定を表示用に返し、保存・読み込みボタンの有効・無効を合わせる。有効なら null。
     /// <summary>名前欄の標準の編集操作（全選択・コピー・貼り付け・切り取り・やり直し）。これだけは LineEdit に任せる。</summary>
     private static bool IsEditingShortcut(Key keycode) =>
         keycode is Key.A or Key.C or Key.V or Key.X or Key.Z or Key.Y;

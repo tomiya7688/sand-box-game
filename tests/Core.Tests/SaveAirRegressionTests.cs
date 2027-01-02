@@ -3,9 +3,9 @@ using Xunit;
 
 namespace Core.Tests;
 
-// Issue #110: 名前が未登録のブロック（mod の欠落など）を含むチャンクは、読込時に空気になり、
+// Issue #110: 名前が未登録のブロック（mod の欠落など）を含むチャンクは、読み込み時に空気になり、
 // そのまま保存すると元のブロックが空気で上書きされて消える。
-// 再現: 石を含むチャンクを保存 → 石が未登録の環境で読込・保存 → 石が登録された環境で読み直すと石が残っているはず。
+// 再現: 石を含むチャンクを保存 → 石が未登録の環境で読み込み・保存 → 石が登録された環境で読み直すと石が残っているはず。
 public class SaveAirRegressionTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "save_air_110_" + Guid.NewGuid().ToString("N"));

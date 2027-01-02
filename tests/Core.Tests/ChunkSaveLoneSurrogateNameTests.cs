@@ -4,7 +4,7 @@ using Xunit;
 namespace Core.Tests;
 
 // Issue #443: 保存のとき、辞書の名前に対になっていない（孤立した）サロゲートがあると、
-// BinaryWriter.Write(string) が黙って U+FFFD に置き換えて書いてしまう。読込側は厳密（破損扱い）なので、
+// BinaryWriter.Write(string) が黙って U+FFFD に置き換えて書いてしまう。読み込み側は厳密（破損扱い）なので、
 // 元の名前は戻らない。形式で表せない名前は、保存を拒否（ChunkNotSavableException）すること。
 public class ChunkSaveLoneSurrogateNameTests
 {

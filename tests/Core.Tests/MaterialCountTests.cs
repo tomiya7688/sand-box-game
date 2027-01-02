@@ -94,7 +94,7 @@ public class MaterialCountTests
     public void Count_RangePartlyInUnloadedChunk_ChunkNotLoaded()
     {
         var (w, b) = Setup();
-        // チャンク (0,0) は読み込み済み（x 0..15）。範囲の x 14..17 は、x 16 以降の未読込チャンク (1,0) にかかる。
+        // チャンク (0,0) は読み込み済み（x 0..15）。範囲の x 14..17 は、x 16 以降の未読み込みチャンク (1,0) にかかる。
         w.SetBlock(new WorldPos(14, 5, 0), b.IdOf("base:stone"));
 
         var r = MaterialCount.Count(w, new WorldPos(14, 5, 0), new WorldPos(17, 5, 1));

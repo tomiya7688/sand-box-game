@@ -216,7 +216,7 @@ public class MoveBlocksTests
         f.World.SetBlock(new WorldPos(5, 5, 5), f.Mover);
         f.World.SetBlock(new WorldPos(8, 5, 5), f.Plain);
         ClearDirty(f);
-        // 2 組目だけが違反（移動先 (32,5,5) はチャンク (2,0) で未読込）
+        // 2 組目だけが違反（移動先 (32,5,5) はチャンク (2,0) で未読み込み）
         var moves = new List<(WorldPos From, WorldPos To)>
         {
             (new WorldPos(5, 5, 5), new WorldPos(6, 5, 5)),

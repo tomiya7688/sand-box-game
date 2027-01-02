@@ -44,7 +44,7 @@ public class ItemJsonEdgeTests : IDisposable
     }
 
     // ---- ModLoader: 同じ ID が 2 ファイルにある場合 ----
-    // 読込順はファイル名の順序（ordinal）。先に読んだ定義が登録され、後のものは警告を出して捨てる。
+    // 読み込み順はファイル名の順序（ordinal）。先に読んだ定義が登録され、後のものは警告を出して捨てる。
 
     [Fact]
     public void DuplicateItemId_AcrossTwoFiles_FirstByFileNameWins_AndWarns()

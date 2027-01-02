@@ -372,7 +372,7 @@ public class ChunkMesherWaterTests
     public void WaterAtChunkEdge_UnloadedNeighbourCountsAsAir_SideIsEmitted()
     {
         var (reg, world, chunk, _, water, _) = Setup();
-        // チャンク (0,0) の西端 x=0。西隣のチャンクは未読込
+        // チャンク (0,0) の西端 x=0。西隣のチャンクは未読み込み
         chunk.Set(0, 5, 5, water);
         var mesh = Build(world, reg);
         var west = WaterVerticesWithNormal(mesh.Water, new Vec3(-1, 0, 0));

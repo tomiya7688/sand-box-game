@@ -35,7 +35,7 @@ public sealed class ChunkManager
     }
 
     /// <summary>
-    /// 読込半径（チャンク数）。変更は次の Update から反映される。縮めた場合は、新しい半径の外にある
+    /// 読み込み半径（チャンク数）。変更は次の Update から反映される。縮めた場合は、新しい半径の外にある
     /// チャンクが次の Update で解放される（編集済みなら従来どおり解放前に保存する）。負の値は設定できない。
     /// </summary>
     public int LoadRadius
@@ -49,7 +49,7 @@ public sealed class ChunkManager
     }
 
     /// <summary>
-    /// チャンクを World から外す直前に呼ばれる。保存に失敗して読込を続けるチャンクについては呼ばれない。
+    /// チャンクを World から外す直前に呼ばれる。保存に失敗して読み込みを続けるチャンクについては呼ばれない。
     /// </summary>
     public event Action<Chunk>? OnUnloading;
 
@@ -78,7 +78,7 @@ public sealed class ChunkManager
     public IReadOnlyList<ChunkPos> Update(ChunkPos center, int maxGeneratePerFrame)
     {
         ForgetUnloadedSaveFailures();
-        // 半径内の未読込チャンクを、中心に近い順に予算の範囲で生成する
+        // 半径内の未読み込みチャンクを、中心に近い順に予算の範囲で生成する
         var missing = new List<ChunkPos>();
         for (int dz = -LoadRadius; dz <= LoadRadius; dz++)
         for (int dx = -LoadRadius; dx <= LoadRadius; dx++)
@@ -120,7 +120,7 @@ public sealed class ChunkManager
                     continue;
                 }
                 foreach (var w in warnings) OnSaveWarning?.Invoke(w);
-                // 保存できたら、次の読込はファイルから行えるので生成器を呼んでよい
+                // 保存できたら、次の読み込みはファイルから行えるので生成器を呼んでよい
                 _generateFailed.Remove(c.Pos);
                 _saveFailureReported.Remove(c.Pos);
                 _unloadSaveStreak.Remove(c.Pos);
@@ -198,7 +198,7 @@ public sealed class ChunkManager
         try { return _generator.Generate(pos, _seed); }
         catch (Exception e)
         {
-            // 毎フレーム同じ例外で読込全体が止まらないよう、空のチャンクにする（#230）
+            // 毎フレーム同じ例外で読み込み全体が止まらないよう、空のチャンクにする（#230）
             _generateFailed.Add(pos);
             OnGenerateFailed?.Invoke(pos, e);
             return new Chunk(pos);

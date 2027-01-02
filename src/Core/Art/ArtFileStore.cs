@@ -2,11 +2,11 @@ using System.Text;
 
 namespace SandBox.Core.Art;
 
-// 絵の保存と読込の結果。どちらのファイルが新しくなったかを分けて返す。
+// 絵の保存と読み込みの結果。どちらのファイルが新しくなったかを分けて返す。
 // Overwrote は保存の前に JSON か PNG のどちらかがあったことを表す。Error は失敗時の日本語の 1 行。
 public sealed record ArtSaveResult(bool Ok, bool Overwrote, bool JsonSaved, bool PngSaved, string Error);
 
-// 絵の保存・読込・一覧を、ルートのフォルダの下で行う。Godot なしでテストできるように、ルートは引数で受ける。
+// 絵の保存・読み込み・一覧を、ルートのフォルダの下で行う。Godot なしでテストできるように、ルートは引数で受ける。
 // 書き込みは一時ファイル（.tmp）に書いてから置き換える（JSON と PNG の両方が書けたときだけ）。Godot 側は res:// の実パスを渡すだけ。
 public sealed class ArtFileStore
 {
@@ -202,7 +202,7 @@ public sealed class ArtFileStore
         return Path.Combine(_rootDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
     }
 
-    // path と同じフォルダにあるファイル名の一覧。フォルダが無い・読めないなら空（保存や読込を例外で止めない）。
+    // path と同じフォルダにあるファイル名の一覧。フォルダが無い・読めないなら空（保存や読み込みを例外で止めない）。
     private IEnumerable<string> SiblingFileNames(string path)
     {
         string directory = Path.GetDirectoryName(path)!;

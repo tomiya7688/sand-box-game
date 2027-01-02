@@ -68,7 +68,7 @@ public class MesherEdgeHuntTests
         Assert.DoesNotContain(quads, q => q.Normal.Y == -1f);
     }
 
-    // 2. 同じ石のチャンクが 1 つだけ（隣は未読込＝空気扱い）。境界の面は出て、チャンク内部の面は出ない。
+    // 2. 同じ石のチャンクが 1 つだけ（隣は未読み込み＝空気扱い）。境界の面は出て、チャンク内部の面は出ない。
     [Fact]
     public void MesherEdgeHunt_FullSolidChunk_NoNeighbors_BoundaryFacesOnly()
     {

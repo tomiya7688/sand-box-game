@@ -33,7 +33,7 @@ public class StorageTests
     [Fact]
     public void UnknownBlockName_LoadsAsAirWithWarning()
     {
-        // 保存時は "mod:gone" を使い、読込時の登録には含めない
+        // 保存時は "mod:gone" を使い、読み込み時の登録には含めない
         var saveReg = new BlockRegistry();
         var gone = saveReg.Register(new BlockDefinition("mod:gone", true, default));
         var chunk = new Chunk(new ChunkPos(0, 0));

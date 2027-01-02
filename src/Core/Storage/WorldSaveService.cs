@@ -3,25 +3,25 @@ using System.Text.RegularExpressions;
 
 namespace SandBox.Core;
 
-/// <summary>チャンクをファイルへ保存・読込する。保存は一時ファイル経由で原子的に行う。保存と読込は 1 つずつ実行する。</summary>
+/// <summary>チャンクをファイルへ保存・読み込みする。保存は一時ファイル経由で原子的に行う。保存と読み込みは 1 つずつ実行する。</summary>
 public class WorldSaveService
 {
     private readonly string _rootDir;
-    // 下の記録（_backupBytes・_unreadableChunks）とファイルの操作を、保存と読込で 1 つずつにする（#71）
+    // 下の記録（_backupBytes・_unreadableChunks）とファイルの操作を、保存と読み込みで 1 つずつにする（#71）
     private readonly object _gate = new();
     private readonly ChunkSerializer _serializer = new();
     // テスト用: 一時ファイルを開いて全バイトを書いた後、移動の前に呼ばれる。例外を投げて書込失敗を再現できる
     private readonly Action<Stream>? _writeHook;
-    // テスト用: 読込でファイルの全バイトを取り出す処理。既定は File.ReadAllBytes
+    // テスト用: 読み込みでファイルの全バイトを取り出す処理。既定は File.ReadAllBytes
     private readonly Func<string, byte[]> _readFile;
     // テスト用: 退避名に使う時刻。既定は現在時刻
     private readonly Func<DateTime> _now;
 
     // 上書きの前に退避が必要なチャンクと、退避する元のバイト列。
-    // 正式な名前への移動（置き換え）が成功すると元のファイルは消えるため、読込時のバイト列を覚えておき、移動の後で書き出す
+    // 正式な名前への移動（置き換え）が成功すると元のファイルは消えるため、読み込み時のバイト列を覚えておき、移動の後で書き出す
     private readonly Dictionary<ChunkPos, byte[]> _backupBytes = new();
 
-    // 読込で IO 例外が出て、まだ一度も読めていないチャンク。健全なファイルかもしれないので上書きしない（退避もしない）
+    // 読み込みで IO 例外が出て、まだ一度も読めていないチャンク。健全なファイルかもしれないので上書きしない（退避もしない）
     private readonly HashSet<ChunkPos> _unreadableChunks = new();
 
     // この保存が作る一時ファイルの名前（chunk_X_Z.sbch.<32 桁の16進>.tmp）
@@ -76,7 +76,7 @@ public class WorldSaveService
                 if (raw != null && !loaded.Corrupt)
                 {
                     _unreadableChunks.Add(chunk.Pos);
-                    throw new IOException($"チャンク {chunk.Pos} は読込に失敗していたが、ファイルは健全に読めるようになったため、上書きを中止した（ファイルは変更していない）。");
+                    throw new IOException($"チャンク {chunk.Pos} は読み込みに失敗していたが、ファイルは健全に読めるようになったため、上書きを中止した（ファイルは変更していない）。");
                 }
                 // 破損（LoadChunkCore が退避用のバイト列を覚えている）またはファイル無し（上書きする元が無い）の場合は、そのまま保存する
             }
@@ -154,7 +154,7 @@ public class WorldSaveService
 
     /// <summary>
     /// ファイルが無ければ Chunk は null（Corrupt ではない）。破損ファイルは削除しない。
-    /// 内容が解析できない場合だけ Corrupt = true。読込時の IO 例外（一時的なロックなど）は破損扱いにせず、そのまま投げる。
+    /// 内容が解析できない場合だけ Corrupt = true。読み込み時の IO 例外（一時的なロックなど）は破損扱いにせず、そのまま投げる。
     /// </summary>
     public LoadResult LoadChunk(ChunkPos pos, BlockRegistry registry)
     {

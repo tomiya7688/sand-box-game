@@ -4,7 +4,7 @@ using Xunit;
 namespace Core.Tests;
 
 // MOD のブロック JSON の "textures" 内でキーが重複したとき、警告を出す。
-// トップレベルの重複（#132）と同じく、読込は止めず、後の値を採用する。
+// トップレベルの重複（#132）と同じく、読み込みは止めず、後の値を採用する。
 public class TexturesDuplicateKeyWarningTests
 {
     [Fact]

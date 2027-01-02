@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// #50: 編集操作の単位で持つ Undo / Redo。(a) 1 操作 = 1 単位、(b) 差分、(c) 未読込チャンク、(d) 保存、上限。
+// #50: 編集操作の単位で持つ Undo / Redo。(a) 1 操作 = 1 単位、(b) 差分、(c) 未読み込みチャンク、(d) 保存、上限。
 public class UndoRedoTests
 {
     private static (World World, UndoJournal Journal, ushort Stone, ushort Dirt) Make(int maxUnits = UndoJournal.MaxUnits)
@@ -137,7 +137,7 @@ public class UndoRedoTests
 
         var undo = journal.Undo(world);
         Assert.Equal(UndoStatus.ChunkNotLoaded, undo.Status);
-        Assert.Equal("戻せません: 未読込のチャンクがあります", undo.Describe(redo: false));
+        Assert.Equal("戻せません: 未読み込みのチャンクがあります", undo.Describe(redo: false));
         Assert.Equal(1, journal.UnitCount);
 
         world.AddChunk(chunk);
@@ -146,7 +146,7 @@ public class UndoRedoTests
 
         var redo = journal.Redo(world);
         Assert.Equal(UndoStatus.ChunkNotLoaded, redo.Status);
-        Assert.Equal("やり直せません: 未読込のチャンクがあります", redo.Describe(redo: true));
+        Assert.Equal("やり直せません: 未読み込みのチャンクがあります", redo.Describe(redo: true));
         Assert.Equal(1, journal.RedoCount);
     }
 

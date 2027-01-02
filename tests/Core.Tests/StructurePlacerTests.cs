@@ -202,7 +202,7 @@ public class StructurePlacerTests
         w.SetBlock(top, blocks.IdOf("base:stone"));
         Assert.Equal(PlaceReason.OutOfHeight, StructurePlacer.Place(w, t, 0, top).Reason);
 
-        // 未読込のセルと石に当たるセルが同居
+        // 未読み込みのセルと石に当たるセルが同居
         var (w2, blocks2, _) = Setup((0, 0));
         w2.SetBlock(new WorldPos(14, 10, 4), blocks2.IdOf("base:stone"));
         Assert.Equal(PlaceReason.ChunkNotLoaded, StructurePlacer.Place(w2, Hut(), 0, BoundaryOrigin).Reason);

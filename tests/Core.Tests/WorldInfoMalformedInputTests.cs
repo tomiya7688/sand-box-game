@@ -152,6 +152,6 @@ public class WorldInfoMalformedInputTests : IDisposable
         Assert.Equal(3.0, r.Info.PlayerZ);
         Assert.Equal(7L, r.Info.TickCount);
         Assert.Null(r.BackupPath);
-        Assert.True(File.Exists(path), "BOM 付きの読込で元のファイルが消えた");
+        Assert.True(File.Exists(path), "BOM 付きの読み込みで元のファイルが消えた");
     }
 }

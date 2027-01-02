@@ -57,7 +57,7 @@ public class RecipeLoaderTests : IDisposable
 
         var (_, report, recipes) = Load(root);
 
-        // 作業台に一致する craft が無い警告は別の仕様（StationMatchWarningTests）。ここでは読込エラーだけを見る
+        // 作業台に一致する craft が無い警告は別の仕様（StationMatchWarningTests）。ここでは読み込みエラーだけを見る
         Assert.DoesNotContain(report.Warnings, w => w.Contains("recipes") && !w.Contains("作業台"));
         Assert.Equal(1, recipes.Count);
         var def = recipes.Get("base:planks");

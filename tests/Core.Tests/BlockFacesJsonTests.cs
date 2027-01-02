@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// ブロック JSON の "textures"（面ごとの texture）の読込と形の検証。
+// ブロック JSON の "textures"（面ごとの texture）の読み込みと形の検証。
 public class BlockFacesJsonTests
 {
     private static string Json(string? entry) =>

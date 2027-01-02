@@ -3,7 +3,7 @@ using System;
 namespace SandBox.Core;
 
 /// <summary>
-/// 読込・保存の失敗を、画面と log に出す 1 つの文にする（Godot 非依存）。原因（例外の種類と文）とファイルのパスを必ず含める（#228）。
+/// 読み込み・保存の失敗を、画面と log に出す 1 つの文にする（Godot 非依存）。原因（例外の種類と文）とファイルのパスを必ず含める（#228）。
 /// 例: 「ワールド情報の保存に失敗した。理由: IOException: ...\nファイル: /…/world.json」
 /// </summary>
 public static class FailureText

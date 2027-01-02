@@ -3,7 +3,7 @@ using SandBox.Core.Art;
 
 namespace Core.Tests;
 
-// ArtFileStore（絵の保存と読込）を Godot なしで守る。一時フォルダはテストごとに作って消す。
+// ArtFileStore（絵の保存と読み込み）を Godot なしで守る。一時フォルダはテストごとに作って消す。
 public class ArtFileStoreTests : IDisposable
 {
     private readonly string _root;

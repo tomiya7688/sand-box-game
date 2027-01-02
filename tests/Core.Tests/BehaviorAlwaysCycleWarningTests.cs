@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// Issue #165 項目 2: 常に成り立つ遷移の輪は、読込時に知らせる（定義は捨てない）。
+// Issue #165 項目 2: 常に成り立つ遷移の輪は、読み込み時に知らせる（定義は捨てない）。
 public class BehaviorAlwaysCycleWarningTests
 {
     private static List<string> Notes(string aWhen, string bWhen)

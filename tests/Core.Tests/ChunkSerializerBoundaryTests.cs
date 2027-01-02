@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 添字の境界の内側（BlockCount - 1、向きは有効な最大）が、保存と読込の両方で Corrupt にならないことを確かめる。
+// 添字の境界の内側（BlockCount - 1、向きは有効な最大）が、保存と読み込みの両方で Corrupt にならないことを確かめる。
 public class ChunkSerializerBoundaryTests
 {
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;

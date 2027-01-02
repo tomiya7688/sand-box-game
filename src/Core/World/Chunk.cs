@@ -62,7 +62,7 @@ public sealed class Chunk
     public ushort Get(int lx, int y, int lz) => _blocks[Index(lx, y, lz)];
 
     /// <summary>
-    /// 読込時に名前が未登録で Air になったセルの、元のブロック名（キーはチャンク内インデックス）。
+    /// 読み込み時に名前が未登録で Air になったセルの、元のブロック名（キーはチャンク内インデックス）。
     /// 保存で Air に置き換えないため、保存時はこの名前を書き戻す。Set で書き換えたセルは消す。
     /// </summary>
     internal IDictionary<int, string> UnknownNames { get; } = new Dictionary<int, string>();

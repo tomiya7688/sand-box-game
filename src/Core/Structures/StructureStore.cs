@@ -1,7 +1,7 @@
 
 namespace SandBox.Core;
 
-/// <summary>ユーザーの構造物テンプレートを <c>&lt;directory&gt;/名前.json</c> として保存・読込する。</summary>
+/// <summary>ユーザーの構造物テンプレートを <c>&lt;directory&gt;/名前.json</c> として保存・読み込みする。</summary>
 public sealed class StructureStore
 {
     private const string Extension = ".json";
@@ -50,14 +50,14 @@ public sealed class StructureStore
             var stem = Path.GetFileNameWithoutExtension(path);
             if (!StructureNames.IsValidName(stem))
             {
-                report.Warn($"構造物 {fileName}: 名前が不正なので読み飛ばしました。");
+                report.Warn($"構造物 {fileName}: 名前が不正なので読み飛ばした。");
                 continue;
             }
 
             // 読む前にサイズを判定する。大きすぎるファイルは読まず、移さずに残す（#265）。
             if (StructureLimits.IsFileTooLarge(path, out var bytes))
             {
-                report.Warn($"構造物 {fileName}: 大きすぎるので読み飛ばしました（ファイルは残します）: {bytes} バイト。上限 {StructureLimits.MaxFileBytes} バイト");
+                report.Warn($"構造物 {fileName}: 大きすぎるので読み飛ばした（ファイルは残します）: {bytes} バイト。上限 {StructureLimits.MaxFileBytes} バイト");
                 continue;
             }
 
@@ -69,12 +69,12 @@ public sealed class StructureStore
             catch (IOException e)
             {
                 // 一時的なロックなどで読めなかっただけなので、健全なファイルは移さず残す（警告のみ）
-                report.Warn($"構造物 {fileName}: 読めなかったので読み飛ばしました（ファイルは残します）: {e.Message}");
+                report.Warn($"構造物 {fileName}: 読めなかったので読み飛ばした（ファイルは残します）: {e.Message}");
                 continue;
             }
             catch (UnauthorizedAccessException e)
             {
-                report.Warn($"構造物 {fileName}: 読めなかったので読み飛ばしました（ファイルは残します）: {e.Message}");
+                report.Warn($"構造物 {fileName}: 読めなかったので読み飛ばした（ファイルは残します）: {e.Message}");
                 continue;
             }
 
@@ -86,7 +86,7 @@ public sealed class StructureStore
                     break;
 
                 case StructureParseKind.Unresolved:
-                    report.Warn($"構造物 {fileName}: 解決できないので読み飛ばしました（ファイルは残します）: {parsed.Error}");
+                    report.Warn($"構造物 {fileName}: 解決できないので読み飛ばした（ファイルは残します）: {parsed.Error}");
                     break;
 
                 default:
@@ -103,7 +103,7 @@ public sealed class StructureStore
     {
         var moved = CorruptFileBackup.TryMove(path, now ?? DateTime.Now);
         report.Warn(moved is null
-            ? $"構造物 {fileName}: 壊れているため読み飛ばしました。退避できませんでした（Error）: {error}"
-            : $"構造物 {fileName}: 壊れているため読み飛ばしました。{moved} に退避しました: {error}");
+            ? $"構造物 {fileName}: 壊れているため読み飛ばした。退避できませんでした（Error）: {error}"
+            : $"構造物 {fileName}: 壊れているため読み飛ばした。{moved} に退避しました: {error}");
     }
 }

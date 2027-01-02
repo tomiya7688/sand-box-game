@@ -3,7 +3,7 @@ namespace SandBox.Core;
 /// <summary>レシピの材料または完成品。項目は ItemRegistry の ID で表す。</summary>
 public readonly record struct RecipeIngredient(ushort Item, int Count);
 
-/// <summary>読込済みのレシピ。Station は作業台の名前（ID 形式）、Ingredients は材料の一覧。</summary>
+/// <summary>読み込み済みのレシピ。Station は作業台の名前（ID 形式）、Ingredients は材料の一覧。</summary>
 public sealed record RecipeDefinition(string Id, string Station, IReadOnlyList<RecipeIngredient> Ingredients, RecipeIngredient Result);
 
 /// <summary>レシピ ID から定義を引く登録簿。同じ ID は 2 回登録できない。</summary>

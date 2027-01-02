@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// has / take / give が指すアイテムの読込時の解決（#308）。ID はこのテスト専用の架空のもの。
+// has / take / give が指すアイテムの読み込み時の解決（#308）。ID はこのテスト専用の架空のもの。
 public class InventoryReferenceTests : IDisposable
 {
     private readonly string _tmp = Path.Combine(Path.GetTempPath(), "invref_" + Guid.NewGuid().ToString("N"));

@@ -20,7 +20,7 @@ public class CrossChunkMoveSaveTests
             world.AddChunk(c0);
             world.AddChunk(c1);
 
-            // チャンク (0,0) の東端 (local x=15) から、隣の読込済みチャンク (1,0) の西端 (local x=0) へ移す
+            // チャンク (0,0) の東端 (local x=15) から、隣の読み込み済みチャンク (1,0) の西端 (local x=0) へ移す
             var from = new WorldPos(15, 5, 5);
             var to = new WorldPos(16, 5, 5);
             world.SetBlock(from, stone);
@@ -54,7 +54,7 @@ public class CrossChunkMoveSaveTests
         }
     }
 
-    // 読込は行わないので、生成は呼ばれない（地形の登録ブロックに依存しないため）
+    // 読み込みは行わないので、生成は呼ばれない（地形の登録ブロックに依存しないため）
     private sealed class EmptyGenerator : IWorldGenerator
     {
         public Chunk Generate(ChunkPos pos, long seed) => new Chunk(pos);

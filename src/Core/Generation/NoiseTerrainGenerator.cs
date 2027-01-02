@@ -47,7 +47,7 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
             throw new ArgumentException($"地形生成の地表ブロック（{role}）の名前がありません。worldgen の surface 節を確認してください", paramName);
         return registry.TryIdOf(name, out var id)
             ? id
-            : throw new InvalidOperationException($"地形生成に必要なブロックが未登録です: {name}（{role}。本体 mod の読込に失敗している可能性があります）");
+            : throw new InvalidOperationException($"地形生成に必要なブロックが未登録です: {name}（{role}。本体 mod の読み込みに失敗している可能性があります）");
     }
 
     public Chunk Generate(ChunkPos pos, long seed)

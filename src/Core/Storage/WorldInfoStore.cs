@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace SandBox.Core;
 
-/// <summary>world.json の読込結果の種類。</summary>
+/// <summary>world.json の読み込み結果の種類。</summary>
 public enum WorldInfoLoadStatus
 {
     /// <summary>ファイルが無い（新規ワールド）。</summary>
@@ -18,7 +18,7 @@ public enum WorldInfoLoadStatus
 }
 
 /// <summary>
-/// world.json の読込結果。Info は Status が Ok のときだけ非 null。
+/// world.json の読み込み結果。Info は Status が Ok のときだけ非 null。
 /// BackupPath は Unreadable のとき、元のファイルを退避した先（以前の起動で退避したものを含む。退避していない場合は null）。
 /// Error は Unreadable の理由（ログ用）。
 /// </summary>
@@ -26,7 +26,7 @@ public sealed record WorldInfoLoadResult(
     WorldInfoLoadStatus Status, WorldInfo? Info, string? BackupPath = null, string? Error = null)
 {
     /// <summary>
-    /// 読込時の警告（ログ用）。Missing のときは既定値で続行することを 1 件返す。他の状態では空。
+    /// 読み込み時の警告（ログ用）。Missing のときは既定値で続行することを 1 件返す。他の状態では空。
     /// </summary>
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
 
@@ -53,7 +53,7 @@ public sealed record WorldInfoSaveResult(bool Ok, string Error)
     public bool SkippedForChunks { get; init; }
 }
 
-/// <summary>WorldInfo を JSON ファイルとして保存・読込する。</summary>
+/// <summary>WorldInfo を JSON ファイルとして保存・読み込みする。</summary>
 public static class WorldInfoStore
 {
     /// <summary>
@@ -71,7 +71,7 @@ public static class WorldInfoStore
             return new WorldInfoSaveResult(false, "プレイヤー位置が有限の値でないため、world.json を保存しない。");
         }
 
-        // 読込と同じ範囲検査。範囲外を書くと、次回の Load で破損扱いになり退避されてしまうので、書かずに失敗を返す
+        // 読み込みと同じ範囲検査。範囲外を書くと、次回の Load で破損扱いになり退避されてしまうので、書かずに失敗を返す
         var invalid = FindInvalidValue(info);
         if (invalid != null)
         {
@@ -212,7 +212,7 @@ public static class WorldInfoStore
     }
 
     /// <summary>
-    /// 読込の結果で書いてよいかを決め、よければ <see cref="SaveAfterChunks"/> で world.json を書く（#160）。
+    /// 読み込みの結果で書いてよいかを決め、よければ <see cref="SaveAfterChunks"/> で world.json を書く（#160）。
     /// 書いてはいけない場合はファイルに触れず null を返す（失敗ではない）。Main の定期保存はこれだけを呼ぶ。
     /// </summary>
     public static WorldInfoSaveResult? SaveIfAllowed(string path, WorldInfoLoadStatus loadStatus, WorldInfo info, AutosaveResult chunks, int gaveUpCount)
@@ -222,7 +222,7 @@ public static class WorldInfoStore
     }
 
     /// <summary>
-    /// 読込の結果から、このセッションで world.json を書いてよいかを決める（#160）。
+    /// 読み込みの結果から、このセッションで world.json を書いてよいかを決める（#160）。
     /// 読めなかった（Unreadable）場合は、退避できた後でも書かない。書き直すと既定の Seed で元の値を上書きし、
     /// 元の Seed は退避ファイルにしか残らなくなる。
     /// </summary>
@@ -366,7 +366,7 @@ public static class WorldInfoStore
         catch (JsonException e) { error = $"{e.GetType().Name}: {e.Message}"; }
         catch (IOException e)
         {
-            // 一時的な読込失敗（ロック・権限など）は、ファイルが壊れたとは限らないので退避しない（#226）。理由には例外の種類を付ける（#228）
+            // 一時的な読み込み失敗（ロック・権限など）は、ファイルが壊れたとは限らないので退避しない（#226）。理由には例外の種類を付ける（#228）
             return new WorldInfoLoadResult(WorldInfoLoadStatus.Unreadable, null, null, $"{e.GetType().Name}: {e.Message}");
         }
         catch (UnauthorizedAccessException e)

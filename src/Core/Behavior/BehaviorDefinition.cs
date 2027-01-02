@@ -3,7 +3,7 @@ namespace SandBox.Core;
 /// <summary>状態機械の定義。Initial は States に存在する。</summary>
 public record BehaviorDefinition(string Id, string Initial, IReadOnlyDictionary<string, StateDefinition> States)
 {
-    /// <summary>状態名の UTF-8 バイト数の上限。読込側（BehaviorJson）と保存側（ChunkSerializer）で共有する。</summary>
+    /// <summary>状態名の UTF-8 バイト数の上限。読み込み側（BehaviorJson）と保存側（ChunkSerializer）で共有する。</summary>
     public const int MaxStateNameBytes = 256;
 
     /// <summary>右クリックを操作（Interact）にするか。"interact": true の宣言。false なら右クリックは設置のまま。</summary>
@@ -11,7 +11,7 @@ public record BehaviorDefinition(string Id, string Initial, IReadOnlyDictionary<
 
     /// <summary>
     /// 操作できる持ち物の名前（"interact_items"）。空なら持ち物に関係なく操作になる（従来どおり）。
-    /// 読込時の値で、ID への解決は ModLoader が行う。
+    /// 読み込み時の値で、ID への解決は ModLoader が行う。
     /// </summary>
     public IReadOnlyList<string> InteractItemNames { get; init; } = Array.Empty<string>();
 

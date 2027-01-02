@@ -4,7 +4,7 @@ using Xunit;
 namespace Core.Tests;
 
 // Issue #206: Windows の予約名（con・nul・aux・prn・com1〜9・lpt1〜9）は絵の名前にできない。
-// 保存も読込も一覧も、予約名を使わせない。
+// 保存も読み込みも一覧も、予約名を使わせない。
 public class ArtReservedNameTests : IDisposable
 {
     private readonly string _root;

@@ -64,10 +64,10 @@ public class MaterialCountTextTests
     [Fact]
     public void Format_ChunkNotLoaded_SaysUnloadedAndShowsNoNumbers()
     {
-        // 欠けた数を正しい数として見せない（#51 (b)）。数は出さず「未読込あり」と理由を出す
+        // 欠けた数を正しい数として見せない（#51 (b)）。数は出さず「未読み込みあり」と理由を出す
         var r = new MaterialCountResult(MaterialReason.ChunkNotLoaded, "範囲内のチャンク (1, 0) が読み込まれていません",
             default, 0, Array.Empty<MaterialEntry>());
 
-        Assert.Equal("材料: 未読込あり（範囲内のチャンク (1, 0) が読み込まれていません）", MaterialCountText.Format(r));
+        Assert.Equal("材料: 未読み込みあり（範囲内のチャンク (1, 0) が読み込まれていません）", MaterialCountText.Format(r));
     }
 }

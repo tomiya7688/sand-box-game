@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-/// <summary>任意キーの値が null のとき、省略と同じ扱いにしたうえで、読込レポートに警告を 1 件出すこと（Issue #60）。</summary>
+/// <summary>任意キーの値が null のとき、省略と同じ扱いにしたうえで、読み込みレポートに警告を 1 件出すこと（Issue #60）。</summary>
 public class NullKeyLoadWarningTests : IDisposable
 {
     private readonly string _tmp = Path.Combine(Path.GetTempPath(), "nullkey_" + Guid.NewGuid().ToString("N"));
