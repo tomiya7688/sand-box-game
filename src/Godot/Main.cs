@@ -6,7 +6,7 @@ using SandBox.Core.Art;
 
 namespace SandBox.GodotLayer;
 
-/// <summary>ワールドを作り、チャンクの読込・解放とメッシュ更新を毎フレーム進める。</summary>
+/// <summary>ワールドを作り、チャンクの読み込み・解放とメッシュ更新を毎フレーム進める。</summary>
 public partial class Main : Node3D
 {
     private const int SurfaceY = 8;
@@ -67,7 +67,7 @@ public partial class Main : Node3D
     /// <summary>定期保存の失敗を画面に出すかの決まり。同じ失敗の文は初回だけ出す（#228）。</summary>
     private readonly SaveFailureNotice _saveNotice = new();
     /// <summary>
-    /// 警告の画面への出し方（#83、#228）。HUD が無い時期（MOD の読込など）の警告は溜めておき、HUD ができたら出す。
+    /// 警告の画面への出し方（#83、#228）。HUD が無い時期（MOD の読み込みなど）の警告は溜めておき、HUD ができたら出す。
     /// 同じ文は画面に一度だけ出す。ログ（GD.PushWarning）は毎回出す。
     /// </summary>
     private readonly HudWarnings _warnings = new();
@@ -77,12 +77,12 @@ public partial class Main : Node3D
     private readonly SaveFailureNotice _finalNotice = new();
     private PersistentWorldGenerator _generator = null!;
     private string _worldInfoPath = "";
-    // 起動時の world.json の読込結果。定期保存で書いてよいかは WorldInfoStore.SaveIfAllowed が決める（#160）
+    // 起動時の world.json の読み込み結果。定期保存で書いてよいかは WorldInfoStore.SaveIfAllowed が決める（#160）
     private WorldInfoLoadStatus _worldInfoLoadStatus;
     // 容器の中身（chests.json）の保存先と、書いてよいか。読めなかった場合は書かない（中身を上書きしないため）
     private string _containersPath = "";
     private bool _containersWritable;
-    /// <summary>解放前の保存に失敗して読込を続けているチャンク。同じ警告を毎フレーム出さないために使う。</summary>
+    /// <summary>解放前の保存に失敗して読み込みを続けているチャンク。同じ警告を毎フレーム出さないために使う。</summary>
     private readonly HashSet<ChunkPos> _unloadSaveFailed = new();
     private long _seed;
     private string? _worldGenerator;
@@ -237,7 +237,7 @@ public partial class Main : Node3D
 
         // 新しいワールドの地形生成器（初期地点の保存に使う）。terrain-1 / terrain-2 のときだけ入る
         SpawnPoint? newWorldSpawn = null;
-        // 開発用の上書き（Config）が無ければ、読込結果から生成器を選ぶ（新しいワールドは terrain-2。名前なし・未知は flat）
+        // 開発用の上書き（Config）が無ければ、読み込み結果から生成器を選ぶ（新しいワールドは terrain-2。名前なし・未知は flat）
         var baseGenerator = Config.WorldGeneratorFactory?.Invoke(_registry);
         if (baseGenerator is null)
         {
@@ -305,7 +305,7 @@ public partial class Main : Node3D
         _manager.OnSaveWarning += w => Warn(w);
         _manager.OnSaveFailed += (pos, e) => Warn(FailureText.Describe($"チャンク {pos} の保存に失敗した", e, _save.FilePathOf(pos)));
         _manager.OnGenerateFailed += (pos, e) =>
-            Warn($"チャンク ({pos.CX}, {pos.CZ}) の地形を生成できなかったため、空にした。ここに置いたブロックは保存され、次回以降の読込でも空の地形とともに残る: {e.Message}");
+            Warn($"チャンク ({pos.CX}, {pos.CZ}) の地形を生成できなかったため、空にした。ここに置いたブロックは保存され、次回以降の読み込みでも空の地形とともに残る: {e.Message}");
         // チャンクが World から外れる直前に、対応する ChunkNode を削除する
         _manager.OnUnloading += chunk =>
         {
@@ -336,7 +336,7 @@ public partial class Main : Node3D
         var startTile = new WorldPos(Mathf.FloorToInt(playerStart.X), Mathf.FloorToInt(playerStart.Y), Mathf.FloorToInt(playerStart.Z));
         _playerState = new PlayerState(startTile, load.Info?.Inventory, statDefs: loader.Stats, savedStats: load.Info?.Stats, health: load.Info?.Health, hunger: load.Info?.Hunger, respawnCountdown: load.Info?.RespawnCountdown);
         if (load.Info?.Spawn is { } savedSpawn) _playerState.RespawnPosition = savedSpawn;
-        // 復帰地点が固体の中なら、立てる場所へ移してから復帰する（#492）。チャンクが未読込なら復帰地点をそのまま使う
+        // 復帰地点が固体の中なら、立てる場所へ移してから復帰する（#492）。チャンクが未読み込みなら復帰地点をそのまま使う
         _playerState.RespawnResolver = p => RespawnSpot.Resolve(_world, p);
         var initialBlock = loader.WorldGen.TryGet(TerrainOneBuilder.WorldGenId, out var defaultWg) ? defaultWg.Stone : null;
         _player.SetWarningSink(Warn);
@@ -435,7 +435,7 @@ public partial class Main : Node3D
         // 確認用の起動でも HUD を作る（置く向きなどの表示を画像に写すため）。設定の読み書きだけ行わない
         _hud = new GraphicsHud();
         AddChild(_hud);
-        // HUD ができる前に出た警告（MOD の読込など）を、ここで画面に出す（#83）。先頭 3 件と残りの件数（HudWarnings）
+        // HUD ができる前に出た警告（MOD の読み込みなど）を、ここで画面に出す（#83）。先頭 3 件と残りの件数（HudWarnings）
         ShowPendingWarnings();
         // 諦めた保存の件数は一時表示（ShowMessage）と違い、0 になるまで出し続ける
         var gaveUpLayer = new CanvasLayer();
@@ -561,7 +561,7 @@ public partial class Main : Node3D
         var center = ChunkPos.FromWorld(new WorldPos(Mathf.FloorToInt(p.X), Mathf.FloorToInt(p.Y), Mathf.FloorToInt(p.Z)));
         var unloadFailed = _manager.Update(center, MaxGeneratePerFrame);
         ReportUnloadSaveFailures(unloadFailed);
-        // 読込時の警告（破損ファイル・未登録ブロック）を表示する（R40）
+        // 読み込み時の警告（破損ファイル・未登録ブロック）を表示する（R40）
         foreach (var w in _generator.DrainWarnings()) Warn(w);
 
         RefreshHiddenCells();
@@ -585,7 +585,7 @@ public partial class Main : Node3D
                 AddChild(node); // 原点のまま（頂点がワールド座標のため）
                 _nodes[chunk.Pos] = node;
             }
-            // メッシュ化の警告も読込の警告と同じ一覧に入れる（次のフレームの DrainWarnings で出る。Issue #72）
+            // メッシュ化の警告も読み込みの警告と同じ一覧に入れる（次のフレームの DrainWarnings で出る。Issue #72）
             _generator.ReportWarnings(node.Rebuild(_world, chunk.Pos, _registry, _animatedBlockIds, _cutCells));
             chunk.MeshDirty = false;
             rebuilt++;
@@ -761,7 +761,7 @@ public partial class Main : Node3D
 
     /// <summary>
     /// 解放前の保存に失敗したチャンクを警告する。チャンクは読み込まれたまま残り、毎フレーム再試行されるため、
-    /// 新たに失敗したチャンクだけを警告し、成功または再読込で一覧から消えたものは忘れる。
+    /// 新たに失敗したチャンクだけを警告し、成功または再読み込みで一覧から消えたものは忘れる。
     /// </summary>
     private void ReportUnloadSaveFailures(IReadOnlyList<ChunkPos> failed)
     {
@@ -770,7 +770,7 @@ public partial class Main : Node3D
             if (_unloadSaveFailed.Add(pos))
             {
                 // 上限に達したかは ChunkManager の内部状態のため、ここからは判別できない。両方の場合を 1 文で伝える
-                string message = $"チャンク {pos} を解放前に保存できなかった。解放前の保存は連続失敗が上限に達すると止まり、チャンクは読込のまま残る。定期保存と終了時の保存も、このチャンクを試すので、終了する前に保存を済ませること。";
+                string message = $"チャンク {pos} を解放前に保存できなかった。解放前の保存は連続失敗が上限に達すると止まり、チャンクは読み込みのまま残る。定期保存と終了時の保存も、このチャンクを試すので、終了する前に保存を済ませること。";
                 Warn(message);
                 // ログだけでは気づけないため、画面にも同じ文を出す（SaveAll と同じ表示経路）
                 _hud?.ShowMessage(message, 5.0);

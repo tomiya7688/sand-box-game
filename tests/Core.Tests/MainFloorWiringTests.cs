@@ -23,7 +23,7 @@ public class MainFloorWiringTests
     {
         var source = MainCode();
 
-        // 生成器や読込の状態の分岐の外で、ちょうど 1 回だけ有効にする
+        // 生成器や読み込みの状態の分岐の外で、ちょうど 1 回だけ有効にする
         Assert.Single(Regex.Matches(source, Regex.Escape("_world.ProtectFloor = true;")));
         int world = source.IndexOf("_world = new World(_registry);", StringComparison.Ordinal);
         int protect = source.IndexOf("_world.ProtectFloor = true;", StringComparison.Ordinal);

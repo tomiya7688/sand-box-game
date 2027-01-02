@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-/// <summary>chests.json の形式（ContainerFile）。読込・保存・破損時の扱い（#69）。</summary>
+/// <summary>chests.json の形式（ContainerFile）。読み込み・保存・破損時の扱い（#69）。</summary>
 public class ContainerFileTests
 {
     private static string TempDir()

@@ -65,7 +65,7 @@ public class SmallHelpersDirectTests
     [Fact]
     public void JsonKeys_TryFindDuplicate_RepeatedKey_ReturnsThatKey()
     {
-        // System.Text.Json は後勝ちで読むため、重複は読込前にここで見つける必要がある。
+        // System.Text.Json は後勝ちで読むため、重複は読み込み前にここで見つける必要がある。
         Assert.True(JsonKeys.TryFindDuplicate(Parse("{\"a\":1,\"color\":2,\"color\":3}"), out var dup));
         Assert.Equal("color", dup);
     }

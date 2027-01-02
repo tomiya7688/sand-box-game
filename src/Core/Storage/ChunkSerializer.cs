@@ -9,11 +9,11 @@ public class ChunkSerializer
 {
     private static readonly byte[] Magic = "SBCH"u8.ToArray();
     private const byte Version = 4;
-    // 看板の文字の上限（バイト数）。読込の確保を抑える。検査（SignText.Validate）より十分大きい
+    // 看板の文字の上限（バイト数）。読み込みの確保を抑える。検査（SignText.Validate）より十分大きい
     private const int MaxSignTextBytes = 4096;
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     private const int MaxStateNameBytes = BehaviorDefinition.MaxStateNameBytes;
-    // 辞書のブロック名の上限（UTF-8 のバイト数）。書込と読込の両方で検査する（#273）
+    // 辞書のブロック名の上限（UTF-8 のバイト数）。書込と読み込みの両方で検査する（#273）
     private const int MaxBlockNameBytes = 1024;
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;
 
@@ -26,7 +26,7 @@ public class ChunkSerializer
         var indexById = new Dictionary<ushort, ushort>();
         var names = new List<string>();
         var indices = new ushort[BlockCount];
-        // 読込時に未登録の名前だった（Air として残っている）セルは、元の名前をそのまま書く（#110）
+        // 読み込み時に未登録の名前だった（Air として残っている）セルは、元の名前をそのまま書く（#110）
         var indexByUnknownName = new Dictionary<string, ushort>();
         int i = 0;
         for (int y = 0; y < Chunk.Height; y++)
@@ -61,14 +61,14 @@ public class ChunkSerializer
         {
             if ((uint)index >= BlockCount) throw new ArgumentOutOfRangeException(nameof(chunk), "動きの状態の添字が範囲外です。");
             if (st.CurrentState is null) throw new ArgumentNullException(nameof(chunk), "CurrentState が null です。");
-            // 読込側は長さ 0 の状態名を破損にするので、そのようなファイルは書かない（#445）
+            // 読み込み側は長さ 0 の状態名を破損にするので、そのようなファイルは書かない（#445）
             if (st.CurrentState.Length == 0)
                 throw new ChunkNotSavableException("状態名が空（長さ 0）の動きの状態は保存できません。");
             if (Encoding.UTF8.GetByteCount(st.CurrentState) > MaxStateNameBytes)
                 throw new ChunkNotSavableException("状態名が長すぎます。");
             if (st.ReceivedSignal is < 0 or > 255)
                 throw new ArgumentOutOfRangeException(nameof(chunk), "ReceivedSignal は 0..255 の範囲で指定してください。");
-            // 読込側は負の経過 tick を破損にするので、そのようなファイルは書かない（#491）
+            // 読み込み側は負の経過 tick を破損にするので、そのようなファイルは書かない（#491）
             if (st.TicksInState < 0)
                 throw new ChunkNotSavableException("TicksInState は 0 以上で指定してください。");
             if (st.SignText is null) throw new ArgumentNullException(nameof(chunk), "SignText が null です。");
@@ -76,7 +76,7 @@ public class ChunkSerializer
                 throw new ChunkNotSavableException("看板の文字が長すぎます。");
         }
 
-        // 辞書の名前は BinaryWriter.Write(string) で書くと、対になっていないサロゲートが黙って U+FFFD になる。読込側は厳密に読むので元に戻らない。書かずに拒否する（#443）
+        // 辞書の名前は BinaryWriter.Write(string) で書くと、対になっていないサロゲートが黙って U+FFFD になる。読み込み側は厳密に読むので元に戻らない。書かずに拒否する（#443）
         foreach (var n in names)
         {
             try
@@ -101,7 +101,7 @@ public class ChunkSerializer
             else unsavedFacings++;
         }
         if (unsavedFacings > 0)
-            warnings?.Add($"チャンク {chunk.Pos} の向きを持たないブロックにある向きを {unsavedFacings} 件捨てて保存しました。");
+            warnings?.Add($"チャンク {chunk.Pos} の向きを持たないブロックにある向きを {unsavedFacings} 件捨てて保存した。");
 
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
@@ -125,7 +125,7 @@ public class ChunkSerializer
                 w.Write(index);
                 WriteStateName(w, st.CurrentState);
                 w.Write(st.TicksInState);
-                // 保留の操作は保存しない（操作者を保存しないため。読込でも捨てる。#441）。欄は常に 0 を書く
+                // 保留の操作は保存しない（操作者を保存しないため。読み込みでも捨てる。#441）。欄は常に 0 を書く
                 w.Write((byte)0);
                 w.Write((byte)st.ReceivedSignal);
                 // 看板の文字（v4）。空でも長さ 0 で必ず書く
@@ -367,7 +367,7 @@ public class ChunkSerializer
                 chunk.Facings[qi] = Facing.North;
             }
 
-            // 読込直後は保存済みの状態。再メッシュは必要
+            // 読み込み直後は保存済みの状態。再メッシュは必要
             chunk.SaveDirty = false;
             return new LoadResult(chunk, warnings, false);
         }

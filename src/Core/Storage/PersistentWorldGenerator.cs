@@ -7,7 +7,7 @@ public sealed class PersistentWorldGenerator : IWorldGenerator
     /// 未取り出しの警告を溜めておく最大件数。
     /// 呼び出し側が DrainWarnings を呼ばない間にメモリが増え続けないよう、上限を 100 件とする。
     /// 上限を超えた警告は捨て、捨てた件数だけを数えて、次の DrainWarnings で要約1行として返す。
-    /// また、未取り出しの警告と全く同じ文面の警告は重複として捨てる（同じ破損チャンクの再読込など）。
+    /// また、未取り出しの警告と全く同じ文面の警告は重複として捨てる（同じ破損チャンクの再読み込みなど）。
     /// </summary>
     public const int MaxPendingWarnings = 100;
 
@@ -44,7 +44,7 @@ public sealed class PersistentWorldGenerator : IWorldGenerator
         return result;
     }
 
-    /// <summary>生成器の外で出た警告（メッシュ化など）を、読込の警告と同じ一覧に入れる（Issue #72）。</summary>
+    /// <summary>生成器の外で出た警告（メッシュ化など）を、読み込みの警告と同じ一覧に入れる（Issue #72）。</summary>
     public void ReportWarnings(IEnumerable<string> messages)
     {
         foreach (var m in messages) AddWarning(m);

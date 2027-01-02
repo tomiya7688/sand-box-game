@@ -24,7 +24,7 @@ public class SetBlockValidationTests
     }
 
     // #151 の判断: 範囲外の ID は air に化けさせず例外にする（ItemRegistry と同じ）。
-    // 保存の読込（ChunkSerializer）と World.SetBlock は既に範囲を検査しているので、通常の経路では起きない。
+    // 保存の読み込み（ChunkSerializer）と World.SetBlock は既に範囲を検査しているので、通常の経路では起きない。
     [Fact]
     public void Get_OutOfRangeId_Throws()
     {

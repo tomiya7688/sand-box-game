@@ -19,7 +19,7 @@ public class ModLoader
     // 絵の名前（"art:" を除く）→ 採用した PNG のフルパス。読み込みで採用されたものだけ入る。
     private readonly Dictionary<string, string> _artTexturePaths = new();
     private readonly HashSet<string> _warnedDuplicateArt = new(StringComparer.Ordinal);
-    // 行動定義の ID → 読んだファイルのパス（参照の警告の先頭に付けるため。全ファイルの読込後に検査するので必要）
+    // 行動定義の ID → 読んだファイルのパス（参照の警告の先頭に付けるため。全ファイルの読み込み後に検査するので必要）
     private readonly Dictionary<string, string> _behaviorFiles = new(StringComparer.Ordinal);
     // 登録に成功した ID → その定義を書いたファイルのパス（ID 重複の警告で、残した方のファイルを名指しするため）。
     private readonly Dictionary<string, string> _blockFiles = new(StringComparer.Ordinal);
@@ -28,7 +28,7 @@ public class ModLoader
     private readonly Dictionary<string, string> _statFiles = new(StringComparer.Ordinal);
     // 登録に成功した形のあるブロック（ファイル名と定義）。全 mod の登録後に、腕の when.neighbor_group を検査する。
     private readonly List<(string File, BlockDefinition Def)> _shapedBlocks = new();
-    // 登録に成功した behavior 付きのブロック（ファイル、ブロック名、行動定義名）。行動定義の作用が読込で捨てられた後に検査するため、名前だけ残す。
+    // 登録に成功した behavior 付きのブロック（ファイル、ブロック名、行動定義名）。行動定義の作用が読み込みで捨てられた後に検査するため、名前だけ残す。
     private readonly List<(string File, string Block, string Behavior)> _blockBehaviors = new();
 
     public StructureLibrary Structures => _structures;
@@ -42,7 +42,7 @@ public class ModLoader
     public WorldGenRegistry WorldGen { get; } = new();
     /// <summary>読み込んだ鉱石定義（mods/&lt;ns&gt;/ores）。terrain-1 が使う。</summary>
     public OreRegistry Ores { get; } = new();
-    /// <summary>読み込んだエンティティ定義。出現や移動はまだ行わない（読込と検証だけ）。</summary>
+    /// <summary>読み込んだエンティティ定義。出現や移動はまだ行わない（読み込みと検証だけ）。</summary>
     public EntityRegistry Entities { get; } = new();
 
     /// <summary>絵の名前 → PNG のフルパス。Godot 側が atlas に読み込むために使う。</summary>
@@ -995,7 +995,7 @@ public class ModLoader
         }
     }
 
-    /// <summary>読込済みのレシピ（mods/&lt;ns&gt;/recipes/*.json）。</summary>
+    /// <summary>読み込み済みのレシピ（mods/&lt;ns&gt;/recipes/*.json）。</summary>
     public RecipeRegistry Recipes => _recipes;
 
     // mods/<ns>/recipes/*.json を読む。材料と完成品の項目は全 mod の項目を読んだ後に解決する。無効なファイルは読み飛ばす。
@@ -1033,7 +1033,7 @@ public class ModLoader
         }
     }
 
-    // レシピの station と、作業台の craft（CraftEffect）の station を照合する。合わないものは読込を止めず、警告だけ出す。
+    // レシピの station と、作業台の craft（CraftEffect）の station を照合する。合わないものは読み込みを止めず、警告だけ出す。
     private void WarnStationMismatches()
     {
         var craftStations = new HashSet<string>(StringComparer.Ordinal);
@@ -1144,7 +1144,7 @@ public class ModLoader
         try { return File.ReadAllText(file, StrictUtf8); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or SecurityException)
         {
-            _report.Warn($"{file}: 読み込みに失敗しました（{ex.Message}）");
+            _report.Warn($"{file}: 読み込みに失敗した（{ex.Message}）");
             return null;
         }
         catch (DecoderFallbackException)

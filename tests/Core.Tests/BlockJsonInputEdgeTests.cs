@@ -4,7 +4,7 @@ using Xunit;
 namespace Core.Tests;
 
 // BlockJson の入力の境界（テストのみ）。既存テストが触れていない組み合わせを、
-// 読込の文書化された挙動（エラー文・警告文・後勝ち）どおりに確かめる。
+// 読み込みの文書化された挙動（エラー文・警告文・後勝ち）どおりに確かめる。
 public class BlockJsonInputEdgeTests
 {
     private const string Ok = "\"id\":\"t:b\",\"color\":[1,2,3]";

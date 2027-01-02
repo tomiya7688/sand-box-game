@@ -5,7 +5,7 @@ namespace SandBox.Core;
 /// <summary>
 /// 警告を画面（HUD）に出す文を決める。Godot 非依存。
 /// 同じ文は一度だけ画面に出す（定期保存の失敗が 30 秒ごとに続いても、出すのは初回だけ。#228）。
-/// 出す前の警告（MOD の読込など、HUD が無い時期のもの）は溜めておき、HUD ができたときに TakeMessage でまとめて出す（#83）。
+/// 出す前の警告（MOD の読み込みなど、HUD が無い時期のもの）は溜めておき、HUD ができたときに TakeMessage でまとめて出す（#83）。
 /// ログ（GD.PushWarning）は呼び出し側が毎回出す。ここは画面だけを決める。
 /// </summary>
 public sealed class HudWarnings

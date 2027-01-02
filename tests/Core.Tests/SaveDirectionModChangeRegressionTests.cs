@@ -38,7 +38,7 @@ public class SaveDirectionModChangeRegressionTests
         loaded.Chunk!.Set(2, 1, 2, stairsId); // 編集（別の位置に同じ形を置く）
         var resaved = ser.Serialize(loaded.Chunk, regNoFacing);
 
-        // 3. 形が向き有りに戻った状態で再読込すると、向きは East のまま残っているはず
+        // 3. 形が向き有りに戻った状態で再読み込みすると、向きは East のまま残っているはず
         var reloaded = ser.Deserialize(resaved, new ChunkPos(0, 0), regFacing);
         Assert.False(reloaded.Corrupt);
         Assert.NotNull(reloaded.Chunk);
@@ -107,7 +107,7 @@ public class SaveDirectionModChangeRegressionTests
         Assert.Equal(UndoStatus.Undone, journal.Undo(world).Status);
         Assert.Equal(stairsId, world.GetBlock(pos));
 
-        // 取り消し後に保存し直し、向き有りの形で再読込すると East が残っているはず
+        // 取り消し後に保存し直し、向き有りの形で再読み込みすると East が残っているはず
         var resaved = ser.Serialize(loaded, regNoFacing);
         var reloaded = ser.Deserialize(resaved, new ChunkPos(0, 0), regFacing);
         Assert.False(reloaded.Corrupt);

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// バイオームの読込と検証（mods/<ns>/biomes/*.json）。地形生成はまだ使わない。
+// バイオームの読み込みと検証（mods/<ns>/biomes/*.json）。地形生成はまだ使わない。
 public class BiomeLoadTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "biomeload_" + Guid.NewGuid().ToString("N"));

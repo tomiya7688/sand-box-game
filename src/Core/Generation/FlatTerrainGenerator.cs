@@ -1,6 +1,6 @@
 namespace SandBox.Core;
 
-/// <summary>平らな地形を作る生成器。乱数を使わないためシードは無視する。石・土・草のブロック名は worldgen の surface 節から受け取り、読込済みレジストリから ID を引く（#530。C# に名前を書かない）。
+/// <summary>平らな地形を作る生成器。乱数を使わないためシードは無視する。石・土・草のブロック名は worldgen の surface 節から受け取り、読み込み済みレジストリから ID を引く（#530。C# に名前を書かない）。
 /// 層: 地表（SurfaceY）が草、その下 3 層が土、さらに下が石。SurfaceY=8 なら y=0〜4 が石、y=5〜7 が土、y=8 が草。
 /// 必須ブロックが欠けたときの代わりは mod の worldgen JSON（flat_substitutes）から受け取る（Issue #366。C# は ID を決めない）。
 /// JSON に代わりが無ければ、その役割で起動できない旨を報告して例外にする（空気では埋めない）。
@@ -46,7 +46,7 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
         }
         if (unresolved.Count > 0)
             throw new InvalidOperationException(
-                $"地形生成に必要なブロックが未登録で、代わりもありません: {string.Join("、", unresolved)}（本体 mod の読込に失敗している可能性があります。worldgen の flat_substitutes も確認してください）");
+                $"地形生成に必要なブロックが未登録で、代わりもありません: {string.Join("、", unresolved)}（本体 mod の読み込みに失敗している可能性があります。worldgen の flat_substitutes も確認してください）");
 
         _stone = ids["stone"];
         _dirt = ids["dirt"];
@@ -70,7 +70,7 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
         {
             if (TryResolve(registry, substitutes, role, name, null, out _)) continue;
             resolvable = false;
-            report.Warn($"地形生成に必要なブロックが未登録で、代わりもありません: {name}（本体 mod の読込に失敗している可能性があります）");
+            report.Warn($"地形生成に必要なブロックが未登録で、代わりもありません: {name}（本体 mod の読み込みに失敗している可能性があります）");
         }
         if (!resolvable) return false;
         generator = new FlatTerrainGenerator(registry, surfaceY, names, substitutes, report);
@@ -90,7 +90,7 @@ public sealed class FlatTerrainGenerator : IWorldGenerator
             foreach (var fallback in list)
             {
                 if (!registry.TryIdOf(fallback, out id)) continue;
-                report?.Warn($"地形生成に必要なブロック {name} が未登録のため、代わりに {fallback} を使います（本体 mod の読込に失敗している可能性があります）");
+                report?.Warn($"地形生成に必要なブロック {name} が未登録のため、代わりに {fallback} を使います（本体 mod の読み込みに失敗している可能性があります）");
                 return true;
             }
         }

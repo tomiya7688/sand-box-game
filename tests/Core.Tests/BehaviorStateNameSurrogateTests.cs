@@ -5,7 +5,7 @@ namespace Core.Tests;
 
 public class BehaviorStateNameSurrogateTests
 {
-    // 決定: 孤立サロゲートを含む状態名は、読込（行動定義 JSON）の時点で理由を付けて拒否する。黙って別の名前に変えない。
+    // 決定: 孤立サロゲートを含む状態名は、読み込み（行動定義 JSON）の時点で理由を付けて拒否する。黙って別の名前に変えない。
     [Fact]
     public void LoneSurrogateStateName_IsRejectedOnLoadWithReason()
     {
@@ -17,7 +17,7 @@ public class BehaviorStateNameSurrogateTests
         Assert.Contains("孤立サロゲート", error);
     }
 
-    // 孤立していない組（サロゲートペア）は、保存・読込で同じ名前に戻る（符号化を変えたことで壊れていないこと）。
+    // 孤立していない組（サロゲートペア）は、保存・読み込みで同じ名前に戻る（符号化を変えたことで壊れていないこと）。
     [Fact]
     public void SurrogatePairStateName_RoundTripsExactly()
     {

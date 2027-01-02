@@ -3,8 +3,8 @@ using Xunit;
 
 namespace Core.Tests;
 
-// ワールド読込の欠けた入力（空のフォルダ、存在しないフォルダ、位置として不正なファイル名）の振る舞いを確かめる。
-// WorldSaveService.LoadChunk が読込の入口。一時フォルダは Dispose で削除する。
+// ワールド読み込みの欠けた入力（空のフォルダ、存在しないフォルダ、位置として不正なファイル名）の振る舞いを確かめる。
+// WorldSaveService.LoadChunk が読み込みの入口。一時フォルダは Dispose で削除する。
 public sealed class WorldLoadEdgeTests : IDisposable
 {
     private readonly string _root;
@@ -55,7 +55,7 @@ public sealed class WorldLoadEdgeTests : IDisposable
     [Fact]
     public void InvalidChunkFileName_IsNotReadForAValidPosition()
     {
-        // チャンク座標として読めない名前（"abc" は整数ではない）。位置 (0,0) の読込は、この別名のファイルに触れない
+        // チャンク座標として読めない名前（"abc" は整数ではない）。位置 (0,0) の読み込みは、この別名のファイルに触れない
         Directory.CreateDirectory(_root);
         var bogus = Path.Combine(_root, "chunk_abc_0.sbch");
         var garbage = new byte[] { 0x00, 0x01, 0x02, 0x03 };

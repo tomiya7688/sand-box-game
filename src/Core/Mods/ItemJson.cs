@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>アイテム定義 JSON の読込と検証。places_block は名前のまま返し、解決は呼び出し側が行う。</summary>
+/// <summary>アイテム定義 JSON の読み込みと検証。places_block は名前のまま返し、解決は呼び出し側が行う。</summary>
 internal static class ItemJson
 {
     private static readonly string[] Allowed = { "id", "places_block" };

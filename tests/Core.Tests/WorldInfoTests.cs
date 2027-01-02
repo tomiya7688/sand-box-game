@@ -163,7 +163,7 @@ public class WorldInfoTests
         }
     }
 
-    // Issue #90: 読込の上限検査は X だけでなく Y / Z の両方にも効く（以前は X しか試験が無かった）
+    // Issue #90: 読み込みの上限検査は X だけでなく Y / Z の両方にも効く（以前は X しか試験が無かった）
     [Theory]
     [InlineData(30000001, 0, 0)]
     [InlineData(-30000001, 0, 0)]
@@ -230,7 +230,7 @@ public class WorldInfoTests
     [Fact]
     public void WorldInfo_SaveBoundaryValues_AreAccepted_AndRoundTrip()
     {
-        // 境界（|座標| = 30000000、TickCount = 0）は読込と同じく許容されるので、保存も通る
+        // 境界（|座標| = 30000000、TickCount = 0）は読み込みと同じく許容されるので、保存も通る
         var path = TempPath();
         try
         {
@@ -321,7 +321,7 @@ public class WorldInfoTests
     [Fact]
     public void WorldInfo_HealthyFileWithIOExceptionOnRead_IsNotMovedAside()
     {
-        // 読込の一時的な IOException（別プロセスのロック・権限相当）。健全なファイルは退避せず、後で読めれば Ok になること
+        // 読み込みの一時的な IOException（別プロセスのロック・権限相当）。健全なファイルは退避せず、後で読めれば Ok になること
         var path = TempPath();
         var dir = Path.GetDirectoryName(path)!;
         try
@@ -329,9 +329,9 @@ public class WorldInfoTests
             WorldInfoStore.Save(path, new WorldInfo(42, 1, 2, 3, 100));
             var before = File.ReadAllBytes(path);
 
-            // 読込だけ IOException にする。旧コードが退避を試みたときは、両 OS で名前変更が成功するように共有モードを選ぶ。
-            // Linux: 排他ロックで読込を失敗させる（名前変更は妨げられない）。
-            // Windows: 排他ロックだと名前変更も失敗して退避が起きないため、読込共有を外し、削除共有だけ許す。
+            // 読み込みだけ IOException にする。旧コードが退避を試みたときは、両 OS で名前変更が成功するように共有モードを選ぶ。
+            // Linux: 排他ロックで読み込みを失敗させる（名前変更は妨げられない）。
+            // Windows: 排他ロックだと名前変更も失敗して退避が起きないため、読み込み共有を外し、削除共有だけ許す。
             var holdShare = OperatingSystem.IsWindows() ? FileShare.Write | FileShare.Delete : FileShare.None;
             using (new FileStream(path, FileMode.Open, FileAccess.Read, holdShare))
             {

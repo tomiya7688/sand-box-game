@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-/// <summary>容器（container）の行動定義の読込、World の保護（中身のある容器は壊せない・変えられない）、移動で中身が付いてくること（#69）。</summary>
+/// <summary>容器（container）の行動定義の読み込み、World の保護（中身のある容器は壊せない・変えられない）、移動で中身が付いてくること（#69）。</summary>
 public class ContainerWorldTests
 {
     private static readonly Color32 Gray = new(128, 128, 128);

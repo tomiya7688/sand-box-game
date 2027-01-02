@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// Issue #72: メッシュ化で出た警告は、読込の警告と同じ出し先（PersistentWorldGenerator.DrainWarnings）に届く。
+// Issue #72: メッシュ化で出た警告は、読み込みの警告と同じ出し先（PersistentWorldGenerator.DrainWarnings）に届く。
 public class MeshWarningReportTests
 {
     [Fact]

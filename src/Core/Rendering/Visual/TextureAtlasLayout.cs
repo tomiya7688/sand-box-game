@@ -68,7 +68,7 @@ public static class TextureAtlasLayout
     public static int CellIndexFor(string texture, IReadOnlyList<string> artNames)
     {
         if (artNames.Count > ArtCapacity)
-            throw new ArgumentException($"絵の升は最大 {ArtCapacity} 個です: {artNames.Count}", nameof(artNames));
+            throw new ArgumentException($"絵は全部で最大 {ArtCapacity} 個です: {artNames.Count}", nameof(artNames));
 
         if (!IsArt(texture))
             return CellIndex(texture);
@@ -185,7 +185,7 @@ public static class TextureAtlasLayout
     public static byte[] BuildRgba(IReadOnlyList<ArtTile> arts)
     {
         if (arts.Count > ArtCapacity)
-            throw new ArgumentException($"絵の升は最大 {ArtCapacity} 個です: {arts.Count}", nameof(arts));
+            throw new ArgumentException($"絵は全部で最大 {ArtCapacity} 個です: {arts.Count}", nameof(arts));
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (ArtTile art in arts)

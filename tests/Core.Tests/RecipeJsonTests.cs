@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// レシピ JSON（mods/<ns>/recipes/*.json）の読込と検証。仕様は docs/superpowers/specs/2027-01-04-workbench-craft-design.md §3〜§4。
+// レシピ JSON（mods/<ns>/recipes/*.json）の読み込みと検証。仕様は docs/superpowers/specs/2027-01-04-workbench-craft-design.md §3〜§4。
 public class RecipeJsonTests
 {
     private const string Valid =

@@ -186,7 +186,7 @@ public class StructureStoreTests : IDisposable
         Assert.False(File.Exists(path + ".corrupt-20261212102030"));
         Assert.Single(report.Warnings);
 
-        // 塞ぎが解けた後の再読込で、健全なまま読める
+        // 塞ぎが解けた後の再読み込みで、健全なまま読める
         var second = store.LoadAll(registry, new LoadReport());
         Assert.Equal(new[] { "user:hut" }, second.Select(e => e.Id).ToArray());
     }

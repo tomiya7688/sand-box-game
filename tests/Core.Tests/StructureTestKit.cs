@@ -30,7 +30,7 @@ internal static class StructureTestKit
         return dir!.FullName;
     }
 
-    /// <summary>実 mods/ を読み、構造物のライブラリと読込の報告も返す。</summary>
+    /// <summary>実 mods/ を読み、構造物のライブラリと読み込みの報告も返す。</summary>
     public static (BlockRegistry Blocks, BehaviorRegistry Behaviors, StructureLibrary Structures, LoadReport Report) LoadRealModsWithStructures()
     {
         var root = Path.Combine(RepoRoot(), "mods");

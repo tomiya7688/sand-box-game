@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace SandBox.Core;
 
 /// <summary>
-/// 数値（stat）の定義 JSON の読込と検証（Issue #310）。
+/// 数値（stat）の定義 JSON の読み込みと検証（Issue #310）。
 /// <c>{"id", "label"?, "min"?, "max", "initial"?, "change"?: [{"every", "add", "when"?}], "at_min"?: {"respawn": {"after"}}}</c>。
 /// min の省略は 0、initial の省略は max。when は stat / all / any / not。
 /// </summary>

@@ -2,16 +2,16 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>容器の中身（chests.json）の読込・保存。形式は {"version":1,"containers":[{"x","y","z","items":{名前:個数}}]}。</summary>
+/// <summary>容器の中身（chests.json）の読み込み・保存。形式は {"version":1,"containers":[{"x","y","z","items":{名前:個数}}]}。</summary>
 public static class ContainerFile
 {
     /// <summary>ファイル名（world フォルダの直下）。</summary>
     public const string FileName = "chests.json";
 
-    /// <summary>形式の版。読込時に一致しなければ破損扱いにする。</summary>
+    /// <summary>形式の版。読み込み時に一致しなければ破損扱いにする。</summary>
     public const int FormatVersion = 1;
 
-    /// <summary>読込の結果。Unreadable なら IO で読めなかった（上書きしてはならない）。Corrupt なら退避して空で始めた。</summary>
+    /// <summary>読み込みの結果。Unreadable なら IO で読めなかった（上書きしてはならない）。Corrupt なら退避して空で始めた。</summary>
     public sealed record LoadResult(ContainerStore Store, bool Unreadable, string? Warning);
 
     /// <summary>
@@ -112,7 +112,7 @@ public static class ContainerFile
                     if (!prop.Value.TryGetInt32(out var n) || n < 0 || n > EffectLimits.MaxItemCount)
                     { error = $"個数が範囲外です: {name}"; return null; }
                     if (n == 0) continue;
-                    // 同じ位置に入れる（TryDeposit は容量を見るので、読込では直接の検査を済ませた値だけ足す）
+                    // 同じ位置に入れる（TryDeposit は容量を見るので、読み込みでは直接の検査を済ませた値だけ足す）
                     if (!store.TryDeposit(pos, name, n, int.MaxValue)) { error = $"個数を読めません: {name}"; return null; }
                 }
             }

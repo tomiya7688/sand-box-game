@@ -4,7 +4,7 @@ namespace Core.Tests;
 
 /// <summary>
 /// 箱の中のブロックの数を確かめる検査（block_count）の試験（#390: 構造物の配置の数）。
-/// 読込（台本の書式）と、照合（数が合うか）を確かめる。
+/// 読み込み（台本の書式）と、照合（数が合うか）を確かめる。
 /// </summary>
 public class BlockCountExpectTests
 {

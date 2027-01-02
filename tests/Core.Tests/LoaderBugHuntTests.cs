@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 読込の境界のバグ探し。ここにある失敗は、現在の動作が明らかに誤っていることを示す（再現テスト）。
+// 読み込みの境界のバグ探し。ここにある失敗は、現在の動作が明らかに誤っていることを示す（再現テスト）。
 public class LoaderBugHuntTests : IDisposable
 {
     private readonly string _tmp = Path.Combine(Path.GetTempPath(), "loader_bughunt_" + Guid.NewGuid().ToString("N"));
@@ -38,7 +38,7 @@ public class LoaderBugHuntTests : IDisposable
     public void InvalidUtf8InBlockName_IsNotSilentlyReplaced(string _, byte[] badBytes)
     {
         // 不正なバイトを黙って U+FFFD に置き換えて読むと、利用者の表示名が書き換わっても何も伝わらない。
-        // 読込は警告を 1 件以上残すこと。
+        // 読み込みは警告を 1 件以上残すこと。
         var prefix = Encoding.UTF8.GetBytes("{\"id\":\"x:a\",\"color\":[1,2,3],\"name\":\"");
         var suffix = Encoding.UTF8.GetBytes("\"}");
         var bytes = prefix.Concat(badBytes).Concat(suffix).ToArray();

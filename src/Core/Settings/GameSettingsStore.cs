@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>ゲーム設定を JSON ファイルとして保存・読込する（Issue #307）。</summary>
+/// <summary>ゲーム設定を JSON ファイルとして保存・読み込みする（Issue #307）。</summary>
 public static class GameSettingsStore
 {
     // PROVISIONAL: JSON のキー名は未決定。
@@ -10,7 +10,7 @@ public static class GameSettingsStore
 
     /// <summary>
     /// 指定パスへ保存する。ディレクトリが無ければ作る。
-    /// 範囲外・NaN の値は、読込と同じ規則で既定値にして書く（#364。NaN のまま書くと例外になり、範囲外は次の読込で既定値に戻るため）。
+    /// 範囲外・NaN の値は、読み込みと同じ規則で既定値にして書く（#364。NaN のまま書くと例外になり、範囲外は次の読み込みで既定値に戻るため）。
     /// </summary>
     public static void Save(string path, GameSettings settings)
     {

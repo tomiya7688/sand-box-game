@@ -40,7 +40,7 @@ public class ChunkSaveFailureWorldInfoTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
     }
 
-    // Main と同じく、起動時の読込結果を持ち、保存のたびに入口の SaveIfAllowed へ渡す
+    // Main と同じく、起動時の読み込み結果を持ち、保存のたびに入口の SaveIfAllowed へ渡す
     private WorldInfoLoadStatus _loadStatus = WorldInfoLoadStatus.Missing;
 
     private void Startup() => _loadStatus = WorldInfoStore.Load(WorldJson).Status;
@@ -100,7 +100,7 @@ public class ChunkSaveFailureWorldInfoTests : IDisposable
         File.WriteAllText(WorldJson, "{\"Seed\": 1.5}");
         Startup();
         Assert.Equal(WorldInfoLoadStatus.Unreadable, _loadStatus);
-        // 読込で退避されるので、同じ場所に置き直して、書き換えられないことを見る
+        // 読み込みで退避されるので、同じ場所に置き直して、書き換えられないことを見る
         File.WriteAllText(WorldJson, "{\"Seed\": 1.5}");
         var previous = File.ReadAllBytes(WorldJson);
 

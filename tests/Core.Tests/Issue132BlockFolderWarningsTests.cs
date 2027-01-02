@@ -6,7 +6,7 @@ namespace Core.Tests;
 
 public class Issue132BlockFolderWarningsTests : ModWorkerTempMod
 {
-    // ---- #132: 書き間違いが画面に出ない入力のうち、読込で拒否・警告されることを固定する
+    // ---- #132: 書き間違いが画面に出ない入力のうち、読み込みで拒否・警告されることを固定する
     [Fact]
     public void Issue132_BlockIdDuplicate_WarnsWithFile()
     {

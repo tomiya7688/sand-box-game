@@ -24,7 +24,7 @@ public enum UndoStatus
     NothingToRedo,
     /// <summary>現在の値が記録の値（取り消しは後の値、やり直しは前の値）と違うセルがある。何も変えていない。</summary>
     Blocked,
-    /// <summary>単位の中に未読込のチャンクのセルがある。何も変えていない。単位は残す。</summary>
+    /// <summary>単位の中に未読み込みのチャンクのセルがある。何も変えていない。単位は残す。</summary>
     ChunkNotLoaded,
 }
 
@@ -42,7 +42,7 @@ public sealed record UndoOutcome(UndoStatus Status, IReadOnlyList<WorldPos> Cell
             UndoStatus.NothingToUndo => "戻せるものがありません",
             UndoStatus.NothingToRedo => "やり直せるものがありません",
             UndoStatus.Blocked => $"{refused}: 後から変わったブロックがあります（{Cells.Count} 個）",
-            UndoStatus.ChunkNotLoaded => $"{refused}: 未読込のチャンクがあります",
+            UndoStatus.ChunkNotLoaded => $"{refused}: 未読み込みのチャンクがあります",
             _ => refused,
         };
     }
@@ -360,7 +360,7 @@ public sealed class UndoJournal
 
     /// <summary>
     /// 直前の単位を元に戻す。
-    /// 未読込チャンクのセルがあるとき、または現在の値が記録の後の値と違うセルがあるときは、何も変えずに止める（単位は残す）。
+    /// 未読み込みチャンクのセルがあるとき、または現在の値が記録の後の値と違うセルがあるときは、何も変えずに止める（単位は残す）。
     /// </summary>
     public UndoOutcome Undo(World world)
     {
@@ -413,7 +413,7 @@ public sealed class UndoJournal
 
     /// <summary>
     /// 直前に取り消した単位をやり直す。
-    /// 止める条件は Undo と同じ（未読込チャンク、取り消した後に変わったか動かされたセル）。止めたときは何も変えず、単位は残す。
+    /// 止める条件は Undo と同じ（未読み込みチャンク、取り消した後に変わったか動かされたセル）。止めたときは何も変えず、単位は残す。
     /// </summary>
     public UndoOutcome Redo(World world)
     {

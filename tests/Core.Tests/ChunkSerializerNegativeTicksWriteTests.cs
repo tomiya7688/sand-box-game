@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 動きの状態の TicksInState が負の値なら、書き出しの時点で拒否する（読込で破損になるファイルを作らない。#491）。
+// 動きの状態の TicksInState が負の値なら、書き出しの時点で拒否する（読み込みで破損になるファイルを作らない。#491）。
 public class ChunkSerializerNegativeTicksWriteTests
 {
     [Fact]

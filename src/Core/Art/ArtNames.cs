@@ -11,7 +11,7 @@ public static class ArtNames
     public const string TextureDirectory = "mods/base/textures";
 
     // Windows の予約名（小文字で比べる。規則の名前は小文字だけなので、大文字の比較は不要）。
-    // これを絵の名前にすると、Windows では JSON・PNG を保存も読込もできない（#206）。
+    // これを絵の名前にすると、Windows では JSON・PNG を保存も読み込みもできない（#206）。
     private static readonly string[] WindowsReservedNames =
     {
         "con", "prn", "aux", "nul",

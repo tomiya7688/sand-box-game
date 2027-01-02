@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// #69: 台本の setup.containers（初期の容器の中身）の読込。位置と個数の誤りは拒否する。
+// #69: 台本の setup.containers（初期の容器の中身）の読み込み。位置と個数の誤りは拒否する。
 public class ScenarioContainersTests
 {
     private const string Head = "{\"name\":\"c\",\"setup\":{\"blocks\":[{\"block\":\"base:chest\",\"pos\":[1,2,3]}],\"containers\":";

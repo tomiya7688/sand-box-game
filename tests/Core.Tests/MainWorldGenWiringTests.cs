@@ -59,7 +59,7 @@ public class MainWorldGenWiringTests
             .OrderBy(f => f, StringComparer.Ordinal)
             .ToList();
 
-        // 開発用の上書き（GameConfig）と、その読込（Main）だけ。設定・画面・キーから別の生成器に切り替えられない
+        // 開発用の上書き（GameConfig）と、その読み込み（Main）だけ。設定・画面・キーから別の生成器に切り替えられない
         Assert.Equal(new[] { "Godot/GameConfig.cs", "Godot/Main.cs" }, users);
     }
 

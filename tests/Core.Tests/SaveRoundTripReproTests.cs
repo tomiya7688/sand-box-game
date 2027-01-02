@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SandBox.Core.Tests;
 
-// Issue #456: 保存と読込の往復（保存 → 読込 → 再保存）で起きる 3 件の再現テスト。
+// Issue #456: 保存と読み込みの往復（保存 → 読み込み → 再保存）で起きる 3 件の再現テスト。
 // 期待値は Issue の本文に従う。直した後は通る（回帰の検査として残す）。
 // 判断: 看板の文字は v4 で保存する（#456）。保留の操作は保存しない（#441。欄は常に 0）。向きの行が無い形は北で補い、次の保存で行を書く（案 A）。
 public class SaveRoundTripReproTests
@@ -28,11 +28,11 @@ public class SaveRoundTripReproTests
 
         Assert.True(
             prop is not null && prop.PropertyType == typeof(string),
-            "看板の文字を入れる欄（BlockBehaviorState.SignText: string）が無いため、看板の文字は chunk に保存されず、読込で失われる。");
+            "看板の文字を入れる欄（BlockBehaviorState.SignText: string）が無いため、看板の文字は chunk に保存されず、読み込みで失われる。");
     }
 
-    // 向きの行が無い形のブロックは、読込で向き（North）を補っても、読み直して保存したバイト列が安定していなければならない。
-    // 案 A: 読込で補った向きは警告なしで、次の保存で行を書く。そのため 1 回目の保存（向きの行なし）と 2 回目の保存（向きの行あり）は違ってよい。
+    // 向きの行が無い形のブロックは、読み込みで向き（North）を補っても、読み直して保存したバイト列が安定していなければならない。
+    // 案 A: 読み込みで補った向きは警告なしで、次の保存で行を書く。そのため 1 回目の保存（向きの行なし）と 2 回目の保存（向きの行あり）は違ってよい。
     // 2 回目の保存と、それを読み直して保存した 3 回目の保存は一致しなければならない。
     [Fact]
     public void FacingBlockWithoutFacingRow_FirstSaveThenReloadAndResave_SecondAndThirdSaveBytesMatch()
@@ -53,7 +53,7 @@ public class SaveRoundTripReproTests
     }
 
     // 保留中の操作（InteractPending）は、保存して読み直し、再保存してもバイト列が変わってはいけない。
-    // 保留は保存せず読込でも捨てるので、保存のバイトは常に同じになる（#441 と関係する）。
+    // 保留は保存せず読み込みでも捨てるので、保存のバイトは常に同じになる（#441 と関係する）。
     [Fact]
     public void PendingInteract_SaveLoadSave_BytesMatch()
     {

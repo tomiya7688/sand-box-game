@@ -18,7 +18,7 @@ public class ChunkSerializerExceptionScopeTests
         Assert.Throws<NullReferenceException>(() => ser.Deserialize(bytes, Origin, null!));
     }
 
-    // 切り詰めと 1 バイト化けは、どの位置でも例外にせず、読込失敗か成功を返す
+    // 切り詰めと 1 バイト化けは、どの位置でも例外にせず、読み込み失敗か成功を返す
     [Fact]
     public void TruncatedOrDamagedFile_NeverThrows()
     {

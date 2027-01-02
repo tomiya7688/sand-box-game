@@ -96,7 +96,7 @@ public sealed class ChunkMesher
             {
                 // 世界の床（y=0）の下は世界の外。底面は見えないので描かない（#294）
                 if (y + dy < 0) continue;
-                // 未読込チャンクや高さ範囲外は World が Air を返すので、面は描かれる
+                // 未読み込みチャンクや高さ範囲外は World が Air を返すので、面は描かれる
                 var neighbor = ReadCell(world, hiddenCells, new WorldPos(wx + dx, y + dy, wz + dz));
                 if (Covers(registry, animatedBlockIds, neighbor)) continue;
                 // 同じ透明ブロックどうしの境目は、正の向き側の 1 枚だけ描く

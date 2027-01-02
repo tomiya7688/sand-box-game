@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// バグ探し用。PlayerState の持ち物の境界入力（個数の上限、直接書き込み、未登録 ID、枠の範囲外、保存と読込）を確かめる。
+// バグ探し用。PlayerState の持ち物の境界入力（個数の上限、直接書き込み、未登録 ID、枠の範囲外、保存と読み込み）を確かめる。
 // 既存の PlayerInventoryTests / InventoryRoundTripEdgeTests / PlaceableSlotTests / ItemBarSlotsTests と重ならない入力だけを置く。
 public class InventoryEdgeHuntTests
 {
@@ -78,7 +78,7 @@ public class InventoryEdgeHuntTests
         Assert.Equal(2, player.Count("base:does_not_exist"));
     }
 
-    // 期待: 未登録 ID を含むインベントリも、保存と読込で値のまま戻る（読込側で捨てない）。
+    // 期待: 未登録 ID を含むインベントリも、保存と読み込みで値のまま戻る（読み込み側で捨てない）。
     [Fact]
     public void SaveThenLoad_UnregisteredItemId_KeepsCount()
     {
@@ -96,7 +96,7 @@ public class InventoryEdgeHuntTests
         finally { File.Delete(path); }
     }
 
-    // 期待: 個数 0 の項目を含む world.json は読込で破損扱いになる（FindInvalidValue）。
+    // 期待: 個数 0 の項目を含む world.json は読み込みで破損扱いになる（FindInvalidValue）。
     [Fact]
     public void Load_FileWithZeroCountStack_IsNotOk()
     {

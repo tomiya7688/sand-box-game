@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// Issue #244: 向きを持つ形のブロックの向きが、読み込み・編集・保存・再読込を通して残ることを確かめる。
+// Issue #244: 向きを持つ形のブロックの向きが、読み込み・編集・保存・再読み込みを通して残ることを確かめる。
 // 形が向き無しに変わった場合（mod の変更）は、このテストでは扱わない。
 public class SaveDirectionRegressionTests
 {
@@ -38,7 +38,7 @@ public class SaveDirectionRegressionTests
         loaded.Chunk!.Set(2, 1, 2, stairsId); // 編集（別の位置に同じ形を置く）
         var resaved = ser.Serialize(loaded.Chunk, regSecond);
 
-        // 3. 再読込すると、向きは East のまま残っているはず
+        // 3. 再読み込みすると、向きは East のまま残っているはず
         var reloaded = ser.Deserialize(resaved, new ChunkPos(0, 0), regFacing);
         Assert.False(reloaded.Corrupt);
         Assert.NotNull(reloaded.Chunk);

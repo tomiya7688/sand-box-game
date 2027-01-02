@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// チャンク読込の不正入力の境界を、現在の挙動どおりに固定する（ファイルは書かない。バイト列だけで扱う）。
+// チャンク読み込みの不正入力の境界を、現在の挙動どおりに固定する（ファイルは書かない。バイト列だけで扱う）。
 public class ChunkSerializerEdgeTests
 {
     private static readonly ChunkPos Pos = new(2, -3);
@@ -69,7 +69,7 @@ public class ChunkSerializerEdgeTests
         Assert.Null(result.Chunk);
     }
 
-    // 現在の挙動: 読込時に未登録の名前は Air（ID 0）になり、警告が 1 件出る。例外にはならない。
+    // 現在の挙動: 読み込み時に未登録の名前は Air（ID 0）になり、警告が 1 件出る。例外にはならない。
     [Fact]
     public void UnregisteredBlockId_OnLoad_BecomesAirWithWarning()
     {

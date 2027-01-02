@@ -2,7 +2,7 @@ using SandBox.Core;
 
 namespace Core.Tests;
 
-/// <summary>台本の setup.blocks の範囲検査（高さ 0〜255、fill の数え上げの上限）を、読込の時点で行うことを確かめる。</summary>
+/// <summary>台本の setup.blocks の範囲検査（高さ 0〜255、fill の数え上げの上限）を、読み込みの時点で行うことを確かめる。</summary>
 public class ScenarioJsonRangeTests
 {
     private static string WithBlock(string blockJson) =>

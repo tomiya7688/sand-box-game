@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-/// <summary>mod の一時フォルダを作り、読込の結果を調べる基底（Issue 単位のテストが共有する）。</summary>
+/// <summary>mod の一時フォルダを作り、読み込みの結果を調べる基底（Issue 単位のテストが共有する）。</summary>
 public abstract class ModWorkerTempMod : IDisposable
 {
     protected readonly string _tmp = Path.Combine(Path.GetTempPath(), "modwk3_" + Guid.NewGuid().ToString("N"));

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// Issue #71 項目 2: 退避するバイト列と読めないチャンクの記録は保存と読込で共有するので、同じサービスの操作は 1 つずつ実行する。
+// Issue #71 項目 2: 退避するバイト列と読めないチャンクの記録は保存と読み込みで共有するので、同じサービスの操作は 1 つずつ実行する。
 // 競合そのものは再現が不安定なので、保存の途中で別のスレッドの操作が始まらないことを確かめる。
 public class WorldSaveServiceLockTests : IDisposable
 {

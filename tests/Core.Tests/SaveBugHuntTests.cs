@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// 保存・読込の境界の不具合を再現する（既存テストに無い入力だけ）。
+// 保存・読み込みの境界の不具合を再現する（既存テストに無い入力だけ）。
 public class SaveBugHuntTests
 {
     private const int BlockCount = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ;

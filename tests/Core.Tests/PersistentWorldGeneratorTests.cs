@@ -209,7 +209,7 @@ public class PersistentWorldGeneratorTests : IDisposable
         var path = Path.Combine(_dir, "chunk_1_1.sbch");
         var before = File.ReadAllBytes(path);
 
-        // 読込で IOException（一時的なロックなどを模擬）。Generate はこれで止まらず、フォールバックで返す
+        // 読み込みで IOException（一時的なロックなどを模擬）。Generate はこれで止まらず、フォールバックで返す
         var failing = new WorldSaveService(_dir, null, p => throw new IOException("injected open failure: " + p));
         var fallback = new MarkerGenerator(dirt);
         var gen = new PersistentWorldGenerator(failing, reg, fallback);
@@ -237,7 +237,7 @@ public class PersistentWorldGeneratorTests : IDisposable
         var path = Path.Combine(_dir, "chunk_1_1.sbch");
         var before = File.ReadAllBytes(path);
 
-        // 読込だけ IOException（一時的なロックを模擬）。Generate はフォールバックで返す
+        // 読み込みだけ IOException（一時的なロックを模擬）。Generate はフォールバックで返す
         var failing = new WorldSaveService(_dir, null, p => throw new IOException("injected open failure: " + p));
         var chunk = new PersistentWorldGenerator(failing, reg, new MarkerGenerator(dirt)).Generate(new ChunkPos(1, 1), 1);
         chunk.Set(5, 5, 5, stone);
@@ -261,7 +261,7 @@ public class PersistentWorldGeneratorTests : IDisposable
         var path = Path.Combine(_dir, "chunk_1_1.sbch");
         var before = File.ReadAllBytes(path);
 
-        // 最初の読込だけ失敗し、保存の時点では読めるようになっている
+        // 最初の読み込みだけ失敗し、保存の時点では読めるようになっている
         int calls = 0;
         var flaky = new WorldSaveService(_dir, null, p =>
         {
@@ -294,7 +294,7 @@ public class PersistentWorldGeneratorTests : IDisposable
         var path = Path.Combine(_dir, "chunk_1_1.sbch");
         var before = File.ReadAllBytes(path);
 
-        // 最初の読込だけ失敗し、2回目以降は成功する
+        // 最初の読み込みだけ失敗し、2回目以降は成功する
         int calls = 0;
         var flaky = new WorldSaveService(_dir, null, p =>
         {
@@ -325,7 +325,7 @@ public class PersistentWorldGeneratorTests : IDisposable
         Assert.Equal(501, sched.TickCount);
     }
 
-    // #143 / #330: 読込の一時的な IOException で生成地形を返したチャンクを、後で編集して保存すると、
+    // #143 / #330: 読み込みの一時的な IOException で生成地形を返したチャンクを、後で編集して保存すると、
     // 健全な元ファイル（保存済みの編集）が退避されて生成地形で上書きされ、編集が消えていた。
     // 健全なファイルは上書きも退避もせず、保存を中止すること。
     [Fact]
@@ -346,7 +346,7 @@ public class PersistentWorldGeneratorTests : IDisposable
             new WorldSaveService(dir).SaveChunk(saved, reg);
             var original = File.ReadAllBytes(path);
 
-            // 最初の読込だけ、ロックされていて読めない
+            // 最初の読み込みだけ、ロックされていて読めない
             var locked = true;
             byte[] ReadFile(string p)
             {
@@ -382,7 +382,7 @@ public class PersistentWorldGeneratorTests : IDisposable
         var dirt = reg.Register(new BlockDefinition("base:dirt", true, default));
         var pos = new ChunkPos(1, 1);
         var path = Path.Combine(_dir, "chunk_1_1.sbch");
-        // 読めた場合は「破損」と判定される内容。読込に失敗したファイルは、後でどう見えても触らない
+        // 読めた場合は「破損」と判定される内容。読み込みに失敗したファイルは、後でどう見えても触らない
         Directory.CreateDirectory(_dir);
         var original = new byte[] { 1, 2, 3 };
         File.WriteAllBytes(path, original);

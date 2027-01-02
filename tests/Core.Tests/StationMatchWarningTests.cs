@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Core.Tests;
 
-// レシピの station と作業台の craft.station が合わないときの読込警告（#308）。読込は止めず、警告だけ出す。ID はこのテスト専用の架空のもの。
+// レシピの station と作業台の craft.station が合わないときの読み込み警告（#308）。読み込みは止めず、警告だけ出す。ID はこのテスト専用の架空のもの。
 public class StationMatchWarningTests : IDisposable
 {
     private readonly string _tmp = Path.Combine(Path.GetTempPath(), "stationmatch_" + Guid.NewGuid().ToString("N"));

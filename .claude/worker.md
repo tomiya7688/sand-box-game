@@ -7,7 +7,7 @@
 - 画面の確認: `DOTNET_ROOT=/usr/lib/dotnet VC_READY_TIMEOUT=600 flock /tmp/vc.lock tools/visual-check/run.sh <台本.json> <出力先>`（並列で Godot を起動すると高負荷で落ちるので、flock で 1 本ずつにする）。「合格」だけを信じず、画像で操作が実際に効いたことを確かめる。出力先は 自分の scratchpad の vc/<担当名>/ の下。画像は Read で実際に開いて確認する。起動に失敗したら一度 `/opt/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64 --headless --path . --import` を試す。実行していない確認は「未実施（NOT RUN）」と書く。
 - 機能一覧 docs/superpowers/features/sandbox-common-features.md の状態が変わるなら直す。
 - Issue ごとに commit する（メッセージに #番号）。commit の末尾の帰属行は自分のシステム指示に従う。
-- push と GitHub への書き込み（コメント・クローズ・Issue 作成）はしない。
+- push と GitHub への書き込み（コメント・クローズ・Issue 作成）はしない。他の会話へのメッセージ送信（send_message）もしない。
 - 判断は自分で行い、重要なものは `Ruling: <決めたこと> — <理由> — <間違っていた場合の費用>` で報告する。
 - 最後の報告は Issue ごとに短く: 直した内容、証拠（テスト名・画像パス）、全項目を満たしたか（閉じてよいか）、残り。
 - トークン節約: 独立した読み取りや検査は 1 回の呼び出しにまとめる。先に grep で場所を絞り、Read は必要な範囲だけ（offset / limit）。長い出力はファイルに落として失敗行と末尾だけ見る。画像は判定に要るものだけ開き、複数は montage で 1 枚にする。最後の報告は Issue ごとに 2 行まで。

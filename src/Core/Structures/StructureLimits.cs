@@ -8,7 +8,7 @@ public static class StructureLimits
     /// <summary>構造物 .json の上限（バイト）。読む前にこれと比べ、超えたら読まない（#265）。</summary>
     public const long MaxFileBytes = 1024 * 1024;
 
-    /// <summary>ファイルが上限より大きいとき true。サイズを取れなかったときは false（後段の読込で失敗として扱う）。</summary>
+    /// <summary>ファイルが上限より大きいとき true。サイズを取れなかったときは false（後段の読み込みで失敗として扱う）。</summary>
     public static bool IsFileTooLarge(string path, out long length)
     {
         length = 0;

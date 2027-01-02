@@ -2,7 +2,7 @@ using SandBox.Core.Art;
 
 namespace Core.Tests;
 
-// 未保存の絵を捨てる操作（閉じる・読込・新規）は、一度警告し、二度目で実行する（Issue #189）。
+// 未保存の絵を捨てる操作（閉じる・読み込み・新規）は、一度警告し、二度目で実行する（Issue #189）。
 public class ArtEditorSessionDiscardTests
 {
     private static ArtEditorSession PaintedSession()

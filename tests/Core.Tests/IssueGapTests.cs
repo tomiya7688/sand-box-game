@@ -88,12 +88,12 @@ public class IssueGapTests : IDisposable
     [Fact]
     public void Issue73_StateOnUnknownNamedCell_IsDroppedAndNotResaved()
     {
-        // 保存時は t:ghost が登録されている。読込時は登録されていない（mod を外した後）
+        // 保存時は t:ghost が登録されている。読み込み時は登録されていない（mod を外した後）
         var writer = new BlockRegistry();
         var ghost = writer.Register(new BlockDefinition("t:ghost", true, default));
         var chunk = new Chunk(new ChunkPos(0, 0));
         chunk.Set(2, 3, 4, ghost);
-        int index = (3 * Chunk.SizeXZ + 4) * Chunk.SizeXZ + 2; // 読込時の添字と同じ（y, z, x の順）
+        int index = (3 * Chunk.SizeXZ + 4) * Chunk.SizeXZ + 2; // 読み込み時の添字と同じ（y, z, x の順）
         chunk.BehaviorStates[index] = new BlockBehaviorState("idle", 5, false, 0);
         var bytes = new ChunkSerializer().Serialize(chunk, writer);
 
@@ -101,7 +101,7 @@ public class IssueGapTests : IDisposable
         var first = new ChunkSerializer().Deserialize(bytes, new ChunkPos(0, 0), readerWithoutMod);
         Assert.False(first.Corrupt);
         Assert.NotNull(first.Chunk);
-        // 空気になったセルの状態は読込で捨てる
+        // 空気になったセルの状態は読み込みで捨てる
         Assert.False(first.Chunk!.BehaviorStates.ContainsKey(index));
 
         // 再保存しても、捨てた状態は書かれない

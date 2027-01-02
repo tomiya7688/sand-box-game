@@ -22,7 +22,7 @@ public sealed class StructureLibrary
         }
     }
 
-    /// <summary>mod 側の識別名が既にあれば false。プレイヤー側との同名は読込の順に関わらず受け入れ、TryGet と Entries ではプレイヤー側が勝つ。</summary>
+    /// <summary>mod 側の識別名が既にあれば false。プレイヤー側との同名は読み込みの順に関わらず受け入れ、TryGet と Entries ではプレイヤー側が勝つ。</summary>
     public bool AddMod(StructureEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);

@@ -25,7 +25,7 @@ public class StorageCandidateRepro : IDisposable
     // 指定のバイト列をそのまま書く（UTF-8 として不正なバイトを含められるように）
     private static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
 
-    // ---- 候補 1: 不正な UTF-8 が黙って U+FFFD に置き換わる（:264 の読込、:90 の保存時の再読込） ----
+    // ---- 候補 1: 不正な UTF-8 が黙って U+FFFD に置き換わる（:264 の読み込み、:90 の保存時の再読み込み） ----
 
     // 期待: 不正なバイト（0xFF）を含む world.json は、U+FFFD に置き換えず読めない扱いにする。
     // 値は使わず（Info は null）、ファイルには触れない（退避も上書きもしない）。

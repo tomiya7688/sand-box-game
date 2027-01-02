@@ -23,7 +23,7 @@ public sealed class ArtEditorSession
 {
     private ArtStroke? _stroke;
 
-    // 最後に保存（または読込）した時点の、保存形式の内容。今の絵と違えば未保存の編集がある（Issue #189）。
+    // 最後に保存（または読み込み）した時点の、保存形式の内容。今の絵と違えば未保存の編集がある（Issue #189）。
     private string _savedBaseline;
 
     // 警告済みの操作と、警告した時点の内容。描き足したら警告し直すために内容も持つ。
@@ -40,7 +40,7 @@ public sealed class ArtEditorSession
     // 開いているストロークは先に閉じてから呼ぶ（Close）。
     public bool HasUnsavedChanges => ArtProjectJson.Save(Canvas) != _savedBaseline;
 
-    // 保存に成功した、または読込んだ直後に呼ぶ。今の絵を保存済みの基準にする。
+    // 保存に成功した、または読み込みんだ直後に呼ぶ。今の絵を保存済みの基準にする。
     public void MarkSaved()
     {
         ReleasePointer();
@@ -190,7 +190,7 @@ public sealed class ArtEditorSession
         return Canvas.ImportRgba(rgba, width, height);
     }
 
-    // 読込用。古いキャンバスのストロークを閉じてから差し替える。Tool と Color は保つ。
+    // 読み込み用。古いキャンバスのストロークを閉じてから差し替える。Tool と Color は保つ。
     public void ReplaceCanvas(ArtCanvas canvas)
     {
         ArgumentNullException.ThrowIfNull(canvas);

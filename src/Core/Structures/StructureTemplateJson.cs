@@ -8,7 +8,7 @@ public enum StructureParseKind { Ok, Corrupt, Unresolved }
 /// <summary>Ok のとき Template が非 null。Warnings は、向きを捨てたなどの警告（失敗ではない）。Error は Ok 以外の理由（場所つき）。</summary>
 public sealed record StructureParseResult(StructureParseKind Kind, StructureTemplate? Template, string Error, IReadOnlyList<string> Warnings);
 
-/// <summary>構造物テンプレートの JSON の読込と書出し。読込は判定順（壊れている → 解決できない）に従う。</summary>
+/// <summary>構造物テンプレートの JSON の読み込みと書出し。読み込みは判定順（壊れている → 解決できない）に従う。</summary>
 public static class StructureTemplateJson
 {
     private const int Format = 1;
@@ -247,7 +247,7 @@ public static class StructureTemplateJson
                 return Fail(StructureParseKind.Unresolved, JsonPath.Error(JsonPath.Index("palette", i), $"不明なブロック {palette[i]}"));
         }
 
-        // replaceable の名前が登録されていなければ、置換は一度も効かない。書き間違いに気づけるよう警告する（読込は続ける）。#124
+        // replaceable の名前が登録されていなければ、置換は一度も効かない。書き間違いに気づけるよう警告する（読み込みは続ける）。#124
         foreach (var r in replaceable)
         {
             if (!registry.TryIdOf(r, out _))

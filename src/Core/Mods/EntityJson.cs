@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>エンティティ定義 JSON の読込と検証。spawn.on と behavior は名前のまま返し、解決は後の段階で行う。</summary>
+/// <summary>エンティティ定義 JSON の読み込みと検証。spawn.on と behavior は名前のまま返し、解決は後の段階で行う。</summary>
 internal static class EntityJson
 {
     private static readonly string[] Allowed = { "id", "health", "speed", "spawn", "behavior" };

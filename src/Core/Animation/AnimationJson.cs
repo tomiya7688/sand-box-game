@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SandBox.Core;
 
-/// <summary>アニメーション JSON の読込と検証。未知のキーを含め、違反は定義ごと捨てる。誤りの警告にはルートからの JSON パスを付ける。</summary>
+/// <summary>アニメーション JSON の読み込みと検証。未知のキーを含め、違反は定義ごと捨てる。誤りの警告にはルートからの JSON パスを付ける。</summary>
 internal static class AnimationJson
 {
     /// <summary>先頭が 0・末尾が duration の判定に使う許容誤差。</summary>

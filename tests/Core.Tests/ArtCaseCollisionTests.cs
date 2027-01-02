@@ -44,7 +44,7 @@ public class ArtCaseCollisionTests : IDisposable
     [Fact]
     public void TryLoad_DoesNotReadDifferentCaseFile()
     {
-        // 大文字の Stone.art.json だけがある。読込は小文字 stone の絵として読まない
+        // 大文字の Stone.art.json だけがある。読み込みは小文字 stone の絵として読まない
         File.WriteAllText(Path.Combine(TextureDir, "Stone.art.json"), "{\"keep\":true}");
 
         var ok = new ArtFileStore(_root).TryLoad("stone", out var canvas, out var error);

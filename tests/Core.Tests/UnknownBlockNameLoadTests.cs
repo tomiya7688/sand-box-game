@@ -4,7 +4,7 @@ using Xunit;
 namespace Core.Tests;
 
 // 未登録のブロック名で保存されたセルを読むときの扱い（#73 の 1 と 2）。
-// 読込側の登録簿には、保存時にあったブロック名が無い。
+// 読み込み側の登録簿には、保存時にあったブロック名が無い。
 public class UnknownBlockNameLoadTests
 {
     private const string GhostName = "test:ghost_piston";
@@ -20,7 +20,7 @@ public class UnknownBlockNameLoadTests
         return reg;
     }
 
-    // 保存時にはあったが、読込側には無いブロック名のセルを 1 つ持つチャンクを作り、保存する
+    // 保存時にはあったが、読み込み側には無いブロック名のセルを 1 つ持つチャンクを作り、保存する
     private static byte[] SaveChunkWithGhostCell(out int ghostIndex, Action<Chunk, int> decorate)
     {
         var saveReg = RegistryWithGhost(out var ghostId);
