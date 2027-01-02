@@ -37,4 +37,23 @@ public class RightClickRuleTests
         // 視線の先に何も当たらないときは設置する（操作できるブロックは無い）。
         Assert.Equal(RightClickAction.Place, RightClickRule.Decide(hasTarget: false, acceptsInteract: false));
     }
+
+    [Fact]
+    public void Sneaking_OnInteractBlock_Places()
+    {
+        // しゃがみ中（Shift）は、操作できるブロックの上でも設置する（Minecraft と同じ。#482）
+        Assert.Equal(RightClickAction.Place, RightClickRule.Decide(hasTarget: true, acceptsInteract: true, sneaking: true));
+    }
+
+    [Fact]
+    public void Sneaking_OnInteractBlock_ShowsPreview()
+    {
+        Assert.True(RightClickRule.ShowsStructurePreview(hasTarget: true, acceptsInteract: true, sneaking: true));
+    }
+
+    [Fact]
+    public void NotSneaking_OnInteractBlock_StillInteracts()
+    {
+        Assert.Equal(RightClickAction.Interact, RightClickRule.Decide(hasTarget: true, acceptsInteract: true, sneaking: false));
+    }
 }

@@ -1,0 +1,27 @@
+{
+  "name": "i482-sneak-right-click-places",
+  "setup": {
+    "reach": 8,
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:lever", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "00-start-lever-in-view", "expect": [
+        { "block_at": { "pos": [8, 9, 8], "block": "base:lever" } },
+        { "state_at": { "pos": [8, 9, 8], "state": "off" } } ] },
+    { "keydown": "shift" },
+    { "wait": 0.3 },
+    { "click": "right" },
+    { "wait": 1.0 },
+    { "snap": "01-sneak-right-click-places-not-operates", "expect": [
+        { "state_at": { "pos": [8, 9, 8], "state": "off" } },
+        { "block_at": { "pos": [8, 9, 9], "block": "base:stone" } } ] },
+    { "keyup": "shift" },
+    { "wait": 0.3 }
+  ]
+}

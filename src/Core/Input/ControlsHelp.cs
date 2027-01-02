@@ -20,6 +20,8 @@ public static class ControlsHelp
         new ControlHelpEntry("WASD", "歩く・飛ぶ（Ctrl か W 2 回押しで走る）"),
         new ControlHelpEntry("Space / Shift", "ジャンプ・上へ / 下へ（はしごは上る / 止まる）。歩行中の Shift はしゃがみ（ゆっくり歩き、縁で止まる）。Space 2 回押しで飛行の切り替え"),
         new ControlHelpEntry("1, 4〜9", "持ち物の枠を選ぶ（走行中は Ctrl を押したままでも選ぶ）"),
+        new ControlHelpEntry("左クリック", "視線の先のブロックを壊す"),
+        new ControlHelpEntry("右クリック", "視線の先に置く。操作できるブロック（扉・レバーなど）の上では操作する（しゃがみ中は操作せず置く）"),
         new ControlHelpEntry("中クリック", "視線の先のブロックの枠を選ぶ"),
         new ControlHelpEntry("2", "構造物モードの切り替え"),
         new ControlHelpEntry("Tab", "構造物を切り替える（構造物モード中）"),
@@ -33,7 +35,7 @@ public static class ControlsHelp
         new ControlHelpEntry("Ctrl+Y", "元に戻した操作をやり直す"),
         new ControlHelpEntry("F2", "描画の段階を切り替える"),
         new ControlHelpEntry("F4", "アートエディタを開く／閉じる"),
-        new ControlHelpEntry("Esc", "マウスの取り込みを切り替える"),
+        new ControlHelpEntry("Esc", "ポーズのメニューを開く／閉じる（開いている間は時間と移動が止まる。再開・終了を選ぶ）"),
     };
 
     /// <summary>一覧を隠しているときに出す 1 行（F1 の案内）。</summary>

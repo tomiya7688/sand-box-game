@@ -101,6 +101,7 @@ public partial class Main : Node3D
     /// <summary>graphics.json へ書いてよいか。確認用の起動、または読めない設定を退避できなかった場合は false。</summary>
     private bool _graphicsWritable = true;
     private GraphicsHud? _hud;
+    private PauseMenu _pauseMenu = null!;
     /// <summary>諦めた保存の件数を出し続ける行。件数が 0 になるまで消さない。</summary>
     private Label? _gaveUpLabel;
     private Godot.Environment _environment = null!;
@@ -451,6 +452,11 @@ public partial class Main : Node3D
         // 確認用の起動でも HUD を作る（置く向きなどの表示を画像に写すため）。設定の読み書きだけ行わない
         _hud = new GraphicsHud();
         AddChild(_hud);
+        // Esc のポーズのメニュー（再開・終了）。時間と移動を止める（#513）。表示は ProcessBody が PlayerController の状態に合わせる
+        _pauseMenu = new PauseMenu();
+        AddChild(_pauseMenu);
+        _pauseMenu.ResumeRequested += () => _player.Resume();
+        _pauseMenu.QuitRequested += RequestClose;
         // HUD ができる前に出た警告（MOD の読み込みなど）を、ここで画面に出す（#83）。先頭 3 件と残りの件数（HudWarnings）
         ShowPendingWarnings();
         // 諦めた保存の件数は一時表示（ShowMessage）と違い、0 になるまで出し続ける
@@ -510,6 +516,8 @@ public partial class Main : Node3D
     public override void _UnhandledInput(InputEvent @event)
     {
         if (_startRefused) return;
+        // ポーズ中は、F4（エディタ）・F2（描画）を受けない。Esc は PlayerController が受ける（#513）
+        if (_player.Paused) return;
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F4 })
         {
             ToggleArtEditor();
@@ -547,12 +555,13 @@ public partial class Main : Node3D
     {
         if (_startRefused) return;
         _starting = false;
+        _pauseMenu.Show(_player.Paused);
         // 保存などで警告が無効になったら、表示も消す（Issue #189）
         if (_artUnsavedLabel is { Visible: true } && _artSession?.IsDiscardWarned(ArtDiscardAction.Close) != true)
             _artUnsavedLabel.Visible = false;
-        // アートエディタを開いている間は、時間・空腹・復帰・日の進みを止める（#495）。
+        // アートエディタを開いている間と、ポーズのメニューの間は、時間・空腹・復帰・日の進み・モブ・液体を止める（#495, #513）。
         // 保存（下の定期保存と地形の管理）は続けるので、データは失われない。止めた間の時間は溜めない。
-        if (!_artScreen.IsOpen)
+        if (!_artScreen.IsOpen && !_player.TimeStopped)
         {
             var ticksBefore = _ticks.TickCount;
             _ticks.Advance(delta);
@@ -755,6 +764,12 @@ public partial class Main : Node3D
     {
         // ウィンドウを閉じる要求で1回だけ全件保存する
         if (what != NotificationWMCloseRequest) return;
+        RequestClose();
+    }
+
+    /// <summary>閉じる要求（ウィンドウの ×・ポーズの「終了」）の処理。1 回目は全件保存して残し、2 回目で終了する。</summary>
+    private void RequestClose()
+    {
         // 起動を中止した場合は保存するものが無いので、そのまま終了する
         if (_startRefused) { GetTree().Quit(); return; }
         // 2回目の要求（保存に失敗して残した後）は、そのまま終了する
