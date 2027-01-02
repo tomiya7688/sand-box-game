@@ -102,4 +102,19 @@ public class UndoLimitTests
         Assert.Equal(UndoEndResult.Rejected, result);
         Assert.Equal(0, journal.UnitCount);
     }
+
+    // 値を返さない文字列版も、上限超えの結果を捨てない（Issue #412）。
+    [Fact]
+    public void RunUnit_StringActionVersion_ReturnsRejected_WhenOverCellLimit()
+    {
+        var (world, stone, journal) = Make(maxCells: 1);
+
+        UndoEndResult result = journal.RunUnit("2 セル（文字列版・値なし）", () =>
+        {
+            world.SetBlock(new WorldPos(0, 10, 0), stone);
+            world.SetBlock(new WorldPos(1, 10, 0), stone);
+        });
+
+        Assert.Equal(UndoEndResult.Rejected, result);
+    }
 }

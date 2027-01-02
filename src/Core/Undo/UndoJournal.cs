@@ -213,11 +213,12 @@ public sealed class UndoJournal
         return value;
     }
 
-    /// <summary>RunUnit の値を返さない版。</summary>
-    public void RunUnit(string description, Action body)
+    /// <summary>RunUnit の値を返さない版。EndUnit の結果を返す（Rejected でもセルは取り消さない）。</summary>
+    public UndoEndResult RunUnit(string description, Action body)
     {
         ArgumentNullException.ThrowIfNull(body);
-        RunUnit(description, () => { body(); return 0; });
+        RunUnit(description, () => { body(); return 0; }, out var result);
+        return result;
     }
 
     /// <summary>
