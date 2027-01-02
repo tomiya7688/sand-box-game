@@ -32,6 +32,16 @@ public class ControlsHelpTests
     }
 
     [Fact]
+    public void Entries_ExplainSneakAndRunningHotbar()
+    {
+        // #534: しゃがみ（歩行中の Shift）と、走行中の Ctrl+数字の持ち替えを一覧に出す
+        var move = ControlsHelp.Entries.Single(e => e.Keys == "Space / Shift");
+        Assert.Contains("しゃがみ", move.Action);
+        var slots = ControlsHelp.Entries.Single(e => e.Keys == "1, 4〜9");
+        Assert.Contains("走行中", slots.Action);
+    }
+
+    [Fact]
     public void Entries_HaveNoDuplicateKeys()
     {
         var keys = ControlsHelp.Entries.Select(e => e.Keys).ToList();

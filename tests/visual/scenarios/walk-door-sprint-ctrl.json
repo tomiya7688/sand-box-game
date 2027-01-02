@@ -1,0 +1,29 @@
+{
+  "name": "walk-door-sprint-ctrl",
+  "setup": {
+    "flying": false,
+    "player": [8.5, 12.0, 7.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -20,
+    "blocks": [
+      { "block": "base:door", "pos": [8, 9, 5], "facing": "north" }
+    ]
+  },
+  "steps": [
+    { "wait": 5.0 },
+    { "key": "1" },
+    { "wait": 0.3 },
+    { "click": "right" },
+    { "snap": "01-door-open", "within_seconds": 3, "expect": [ { "state_at": { "pos": [8, 9, 5], "state": "open" } } ] },
+    { "keydown": "ctrl" },
+    { "keydown": "w" },
+    { "wait": 0.4 },
+    { "key": "8" },
+    { "wait": 0.5 },
+    { "snap": "02-running-digit-selects-slot", "expect": [ { "selected_block": "base:lever" } ] },
+    { "keyup": "w" },
+    { "keyup": "ctrl" },
+    { "wait": 0.5 },
+    { "snap": "03-walked-through-door", "expect": [ { "player_in": { "from": [8.0, 9.0, -6.0], "to": [8.9, 12.0, 4.9] } } ] }
+  ]
+}
