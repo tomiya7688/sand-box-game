@@ -66,4 +66,12 @@ public class PlaceableSlotTests
         ushort[] tenIds = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 };
         Assert.Equal(9, PlaceableSlots.IndexOf(tenIds, 19));
     }
+
+    // #119: 空の枠を押したとき、選択を変えず、画面に出す文で理由を言う（キー番号は 1 始まり）
+    [Fact]
+    public void EmptySlotNotice_NamesTheKeyNumberFrom1()
+    {
+        Assert.Equal("枠 2 は空です", PlaceableSlots.EmptySlotNotice(1));
+        Assert.Equal("枠 9 は空です", PlaceableSlots.EmptySlotNotice(8));
+    }
 }
