@@ -271,7 +271,16 @@ public sealed class BehaviorEngine
                 var plan = _planner.TryPlan(pos, onEnter, actor, reasons);
                 foreach (var reason in reasons)
                     if (_warned.Add(reason)) _warnings.Add(reason);
-                if (plan is null) continue;
+                if (plan is null)
+                {
+                    // 理由が無い失敗（未読込・動かせないブロック・持ち物不足など）も黙って次の遷移へ行かない（#165 項目1・#128）
+                    if (reasons.Count == 0)
+                    {
+                        var generic = $"({pos.X}, {pos.Y}, {pos.Z}) の状態 {t.To} への作用が今は行えないため、遷移を飛ばしました";
+                        if (_warned.Add(generic)) _warnings.Add(generic);
+                    }
+                    continue;
+                }
                 ApplyPlan(plan, actor, touched);
             }
 
