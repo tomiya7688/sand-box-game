@@ -1,0 +1,36 @@
+{
+ "name": "ck1-pause-quit-warning",
+ "setup": {
+  "player": [8.5, 10.0, 8.5],
+  "yaw_degrees": 0,
+  "pitch_degrees": -30,
+  "blocks": [ { "block": "base:stone", "pos": [8, 9, 5] } ]
+ },
+ "steps": [
+  { "wait": 1.0 },
+  { "key": "F4" },
+  { "wait": 0.5 },
+  { "key": "g" },
+  { "wait": 0.2 },
+  { "move": [1208, 114] },
+  { "wait": 0.25 },
+  { "click": "left" },
+  { "wait": 0.35 },
+  { "move": [615, 461] },
+  { "wait": 0.25 },
+  { "click": "left" },
+  { "wait": 0.55 },
+  { "key": "F4" },
+  { "wait": 0.5 },
+  { "snap": "00-editor-closed-unsaved", "expect": [ { "block_at": { "pos": [8, 9, 5], "block": "base:stone" } } ] },
+  { "key": "Escape" },
+  { "wait": 0.6 },
+  { "snap": "01-paused-menu", "expect": [ { "block_at": { "pos": [8, 9, 5], "block": "base:stone" } } ] },
+  { "move": [640, 391] },
+  { "wait": 0.3 },
+  { "click": "left" },
+  { "wait": 0.8 },
+  { "snap": "02-quit-warned-menu-still-shown", "expect": [ { "block_at": { "pos": [8, 9, 5], "block": "base:stone" } } ] },
+  { "close": "exit" }
+ ]
+}

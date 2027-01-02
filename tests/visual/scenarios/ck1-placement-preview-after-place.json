@@ -1,0 +1,24 @@
+{
+  "name": "ck1-placement-preview-after-place",
+  "setup": {
+    "reach": 8,
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -5,
+    "blocks": [
+      { "block": "base:stone", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "key": "2" },
+    { "key": "Tab" },
+    { "key": "r" },
+    { "wait": 0.6 },
+    { "snap": "00-structure-ghost-before-place", "expect": [ { "block_at": { "pos": [8, 9, 8], "block": "base:stone" } }, { "block_at": { "pos": [8, 9, 9], "block": "base:air" } } ] },
+    { "click": "right" },
+    { "snap": "01-just-placed-ghost-must-not-be-stale", "expect": [ { "block_at": { "pos": [8, 9, 9], "block": "base:stone" } } ] },
+    { "wait": 0.5 },
+    { "snap": "02-settled-ghost", "expect": [ { "block_at": { "pos": [8, 9, 9], "block": "base:stone" } } ] }
+  ]
+}

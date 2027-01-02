@@ -1,0 +1,31 @@
+{
+  "name": "ck1-pause-time-stop",
+  "setup": {
+    "flying": false,
+    "player": [8.5, 10.5, 11.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -25,
+    "blocks": [
+      { "block": "base:stone", "fill": [0, 8, 0, 20, 8, 30] },
+      { "block": "base:clock", "pos": [8, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "00-playing-hunger-20", "expect": [ { "block_at": { "pos": [8, 9, 8], "block": "base:clock" } } ] },
+    { "key": "Escape" },
+    { "wait": 0.6 },
+    { "snap": "01-paused-menu-hunger-20", "expect": [ { "block_at": { "pos": [8, 9, 8], "block": "base:clock" } } ] },
+    { "wait": 30.0 },
+    { "wait": 35.0 },
+    { "snap": "02-paused-65s-hunger-still-20", "expect": [ { "block_at": { "pos": [8, 9, 8], "block": "base:clock" } } ] },
+    { "move": [640, 335] },
+    { "wait": 0.3 },
+    { "click": "left" },
+    { "wait": 0.6 },
+    { "snap": "03-resume-button-closed-menu", "expect": [ { "block_at": { "pos": [8, 9, 8], "block": "base:clock" } } ] },
+    { "wait": 30.0 },
+    { "wait": 35.0 },
+    { "snap": "04-resumed-65s-hunger-19", "expect": [ { "block_at": { "pos": [8, 9, 8], "block": "base:clock" } } ] }
+  ]
+}

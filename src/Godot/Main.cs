@@ -454,7 +454,8 @@ public partial class Main : Node3D
         // HUD ができる前に出た警告（MOD の読み込みなど）を、ここで画面に出す（#83）。先頭 3 件と残りの件数（HudWarnings）
         ShowPendingWarnings();
         // 諦めた保存の件数は一時表示（ShowMessage）と違い、0 になるまで出し続ける
-        var gaveUpLayer = new CanvasLayer();
+        // 警告はポーズの暗い幕（Layer 20）より前に出す。後ろだと薄くなって読めない（#513）
+        var gaveUpLayer = new CanvasLayer { Layer = 21 };
         AddChild(gaveUpLayer);
         _gaveUpLabel = new Label { Position = new Vector2(8, 56), Visible = false };
         gaveUpLayer.AddChild(_gaveUpLabel);
