@@ -48,6 +48,9 @@ public sealed record TypeStep(string Text) : ScenarioStep;
 /// <summary>指定秒だけ待つ。</summary>
 public sealed record WaitStep(double Seconds) : ScenarioStep;
 
+/// <summary>窓を閉じる要求を送る（閉じるのは tools/visual-check/run.sh。ハーネスは何もしない）。Expect は stay（残る）か exit（終了する）。</summary>
+public sealed record CloseStep(string Expect) : ScenarioStep;
+
 /// <summary>視点を変える。Player が null なら位置は変えない。YawDegrees と PitchDegrees は setup と同じ意味（度）。
 /// 位置を変えたときは、移した先のチャンクが読まれてメッシュが落ち着くまで次の手へ進まない。</summary>
 public sealed record ViewStep(WorldPoint? Player, double YawDegrees, double PitchDegrees) : ScenarioStep;
