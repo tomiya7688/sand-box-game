@@ -67,6 +67,29 @@ public static partial class Exports
     public static byte[] Atlas() =>
         TextureAtlasLayout.BuildRgba(_scenario.Blocks.ArtTextureNames.Select(n => Arts[n]).ToList());
 
+    /// <summary>IndexedDB から読んだ保存のファイルを、<see cref="Start"/> の前に置く。</summary>
+    [JSExport]
+    public static void RestoreSave(string path, byte[] data) => WebSave.Restore(path, data);
+
+    /// <summary>
+    /// 保存を進める。mode は 0 = 1 チャンクだけ（毎フレーム）、1 = 触ったチャンクをすぐ、2 = 全部。
+    /// 戻り値は IndexedDB に写すファイル（中身は <see cref="ReadSave"/>）。写せたら <see cref="CommitSave"/> を呼ぶ。
+    /// </summary>
+    [JSExport]
+    public static string[] Save(int mode)
+    {
+        if (mode == 0 && !_game.SaveStep()) return Array.Empty<string>();
+        if (mode == 1) _game.SaveEdited();
+        if (mode == 2) _game.SaveAll();
+        return WebSave.Changed();
+    }
+
+    [JSExport]
+    public static byte[] ReadSave(string path) => WebSave.Read(path);
+
+    [JSExport]
+    public static void CommitSave() => WebSave.Commit();
+
     /// <summary>ワールドを開く。meshRadius は描くチャンクの半径。</summary>
     [JSExport]
     public static void Start(int meshRadius) => _game = new WebGame(_scenario, meshRadius);

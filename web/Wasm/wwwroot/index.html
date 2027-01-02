@@ -12,14 +12,14 @@
 #hotbar div.selected{border-color:#fff}
 #hotbar canvas{width:40px;height:40px;image-rendering:pixelated}
 #hotbar span{font-size:10px;white-space:nowrap;overflow:hidden;max-width:72px}
-#pause{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);color:#fff;font:20px sans-serif}</style>
+#pause{position:fixed;inset:0;display:none;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:rgba(0,0,0,.5);color:#fff;font:20px sans-serif}</style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="log">loading...</div>
 <div id="cross">+</div>
 <div id="bottom"><div id="message"></div><div id="stats"></div><div id="hotbar"></div></div>
-<div id="pause">ポーズ中（クリックで再開）</div>
+<div id="pause"><span>ポーズ中（クリックで再開）</span><button id="new">新しいワールド（保存を消す）</button></div>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

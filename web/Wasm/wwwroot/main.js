@@ -137,7 +137,11 @@ async function play() {
   });
   worker.onmessage = e => {
     const m = e.data;
-    if (m.type === 'started') { showHotbar(m.hotbar); return; }
+    if (m.type === 'started') { showHotbar(m.hotbar); window.sbx.restored = m.files; if (m.notice) show(m.notice); return; }
+    if (m.type === 'error') { message.textContent = window.sbx.error = 'エラー: ' + m.error; return; }
+    if (m.type === 'waiting') { waiting = false; return; }
+    if (m.type === 'saved') { window.sbx.saves = (window.sbx.saves || 0) + 1; return; }
+    if (m.type === 'save-failed') { show('保存に失敗した: ' + m.error); return; }
     waiting = false;
     if (m.animated) {
       if (animated) deleteMesh(animated);
@@ -145,11 +149,7 @@ async function play() {
     }
     stats.textContent = m.stats;
     [...hotbar.children].forEach((box, i) => box.classList.toggle('selected', i === m.slot));
-    if (m.messages.length) {
-      message.textContent = window.sbx.message = m.messages.join('\n');
-      clearTimeout(messageTimer);
-      messageTimer = setTimeout(() => message.textContent = '', 4000);
-    }
+    if (m.messages.length) show(m.messages.join('\n'));
     window.sbx.stats = m.stats; window.sbx.slot = m.slot;
     eye = m.position; flying = m.flying;
     for (const k of m.dropped) { if (meshes.has(k)) { deleteMesh(meshes.get(k)); meshes.delete(k); } }
@@ -160,7 +160,24 @@ async function play() {
     window.sbx.position = eye; window.sbx.meshCount = meshes.size; window.sbx.pending = m.pending;
     if (!m.pending && !times.allMeshed) times.allMeshed = performance.now() - times.start;
   };
-  worker.postMessage({ type: 'start', radius });
+  function show(text) {
+    message.textContent = window.sbx.message = text;
+    clearTimeout(messageTimer);
+    messageTimer = setTimeout(() => message.textContent = '', 4000);
+  }
+  // ?new は保存を消して新しいワールドから始める。消すのは 1 回だけ（読み直しで消えないように URL から外す）
+  const fresh = query.has('new');
+  if (fresh) { query.delete('new'); history.replaceState(null, '', location.pathname + (query.size ? '?' + query : '')); }
+  worker.postMessage({ type: 'start', radius, fresh });
+  // 閉じる・隠すときは、すぐ保存する
+  const save = () => worker.postMessage({ type: 'save' });
+  addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) save(); });
+  document.getElementById('new').addEventListener('mousedown', e => {
+    e.stopPropagation();
+    if (confirm('保存を消して、新しいワールドを作りますか？')) location.search = '?new';
+  });
   window.sbx.look = (y, p) => { yaw = y; pitch = p; };
 
   let last = performance.now();
@@ -174,6 +191,8 @@ async function play() {
     if (!waiting) {
       let bits = 0;
       for (const code in moveKeys) if (keys[code]) bits |= 1 << moveKeys[code];
+      // 本体が忙しい間に押して離したキーも、1 回は押されていることにする
+      for (const key of presses) bits |= 1 << key;
       worker.postMessage({ type: 'frame', yaw, pitch, keys: bits, presses: presses.splice(0), actions, paused });
       actions = []; waiting = true;
     }

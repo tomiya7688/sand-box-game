@@ -20,7 +20,14 @@ internal sealed class WebGame
     private readonly List<int> _dropped = new();
     private readonly MovementKeys _keys = new();
     private readonly PlayerState _player;
-    private readonly DayCycle _day = new();
+    private readonly DayCycle _day;
+    private readonly WebSave _save = new();
+    private readonly PersistentWorldGenerator _generator;
+    private readonly long _seed = Scenario.Seed;
+    private readonly string? _generatorName = WorldGenSelection.Terrain2;
+    private readonly string? _generatorRaw;
+    private readonly string? _fingerprint;
+    private Vec3 _lastFinitePosition;
     private readonly List<ushort> _placeable;
     private ushort? _selected;
     private bool _sneaking;
@@ -48,10 +55,38 @@ internal sealed class WebGame
         _world = new World(blocks) { ProtectFloor = true, Journal = new UndoJournal() };
         // チャンクを足す前に動きを結び付ける（Godot 版の Main と同じ順）
         _world.BindBehaviors(_behaviorByBlock, _active);
+        // 保存があれば続きから。読み込みの決まりは Godot 版の Main と同じ
+        var load = _save.Loaded;
+        var info = load.Info;
+        var terrain = scenario.Terrain;
+        var generatorName = WorldGenSelection.Choose(load);
+        if (info is not null)
+        {
+            _seed = info.Seed;
+            _generatorName = info.Generator;
+            _generatorRaw = info.GeneratorRawJson;
+            var warnings = new List<string>();
+            // ブラウザ版が作るのは terrain 系のワールドだけ。それ以外の保存は開けない
+            if (generatorName is not (WorldGenSelection.Terrain1 or WorldGenSelection.Terrain2))
+                throw new InvalidOperationException($"このワールドの生成器（{generatorName}）はブラウザ版では開けない。");
+            terrain = TerrainOneStart.Create(blocks, scenario.Loader.Biomes, scenario.Loader.WorldGen, scenario.Loader.Ores,
+                _seed, info.GeneratorFingerprint, warnings, generatorName);
+            _messages.AddRange(warnings);
+        }
+        _messages.AddRange(load.Warnings);
+        if (load.Status == WorldInfoLoadStatus.Unreadable) _messages.Add($"{load.ChunkSaveRefusedReason}\n理由: {load.Error}");
+        if (_save.Containers.Warning is { } containersWarning) _messages.Add(containersWarning);
+        _fingerprint = terrain.Fingerprint;
+        _world.Containers = _save.Containers.Store;
+        _generator = new PersistentWorldGenerator(_save.Chunks, blocks, terrain.Generator);
+        _day = new DayCycle(info?.WorldTime ?? 0);
         // メッシュは隣の 8 チャンクがそろってから作るので、読み込みは 1 つ広くする
-        _manager = new ChunkManager(_world, scenario.Terrain.Generator, Scenario.Seed, meshRadius + 1);
-        _engine = new BehaviorEngine(_world, _behaviorByBlock, _active, Scenario.Seed, scenario.Items, scenario.Loader.Recipes);
-        _ticks = new TickScheduler(_world, blocks, engine: _engine);
+        _manager = new ChunkManager(_world, _generator, _seed, meshRadius + 1, _save.Chunks, blocks);
+        _manager.OnSaveWarning += w => _messages.Add(w);
+        _manager.OnSaveFailed += (pos, e) => _messages.Add($"チャンク {pos} の保存に失敗した: {e.Message}");
+        _manager.OnUnloading += chunk => _engine!.Motions.RemoveChunk(chunk.Pos);
+        _engine = new BehaviorEngine(_world, _behaviorByBlock, _active, _seed, scenario.Items, scenario.Loader.Recipes);
+        _ticks = new TickScheduler(_world, blocks, startTick: info?.TickCount ?? 0, engine: _engine);
         _collision = new BlockCollision(_world, PoseAt);
         _animatedIds = AnimatedBlocks.Compute(_behaviorByBlock, scenario.Animations);
         var items = scenario.Items;
@@ -62,16 +97,131 @@ internal sealed class WebGame
         _selected = choice.Id;
         if (choice.Warning is { } warning) _messages.Add(warning);
         // 開始位置は Godot 版の新しいワールドと同じ
-        var spawn = scenario.Terrain.Spawn;
-        Position = new Vec3(spawn.X + 0.5f, spawn.Y + 3, spawn.Z + 0.5f);
+        var spawn = terrain.Spawn;
+        Position = info is not null
+            ? new Vec3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ)
+            : new Vec3(spawn.X + 0.5f, spawn.Y + 3, spawn.Z + 0.5f);
+        _lastFinitePosition = Position;
+        Motion.Flying = info?.Flying == true;
         var startTile = new WorldPos((int)MathF.Floor(Position.X), (int)MathF.Floor(Position.Y), (int)MathF.Floor(Position.Z));
-        _player = new PlayerState(startTile, statDefs: scenario.Loader.Stats);
+        _player = new PlayerState(startTile, info?.Inventory, statDefs: scenario.Loader.Stats, savedStats: info?.Stats,
+            health: info?.Health, hunger: info?.Hunger, respawnCountdown: info?.RespawnCountdown);
+        if (info?.Spawn is { } savedSpawn) _player.RespawnPosition = savedSpawn;
         _player.RespawnResolver = p => RespawnSpot.Resolve(_world, p);
         // 足元の周りは最初に作る（未読み込みの場所は当たり判定が立方体になる）
         var center = Center;
         for (int cz = -1; cz <= 1; cz++)
         for (int cx = -1; cx <= 1; cx++)
-            _world.AddChunk(scenario.Terrain.Generator.Generate(new ChunkPos(center.CX + cx, center.CZ + cz), Scenario.Seed));
+            _world.AddChunk(_generator.Generate(new ChunkPos(center.CX + cx, center.CZ + cz), _seed));
+        // 新しいワールドは、最初の world.json をすぐ書く（Godot 版と同じ）
+        if (load.Status == WorldInfoLoadStatus.Missing)
+        {
+            var created = WorldInfoStore.Save(_save.InfoPath, WorldInfo.ForNewWorld(spawn, _seed, Position.X, Position.Y, Position.Z,
+                _generatorName, _fingerprint));
+            if (!created.Ok) _messages.Add($"ワールド情報の保存に失敗した: {created.Error}");
+        }
+    }
+
+    // 保存は少しずつ進める（ブラウザでは 1 チャンク数十 ms かかり、まとめて書くと数秒止まる）。
+    // 触ったチャンクはすぐ書き、残りのダーティなチャンクは 1 周ぶんの一覧を作って 1 回に 1 つずつ書く
+    private readonly Queue<ChunkPos> _round = new();
+    private readonly HashSet<ChunkPos> _edited = new();
+    private readonly Stopwatch _sinceRound = Stopwatch.StartNew();
+    private bool _roundOpen, _roundFailed;
+    private const double RoundIntervalSeconds = 5;
+
+    /// <summary>
+    /// 次のチャンクを 1 つ書く。1 周を書き終えたら容器の中身とワールド情報を書いて true（ファイルを IndexedDB に写す時）。
+    /// </summary>
+    public bool SaveStep()
+    {
+        if (!_roundOpen)
+        {
+            if (_sinceRound.Elapsed.TotalSeconds < RoundIntervalSeconds) return false;
+            foreach (var chunk in _world.LoadedChunks)
+                if (chunk.SaveDirty) _round.Enqueue(chunk.Pos);
+            _roundOpen = true;
+            _roundFailed = false;
+        }
+        if (_round.TryDequeue(out var pos))
+        {
+            if (!SaveChunk(pos)) _roundFailed = true;
+            return false;
+        }
+        FinishRound();
+        return true;
+    }
+
+    /// <summary>ブロックを触ったチャンクと、容器の中身・ワールド情報をすぐ書く。</summary>
+    public void SaveEdited()
+    {
+        bool ok = true;
+        foreach (var pos in _edited) ok &= SaveChunk(pos);
+        _edited.Clear();
+        if (ok) SaveInfo();
+    }
+
+    /// <summary>ダーティなチャンクを全部と、容器の中身・ワールド情報を書く（ポーズ・タブを隠すとき）。</summary>
+    public void SaveAll()
+    {
+        _round.Clear();
+        _edited.Clear();
+        _roundFailed = false;
+        foreach (var pos in _world.LoadedChunks.Where(c => c.SaveDirty).Select(c => c.Pos).ToList())
+            if (!SaveChunk(pos)) _roundFailed = true;
+        FinishRound();
+    }
+
+    private void FinishRound()
+    {
+        _roundOpen = false;
+        _sinceRound.Restart();
+        // 書けなかったチャンクがあれば、ワールド情報は前の状態を残す（#167）
+        if (!_roundFailed) SaveInfo();
+    }
+
+    private bool SaveChunk(ChunkPos pos)
+    {
+        if (_save.Chunks.SaveRefusedReason is not null) return false;
+        if (_world.GetChunk(pos) is not { SaveDirty: true } chunk) return true;
+        try
+        {
+            _messages.AddRange(_save.Chunks.SaveChunk(chunk, _scenario.Blocks));
+            return true;
+        }
+        catch (Exception e)
+        {
+            _messages.Add($"チャンク {pos} の保存に失敗した: {e.Message}");
+            return false;
+        }
+    }
+
+    // 容器の中身とワールド情報。条件と中身は Godot 版の Main.SaveWorldInfo と同じ
+    private void SaveInfo()
+    {
+        if (_save.Chunks.SaveRefusedReason is not null) return;
+        try
+        {
+            if (_world.Containers.IsDirty && ContainerFile.WritableWith(_save.Containers, _save.Loaded.Status))
+                ContainerFile.Save(_save.ContainersPath, _world.Containers);
+            // 有限でない座標は書かず、直前の有限な値を使う（#191）
+            _lastFinitePosition = new Vec3(
+                (float)FiniteCoordinate.Keep(Position.X, _lastFinitePosition.X),
+                (float)FiniteCoordinate.Keep(Position.Y, _lastFinitePosition.Y),
+                (float)FiniteCoordinate.Keep(Position.Z, _lastFinitePosition.Z));
+            var p = _lastFinitePosition;
+            var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _generatorName, Inventory: _player.Inventory,
+                GeneratorFingerprint: _fingerprint, Health: _player.HealthToSave, Hunger: _player.HungerToSave, Stats: _player.ExtraStatsToSave,
+                SpawnX: _player.RespawnPosition.X, SpawnY: _player.RespawnPosition.Y, SpawnZ: _player.RespawnPosition.Z,
+                RespawnCountdown: _player.IsDead ? _player.RespawnCountdown : null, WorldTime: _day.TimeOfDay, Flying: Motion.Flying)
+                { GeneratorRawJson = _generatorRaw };
+            var saved = _save.Loaded.Status == WorldInfoLoadStatus.Unreadable ? null : WorldInfoStore.Save(_save.InfoPath, info);
+            if (saved is { Ok: false }) _messages.Add($"ワールド情報の保存に失敗した: {saved.Error}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _messages.Add($"保存に失敗した: {e.Message}");
+        }
     }
 
     private ChunkPos Center => new WorldPos((int)MathF.Floor(Position.X), 0, (int)MathF.Floor(Position.Z)).Chunk;
@@ -82,6 +232,7 @@ internal sealed class WebGame
         _sneaking = !Motion.Flying && _keys.IsHeld(MoveKey.Down);
         AdvanceTicks(dt);
         _messages.AddRange(_engine.DrainWarnings());
+        _messages.AddRange(_generator.DrainWarnings());
         // 移動先のチャンクがまだ無い間（瞬間移動の後など）は動かさない
         if (_world.GetChunk(Center) is not null)
         {
@@ -243,6 +394,7 @@ internal sealed class WebGame
                 _messages.Add(edit.Message!);
                 break;
             case BlockEditKind.Interact:
+                _edited.Add(edit.Pos.Chunk);
                 _engine.Interact(edit.Pos, _player);
                 break;
             case BlockEditKind.Container:
@@ -250,9 +402,11 @@ internal sealed class WebGame
                 _messages.Add(ContainerOperation.Interact(_world.Containers, edit.Pos, edit.Capacity, _player, held).Message);
                 break;
             case BlockEditKind.Place:
+                _edited.Add(edit.Pos.Chunk);
                 _world.Journal!.RunUnit(_world, "ブロックを置く", () => _world.SetBlock(edit.Pos, edit.Id, edit.Facing));
                 break;
             case BlockEditKind.Break:
+                _edited.Add(edit.Pos.Chunk);
                 _world.Journal!.RunUnit(_world, "ブロックを壊す", () => _world.SetBlock(edit.Pos, 0));
                 break;
         }
@@ -282,6 +436,10 @@ internal sealed class WebGame
     {
         var journal = _world.Journal!;
         _messages.Add((redo ? journal.Redo(_world) : journal.Undo(_world)).Describe(redo));
+        // 戻した先は手の届く範囲なので、周りのチャンクをすぐ書く対象にする
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+            _edited.Add(new ChunkPos(Center.CX + dx, Center.CZ + dz));
     }
 
     private void Select(ushort id)
