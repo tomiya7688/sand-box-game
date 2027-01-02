@@ -322,7 +322,7 @@ public sealed class StatModTests : IDisposable
 
         Assert.Contains("statDefs: loader.Stats", main);
         Assert.Contains("savedStats: load.Info?.Stats", main);
-        Assert.Contains("_playerState?.AdvanceStatTicks(1)", main);
+        Assert.Contains("GameProgress.Advance(_ticks, delta, _playerState, _dayCycle)", main);
         Assert.Contains("Health: _playerState?.HealthToSave", main);
         Assert.Contains("Hunger: _playerState?.HungerToSave", main);
         Assert.Contains("Stats: _playerState?.ExtraStatsToSave", main);

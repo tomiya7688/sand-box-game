@@ -150,6 +150,7 @@ public class HealthTickTests
         Assert.NotNull(dir);
         var source = MainSaveGateWiringTests.Code(File.ReadAllText(Path.Combine(dir!.FullName, "src", "Godot", "Main.cs")));
 
-        Assert.Matches(@"_playerState\?\.AdvanceStatTicks\(1\);", source);
+        // ティックごとの数値の変化は Core の GameProgress（GameProgressTests が動作を確かめる）
+        Assert.Matches(@"GameProgress\.Advance\(_ticks, delta, _playerState, _dayCycle\);", source);
     }
 }
