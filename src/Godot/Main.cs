@@ -32,6 +32,8 @@ public partial class Main : Node3D
     private bool _startRefused;
     private ChunkManager _manager = null!;
     private PlayerController _player = null!;
+    // 読んだ world.json の飛行中か（#534）。欄が無い古いファイルは歩行
+    private bool _startFlying;
     /// <summary>操作者の状態（持ち物を含む）。起動時に world.json の Inventory を渡し、保存時にもここから持ち物を書く（消えないように）。</summary>
     private PlayerState? _playerState;
     // 昼夜の時刻（世界の値）。world.json の WorldTime で保存・復元し、ゲームの 1 tick ごとに進める
@@ -228,6 +230,7 @@ public partial class Main : Node3D
                 foreach (var w in load.Warnings) Warn(w);
                 playerStart = new Vector3((float)info.PlayerX, (float)info.PlayerY, (float)info.PlayerZ);
                 startTick = info.TickCount;
+                _startFlying = info.Flying == true;
                 _dayCycle = new DayCycle(info.WorldTime);
                 break;
             case WorldInfoLoadStatus.Missing:
@@ -329,6 +332,7 @@ public partial class Main : Node3D
 
         _player = GetNode<PlayerController>("Player");
         _player.Position = playerStart;
+        _player.Flying = _startFlying;
         // 有限な最後の座標（#191）。保存時に NaN や無限大が来ても、この値を書く
         _lastFinitePlayer = playerStart;
         // 新しい世界は、水平の視点だと 8 マス先の地面に届かないので、30 度下を向いて始める（#287）
@@ -877,7 +881,7 @@ public partial class Main : Node3D
             p = _lastFinitePlayer;
             var info = new WorldInfo(_seed, p.X, p.Y, p.Z, _ticks.TickCount, _worldGenerator, Inventory: _playerState?.Inventory, GeneratorFingerprint: _worldGeneratorFingerprint, Health: _playerState?.HealthToSave, Hunger: _playerState?.HungerToSave, Stats: _playerState?.ExtraStatsToSave,
                 SpawnX: _playerState?.RespawnPosition.X, SpawnY: _playerState?.RespawnPosition.Y, SpawnZ: _playerState?.RespawnPosition.Z,
-                RespawnCountdown: _playerState?.IsDead == true ? _playerState.RespawnCountdown : null, WorldTime: _dayCycle.TimeOfDay) { GeneratorRawJson = _worldGeneratorRaw };
+                RespawnCountdown: _playerState?.IsDead == true ? _playerState.RespawnCountdown : null, WorldTime: _dayCycle.TimeOfDay, Flying: _player.Flying) { GeneratorRawJson = _worldGeneratorRaw };
             // チャンクの保存に失敗があれば world.json は書かず、前の状態を残す（#167）
             var saved = WorldInfoStore.SaveIfAllowed(_worldInfoPath, _worldInfoLoadStatus, info, result, _autosave.GaveUpCount);
             if (saved is null || saved.Ok) return WorldInfoSaveOutcome.Written;
