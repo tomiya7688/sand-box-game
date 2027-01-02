@@ -39,6 +39,7 @@ public sealed class World
     {
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
+        Watch(active);
         _capacityById = behaviorByBlock
             .Where(kv => kv.Value.ContainerCapacity is not null)
             .ToDictionary(kv => kv.Key, kv => kv.Value.ContainerCapacity!.Value);
@@ -86,6 +87,8 @@ public sealed class World
         _chunks[chunk.Pos] = chunk;
         RegisterBehaviors(chunk);
         RegisterLights(chunk);
+        chunk.Changed = WakeAround;
+        WakeBorders(chunk.Pos);
         // 隣のチャンクの接続（塀の腕など）は、このチャンクの中身で変わりうるので再メッシュ対象にする
         var pos = chunk.Pos;
         MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ));
@@ -129,6 +132,50 @@ public sealed class World
             if (chunk.GetBehaviorState(x, y, z) is null)
                 chunk.SetInitialBehaviorState(x, y, z, new BlockBehaviorState(def.Initial, 0, false, 0));
             _active.Add(new WorldPos(origin.X + x, y, origin.Z + z));
+        }
+    }
+
+    // 変化を知らせる相手（エンジンが調べる位置の集合）。眠っている位置を、周りが変わったら起こす
+    private readonly List<ActiveBehaviorSet> _watchers = new();
+
+    internal void Watch(ActiveBehaviorSet active)
+    {
+        if (!_watchers.Contains(active)) _watchers.Add(active);
+    }
+
+    // 変わったマスと、その 6 面の隣を起こす。動きの条件（neighbor と受信信号）が読むのはこの範囲だけ
+    private void WakeAround(Chunk chunk, int index)
+    {
+        var origin = chunk.Pos.ToWorldOrigin();
+        var p = new WorldPos(origin.X + index % Chunk.SizeXZ, index / (Chunk.SizeXZ * Chunk.SizeXZ),
+            origin.Z + index / Chunk.SizeXZ % Chunk.SizeXZ);
+        foreach (var active in _watchers)
+        {
+            active.Wake(p);
+            active.Wake(p with { X = p.X + 1 });
+            active.Wake(p with { X = p.X - 1 });
+            active.Wake(p with { Y = p.Y + 1 });
+            active.Wake(p with { Y = p.Y - 1 });
+            active.Wake(p with { Z = p.Z + 1 });
+            active.Wake(p with { Z = p.Z - 1 });
+        }
+    }
+
+    // チャンクが増減すると、接する 4 チャンクの端のマスから見える隣が変わる
+    private void WakeBorders(ChunkPos pos)
+    {
+        var o = pos.ToWorldOrigin();
+        foreach (var active in _watchers)
+        {
+            if (active.Positions.Count == 0) continue;
+            for (int y = 0; y < Chunk.Height; y++)
+            for (int i = 0; i < Chunk.SizeXZ; i++)
+            {
+                active.Wake(new WorldPos(o.X - 1, y, o.Z + i));
+                active.Wake(new WorldPos(o.X + Chunk.SizeXZ, y, o.Z + i));
+                active.Wake(new WorldPos(o.X + i, y, o.Z - 1));
+                active.Wake(new WorldPos(o.X + i, y, o.Z + Chunk.SizeXZ));
+            }
         }
     }
 
@@ -179,7 +226,10 @@ public sealed class World
 
     public bool RemoveChunk(ChunkPos pos)
     {
-        if (!_chunks.Remove(pos)) return false;
+        if (!_chunks.TryGetValue(pos, out var removed)) return false;
+        removed.Changed = null;
+        _chunks.Remove(pos);
+        WakeBorders(pos);
         _lights.Remove(pos);
         // 外したチャンクの位置を有効集合から外す。残ると次のティックで毎回複製される（#277）
         if (_active is not null)

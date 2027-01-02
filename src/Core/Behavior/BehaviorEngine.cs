@@ -76,6 +76,7 @@ public sealed class BehaviorEngine
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
         _planner = new EffectPlanner(_world, items, recipes);
+        _world.Watch(_active);
         _seed = seed;
 
         foreach (var def in _behaviorByBlock.Values) Register(def);
@@ -159,7 +160,8 @@ public sealed class BehaviorEngine
         }
 
         // 走査中に集合を変更するため、位置の写しを取り、処理順を固定する（Y、Z、X の昇順）
-        var positions = _active.Positions.ToArray();
+        // 眠っている位置（周りが変わるまで何も起きない）は調べない
+        var positions = _active.BeginTick();
         Array.Sort(positions, WorldPosOrder.Instance);
 
         // 集合から外れた位置（チャンクの解放など）の操作者は捨てる
@@ -200,7 +202,10 @@ public sealed class BehaviorEngine
             _actors.Remove(pos, out var actor);
             if (!before.InteractPending) actor = null;
             var after = Step(def, pos, before, received.GetValueOrDefault(pos),
-                neighbors.GetValueOrDefault(pos) ?? NoNeighbors, actor, touched);
+                neighbors.GetValueOrDefault(pos) ?? NoNeighbors, actor, touched, out var matched);
+            // 条件がどれも成り立たず、時間や乱数にもよらない状態は、周りが変わるまで結果が同じなので眠らせる
+            if (!matched && !before.InteractPending && after == before && OnlyReactsToChanges(def.States[before.CurrentState]))
+                _active.Sleep(pos);
             // 作用でこのブロックが動いたときは、状態は MoveBlocks が遷移前のまま移動先へ運ぶ（重力の mod は、
             // これで移動先が元の状態に戻ることを使う）。空いた位置は下の分岐で状態を消すので、孤立した状態は残らない（#222）。
             if (chunk.Get(pos.LocalX, pos.Y, pos.LocalZ) != blockBefore)
@@ -249,8 +254,10 @@ public sealed class BehaviorEngine
     /// <summary>1 ブロック分の状態を 1 ティック進めた結果を返す。</summary>
     private BlockBehaviorState Step(
         BehaviorDefinition def, WorldPos pos, BlockBehaviorState s, int receivedSignal,
-        IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, PlayerState? actor, HashSet<WorldPos> touched)
+        IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, PlayerState? actor, HashSet<WorldPos> touched,
+        out bool matched)
     {
+        matched = false;
         var state = def.States[s.CurrentState];
 
         // (2) TicksInState を 1 増やす。ただしこの状態のタイマーの最大値で止める。
@@ -269,6 +276,7 @@ public sealed class BehaviorEngine
                 continue;
             if (!Evaluate(t.When, next, neighbors, pos, actor, _modSeeds[def]))
                 continue;
+            matched = true;
 
             // 遷移先に入ったときの作用を計画する。失敗なら何も変えずにこの遷移を飛ばし、次の遷移を評価する
             if (onEnter.Count > 0)
@@ -362,6 +370,18 @@ public sealed class BehaviorEngine
         NeverCondition => false,
         NeighborCondition nb => MatchNeighbor(nb, neighbors),
         _ => throw new InvalidOperationException($"未対応の条件です: {c.GetType().Name}"),
+    };
+
+    // 周り（隣のブロック・状態・受信信号・右クリック）が変わったときだけ結果が変わる条件か
+    private static bool OnlyReactsToChanges(StateDefinition state) => state.Transitions.All(t => OnlyReactsToChanges(t.When));
+
+    private static bool OnlyReactsToChanges(Condition c) => c switch
+    {
+        NeighborCondition or SignalAtLeastCondition or PlayerInteractCondition or HasItemCondition or NeverCondition => true,
+        AllCondition all => all.Items.All(OnlyReactsToChanges),
+        AnyCondition any => any.Items.All(OnlyReactsToChanges),
+        NotCondition n => OnlyReactsToChanges(n.Inner),
+        _ => false,
     };
 
     private static bool UsesActor(Condition c) => c switch
