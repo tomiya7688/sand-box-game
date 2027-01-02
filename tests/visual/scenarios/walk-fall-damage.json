@@ -1,0 +1,21 @@
+{
+  "name": "walk-fall-damage",
+  "setup": {
+    "flying": true,
+    "player": [8.5, 17.62, 8.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -10,
+    "blocks": [
+      { "block": "base:stone", "fill": [4, 9, 4, 12, 9, 12] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-flying-health-full", "expect": [ { "player_in": { "from": [8.0, 17.0, 8.0], "to": [9.0, 18.0, 9.0] } }, { "flying": true } ] },
+    { "key": "space", "hold_seconds": 0.05 },
+    { "wait": 0.05 },
+    { "key": "space", "hold_seconds": 0.05 },
+    { "wait": 1.5 },
+    { "snap": "02-landed-health-reduced", "expect": [ { "player_in": { "from": [8.0, 11.0, 8.0], "to": [9.0, 11.8, 9.0] } }, { "flying": false } ] }
+  ]
+}

@@ -309,6 +309,8 @@ public partial class PlayerController : Camera3D
             bool canSprint = _actor is null || _actor.Hunger > PlayerMotion.SprintHungerThreshold;
             var next = _motion.Update(_collision, new Vec3(p.X, p.Y, p.Z), delta, _yaw, keys, canSprint);
             GlobalPosition = new Vector3(next.X, next.Y, next.Z);
+            // 着地の落下ダメージ（#479。規則は Core の FallDamage）
+            _actor?.ReduceHealth(_motion.TakeFallDamage());
         }
 
         UpdateStructureGhost(delta);

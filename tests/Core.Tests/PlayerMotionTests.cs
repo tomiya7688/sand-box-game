@@ -342,4 +342,89 @@ public class PlayerMotionTests
         r.Run(0.2);
         Assert.False(r.Motion.Sprinting);
     }
+
+    // 落下ダメージ（#479）。床の上面は足元 10。飛行・梯子では数え直し、飛行を切った高さから数える。
+
+    [Fact]
+    public void Landing_after_a_fall_of_six_blocks_deals_three_damage_once()
+    {
+        var r = new Room { Position = new Vec3(8.5f, 16 + Eye, 8.5f) };
+        r.Run(3);
+        Assert.Equal(10f, r.Feet, 3);
+        Assert.Equal(3, r.Motion.TakeFallDamage());
+        Assert.Equal(0, r.Motion.TakeFallDamage());
+    }
+
+    [Fact]
+    public void Fall_of_three_blocks_or_less_deals_no_damage()
+    {
+        var r = new Room { Position = new Vec3(8.5f, 13 + Eye, 8.5f) };
+        r.Run(3);
+        Assert.Equal(10f, r.Feet, 3);
+        Assert.Equal(0, r.Motion.TakeFallDamage());
+    }
+
+    [Fact]
+    public void Ladder_resets_the_fall_height()
+    {
+        var r = new Room { Position = new Vec3(8.5f, 20 + Eye, 8.5f) };
+        r.Set(8, 16, 8, "base:ladder");
+        r.Run(3);
+        Assert.Equal(10f, r.Feet, 3);
+        // 梯子のマス（高さ 16）に触れた後の落下は 6 ブロック（20 から数えると 7 になる）
+        Assert.Equal(3, r.Motion.TakeFallDamage());
+    }
+
+    [Fact]
+    public void Landing_from_flight_deals_no_damage()
+    {
+        var r = new Room { Position = new Vec3(8.5f, 20 + Eye, 8.5f) };
+        r.Motion.Flying = true;
+        r.Run(1);
+        r.Keys.Set(MoveKey.Down, true);
+        r.Run(5);
+        Assert.False(r.Motion.Flying);
+        Assert.Equal(10f, r.Feet, 3);
+        Assert.Equal(0, r.Motion.TakeFallDamage());
+    }
+
+    [Fact]
+    public void Cutting_flight_in_the_air_counts_the_fall_from_the_cut_height()
+    {
+        var r = new Room { Position = new Vec3(8.5f, 20 + Eye, 8.5f) };
+        r.Motion.Flying = true;
+        r.Keys.Set(MoveKey.Up, true);
+        r.Run(1);
+        r.Keys.Set(MoveKey.Up, false);
+        r.Run(0.5); // 止まってから切る（位置が刻みの途中にならないように）
+        float cut = r.Feet;
+        Assert.True(cut > 25f, cut.ToString());
+        r.Motion.Flying = false;
+        r.Run(4);
+        Assert.Equal(10f, r.Feet, 3);
+        Assert.Equal(FallDamage.ForHeight(cut - 10), r.Motion.TakeFallDamage());
+    }
+
+    [Fact]
+    public void Moving_the_body_from_outside_restarts_the_fall_height()
+    {
+        var r = new Room { Position = new Vec3(8.5f, 20 + Eye, 8.5f) };
+        r.Run(0.3);
+        r.Position = new Vec3(8.5f, 15.5f + Eye, 8.5f); // リスポーンや瞬間移動
+        r.Run(3);
+        Assert.Equal(10f, r.Feet, 3);
+        Assert.Equal(FallDamage.ForHeight(5.5), r.Motion.TakeFallDamage());
+    }
+
+    [Fact]
+    public void A_reloaded_motion_counts_the_fall_from_the_loaded_height()
+    {
+        var r = new Room { Position = new Vec3(8.5f, 20 + Eye, 8.5f) };
+        r.Run(0.3);
+        var eye = r.Position; // 落下の途中で保存して読み直す
+        var reloaded = new PlayerMotion();
+        for (int i = 0; i < 180; i++) eye = reloaded.Update(r.Collision, eye, 1.0 / 60, 0f, r.Keys);
+        Assert.Equal(10f, eye.Y - Eye, 3);
+        Assert.Equal(FallDamage.ForHeight(r.Position.Y - Eye - 10), reloaded.TakeFallDamage());
+    }
 }

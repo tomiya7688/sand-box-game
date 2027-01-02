@@ -32,17 +32,29 @@ public sealed class PlayerMotion
     private bool _jumpPressed, _tapSprint;
     private Vec3? _output;
     private bool _flying;
+    // 落下ダメージ（#479）。_fallTop は空中にいた間の最高の足元の高さ、_falling は直前の刻みで空中にいたか
+    private double _fallTop;
+    private bool _falling;
+    private int _pendingFallDamage;
 
     public bool Flying
     {
         get => _flying;
-        set { _flying = value; _vy = 0; _jumpPressed = false; }
+        set { _flying = value; _vy = 0; _jumpPressed = false; RestartFallHeight(); }
     }
 
     public bool OnGround { get; private set; }
 
     /// <summary>直前の刻みで走っていたか（Ctrl で走っている間。Ctrl+数字の持ち替えに使う。#534）。</summary>
     public bool Sprinting { get; private set; }
+
+    /// <summary>前回の呼び出し以降の着地で受けた落下ダメージを返し、0 に戻す（#479。規則は <see cref="FallDamage"/>）。</summary>
+    public int TakeFallDamage()
+    {
+        var damage = _pendingFallDamage;
+        _pendingFallDamage = 0;
+        return damage;
+    }
 
     /// <summary>目の位置が eye のときの体の箱。</summary>
     public static Aabb Body(Vec3 eye) => BodyAt(eye.X, eye.Y - EyeHeight, eye.Z);
@@ -85,6 +97,7 @@ public sealed class PlayerMotion
             _z = _prevZ = eye.Z;
             _vy = 0;
             OnGround = false;
+            RestartFallHeight();
         }
         if (double.IsFinite(delta) && delta > 0)
         {
@@ -95,6 +108,7 @@ public sealed class PlayerMotion
         {
             _pending = 0;
             _vy = 0;
+            RestartFallHeight();
             return Remember(eye);
         }
         if (!keys.IsHeld(MoveKey.Forward)) _tapSprint = false;
@@ -156,9 +170,38 @@ public sealed class PlayerMotion
             if (OnGround) Flying = false;
             return;
         }
+        TrackFall(blocks);
         if (hitVertical) _vy = 0;
         if ((hitSide || jump) && blocks.IsClimbable(Cell(_x, _y, _z))) _vy = ClimbUp;
         _vy = (_vy - Gravity) * Drag;
+    }
+
+    /// <summary>落下の高さを今の足元から数え直す（飛行の切り替え・梯子・読み込み・瞬間移動のとき）。</summary>
+    private void RestartFallHeight()
+    {
+        _fallTop = _y;
+        _falling = false;
+    }
+
+    /// <summary>
+    /// 着地を見て落下ダメージを積む。空中にいた間は最高の高さを覚え、接地したら、その高さから今の高さまでの距離を
+    /// <see cref="FallDamage"/> に渡す。梯子に触れたときと接地したときは数え直す（飛行中は呼ばれない）。
+    /// </summary>
+    private void TrackFall(BlockCollision blocks)
+    {
+        bool climbing = blocks.IsClimbable(Cell(_x, _y, _z));
+        if (OnGround && _falling && !climbing)
+        {
+            long total = (long)_pendingFallDamage + FallDamage.ForHeight(_fallTop - _y);
+            _pendingFallDamage = (int)Math.Min(total, int.MaxValue);
+        }
+        if (OnGround || climbing)
+        {
+            RestartFallHeight();
+            return;
+        }
+        _fallTop = Math.Max(_fallTop, _y);
+        _falling = true;
     }
 
     /// <summary>
