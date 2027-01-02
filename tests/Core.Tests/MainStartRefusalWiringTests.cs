@@ -18,8 +18,18 @@ public class MainStartRefusalWiringTests
         => Assert.Matches(@"_startRefused = true;\s*GetTree\(\)\.Quit\(\);\s*return;", Source());
 
     [Theory]
-    [InlineData(@"void _Process\(double delta\)\s*\{\s*if \(_startRefused\) return;")]
+    [InlineData(@"void ProcessBody\(double delta\)\s*\{\s*if \(_startRefused\) return;")]
     [InlineData(@"void _UnhandledInput\(InputEvent @event\)\s*\{\s*if \(_startRefused\) return;")]
     [InlineData(@"if \(what != NotificationWMCloseRequest\) return;\s*(//[^\n]*\s*)*if \(_startRefused\) \{ GetTree\(\)\.Quit\(\); return; \}")]
     public void RefusedStart_IsGuarded(string pattern) => Assert.Matches(pattern, Source());
+
+    /// <summary>未捕捉の例外は log に残してから投げ直す（Issue #322）。_Ready と _Process の両方。</summary>
+    [Theory]
+    [InlineData("ReadyBody", "_Ready")]
+    [InlineData("ProcessBody", "_Process")]
+    public void UnhandledException_IsLoggedAndRethrown(string body, string where)
+    {
+        var pattern = $@"{body}\((?:delta)?\);\s*\}}\s*catch \(System\.Exception e\)\s*\{{\s*GameLog\.RecordUnhandled\(""{where}"", e\);\s*throw;";
+        Assert.Matches(pattern, Source());
+    }
 }
