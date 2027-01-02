@@ -81,9 +81,8 @@ public static partial class Exports
         for (int cz = -radius; cz <= radius; cz++)
         for (int cx = -radius; cx <= radius; cx++)
             Meshes.Add(mesher.Build(_world, new ChunkPos(center.CX + cx, center.CZ + cz), _scenario.Blocks));
-        _x = spawn.X + 0.5;
-        _y = spawn.Y + 1;
-        _z = spawn.Z + 0.5;
+        // 開始位置は Godot 版の新しいワールド（Main）と同じ
+        _position = new Vec3(spawn.X + 0.5f, spawn.Y + 3, spawn.Z + 0.5f);
         return Meshes.Count;
     }
 
@@ -120,46 +119,23 @@ public static partial class Exports
         return result.ToArray();
     }
 
-    // ここから下の歩行は試作用。今の移動と当たり判定は Godot 層にあり、Core には無い
-    private static double _x, _y, _z, _vy;
-    private static bool _onGround;
-    private const double Half = 0.3, BodyHeight = 1.8;
+    // 移動は Godot 版と同じ Core の規則（FlyMovement）。位置は目の位置
+    private static Vec3 _position;
+    private static readonly MovementKeys Keys = new();
 
-    private static bool Solid(int x, int y, int z)
-    {
-        var id = _world.GetBlock(new WorldPos(x, y, z));
-        return id != 0 && !_scenario.Blocks.GetOrMissing(id).Liquid;
-    }
-
-    private static bool Blocked(double x, double y, double z)
-    {
-        for (int bx = (int)Math.Floor(x - Half); bx <= (int)Math.Floor(x + Half); bx++)
-        for (int by = (int)Math.Floor(y); by <= (int)Math.Floor(y + BodyHeight); by++)
-        for (int bz = (int)Math.Floor(z - Half); bz <= (int)Math.Floor(z + Half); bz++)
-            if (Solid(bx, by, bz)) return true;
-        return false;
-    }
-
-    /// <summary>dx, dz は水平の移動量（ブロック）。戻り値は足元の位置。</summary>
+    /// <summary>yaw, pitch はラジアン。残りは移動キーが押されているか。戻り値は目の位置。</summary>
     [JSExport]
-    public static double[] Step(double dt, double dx, double dz, bool jump)
+    public static double[] Step(double dt, double yaw, double pitch,
+        bool forward, bool back, bool left, bool right, bool up, bool down)
     {
-        if (jump && _onGround) _vy = 8.5;
-        _vy -= 25 * dt;
-        double nx = _x + dx;
-        if (!Blocked(nx, _y, _z)) _x = nx;
-        else if (_onGround && !Blocked(nx, _y + 1.01, _z)) { _x = nx; _y += 1.01; } // 1 段は登る
-        double nz = _z + dz;
-        if (!Blocked(_x, _y, nz)) _z = nz;
-        else if (_onGround && !Blocked(_x, _y + 1.01, nz)) { _z = nz; _y += 1.01; }
-        double ny = _y + _vy * dt;
-        _onGround = false;
-        if (!Blocked(_x, ny, _z)) _y = ny;
-        else
-        {
-            if (_vy < 0) { _onGround = true; _y = Math.Floor(_y); }
-            _vy = 0;
-        }
-        return new[] { _x, _y, _z };
+        Keys.Set(MoveKey.Forward, forward);
+        Keys.Set(MoveKey.Back, back);
+        Keys.Set(MoveKey.Left, left);
+        Keys.Set(MoveKey.Right, right);
+        Keys.Set(MoveKey.Up, up);
+        Keys.Set(MoveKey.Down, down);
+        var axes = FlyMovement.Axes((float)yaw, LookLimits.ClampPitch((float)pitch, 0f));
+        _position = FlyMovement.Step(_position, axes.Forward, axes.Right, Keys.Intent(), FlyMovement.Speed, dt);
+        return new double[] { _position.X, _position.Y, _position.Z };
     }
 }

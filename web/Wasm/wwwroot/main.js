@@ -1,4 +1,4 @@
-// #532 の試作。?bench なら計測だけ、無ければ地形を描いて歩く（WASD・矢印・Space）。
+// #532 の試作。?bench なら計測だけ、無ければ地形を描いて飛ぶ（WASD・Space・Shift、矢印で視点）。
 import { dotnet } from './_framework/dotnet.js';
 
 const log = document.getElementById('log');
@@ -77,18 +77,20 @@ async function play() {
   const keys = {};
   addEventListener('keydown', e => keys[e.code] = true);
   addEventListener('keyup', e => keys[e.code] = false);
+  // フォーカスを外すと離しが届かないので、全部離した扱いにする（Godot 版と同じ、#136）
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   let yaw = 0.6, pitch = -0.25, last = performance.now(), frames = 0;
   gl.enable(gl.DEPTH_TEST);
   const uM = gl.getUniformLocation(program, 'm'), uEye = gl.getUniformLocation(program, 'eye');
   function frame(now) {
     // 重い同期処理の直後の rAF は now が last より前になるので、負の dt を 0 にする
-    const dt = Math.max(0, Math.min((now - last) / 1000, 0.05)); last = now;
+    // 上限は Godot の _Process の delta の上限（物理 8 ステップ / 60Hz）に合わせる
+    const dt = Math.max(0, Math.min((now - last) / 1000, 8 / 60)); last = now;
     yaw += dt * 1.8 * ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0));
-    pitch += dt * 1.2 * ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0));
-    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const d = 4.3 * dt, sin = Math.sin(yaw), cos = Math.cos(yaw);
-    const [x, y, z] = api.Step(dt, (-sin * f + cos * r) * d, (-cos * f - sin * r) * d, !!keys.Space);
-    const eye = [x, y + 1.6, z];
+    pitch = Math.max(-1.5, Math.min(1.5, pitch + dt * 1.2 * ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0))));
+    const eye = api.Step(dt, yaw, pitch, !!keys.KeyW, !!keys.KeyS, !!keys.KeyA, !!keys.KeyD,
+      !!keys.Space, !!(keys.ShiftLeft || keys.ShiftRight));
+    const [x, y, z] = eye;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(.62, .75, .9, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(uM, false, viewProjection(eye, yaw, pitch, canvas.width / canvas.height));

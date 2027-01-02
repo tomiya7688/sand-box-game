@@ -8,7 +8,7 @@ namespace SandBox.GodotLayer;
 /// <summary>WASD + マウスで動く簡易フライカメラ。</summary>
 public partial class PlayerController : Camera3D
 {
-    [Export] public float Speed { get; set; } = 12f;
+    [Export] public float Speed { get; set; } = FlyMovement.Speed;
     // 感度は 0 〜 LookLimits.MaxSensitivity に収める（大きすぎると視点が一瞬で飛ぶ・NaN が入る、#205）
     [Export]
     public float MouseSensitivity
@@ -280,15 +280,21 @@ public partial class PlayerController : Camera3D
     {
         // マウスが出ている間（Esc で解放した後）は移動を止める（#484）。解放中は視点もクリックも止まり、移動だけ続くと操作が分かれるため
         var move = _mouse.Mode == MouseCaptureMode.Captured ? _keys.Intent() : default;
-        var basis = GlobalTransform.Basis;
-        var dir = -basis.Z * (float)move.Walk + basis.X * (float)move.Strafe + Vector3.Up * (float)move.Vertical;
         if (!move.IsZero)
-            GlobalPosition += dir.Normalized() * Speed * (float)delta;
+        {
+            // 移動の規則は Core（ブラウザと共用、#532）
+            var basis = GlobalTransform.Basis;
+            var p = GlobalPosition;
+            var next = FlyMovement.Step(new Vec3(p.X, p.Y, p.Z), ToVec3(-basis.Z), ToVec3(basis.X), move, Speed, delta);
+            GlobalPosition = new Vector3(next.X, next.Y, next.Z);
+        }
 
         UpdateStructureGhost(delta);
         UpdatePlacementHint();
         UpdatePlacementPreview();
     }
+
+    private static Vec3 ToVec3(Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>置く位置の予告に使う半透明の箱。World の子にはせず、カメラの子で TopLevel にして絶対座標で置く。</summary>
     private MeshInstance3D? _previewBox;

@@ -1,0 +1,49 @@
+{
+  "name": "movement-fly",
+  "setup": {
+    "player": [8.5, 10.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": 0,
+    "blocks": [
+      {"block": "base:stone", "pos": [6, 9, 8]},
+      {"block": "base:stone", "pos": [6, 10, 8]},
+      {"block": "base:stone", "pos": [6, 11, 8]},
+      {"block": "base:stone", "pos": [7, 9, 8]},
+      {"block": "base:stone", "pos": [7, 10, 8]},
+      {"block": "base:stone", "pos": [7, 11, 8]},
+      {"block": "base:stone", "pos": [8, 9, 8]},
+      {"block": "base:stone", "pos": [8, 10, 8]},
+      {"block": "base:stone", "pos": [8, 11, 8]},
+      {"block": "base:stone", "pos": [9, 9, 8]},
+      {"block": "base:stone", "pos": [9, 10, 8]},
+      {"block": "base:stone", "pos": [9, 11, 8]},
+      {"block": "base:stone", "pos": [10, 9, 8]},
+      {"block": "base:stone", "pos": [10, 10, 8]},
+      {"block": "base:stone", "pos": [10, 11, 8]}
+    ]
+  },
+  "steps": [
+    { "snap": "00-start", "expect": [ { "look_block": "base:stone" } ] },
+    { "keydown": "d" },
+    { "wait": 0.8 },
+    { "keyup": "d" },
+    { "wait": 0.3 },
+    { "snap": "01-right", "expect": [ { "frame_diff_ratio": { "against": "00-start", "region": [0, 0, 1, 1], "tolerance": 3, "min": 0.02 } } ] },
+    { "keydown": "space" },
+    { "wait": 0.8 },
+    { "keyup": "space" },
+    { "wait": 0.3 },
+    { "snap": "02-up", "expect": [ { "frame_diff_ratio": { "against": "01-right", "region": [0, 0, 1, 1], "tolerance": 3, "min": 0.02 } } ] },
+    { "keydown": "shift" },
+    { "wait": 0.8 },
+    { "keyup": "shift" },
+    { "keydown": "a" },
+    { "wait": 0.8 },
+    { "keyup": "a" },
+    { "keydown": "w" },
+    { "wait": 1.5 },
+    { "keyup": "w" },
+    { "wait": 0.3 },
+    { "snap": "03-through-wall", "expect": [ { "frame_diff_ratio": { "against": "00-start", "region": [0, 0, 1, 1], "tolerance": 3, "min": 0.02 } } ] }
+  ]
+}
