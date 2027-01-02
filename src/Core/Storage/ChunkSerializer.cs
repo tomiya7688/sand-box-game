@@ -28,6 +28,7 @@ public class ChunkSerializer
         var indices = new ushort[BlockCount];
         // 読込時に未登録の名前だった（Air として残っている）セルは、元の名前をそのまま書く（#110）
         var indexByUnknownName = new Dictionary<string, ushort>();
+        var missingFacings = new List<KeyValuePair<int, Facing>>();
         int i = 0;
         for (int y = 0; y < Chunk.Height; y++)
         for (int z = 0; z < Chunk.SizeXZ; z++)
@@ -54,6 +55,9 @@ public class ChunkSerializer
                 names.Add(registry.Get(id).Name);
             }
             indices[i++] = idx;
+            // 向きを持つ形なのに向きの値が無い位置は、North の行を必ず書く（何も書かずに済ませない。#126）
+            if (registry.Get(id).Shape?.HasFacing == true && !chunk.Facings.ContainsKey(i - 1))
+                missingFacings.Add(new KeyValuePair<int, Facing>(i - 1, Facing.North));
         }
 
         // 書き込み前に動きの状態を検証する（途中まで書いたデータを残さない）
@@ -91,7 +95,7 @@ public class ChunkSerializer
         }
 
         // 向きは、形を持つブロックの分だけ書く。形が向き無しでも書く（mod を戻したときに向きが残るように。#244）。捨てた件数は警告 1 件にまとめる（黙って消さない。#142）
-        var facings = new List<KeyValuePair<int, Facing>>();
+        var facings = missingFacings;
         int unsavedFacings = 0;
         foreach (var kv in chunk.Facings)
         {
