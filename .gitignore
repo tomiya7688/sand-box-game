@@ -14,3 +14,4 @@ __pycache__/
 
 # Godot の取り込みで出来る付随ファイル（追跡しない）
 *.import
+build/

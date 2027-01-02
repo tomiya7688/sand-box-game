@@ -67,6 +67,8 @@ B の条件に違反した人に対する B の許可は、違反の時に終了
 [ENGINE] SandBoxGame.csproj
 [ENGINE] project.godot
 [ENGINE] global.json
+[ENGINE] SandBoxGame.sln
+[ENGINE] export_presets.cfg
 [ENGINE] .claude/
 [ENGINE] .codex/
 [ENGINE] LICENSE
