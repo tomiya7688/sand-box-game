@@ -10,7 +10,7 @@
   },
   "steps": [
     { "snap": "00-stone-no-hint", "expect": [ { "selected_block": "base:stone" } ] },
-    { "key": "6" },
+    { "key": "7" },
     { "wait": 0.5 },
     { "snap": "01-ladder-facing-north", "expect": [ { "selected_block": "base:ladder" } ] },
     { "key": "2" },
