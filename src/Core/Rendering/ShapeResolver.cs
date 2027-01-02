@@ -14,7 +14,7 @@ public static class ShapeResolver
     public static IReadOnlyList<Box> Resolve(World world, WorldPos pos, BlockRegistry registry,
         IReadOnlySet<WorldPos>? hidden = null, List<string>? warnings = null)
     {
-        var shape = registry.Get(world.GetBlock(pos)).Shape;
+        var shape = registry.GetOrMissing(world.GetBlock(pos)).Shape;
         if (shape is null) return Array.Empty<Box>();
 
         int turns = 0;
@@ -29,7 +29,7 @@ public static class ShapeResolver
             if (arm.When is null) { AddDistinct(parts, Rotate(arm.Part, turns)); continue; }
             var n = DirectionMath.Offset(pos, RotateDir(arm.When.Dir, turns));
             var nId = hidden is not null && hidden.Contains(n) ? (ushort)0 : world.GetBlock(n);
-            var nShape = registry.Get(nId).Shape;
+            var nShape = registry.GetOrMissing(nId).Shape;
             if (nShape?.Group != arm.When.NeighborGroup) continue;
             if (arm.When.NeighborFacing is { } want)
             {

@@ -16,6 +16,15 @@ public class BlockRegistry
         Register(new BlockDefinition("base:air", false, new Color32(0, 0, 0)));
     }
 
+    /// <summary>
+    /// 未登録の ID の代わりに描く・扱う定義（目立つ赤紫の立方体。#380）。登録簿には入らない。
+    /// </summary>
+    public static readonly BlockDefinition Missing =
+        new("?missing", true, new Color32(255, 0, 255), Texture: "blocks");
+
+    /// <summary>描画と世界の読み取り用。未登録の ID は <see cref="Missing"/> を返す（例外で描画が止まらないように。#380）。</summary>
+    public BlockDefinition GetOrMissing(ushort id) => id < _definitions.Count ? _definitions[id] : Missing;
+
     /// <summary>登録済みブロック数。</summary>
     public int Count => _definitions.Count;
 
