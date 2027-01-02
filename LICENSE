@@ -60,6 +60,7 @@ B の条件に違反した人に対する B の許可は、違反の時に終了
 [ENGINE] tests/
 [ENGINE] tools/
 [ENGINE] tools/DevKit/
+[ENGINE] web/
 [ENGINE] scenes/
 [ENGINE] docs/
 [ENGINE] .github/

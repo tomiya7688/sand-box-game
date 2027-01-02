@@ -22,6 +22,8 @@
     <Compile Remove=".superpowers/**" />
     <!-- 検証ツール（tools/ModCheck）は Godot のプロジェクトに含めない -->
     <Compile Remove="tools/**" />
+    <!-- ブラウザ版の試作（web/、#532）は別プロジェクトでビルドする -->
+    <Compile Remove="web/**" />
     <!-- 各プロジェクトのビルド出力（bin / obj / .godot）も取り込まない -->
     <Compile Remove="**/bin/**" />
     <Compile Remove="**/obj/**" />
