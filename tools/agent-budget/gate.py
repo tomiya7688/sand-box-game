@@ -104,6 +104,9 @@ def main() -> int:
         return 0
     model = family(str(tool_input.get("model") or "").strip().lower())  # 台帳にも家系で記録する
     description = str(tool_input.get("description") or "").strip()
+    if not os.path.exists(log_path()):
+        # 台帳が無いと集計が 0 件から始まり、上限が効かない。黙って始めず、理由を出す（#494）。止めはしない
+        sys.stderr.write(f"予算の台帳が無いので、使用割合を 0 件から数えます（{log_path()}）。\n")
     ok, reason = decide(model, description, read_counts())
     if not ok:
         sys.stderr.write(reason + "\n")
