@@ -15,11 +15,33 @@ public sealed class HudWarnings
 
     private readonly HashSet<string> _seen = new();
     private readonly List<string> _pending = new();
+    // 定期保存のような「ラウンド」の中で出た文。次のラウンドで出なければ（成功した）記憶を消す（#228）
+    private HashSet<string>? _round;
+    private HashSet<string> _lastRound = new();
 
     /// <summary>画面に出す警告として溜める。同じ文を以前に溜めた（出した）ことがあれば何もしない。</summary>
     public void Add(string text)
     {
-        if (_seen.Add(text)) _pending.Add(text);
+        _round?.Add(text);
+        if (_seen.Add(text) && !_pending.Contains(text)) _pending.Add(text);
+    }
+
+    /// <summary>
+    /// 保存などの一回の処理（ラウンド）を始める。ラウンドの中で Add した文を覚え、EndRound で比べる。
+    /// </summary>
+    public void BeginRound() => _round = new HashSet<string>();
+
+    /// <summary>
+    /// ラウンドを終える。前のラウンドで出た文が今回は出なかったなら（成功したなら）記憶を消し、
+    /// 次に同じ失敗が起きたときにもう一度画面に出す（#228）。
+    /// </summary>
+    public void EndRound()
+    {
+        if (_round is null) return;
+        foreach (var text in _lastRound)
+            if (!_round.Contains(text)) _seen.Remove(text);
+        _lastRound = _round;
+        _round = null;
     }
 
     /// <summary>

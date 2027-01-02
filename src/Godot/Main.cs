@@ -810,6 +810,8 @@ public partial class Main : Node3D
     /// </summary>
     private string? SaveAll(int maxChunks, bool retryGaveUp = false)
     {
+        // 一回の保存を一つのラウンドとし、前の保存で出た失敗が今回は出なかったら記憶を消す（#228）
+        _warnings.BeginRound();
         var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
         _savePending = result.Pending > 0;
         foreach (var w in result.Warnings) Warn(w);
@@ -830,6 +832,7 @@ public partial class Main : Node3D
         var final = AutosaveRunner.ResultMessage(message, retryGaveUp, worldInfo == WorldInfoSaveOutcome.Failed, worldInfo == WorldInfoSaveOutcome.Skipped);
         // 結果の文も、変わったときだけ出す。同じ world.json の失敗が 30 秒ごとに続いても繰り返さない（#228）
         if (final != message && _finalNotice.ShouldShow(final)) _hud?.ShowMessage(final!, 5.0);
+        _warnings.EndRound();
         return final;
     }
 

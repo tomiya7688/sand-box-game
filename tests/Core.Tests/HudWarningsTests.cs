@@ -52,4 +52,39 @@ public class HudWarningsTests
         w.Add("x");
         Assert.Equal("y", w.TakeMessage());
     }
+
+    [Fact]
+    public void SameTextAfterItWasNotRepeatedInLaterRound_ShowsAgain()
+    {
+        // #228: 保存の失敗が止まった（次の保存ラウンドで出なかった）あとに同じ失敗が起きたら、もう一度出す
+        var w = new HudWarnings();
+        w.BeginRound();
+        w.Add("保存に失敗した");
+        Assert.Equal("保存に失敗した", w.TakeMessage());
+        w.EndRound();
+        w.BeginRound();
+        w.EndRound(); // 成功した（同じ文は出なかった）ラウンド
+        w.BeginRound();
+        w.Add("保存に失敗した");
+        Assert.Equal("保存に失敗した", w.TakeMessage());
+    }
+
+    [Fact]
+    public void SameTextInConsecutiveFailingRounds_StaysSuppressed()
+    {
+        // 失敗が続く間は、同じ文を 30 秒ごとに出さない（#228）
+        var w = new HudWarnings();
+        w.BeginRound();
+        w.Add("保存に失敗した");
+        Assert.Equal("保存に失敗した", w.TakeMessage());
+        w.EndRound();
+        w.BeginRound();
+        w.Add("保存に失敗した");
+        w.EndRound();
+        Assert.Null(w.TakeMessage());
+        w.BeginRound();
+        w.Add("保存に失敗した");
+        w.EndRound();
+        Assert.Null(w.TakeMessage());
+    }
 }
