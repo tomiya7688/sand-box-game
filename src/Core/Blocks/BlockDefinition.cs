@@ -3,8 +3,8 @@ namespace SandBox.Core;
 /// <summary>RGB色。Godot の Color に依存しないため Core 内で定義する。</summary>
 public readonly record struct Color32(byte R, byte G, byte B);
 
-/// <summary>ブロックの性質（名前、不透明か、色、任意の行動定義 ID、任意の接続形状、任意の模様名、動かせるか、液体か、任意の面ごとの模様、任意の表示名、光の強さ）。Light は 0（光らない）〜15。FallMultiplier は落下ダメージの係数（着地したブロックに掛ける。既定 1。#467）。</summary>
-public record BlockDefinition(string Name, bool IsOpaque, Color32 Color, string? Behavior = null, BlockShape? Shape = null, string? Texture = null, bool Movable = true, bool Liquid = false, BlockFaceTextures? Faces = null, string? DisplayName = null, bool? Translucent = null, bool Unbreakable = false, int Light = 0, bool Collides = true, float CollisionHeight = 0f, bool Climbable = false, double FallMultiplier = 1.0)
+/// <summary>ブロックの性質（名前、不透明か、色、任意の行動定義 ID、任意の接続形状、任意の模様名、動かせるか、液体か、任意の面ごとの模様、任意の表示名、光の強さ）。Light は 0（光らない）〜15。FallMultiplier は落下ダメージの係数（着地したブロックに掛ける。既定 1。#467）。RandomTick はランダムティックの規則（#475, #350）。</summary>
+public record BlockDefinition(string Name, bool IsOpaque, Color32 Color, string? Behavior = null, BlockShape? Shape = null, string? Texture = null, bool Movable = true, bool Liquid = false, BlockFaceTextures? Faces = null, string? DisplayName = null, bool? Translucent = null, bool Unbreakable = false, int Light = 0, bool Collides = true, float CollisionHeight = 0f, bool Climbable = false, double FallMultiplier = 1.0, IReadOnlyList<RandomTickRule>? RandomTick = null)
 {
     /// <summary>
     /// アルファで混ぜて描く（向こうが透けて見える）なら真。指定が無ければ偽（今まで通り切り抜きで描く。#158）。

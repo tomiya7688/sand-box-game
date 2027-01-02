@@ -118,6 +118,7 @@ public partial class Main : Node3D
     public World World => _world;
     public BlockRegistry Registry => _registry;
     public BehaviorEngine Engine => _engine;
+    public RandomTickEngine RandomTicks { get; private set; } = null!;
     public PlayerController Player => _player;
 
     /// <summary><see cref="WorldGeneratorNames.Resolve"/> が返す名前に対応する生成器を作る。</summary>
@@ -327,7 +328,8 @@ public partial class Main : Node3D
         _animatedBlockIds.Clear();
         _animatedBlockIds.UnionWith(AnimatedBlocks.Compute(_behaviorByBlock, _animations));
         _engine = new BehaviorEngine(_world, _behaviorByBlock, _active, _seed, _items, loader.Recipes);
-        _ticks = new TickScheduler(_world, _registry, startTick: startTick, engine: _engine);
+        _ticks = new TickScheduler(_world, _registry, startTick: startTick, engine: _engine,
+            randomTicks: RandomTicks = new RandomTickEngine(_world, _registry, new System.Random()));
 
         SetupGraphics();
 

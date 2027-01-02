@@ -94,6 +94,7 @@ ID の決め方は種類ごとに違う。
 | `collision_height` | いいえ | 0 より大きく 2 以下の数 | 当たり判定の高さ。形の各部分を下端からこの高さの柱にする（`base:fence` は 1.5） |
 | `climbable` | いいえ | 真偽値。既定 `false` | `true` なら、はしごのように上り下りできる |
 | `fall_multiplier` | いいえ | 0 以上 10 以下の数。既定 `1` | 着地したこのブロックの落下ダメージに掛ける係数（干し草は `0.2`）。`0` で無傷。液体の中に着地したときは係数によらず 0 |
+| `random_tick` | いいえ | 規則の配列 | ランダムティックで行う作用（下の「random_tick」） |
 
 未知のキーや型違いは、そのファイルのブロックを捨てる。
 
@@ -162,6 +163,26 @@ ID の決め方は種類ごとに違う。
 - `translucent` は描き方だけを変える。通す・通さないは `opaque` で決まる。
 
 ---
+
+### random_tick（ランダムティック）
+
+読み込み中のブロックから無作為に選び、`when` が成り立つ最初の規則を 1 つ行う。1 tick の処理数には上限がある。
+
+| キー | 内容 |
+|---|---|
+| `when.covered` | 真上が不透明なブロックか液体なら `true` |
+| `when.disconnected` | `from`（支えのブロック ID の配列）に、`through`（たどれるブロック。省くと自分）を `distance`（1〜8）歩以内でたどって届かないとき成り立つ。未読み込みの範囲に当たるときは何もしない |
+| `replace` | 自分をこのブロックに置き換える（`base:air` で消える） |
+| `spread` | `block` のマスを自分と同じブロックにする。`horizontal`・`up`・`down`（0〜4、既定 1）の範囲から `attempts`（1〜8、既定 1）回選ぶ。`when.covered` で先を絞れる |
+
+`replace` と `spread` はどちらか一方を書く。例（`mods/base/blocks/grass.json`）は、覆われたら土に戻り、そうでなければ近くの土へ広がる。
+
+```json
+"random_tick": [
+  { "when": { "covered": true }, "replace": "base:dirt" },
+  { "spread": { "block": "base:dirt", "horizontal": 1, "up": 1, "down": 3, "attempts": 4, "when": { "covered": false } } }
+]
+```
 
 ## 4. shape（形）
 

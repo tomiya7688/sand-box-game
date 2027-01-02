@@ -111,6 +111,7 @@ public class ModLoader
         knownGroups.UnionWith(_blocks.Groups);
         foreach (var mod in mods) LoadBlocks(mods, mod, Path.Combine(mod, "blocks"), knownGroups);
         WarnUnregisteredNeighborGroups();
+        WarnUnregisteredRandomTickBlocks();
         ResolveBehaviorBlocks();
         WarnEffectFreeBehaviors();
         foreach (var mod in mods) LoadItems(mod, Path.Combine(mod, "items"));
@@ -457,6 +458,21 @@ public class ModLoader
             }
         }
         return groups;
+    }
+
+    // random_tick が指すブロックは、全ブロックの登録後に確かめる（後の mod のブロックも指せる）
+    private void WarnUnregisteredRandomTickBlocks()
+    {
+        for (int id = 0; id < _blocks.Count; id++)
+        {
+            var def = _blocks.Get((ushort)id);
+            if (def.RandomTick is not { } rules) continue;
+            var names = rules.SelectMany(r => new[] { r.Replace, r.Spread?.Block }
+                .Concat(r.Disconnected?.From ?? Array.Empty<string>())
+                .Concat(r.Disconnected?.Through ?? Array.Empty<string>()));
+            foreach (var name in names.OfType<string>().Distinct().Where(n => !_blocks.TryIdOf(n, out _)))
+                _report.Warn($"{_blockFiles.GetValueOrDefault(def.Name, def.Name)}: random_tick のブロックが登録されていないため、その指定は使いません: {name}");
+        }
     }
 
     private void LoadBlocks(string[] mods, string modDir, string dir, IReadOnlySet<string> knownGroups)

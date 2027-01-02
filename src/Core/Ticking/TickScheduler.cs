@@ -11,16 +11,19 @@ public sealed class TickScheduler
     private readonly double _tickInterval;
     private readonly Dictionary<ushort, List<IBlockTicker>> _tickers = new();
     private readonly BehaviorEngine? _engine;
+    private readonly RandomTickEngine? _randomTicks;
     private double _accumulator;
     private readonly List<(WorldPos Pos, ushort Id)> _due = new();
 
-    public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20, long startTick = 0, BehaviorEngine? engine = null)
+    public TickScheduler(World world, BlockRegistry registry, int ticksPerSecond = 20, long startTick = 0, BehaviorEngine? engine = null,
+        RandomTickEngine? randomTicks = null)
     {
         if (ticksPerSecond <= 0) throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
         if (startTick < 0) throw new ArgumentOutOfRangeException(nameof(startTick)); // 負のティックは保存データに無い
         _world = world;
         _registry = registry;
         _engine = engine; // null なら動きは走らない
+        _randomTicks = randomTicks;
         _tickInterval = 1.0 / ticksPerSecond;
         TickCount = startTick; // 保存済みのティック数から再開する
     }
@@ -63,6 +66,7 @@ public sealed class TickScheduler
     {
         if (TickCount < long.MaxValue) TickCount++; // long の上限で折り返して負にしない（上限に留まる）
         _engine?.Tick(TickCount); // 動きの状態機械は 1 ティックに 1 回だけ進める
+        _randomTicks?.Tick();
         if (_tickers.Count == 0) return;
 
         // 先に「このティック開始時点で ticker を持つブロック」を集める。
