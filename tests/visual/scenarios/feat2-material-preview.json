@@ -1,6 +1,7 @@
 {
   "name": "feat2-material-preview",
   "setup": {
+    "reach": 8,
     "player": [4.5, 10.5, 16.5],
     "yaw_degrees": 0,
     "pitch_degrees": -5,

@@ -15,5 +15,6 @@
       { "when": { "neighbor_group": "fence", "dir": "west" },  "min": [0, 0.375, 0.4375], "max": [0.375, 0.5625, 0.5625] },
       { "when": { "neighbor_group": "fence", "dir": "west" },  "min": [0, 0.75, 0.4375], "max": [0.375, 0.9375, 0.5625] }
     ]
-  }
+  },
+  "collision_height": 1.5
 }

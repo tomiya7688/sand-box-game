@@ -88,6 +88,8 @@ public sealed partial class VisualCheckHarness : Node
         // 視点の位置のチャンクを読み込ませるため、位置だけは準備の前に移す。ブロックと向きは準備ができてから適用する
         var s = scenario.Setup;
         player.GlobalPosition = new Vector3((float)s.PlayerX, (float)s.PlayerY, (float)s.PlayerZ);
+        // 読込と設定の間は落ちないように飛行で浮かせる（台本の flying は設定の後に反映する）
+        player.Flying = true;
     }
 
     public override void _Process(double delta)
@@ -157,6 +159,8 @@ public sealed partial class VisualCheckHarness : Node
         }
         _player.GlobalPosition = new Vector3((float)s.PlayerX, (float)s.PlayerY, (float)s.PlayerZ);
         _player.SetLook(s.YawDegrees, s.PitchDegrees);
+        _player.Flying = s.Flying;
+        if (s.Reach is { } reach) _player.ReachDistance = (float)reach;
         _settleUntil = _frames + SettleFrames;
         _phase = Phase.Settle;
     }
@@ -224,7 +228,11 @@ public sealed partial class VisualCheckHarness : Node
     /// <summary>視点の手を始める。位置は移してから、向きを設定する。</summary>
     private void BeginView(int index, ViewStep view)
     {
-        if (view.Player is { } p) _player.GlobalPosition = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+        if (view.Player is { } p)
+        {
+            _player.GlobalPosition = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+            _player.Flying = _scenario.Setup.Flying;
+        }
         _player.SetLook(view.YawDegrees, view.PitchDegrees);
         _viewIndex = index;
         _viewFrames = 0;
@@ -415,6 +423,10 @@ public sealed partial class VisualCheckHarness : Node
         }
 
         public string? StateAt(WorldPos pos) => _engine.CurrentStateName(pos);
+
+        public Vec3? PlayerPosition() => new Vec3(_player.GlobalPosition.X, _player.GlobalPosition.Y, _player.GlobalPosition.Z);
+
+        public bool? Flying() => _player.Flying;
     }
 
     /// <summary>撮った画像とカメラを、画素の検査へ渡す。</summary>

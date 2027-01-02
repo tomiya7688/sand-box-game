@@ -1,0 +1,42 @@
+{
+  "name": "walk-shapes-fly",
+  "setup": {
+    "flying": false,
+    "player": [8.5, 11.5, 14.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -35,
+    "blocks": [
+      { "block": "base:slab", "fill": [7, 9, 13, 9, 9, 13] },
+      { "block": "base:stairs", "fill": [7, 9, 12, 9, 9, 12], "facing": "north" },
+      { "block": "base:stone", "fill": [7, 9, 10, 9, 9, 11] },
+      { "block": "base:fence", "fill": [7, 10, 10, 9, 10, 10] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.5 },
+    { "snap": "01-start", "expect": [ { "flying": false } ] },
+    { "keydown": "w" },
+    { "wait": 1.5 },
+    { "keydown": "space" },
+    { "wait": 1.0 },
+    { "keyup": "space" },
+    { "keyup": "w" },
+    { "wait": 1.0 },
+    { "snap": "02-stairs-up-fence-stops", "expect": [ { "player_in": { "from": [8.4, 11.6, 10.85], "to": [8.6, 11.64, 11.0] } } ] },
+    { "key": "space" },
+    { "wait": 0.05 },
+    { "keydown": "space" },
+    { "wait": 0.8 },
+    { "keyup": "space" },
+    { "wait": 0.5 },
+    { "snap": "03-flying", "expect": [ { "flying": true }, { "player_in": { "from": [8.4, 14.0, 10.8], "to": [8.6, 30.0, 11.1] } } ] },
+    { "keydown": "w" },
+    { "wait": 0.5 },
+    { "keyup": "w" },
+    { "keydown": "shift" },
+    { "wait": 2.5 },
+    { "keyup": "shift" },
+    { "wait": 0.5 },
+    { "snap": "04-landed", "expect": [ { "flying": false } ] }
+  ]
+}

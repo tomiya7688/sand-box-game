@@ -7,14 +7,14 @@ namespace SandBox.Core;
 public static class ScenarioJson
 {
     private static readonly string[] RootAllowed = { "name", "setup", "steps", "expect_files", "expect_png_size", "fixture_mods" };
-    private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor", "containers" };
+    private static readonly string[] SetupAllowed = { "player", "yaw_degrees", "pitch_degrees", "blocks", "floor", "containers", "flying", "reach" };
     private static readonly string[] ContainerAllowed = { "pos", "items" };
     private static readonly string[] BlockAllowed = { "block", "pos", "fill", "facing" };
     /// <summary>setup.blocks の fill で置くマスの合計の上限。</summary>
     private const int MaxFillCells = 4096;
     private static readonly string[] ExpectKinds = { "selected_block", "look_block", "block_at", "state_at",
         "band_luminance_delta", "band_blue_red_delta", "image_mean_color", "point_luminance_ratio", "point_fog_distance", "region_variation",
-        "frame_diff_ratio", "point_foam_brightness", "point_color_distance", "point_blue_red_delta", "block_count" };
+        "frame_diff_ratio", "point_foam_brightness", "point_color_distance", "point_blue_red_delta", "block_count", "player_in", "flying" };
     private static readonly string[] ViewAllowed = { "player", "yaw_degrees", "pitch_degrees" };
     private static readonly string[] BlockAtAllowed = { "pos", "block" };
     private static readonly string[] BlockCountAllowed = { "from", "to", "block", "count" };
@@ -208,7 +208,14 @@ public static class ScenarioJson
                 containers.Add(new SetupContainer(new WorldPos((int)x, (int)y, (int)z), items));
             }
         }
-        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor, terrainOne, terrainTwo, containers);
+        var flying = true;
+        if (el.TryGetProperty("flying", out var flyingEl))
+        {
+            if (flyingEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw Fail("setup.flying", "flying は真偽値です");
+            flying = flyingEl.GetBoolean();
+        }
+        double? reach = el.TryGetProperty("reach", out _) ? Number(el, "reach", "setup", 0, 64, 0) : null;
+        return new ScenarioSetup(px, py, pz, yaw, pitch, blocks, noFloor, terrainOne, terrainTwo, containers, flying, reach);
     }
 
     /// <summary>setup.blocks の 1 件を読み、置くマスを blocks に足す。pos は 1 マス、fill は範囲内の全マス。</summary>
@@ -438,6 +445,24 @@ public static class ScenarioJson
                 if (v.ValueKind != JsonValueKind.String || !NamespacedId.TryParse(v.GetString(), out _))
                     throw Fail(lp, "look_block は ID 文字列か null です");
                 return new LookBlockExpect(v.GetString());
+            }
+            case "player_in":
+            {
+                CheckKeys(el, new[] { "player_in" }, path);
+                var pp = JsonPath.Prop(path, "player_in");
+                var inner = el.GetProperty("player_in");
+                if (inner.ValueKind != JsonValueKind.Object) throw Fail(pp, "player_in がオブジェクトではありません");
+                CheckKeys(inner, new[] { "from", "to" }, pp);
+                var from = ParseWorldPoint(RequireElement(inner, "from", pp), JsonPath.Prop(pp, "from"));
+                var to = ParseWorldPoint(RequireElement(inner, "to", pp), JsonPath.Prop(pp, "to"));
+                return new PlayerInExpect(from, to);
+            }
+            case "flying":
+            {
+                CheckKeys(el, new[] { "flying" }, path);
+                var v = el.GetProperty("flying");
+                if (v.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw Fail(JsonPath.Prop(path, "flying"), "flying は真偽値です");
+                return new FlyingExpect(v.GetBoolean());
             }
             case "block_at":
             {

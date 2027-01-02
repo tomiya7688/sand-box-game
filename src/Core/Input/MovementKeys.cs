@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace SandBox.Core;
 
-/// <summary>移動に使うキー（WASD・Space・Shift）。Godot 非依存。</summary>
+/// <summary>移動に使うキー（WASD・Space・Shift・Ctrl）。Godot 非依存。</summary>
 public enum MoveKey
 {
     Forward,
@@ -11,6 +11,8 @@ public enum MoveKey
     Right,
     Up,
     Down,
+    /// <summary>走る（Ctrl）。向きには含めない。</summary>
+    Sprint,
 }
 
 /// <summary>

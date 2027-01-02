@@ -15,6 +15,8 @@ public static class ExpectationEvaluator
         BlockAtExpect b => EvaluateBlockAt(probe, b),
         BlockCountExpect bc => EvaluateBlockCount(probe, bc),
         StateAtExpect st => EvaluateStateAt(probe, st),
+        PlayerInExpect p => EvaluatePlayerIn(probe, p),
+        FlyingExpect f => new CheckOutcome("flying", probe.Flying() == f.Value, f.Value.ToString(), probe.Flying()?.ToString()),
         _ => throw new InvalidOperationException($"未対応の検査です: {e.GetType().Name}"),
     };
 
@@ -236,6 +238,14 @@ public static class ExpectationEvaluator
     {
         var actual = probe.BlockAt(b.Pos);
         return new CheckOutcome("block_at", actual == b.Block, $"{FormatPos(b.Pos)}={b.Block}", actual);
+    }
+
+    private static CheckOutcome EvaluatePlayerIn(IGameProbe probe, PlayerInExpect e)
+    {
+        var expected = FormattableString.Invariant($"({e.From.X}, {e.From.Y}, {e.From.Z})〜({e.To.X}, {e.To.Y}, {e.To.Z})");
+        if (probe.PlayerPosition() is not { } p) return new CheckOutcome("player_in", false, expected, null);
+        bool inside = p.X >= e.From.X && p.X <= e.To.X && p.Y >= e.From.Y && p.Y <= e.To.Y && p.Z >= e.From.Z && p.Z <= e.To.Z;
+        return new CheckOutcome("player_in", inside, expected, FormattableString.Invariant($"({p.X:0.###}, {p.Y:0.###}, {p.Z:0.###})"));
     }
 
     private static CheckOutcome EvaluateStateAt(IGameProbe probe, StateAtExpect st)

@@ -1,6 +1,7 @@
 {
   "name": "structure-place-cottage",
   "setup": {
+    "reach": 8,
     "player": [
       8.5,
       10.5,

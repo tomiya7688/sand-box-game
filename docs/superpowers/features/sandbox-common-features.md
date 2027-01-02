@@ -36,7 +36,7 @@
 | 溶岩の流れ | 未実装 #299 | Minecraft、Terraria |
 | 火の広がり | 未実装 #298 | Minecraft、Terraria |
 | ハーフブロック | 実装済 | 全作品（mods/base/blocks/slab.json） |
-| はしご | 未実装 #363 | 全作品 |
+| はしご | 実装済 | 全作品 |
 | チェスト（中身） | 実装済 | 全作品（src/Core/Containers/、mods/base/behaviors/chest.json の container、tests/visual/scenarios/chest-contents.json。最小版: 右クリックで 1 個ずつ出し入れ） |
 | 松明・光源 | 実装済 | 全作品（mods/base/blocks/torch.json。block の light） |
 | ベッド | 未実装 #314 | Minecraft、DQB2 |
@@ -45,7 +45,7 @@
 | 自動保存 | 実装済 | 全作品（src/Core/Storage/AutosaveRunner.cs、tests/Core.Tests/ChunkSaveFailureWorldInfoTests.cs） |
 | 自然な地形の生成 | 実装済 | 全作品（src/Core/Generation/TerrainOneGenerator.cs、tests/Core.Tests/TerrainOneTimingTests.cs、tests/Core.Tests/TerrainOneGeneratorTests.cs、台本 tests/visual/scenarios/visual-terrain1.json） |
 | 水中の移動 | 未実装 #243 | 全作品 |
-| 飛ぶ以外の移動（歩く・跳ぶ・重力） | 未実装 #283 | 全作品 |
+| 飛ぶ以外の移動（歩く・跳ぶ・重力） | 実装済 | 全作品 |
 | 木と葉の成長（苗木） | 未実装 #315 | Minecraft、Terraria |
 | 作物・畑 | 未実装 #313 | Minecraft、Terraria、Luanti |
 | 地下の洞窟 | 未実装 #316 | 全作品 |

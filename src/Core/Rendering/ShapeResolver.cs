@@ -17,12 +17,20 @@ public static class ShapeResolver
         var shape = registry.GetOrMissing(world.GetBlock(pos)).Shape;
         if (shape is null) return Array.Empty<Box>();
 
-        int turns = 0;
+        var facing = Facing.North;
         if (shape.HasFacing)
         {
-            if (world.GetFacing(pos) is { } ownFacing) turns = (int)ownFacing;
+            if (world.GetFacing(pos) is { } ownFacing) facing = ownFacing;
             else warnings?.Add($"向きの記録が無い向き付きブロックを North で描きました: {pos}");
         }
+        return ResolveShape(world, pos, shape, facing, registry, hidden);
+    }
+
+    /// <summary>形 shape を向き facing で pos に置いたときのパーツ。まだ置いていないブロックの当たり判定にも使う（#283）。</summary>
+    public static IReadOnlyList<Box> ResolveShape(World world, WorldPos pos, BlockShape shape, Facing facing, BlockRegistry registry,
+        IReadOnlySet<WorldPos>? hidden = null)
+    {
+        int turns = shape.HasFacing ? (int)facing : 0;
         var parts = new List<Box> { Rotate(shape.Center, turns) };
         foreach (var arm in shape.Arms)
         {

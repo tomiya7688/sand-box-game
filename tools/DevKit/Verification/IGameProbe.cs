@@ -17,4 +17,10 @@ public interface IGameProbe
 
     /// <summary>指定位置のブロックの状態名。動きを持たない・未読込は null。</summary>
     string? StateAt(WorldPos pos);
+
+    /// <summary>プレイヤーの目の位置。分からなければ null。</summary>
+    Vec3? PlayerPosition() => null;
+
+    /// <summary>飛行中か。分からなければ null。</summary>
+    bool? Flying() => null;
 }

@@ -1,6 +1,7 @@
 {
   "name": "esc-after-focus",
   "setup": {
+    "reach": 8,
     "player": [8.5, 10.5, 16.5],
     "yaw_degrees": 0,
     "pitch_degrees": -5,

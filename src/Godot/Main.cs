@@ -344,6 +344,7 @@ public partial class Main : Node3D
         _playerState.RespawnResolver = p => RespawnSpot.Resolve(_world, p);
         var initialBlock = loader.WorldGen.TryGet(TerrainOneBuilder.WorldGenId, out var defaultWg) ? defaultWg.Stone : null;
         _player.SetWarningSink(Warn);
+        _player.SetAnimations(_animations);
         _player.Setup(_world, _registry, _items, _engine, placeable, _playerState, initialBlock);
         // 画面下のアイテムバー: 先頭 9 件を枠にし、選んでいる枠を強調する
         _hud?.SetItemBar(ItemBarSlots.Visible(placeable).Select(id => (_registry.Get(id).Name, ItemBarIcon(_registry.Get(id)))).ToList(), () => _player.SelectedSlotIndex);

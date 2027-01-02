@@ -10,10 +10,12 @@ public sealed record Scenario(string Name, ScenarioSetup Setup, IReadOnlyList<Sc
 public sealed record PngSizeExpect(string File, int Width, int Height);
 
 /// <summary>台本の初期状態。プレイヤーの位置と向き、置くブロックの一覧。NoFloor が true なら既定の平らな地面を作らない（開発用）。
-/// TerrainOne が true なら terrain-1 系の地形で始める（seed 12345）。TerrainTwo は TerrainOne と併用し、洞窟あり（terrain-2）にする。両方 false は平らな地面。</summary>
+/// TerrainOne が true なら terrain-1 系の地形で始める（seed 12345）。TerrainTwo は TerrainOne と併用し、洞窟あり（terrain-2）にする。両方 false は平らな地面。
+/// Flying（既定 true）は開始が飛行か。false なら歩行（重力あり）で始める（#283）。
+/// Reach はブロック操作の距離。省略はゲームと同じ。遠くから狙う台本だけが指定する。</summary>
 public sealed record ScenarioSetup(double PlayerX, double PlayerY, double PlayerZ, double YawDegrees, double PitchDegrees,
     IReadOnlyList<SetupBlock> Blocks, bool NoFloor = false, bool TerrainOne = false, bool TerrainTwo = false,
-    IReadOnlyList<SetupContainer>? Containers = null);
+    IReadOnlyList<SetupContainer>? Containers = null, bool Flying = true, double? Reach = null);
 
 /// <summary>初期状態で入れておく容器の中身（容器のブロックは blocks で置く）。Items はアイテム名 → 個数。</summary>
 public sealed record SetupContainer(WorldPos Pos, IReadOnlyDictionary<string, int> Items);
@@ -75,6 +77,12 @@ public sealed record BlockCountExpect(WorldPos From, WorldPos To, string Block, 
 
 /// <summary>指定位置のブロックの状態名。</summary>
 public sealed record StateAtExpect(WorldPos Pos, string State) : Expectation;
+
+/// <summary>プレイヤーの目の位置が From〜To の箱の中にある。</summary>
+public sealed record PlayerInExpect(WorldPoint From, WorldPoint To) : Expectation;
+
+/// <summary>飛行中かどうか。</summary>
+public sealed record FlyingExpect(bool Value) : Expectation;
 
 /// <summary>画面高さに対する帯。0..1、Top &lt; Bottom。</summary>
 public readonly record struct Band(double Top, double Bottom);

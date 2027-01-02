@@ -5,10 +5,9 @@ using SandBox.Core;
 
 namespace SandBox.GodotLayer;
 
-/// <summary>WASD + マウスで動く簡易フライカメラ。</summary>
+/// <summary>WASD + マウスで動くプレイヤー（目の位置のカメラ）。移動の規則は Core の PlayerMotion（歩行と飛行、#283）。</summary>
 public partial class PlayerController : Camera3D
 {
-    [Export] public float Speed { get; set; } = FlyMovement.Speed;
     // 感度は 0 〜 LookLimits.MaxSensitivity に収める（大きすぎると視点が一瞬で飛ぶ・NaN が入る、#205）
     [Export]
     public float MouseSensitivity
@@ -19,11 +18,16 @@ public partial class PlayerController : Camera3D
     private float _mouseSensitivity = 0.003f;
 
     /// <summary>ブロック操作の到達距離。</summary>
-    [Export] public float ReachDistance { get; set; } = 8f;
+    [Export] public float ReachDistance { get; set; } = PlayerMotion.Reach;
 
     private float _yaw;
     private float _pitch;
     private World? _world;
+    private readonly PlayerMotion _motion = new();
+    private BlockCollision? _collision;
+    private AnimationRegistry? _animations;
+    /// <summary>マウスが出ている間の移動の入力（何も押していない。重力は働く）。</summary>
+    private readonly MovementKeys _noKeys = new();
     private BlockRegistry? _registry;
     private ushort _selectedId;
     /// <summary>設置するブロックが決まっているか。false のとき（base:stone 未登録など）は置かない。空気（0）を置くことは無い。</summary>
@@ -60,6 +64,7 @@ public partial class PlayerController : Camera3D
         _engine = engine;
         _placeable = placeable;
         _actor = actor;
+        _collision = new BlockCollision(world, AnimationPoseAt);
         // 初期値が未登録・空気のときの決め方と警告は Core（InitialBlockChoice）。空気は置かない（#180）
         ushort? initialId = !string.IsNullOrEmpty(initialBlockName) && registry.TryIdOf(initialBlockName, out var id) ? id : null;
         var choice = InitialBlockChoice.Choose(initialId, initialBlockName, placeable);
@@ -69,6 +74,20 @@ public partial class PlayerController : Camera3D
             _hasSelection = true;
         }
         if (choice.Warning is { } warning) _warn(warning);
+    }
+
+    /// <summary>開いたドアなど、動いた形の当たり判定に使うアニメーションの定義を受け取る。</summary>
+    public void SetAnimations(AnimationRegistry animations) => _animations = animations;
+
+    private (AnimationDefinition, float)? AnimationPoseAt(WorldPos p) =>
+        _engine?.CurrentPlayback(p) is { } playback && _animations is not null && _animations.TryGet(playback.AnimationId, out var def)
+            ? (def!, playback.StartSeconds) : null;
+
+    /// <summary>飛行中か。ゲームは歩行で始まる。</summary>
+    public bool Flying
+    {
+        get => _motion.Flying;
+        set => _motion.Flying = value;
     }
 
     /// <summary>警告を画面にも出す出口を受け取る（#83）。Setup より前に呼ぶ。</summary>
@@ -261,10 +280,12 @@ public partial class PlayerController : Camera3D
         else if (@event is InputEventKey { Echo: false } moveKey && MoveKeyOf(moveKey.Keycode) is { } mk)
         {
             _keys.Set(mk, moveKey.Pressed);
+            // 押した瞬間は別に伝える（短い押下のジャンプと、2 回押しの飛行切り替え・走り）
+            if (moveKey.Pressed && _mouse.Mode == MouseCaptureMode.Captured) _motion.Press(mk);
         }
     }
 
-    /// <summary>移動に使うキー（WASD・Space・Shift）。それ以外は null。</summary>
+    /// <summary>移動に使うキー（WASD・Space・Shift・Ctrl）。それ以外は null。</summary>
     private static MoveKey? MoveKeyOf(Key key) => key switch
     {
         Key.W => MoveKey.Forward,
@@ -273,19 +294,20 @@ public partial class PlayerController : Camera3D
         Key.D => MoveKey.Right,
         Key.Space => MoveKey.Up,
         Key.Shift => MoveKey.Down,
+        Key.Ctrl => MoveKey.Sprint,
         _ => null,
     };
 
     public override void _Process(double delta)
     {
-        // マウスが出ている間（Esc で解放した後）は移動を止める（#484）。解放中は視点もクリックも止まり、移動だけ続くと操作が分かれるため
-        var move = _mouse.Mode == MouseCaptureMode.Captured ? _keys.Intent() : default;
-        if (!move.IsZero)
+        // マウスが出ている間（Esc で解放した後）はキーによる移動を止める（#484）。重力は働く
+        if (_collision is not null)
         {
             // 移動の規則は Core（ブラウザと共用、#532）
-            var basis = GlobalTransform.Basis;
             var p = GlobalPosition;
-            var next = FlyMovement.Step(new Vec3(p.X, p.Y, p.Z), ToVec3(-basis.Z), ToVec3(basis.X), move, Speed, delta);
+            var keys = _mouse.Mode == MouseCaptureMode.Captured ? _keys : _noKeys;
+            bool canSprint = _actor is null || _actor.Hunger > PlayerMotion.SprintHungerThreshold;
+            var next = _motion.Update(_collision, new Vec3(p.X, p.Y, p.Z), delta, _yaw, keys, canSprint);
             GlobalPosition = new Vector3(next.X, next.Y, next.Z);
         }
 
@@ -293,8 +315,6 @@ public partial class PlayerController : Camera3D
         UpdatePlacementHint();
         UpdatePlacementPreview();
     }
-
-    private static Vec3 ToVec3(Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>置く位置の予告に使う半透明の箱。World の子にはせず、カメラの子で TopLevel にして絶対座標で置く。</summary>
     private MeshInstance3D? _previewBox;
@@ -354,7 +374,16 @@ public partial class PlayerController : Camera3D
     }
 
     /// <summary>置けるか。予告の色と設置の判定は、どちらも Core の SinglePlacement.CanPlace を使う。</summary>
-    private bool CanPlaceAt(WorldPos target) => _world is not null && SinglePlacement.CanPlace(_world, target);
+    private bool CanPlaceAt(WorldPos target) => _world is not null && PlacementRefusal(target) is null;
+
+    /// <summary>今の向きで選択中のブロックを target に置けない理由。自分の体と重なる置き方も断る（#283）。</summary>
+    private string? PlacementRefusal(WorldPos target)
+    {
+        if (_world is null) return null;
+        var d = -GlobalTransform.Basis.Z;
+        var body = PlayerMotion.Body(new Vec3(GlobalPosition.X, GlobalPosition.Y, GlobalPosition.Z));
+        return SinglePlacement.Refusal(_world, target, body, _hasSelection ? _selectedId : (ushort)0, FacingMath.FromLook(d.X, d.Z));
+    }
 
     /// <summary>構造物を置く前の半透明の表示。TopLevel で絶対座標に置く。</summary>
     private StructureGhostNode? _ghost;
@@ -782,7 +811,7 @@ public partial class PlayerController : Camera3D
             _showMessage(InitialBlockChoice.NoSelectionNotice);
             return;
         }
-        if (SinglePlacement.Refusal(_world, target) is { } refusal)
+        if (PlacementRefusal(target) is { } refusal)
         {
             _showMessage($"置けません: {refusal}");
             return;
@@ -837,7 +866,7 @@ public partial class PlayerController : Camera3D
                 return;
             }
             // 予告と同じ規則（空気のマスだけ、範囲内、読み込み済み）。空気でないマスには置かない。理由を一言出す（#101）
-            if (SinglePlacement.Refusal(_world, target) is { } refusal)
+            if (PlacementRefusal(target) is { } refusal)
             {
                 _showMessage($"置けません: {refusal}");
                 return;

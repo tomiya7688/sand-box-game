@@ -1,0 +1,26 @@
+{
+  "name": "walk-jump-wall",
+  "setup": {
+    "flying": false,
+    "player": [8.5, 11.5, 14.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -20,
+    "blocks": [
+      { "block": "base:stone", "fill": [5, 9, 11, 11, 11, 11] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.5 },
+    { "snap": "01-landed", "expect": [ { "flying": false }, { "player_in": { "from": [8.4, 10.6, 14.4], "to": [8.6, 10.64, 14.6] } } ] },
+    { "keydown": "space" },
+    { "snap": "02-jumping", "within_seconds": 3, "expect": [ { "player_in": { "from": [8.4, 11.3, 14.4], "to": [8.6, 11.9, 14.6] } } ] },
+    { "keyup": "space" },
+    { "wait": 1.0 },
+    { "snap": "03-landed-again", "expect": [ { "player_in": { "from": [8.4, 10.6, 14.4], "to": [8.6, 10.64, 14.6] } } ] },
+    { "keydown": "w" },
+    { "wait": 2.0 },
+    { "keyup": "w" },
+    { "wait": 0.5 },
+    { "snap": "04-stopped-at-wall", "expect": [ { "player_in": { "from": [8.4, 10.6, 12.29], "to": [8.6, 10.64, 12.31] } } ] }
+  ]
+}

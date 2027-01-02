@@ -1,4 +1,4 @@
-// #532 の試作。?bench なら計測だけ、無ければ地形を描いて飛ぶ（WASD・Space・Shift、矢印で視点）。
+// #532 の試作。?bench なら計測だけ、無ければ地形を描いて歩く（WASD・Space（2 回で飛行）・Shift・Ctrl、矢印で視点）。
 import { dotnet } from './_framework/dotnet.js';
 
 const log = document.getElementById('log');
@@ -75,7 +75,12 @@ async function play() {
   times.uploadMs = performance.now() - t;
 
   const keys = {};
-  addEventListener('keydown', e => keys[e.code] = true);
+  // 押した瞬間は別に伝える（短い押下のジャンプと、2 回押しの飛行切り替え・走り）。番号は MoveKey の順
+  const moveKeys = { KeyW: 0, KeyS: 1, KeyA: 2, KeyD: 3, Space: 4, ShiftLeft: 5, ShiftRight: 5, ControlLeft: 6, ControlRight: 6 };
+  addEventListener('keydown', e => {
+    if (e.code in moveKeys) { e.preventDefault(); if (!e.repeat) api.Press(moveKeys[e.code]); }
+    keys[e.code] = true;
+  });
   addEventListener('keyup', e => keys[e.code] = false);
   // フォーカスを外すと離しが届かないので、全部離した扱いにする（Godot 版と同じ、#136）
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -88,8 +93,8 @@ async function play() {
     const dt = Math.max(0, Math.min((now - last) / 1000, 8 / 60)); last = now;
     yaw += dt * 1.8 * ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0));
     pitch = Math.max(-1.5, Math.min(1.5, pitch + dt * 1.2 * ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0))));
-    const eye = api.Step(dt, yaw, pitch, !!keys.KeyW, !!keys.KeyS, !!keys.KeyA, !!keys.KeyD,
-      !!keys.Space, !!(keys.ShiftLeft || keys.ShiftRight));
+    const eye = api.Step(dt, yaw, !!keys.KeyW, !!keys.KeyS, !!keys.KeyA, !!keys.KeyD,
+      !!keys.Space, !!(keys.ShiftLeft || keys.ShiftRight), !!(keys.ControlLeft || keys.ControlRight));
     const [x, y, z] = eye;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(.62, .75, .9, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -97,7 +102,7 @@ async function play() {
     gl.uniform3fv(uEye, eye);
     for (const m of meshes) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
     window.sbx.position = [x, y, z]; window.sbx.frames = ++frames;
-    log.textContent = `pos ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}`;
+    log.textContent = `pos ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}${api.Flying() ? ' fly' : ''}`;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

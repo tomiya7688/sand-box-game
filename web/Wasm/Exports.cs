@@ -119,14 +119,19 @@ public static partial class Exports
         return result.ToArray();
     }
 
-    // 移動は Godot 版と同じ Core の規則（FlyMovement）。位置は目の位置
+    // 移動は Godot 版と同じ Core の規則（PlayerMotion）。位置は目の位置
     private static Vec3 _position;
     private static readonly MovementKeys Keys = new();
+    private static readonly PlayerMotion Motion = new();
 
-    /// <summary>yaw, pitch はラジアン。残りは移動キーが押されているか。戻り値は目の位置。</summary>
+    /// <summary>移動キーが押された瞬間。key は MoveKey の順番（ジャンプと 2 回押しの判定に使う）。</summary>
     [JSExport]
-    public static double[] Step(double dt, double yaw, double pitch,
-        bool forward, bool back, bool left, bool right, bool up, bool down)
+    public static void Press(int key) => Motion.Press((MoveKey)key);
+
+    /// <summary>yaw はラジアン。残りは移動キーが押されているか。戻り値は目の位置。</summary>
+    [JSExport]
+    public static double[] Step(double dt, double yaw,
+        bool forward, bool back, bool left, bool right, bool up, bool down, bool sprint)
     {
         Keys.Set(MoveKey.Forward, forward);
         Keys.Set(MoveKey.Back, back);
@@ -134,8 +139,11 @@ public static partial class Exports
         Keys.Set(MoveKey.Right, right);
         Keys.Set(MoveKey.Up, up);
         Keys.Set(MoveKey.Down, down);
-        var axes = FlyMovement.Axes((float)yaw, LookLimits.ClampPitch((float)pitch, 0f));
-        _position = FlyMovement.Step(_position, axes.Forward, axes.Right, Keys.Intent(), FlyMovement.Speed, dt);
+        Keys.Set(MoveKey.Sprint, sprint);
+        _position = Motion.Update(new BlockCollision(_world), _position, dt, (float)yaw, Keys);
         return new double[] { _position.X, _position.Y, _position.Z };
     }
+
+    [JSExport]
+    public static bool Flying() => Motion.Flying;
 }

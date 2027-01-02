@@ -6,8 +6,8 @@ namespace SandBox.Core;
 /// <summary>ブロック定義 JSON の読み込みと検証。</summary>
 internal static class BlockJson
 {
-    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light" };
-    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light" };
+    private static readonly string[] Allowed = { "id", "opaque", "color", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light", "collision", "collision_height", "climbable" };
+    private static readonly string[] Optional = { "opaque", "behavior", "shape", "texture", "textures", "movable", "liquid", "name", "translucent", "unbreakable", "light", "collision", "collision_height", "climbable" };
 
     /// <summary>
     /// 成功なら定義を返す。失敗なら null を返し、理由を error に入れる。
@@ -138,6 +138,29 @@ internal static class BlockJson
                 if (liEl.ValueKind != JsonValueKind.Number || !liEl.TryGetInt32(out light) || light < 0 || light > BlockLight.Max)
                 { error = "light は 0〜15 の整数である必要があります"; return null; }
             }
+            // 当たり判定（collision）は任意。既定は真。偽なら体がすり抜ける（たいまつ・作物など、Issue #283）。
+            bool collides = true;
+            if (root.TryGetProperty("collision", out var cnEl) && cnEl.ValueKind != JsonValueKind.Null)
+            {
+                if (cnEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                { error = "collision が真偽値ではありません"; return null; }
+                collides = cnEl.GetBoolean();
+            }
+            // 当たり判定の高さ（collision_height）は任意。指定すると、形の各部分を下端 0 からこの高さまでの柱にする（柵は 1.5）。
+            float collisionHeight = 0f;
+            if (root.TryGetProperty("collision_height", out var chEl) && chEl.ValueKind != JsonValueKind.Null)
+            {
+                if (chEl.ValueKind != JsonValueKind.Number || !chEl.TryGetSingle(out collisionHeight) || !(collisionHeight > 0f && collisionHeight <= 2f))
+                { error = "collision_height は 0 より大きく 2 以下の数である必要があります"; return null; }
+            }
+            // はしごのように上り下りできる（climbable）は任意。既定は偽。
+            bool climbable = false;
+            if (root.TryGetProperty("climbable", out var clEl) && clEl.ValueKind != JsonValueKind.Null)
+            {
+                if (clEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                { error = "climbable が真偽値ではありません"; return null; }
+                climbable = clEl.GetBoolean();
+            }
             // 表示名（name）は任意。無ければ null（画面では ID を出す）。文字列以外は拒否する。
             string? displayName = null;
             if (root.TryGetProperty("name", out var nameEl) && nameEl.ValueKind != JsonValueKind.Null)
@@ -146,7 +169,7 @@ internal static class BlockJson
                 { error = "name が文字列ではありません"; return null; }
                 displayName = nameEl.GetString();
             }
-            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces, displayName, translucent, unbreakable, light);
+            return new BlockDefinition(id!, opaque, new Color32(c[0], c[1], c[2]), behavior, shape, texture, movable, liquid, faces, displayName, translucent, unbreakable, light, collides, collisionHeight, climbable);
         }
         // GetString は不正なサロゲートで InvalidOperationException を投げる
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
