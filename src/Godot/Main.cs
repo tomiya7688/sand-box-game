@@ -145,6 +145,20 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        // 捕まらなかった例外は log に残してから、そのまま投げ直す（Issue #322）
+        try
+        {
+            ReadyBody();
+        }
+        catch (System.Exception e)
+        {
+            GameLog.RecordUnhandled("_Ready", e);
+            throw;
+        }
+    }
+
+    private void ReadyBody()
+    {
         _registry = new BlockRegistry();
 
         // 最初に mod を読む（ブロック・アイテム・行動定義・アニメーション）。地形生成はここで登録された ID を使う
@@ -500,6 +514,20 @@ public partial class Main : Node3D
     private bool IsIsolated() => Config.Isolated;
 
     public override void _Process(double delta)
+    {
+        // 捕まらなかった例外は log に残してから、そのまま投げ直す（Issue #322）
+        try
+        {
+            ProcessBody(delta);
+        }
+        catch (System.Exception e)
+        {
+            GameLog.RecordUnhandled("_Process", e);
+            throw;
+        }
+    }
+
+    private void ProcessBody(double delta)
     {
         if (_startRefused) return;
         _starting = false;
