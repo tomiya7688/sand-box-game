@@ -83,4 +83,18 @@ public class BlockRegistry
             throw new ArgumentOutOfRangeException(nameof(id), id, $"範囲外のブロック ID です: {id}（登録数 {_definitions.Count}）");
         return _definitions[id];
     }
+
+    /// <summary>
+    /// 登録されているかを確かめて定義を引く。未登録（mod を外した後の保存データなど）は例外にせず false を返す（#380）。
+    /// </summary>
+    public bool TryGet(ushort id, out BlockDefinition definition)
+    {
+        if (id < _definitions.Count)
+        {
+            definition = _definitions[id];
+            return true;
+        }
+        definition = null!;
+        return false;
+    }
 }

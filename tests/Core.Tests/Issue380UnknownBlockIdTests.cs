@@ -44,4 +44,26 @@ public class Issue380UnknownBlockIdTests
 
         Assert.Equal(0, world.GetBlock(pos));
     }
+
+    // 視線の判定（PlayerController.RaycastLook と同じ形）は、未登録の ID で例外にならず、描いた代替の立方体に当たる（#380）
+    [Fact]
+    public void LookRaycast_UnregisteredId_HitsCubeWithoutThrowing()
+    {
+        var (reg, world, _) = Setup();
+        bool Solid(ushort id) => !reg.TryGet(id, out var def) || def.IsOpaque || def.Shape is not null;
+
+        var hit = VoxelRaycast.Cast(world, new Vec3(5.5f, 5.5f, 0.5f), new Vec3(0f, 0f, 1f), 10f, Solid);
+
+        Assert.NotNull(hit);
+        Assert.Equal(new WorldPos(5, 5, 5), hit!.Value.Block);
+    }
+
+    [Fact]
+    public void TryGet_UnregisteredId_ReturnsFalse_AndRegisteredIdReturnsTrue()
+    {
+        var (reg, _, stone) = Setup();
+        Assert.False(reg.TryGet(999, out _));
+        Assert.True(reg.TryGet(stone, out var def));
+        Assert.Equal("base:stone", def.Name);
+    }
 }
