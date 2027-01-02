@@ -11,7 +11,14 @@ namespace SandBox.Core;
 /// Pending は今回の保存で試さず、ダーティなまま残したチャンクの数（上限や保存停止による。#198）。0 でなければ、ディスク上のチャンクは world.json と揃っていない。
 /// </summary>
 public sealed record AutosaveResult(IReadOnlyList<ChunkPos> Failed, IReadOnlyList<ChunkPos> GaveUp, string? Message,
-    IReadOnlyList<string> Warnings, int Pending = 0);
+    IReadOnlyList<string> Warnings, int Pending = 0)
+{
+    /// <summary>
+    /// 保存で起きた内部エラー（プログラムの不具合の可能性。失敗したチャンクごとに1件）。Warnings には入れず、
+    /// 呼び出し側はエラーとして出す（#379）。該当チャンクは Failed にも入り、保存は次のチャンクへ続く。
+    /// </summary>
+    public IReadOnlyList<string> InternalErrors { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>
 /// 定期保存の1回分を行い、失敗を画面に出す文を組み立てる。Godot に依存しない。
@@ -86,6 +93,7 @@ public sealed class AutosaveRunner
         var failed = new List<ChunkPos>();
         var gaveUpNow = new List<ChunkPos>();
         var warnings = new List<string>();
+        var internalErrors = new List<string>();
         foreach (var c in targets)
         {
             try
@@ -99,7 +107,11 @@ public sealed class AutosaveRunner
                 // 保存の失敗はどの型でも1回の失敗として数える（定期保存の巡回を止めない。#172）
                 failed.Add(c.Pos);
                 var next = retryGaveUp ? "終了後は再試行されないため、この変更は失われる可能性がある。" : "次回再試行する。";
-                warnings.Add($"チャンク {c.Pos} の保存に失敗した。{next}理由: {e.GetType().Name}: {e.Message}");
+                // ディスクや権限、形式の都合は警告。それ以外はプログラムの不具合の可能性があるので別の区分にする（#379）
+                if (ChunkManager.IsSaveIoException(e))
+                    warnings.Add($"チャンク {c.Pos} の保存に失敗した。{next}理由: {e.GetType().Name}: {e.Message}");
+                else
+                    internalErrors.Add($"チャンク {c.Pos} の保存で内部エラーが起きた。{next}{e}");
                 int n = _streak.GetValueOrDefault(c.Pos) + 1;
                 _streak[c.Pos] = n;
                 // 上限に達した初回だけ「今回諦めた」に入れる（既に諦めていれば通知を重ねない）
@@ -114,10 +126,17 @@ public sealed class AutosaveRunner
             ? ExitFailureMessage(failed)
             : (GiveUpMessage(gaveUpNow, _maxConsecutiveFailures) ?? "") + (FailureMessage(otherFailed) ?? "");
         if (message?.Length == 0) message = null;
+        if (internalErrors.Count > 0) message = (message ?? "") + InternalErrorText;
         // 今回試さなかったダーティなチャンク（上限で次回へ持ち越した分）。world.json の判断に使う（#198）
         // 諦めたチャンクは今回の定期保存で試さないと決めたものなので、持ち越しに数えない（#495）
-        return new AutosaveResult(failed, gaveUpNow, message, warnings, eligible.Count - targets.Count);
+        return new AutosaveResult(failed, gaveUpNow, message, warnings, eligible.Count - targets.Count)
+        {
+            InternalErrors = internalErrors,
+        };
     }
+
+    /// <summary>内部エラー（プログラムの不具合の可能性）が起きたときに画面の文へ足す文（#379）。</summary>
+    public const string InternalErrorText = "内部エラー（プログラムの不具合の可能性）が起きた。ログを確認してほしい。";
 
     /// <summary>諦めたチャンクの件数を画面に残す文。件数が 0 のときは呼ばない。</summary>
     public static string GaveUpStatusText(int count) =>
