@@ -1,0 +1,132 @@
+{
+ "name": "issue-189-close-warns-then-exits",
+ "setup": {
+  "player": [
+   8.5,
+   10.0,
+   8.5
+  ],
+  "yaw_degrees": 0,
+  "pitch_degrees": -30,
+  "blocks": [
+   {
+    "block": "base:stone",
+    "pos": [
+     8,
+     9,
+     5
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "wait": 1.0
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "key": "g"
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "move": [
+    1208,
+    114
+   ]
+  },
+  {
+   "wait": 0.25
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.35
+  },
+  {
+   "move": [
+    615,
+    461
+   ]
+  },
+  {
+   "wait": 0.25
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.35
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "snap": "01-unsaved-red-fill",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "02-closed-unsaved",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "close": "stay"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "03-close-warned-not-exited",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "close": "exit"
+  }
+ ]
+}

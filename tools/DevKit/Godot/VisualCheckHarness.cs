@@ -53,13 +53,16 @@ public sealed partial class VisualCheckHarness : Node
     // 実行中の ViewStep の番号（無ければ null）と、始めてからの描画フレーム数
     private int? _viewIndex;
     private int _viewFrames;
+    // 閉じる要求（{"close": ...} の手順）を渡す先。Main。無ければ閉じる手順は失敗にする
+    private Node? _closeTarget;
     // 保存済みの撮影の画素（frame_diff_ratio の比較用）。キーは snap の名前
     private readonly Dictionary<string, PixelBuffer> _pastShots = new();
 
     public void Setup(VisualCheckArgs args, Scenario scenario, World world, BlockRegistry registry,
-        BehaviorEngine engine, PlayerController player, string? generationError = null)
+        BehaviorEngine engine, PlayerController player, string? generationError = null, Node? closeTarget = null)
     {
         _generationError = generationError;
+        _closeTarget = closeTarget;
         _args = args;
         _scenario = scenario;
         _world = world;
@@ -189,6 +192,14 @@ public sealed partial class VisualCheckHarness : Node
             if (n >= 0 && n < _scenario.Steps.Count && _scenario.Steps[n] is ViewStep view)
             {
                 BeginView(n, view);
+            }
+            else if (n >= 0 && n < _scenario.Steps.Count && _scenario.Steps[n] is CloseStep)
+            {
+                // 閉じる要求は、窓の枠への WM_DELETE が Godot に届かない環境があるため（Xvfb）、Main の閉じる要求の処理を直接呼ぶ。
+                // 保存の確認・警告・終了は Main の処理がそのまま行う（#189）。窓が閉じたかは tools/visual-check/run.sh が見る
+                if (_closeTarget is null) { Fail("閉じる手順の相手（Main）が無い"); return; }
+                _closeTarget.Notification((int)Node.NotificationWMCloseRequest);
+                MarkDone(n);
             }
             else if (n >= 0 && n < _scenario.Steps.Count && _scenario.Steps[n] is SnapStep snap)
             {

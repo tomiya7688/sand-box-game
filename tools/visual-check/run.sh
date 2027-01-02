@@ -7,6 +7,9 @@
 # 読めない値は medium で撮り、Godot の警告に理由を出す。
 # VC_READY_TIMEOUT=<秒> で起動の待ち時間を延ばせる（既定 90。並列作業で負荷が高いとき用）。
 # VC_WINDOW=<幅>x<高さ> で Godot の窓の大きさを変える（既定 1280x720。例: 800x600。HUD の確認用）。
+# 手順 {"close": "stay"} は閉じる要求（×ボタンと同じ処理）を出し、Godot が残ることを確かめる。
+# {"close": "exit"} は閉じる要求を出して Godot が終了すること（終了コード 0）を確かめる。exit の後は手順を続けられず、
+# result.json は書かれない（終了前の snap の画像で確かめる）。
 set -euo pipefail
 [[ "${VC_WINDOW:-1280x720}" =~ ^[0-9]+x[0-9]+$ ]] || { echo "VC_WINDOW の形が違う（例: 800x600）: ${VC_WINDOW}" >&2; exit 2; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -94,6 +97,8 @@ else
 fi
 export SANDBOX_ART_DIR="$ART_DIR"
 trap 'rm -rf "$DATA" "$MODS_ONLY_BASE"; [ -z "${KEEP_ART:-}" ] && rm -rf "$ART_DIR"; [ -n "${GPID:-}" ] && kill "$GPID" 2>/dev/null || true; [ -n "${FOCUS_PID:-}" ] && kill "$FOCUS_PID" 2>/dev/null || true' EXIT
+# Godot が生きているか。終了した後でも wait するまでは zombie として残り、kill -0 は成功するので状態で見る
+alive() { local st; st="$(ps -o stat= -p "$GPID" 2>/dev/null | tr -d ' ')"; [ -n "$st" ] && [ "${st:0:1}" != Z ]; }
 wait_file() { # ファイル 秒 作業名
   # 表示は実際の原因に合わせる（Godot が途中で終了した場合は、時間切れとは言わない）。終了コードは呼び出し側が 3 にする
   local f="$1" n=$(( $2 * 10 ))
@@ -119,7 +124,7 @@ sleep 0.5
 N="$(jq '.steps | length' "$SCENARIO")"
 for ((i = 0; i < N; i++)); do
   step="$(jq -c ".steps[$i]" "$SCENARIO")"
-  kind="$(jq -r 'if has("key") then "key" elif has("keydown") then "keydown" elif has("keyup") then "keyup" elif has("focus") then "focus" elif has("click") then "click" elif has("wait") then "wait" elif has("snap") then "snap" elif has("move") then "move" elif has("drag") then "drag" elif has("type") then "type" elif has("view") then "view" else "?" end' <<<"$step")"
+  kind="$(jq -r 'if has("key") then "key" elif has("keydown") then "keydown" elif has("keyup") then "keyup" elif has("focus") then "focus" elif has("click") then "click" elif has("wait") then "wait" elif has("snap") then "snap" elif has("move") then "move" elif has("drag") then "drag" elif has("type") then "type" elif has("view") then "view" elif has("close") then "close" else "?" end' <<<"$step")"
   case "$kind" in
     key)
       k="$(jq -r '.key' <<<"$step")"; hold="$(jq -r '.hold_seconds // 0' <<<"$step")"
@@ -181,10 +186,39 @@ for ((i = 0; i < N; i++)); do
       # 視点（位置と向き）を変える。ハーネスが移した先の描画が落ち着いてから done を書く
       echo "$i" > "$OUT/cmd/$i"
       wait_file "$OUT/done/$i" 60 "view $i" || exit 3 ;;
+    close)
+      # 窓を閉じる要求（×ボタンと同じ閉じる要求の処理。Main の保存・警告・終了）を出す。ハーネスが Main に通知し、done を書く（Issue #189）。
+      # stay: 閉じず残る（警告が出る）。exit: 終了する（終了コード 0）。窓の枠へ WM_DELETE を送る方法は、Xvfb で Godot に届かなかった
+      exp="$(jq -r '.close' <<<"$step")"
+      case "$exp" in stay|exit) ;; *) echo "close の値が不明（$exp）。stay か exit にしてください（台本の誤り）" >&2; exit 2 ;; esac
+      echo "$i" > "$OUT/cmd/$i"
+      n=0
+      while [ ! -e "$OUT/done/$i" ] && alive && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n+1)); done
+      if [ "$exp" = stay ]; then
+        [ -e "$OUT/done/$i" ] || { echo "閉じる要求が処理されなかった（手順 $i。godot.log を見る）" >&2; exit 3; }
+        sleep 0.5
+        alive || { echo "閉じる要求で Godot が終了した（残るはずだった。手順 $i）" >&2; exit 1; }
+        echo "閉じる要求の後も残った（手順 $i）"
+      else
+        m=0
+        while alive && [ "$m" -lt 100 ]; do sleep 0.1; m=$((m+1)); done
+        alive && { echo "閉じる要求の後も終了しなかった（手順 $i）" >&2; exit 1; }
+        if wait "$GPID"; then crc=0; else crc=$?; fi
+        GPID=
+        echo "閉じる要求で終了した（手順 $i、終了コード $crc）"
+        [ "$crc" -eq 0 ] || { echo "終了コードが 0 ではない（$crc）" >&2; exit 1; }
+        EXITED=1
+        break
+      fi ;;
     *) echo "不明な手順: $step" >&2; exit 2 ;;
   esac
 done
 
+if [ -n "${EXITED:-}" ]; then
+  # 閉じる要求で終了した台本は result.json を書けない（終了の確認は close の手順で済ませた）。画面の検査は台本の snap の画像で行う
+  echo "結果: 合格（閉じる要求での終了を確認。result.json は終了時に書かれないため、snap の画像で確かめる）"
+  exit 0
+fi
 import -window root "$OUT/screen-final.png" 2>/dev/null || true
 touch "$OUT/cmd/finish"
 wait "$GPID" && rc=0 || rc=$?

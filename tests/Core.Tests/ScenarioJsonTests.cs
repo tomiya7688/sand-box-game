@@ -183,6 +183,20 @@ public class ScenarioJsonTests
     }
 
     [Fact]
+    public void Parse_CloseStep_StayOrExit_AndRejectsOthers()
+    {
+        const string ok = @"{ ""name"": ""c"", ""steps"": [ { ""close"": ""stay"" }, { ""close"": ""exit"" }, { ""snap"": ""s"", ""within_seconds"": 1, ""expect"": [ { ""look_block"": null } ] } ] }";
+        var s = ScenarioJson.Parse(ok, out var error);
+        Assert.True(string.IsNullOrEmpty(error), error);
+        Assert.Equal(new CloseStep("stay"), s!.Steps[0]);
+        Assert.Equal(new CloseStep("exit"), s.Steps[1]);
+
+        const string bad = @"{ ""name"": ""c"", ""steps"": [ { ""close"": ""quit"" }, { ""snap"": ""s"", ""within_seconds"": 1, ""expect"": [ { ""look_block"": null } ] } ] }";
+        ScenarioJson.Parse(bad, out var badError);
+        Assert.False(string.IsNullOrEmpty(badError));
+    }
+
+    [Fact]
     public void Parse_ViewStep_PlayerOptional()
     {
         const string json = @"{ ""name"": ""v"", ""steps"": [

@@ -293,9 +293,9 @@ public static class ScenarioJson
     {
         if (el.ValueKind != JsonValueKind.Object) throw Fail(path, "ステップがオブジェクトではありません");
 
-        var kinds = new[] { "key", "keydown", "keyup", "focus", "click", "wait", "snap", "move", "drag", "type", "view" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
+        var kinds = new[] { "key", "keydown", "keyup", "focus", "click", "wait", "snap", "move", "drag", "type", "view", "close" }.Where(k => el.TryGetProperty(k, out _)).ToArray();
         if (kinds.Length != 1)
-            throw Fail(path, "ステップの種類（key / keydown / keyup / focus / click / wait / snap / move / drag / type / view）は 1 つだけ指定してください");
+            throw Fail(path, "ステップの種類（key / keydown / keyup / focus / click / wait / snap / move / drag / type / view / close）は 1 つだけ指定してください");
 
         switch (kinds[0])
         {
@@ -342,6 +342,15 @@ public static class ScenarioJson
                     || el.GetProperty("click").GetString() is not ("left" or "right" or "middle"))
                     throw Fail(cp, "click は left / middle / right のいずれかです");
                 return new ClickStep(el.GetProperty("click").GetString()!);
+            }
+            case "close":
+            {
+                CheckKeys(el, new[] { "close" }, path);
+                var cp = JsonPath.Prop(path, "close");
+                if (el.GetProperty("close").ValueKind != JsonValueKind.String
+                    || el.GetProperty("close").GetString() is not ("stay" or "exit"))
+                    throw Fail(cp, "close は stay か exit です");
+                return new CloseStep(el.GetProperty("close").GetString()!);
             }
             case "wait":
             {

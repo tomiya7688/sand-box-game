@@ -148,6 +148,6 @@ public partial class DevEntry : Node
 
         var harness = new VisualCheckHarness();
         main.AddChild(harness);
-        harness.Setup(args, scenario, main.World, main.Registry, main.Engine, main.Player, _generationError);
+        harness.Setup(args, scenario, main.World, main.Registry, main.Engine, main.Player, _generationError, main);
     }
 }
