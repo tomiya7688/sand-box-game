@@ -58,12 +58,13 @@ public class MainFloorWiringTests
         Assert.True(close > 0, "EditBlock の終わり（閉じ括弧）が見つからない");
         body = body[..(close + "\n    }".Length)];
 
-        int locked = body.IndexOf("_world.IsFloorLocked(target)", StringComparison.Ordinal);
+        // 底の判定と理由の文は Core の BlockEditRules（BlockEditRulesTests が動作を確かめる）。EditBlock はその結果に従う
+        int decide = body.IndexOf("BlockEditRules.Decide(", StringComparison.Ordinal);
         int record = body.IndexOf("RecordUnit(\"ブロックを壊す\"", StringComparison.Ordinal);
-        Assert.True(locked >= 0, "EditBlock が底の判定をしていない");
+        Assert.True(decide >= 0, "EditBlock が Core の規則を使っていない");
         Assert.True(record >= 0, "ブロックを壊す記録が見つからない");
-        Assert.True(locked < record, "底の判定は壊す記録より前にある");
-        Assert.Contains("_showMessage(\"世界の底は壊せません\")", body);
+        Assert.True(decide < record, "判定は壊す記録より前にある");
+        Assert.Contains("_showMessage(edit.Message!)", body);
 
         // 保存の案内はプレイヤーの操作から触らない（案内は Main の UpdateGaveUpLabel と SaveAll が出す）
         Assert.DoesNotMatch(@"\bSaveRefusedReason\b", source);

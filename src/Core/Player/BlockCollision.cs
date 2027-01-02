@@ -89,48 +89,20 @@ public sealed class BlockCollision
         new(p.X + (double)b.Min.X, p.Y + (double)b.Min.Y, p.Z + (double)b.Min.Z,
             p.X + (double)b.Max.X, p.Y + (double)b.Max.Y, p.Z + (double)b.Max.Z);
 
-    // Godot の KeyframePlayer.Evaluate と同じ変換（拡大 → Z・X・Y の順の回転 → 向き、軸は Pivot）の外接箱
+    // 姿勢（PoseTransform。描画と同じ変換）を適用した箱の外接箱
     private static Box Posed(Box part, AnimationPose pose)
     {
-        double px = pose.Pivot.X - 0.5, py = pose.Pivot.Y - 0.5, pz = pose.Pivot.Z - 0.5;
-        (double X, double Y, double Z) Yaw(double x, double y, double z) => RotateY(x, y, z, pose.YawDegrees);
-        (double X, double Y, double Z) Basis(double x, double y, double z)
-        {
-            x *= pose.Scale.X; y *= pose.Scale.Y; z *= pose.Scale.Z;
-            // Godot の Basis.FromEuler の既定（YXZ）: Z、X、Y の順に回す
-            (x, y) = Rotate(x, y, pose.Rotation.Z);
-            (y, z) = Rotate(y, z, pose.Rotation.X);
-            (x, y, z) = RotateY(x, y, z, pose.Rotation.Y);
-            return Yaw(x, y, z);
-        }
-        var pivot = Yaw(px, py, pz);
-        var turned = Basis(px, py, pz);
-        double ox = pose.Position.X + pivot.X - turned.X, oy = pose.Position.Y + pivot.Y - turned.Y, oz = pose.Position.Z + pivot.Z - turned.Z;
         double minX = double.MaxValue, minY = double.MaxValue, minZ = double.MaxValue;
         double maxX = double.MinValue, maxY = double.MinValue, maxZ = double.MinValue;
         for (int i = 0; i < 8; i++)
         {
-            var q = Basis(((i & 1) == 0 ? part.Min.X : part.Max.X) - 0.5,
-                ((i & 2) == 0 ? part.Min.Y : part.Max.Y) - 0.5,
-                ((i & 4) == 0 ? part.Min.Z : part.Max.Z) - 0.5);
-            double x = q.X + ox + 0.5, y = q.Y + oy + 0.5, z = q.Z + oz + 0.5;
+            var (x, y, z) = PoseTransform.Point(pose, (i & 1) == 0 ? part.Min.X : part.Max.X,
+                (i & 2) == 0 ? part.Min.Y : part.Max.Y, (i & 4) == 0 ? part.Min.Z : part.Max.Z);
             minX = Math.Min(minX, x); minY = Math.Min(minY, y); minZ = Math.Min(minZ, z);
             maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y); maxZ = Math.Max(maxZ, z);
         }
         // 90 度の回転の誤差を丸める
         static float R(double v) => (float)Math.Round(v, 4);
         return new Box(new Vec3(R(minX), R(minY), R(minZ)), new Vec3(R(maxX), R(maxY), R(maxZ)));
-    }
-
-    private static (double A, double B) Rotate(double a, double b, double degrees)
-    {
-        var r = degrees * Math.PI / 180;
-        return (a * Math.Cos(r) - b * Math.Sin(r), a * Math.Sin(r) + b * Math.Cos(r));
-    }
-
-    private static (double X, double Y, double Z) RotateY(double x, double y, double z, double degrees)
-    {
-        var (rz, rx) = Rotate(z, x, degrees);
-        return (rx, y, rz);
     }
 }
