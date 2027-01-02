@@ -16,6 +16,7 @@ public class ModLoader
     private readonly BiomeRegistry _biomes;
     private readonly RecipeRegistry _recipes;
     private readonly Dictionary<string, string> _recipeFiles = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _entityFiles = new(StringComparer.Ordinal);
     // 絵の名前（"art:" を除く）→ 採用した PNG のフルパス。読み込みで採用されたものだけ入る。
     private readonly Dictionary<string, string> _artTexturePaths = new();
     private readonly HashSet<string> _warnedDuplicateArt = new(StringComparer.Ordinal);
@@ -488,9 +489,9 @@ public class ModLoader
             // 有効な面の絵が 3 面とも揃っていれば texture は描画に使われない（BlockFace は 3 つだけ）。使わない texture は絵の升を数えないよう捨てる。
             if (def.Faces is { Top: not null, Side: not null, Bottom: not null })
             {
-                // 面が揃っていても texture の未知のパターンは書き間違いなので警告する（描画には使わないが、後の検査は通らないため先に行う）。
+                // 面が揃っていても texture の未知の模様は書き間違いなので警告する（描画には使わないが、後の検査は通らないため先に行う）。
                 if (def.Texture is { } unused && !TextureAtlasLayout.IsArt(unused) && !TextureAtlasLayout.IsKnown(unused))
-                    _report.Warn($"{file}: texture が未知のパターンです: {unused}");
+                    _report.Warn($"{file}: texture が未知の模様です: {unused}{KnownPatternsNote()}");
                 // 未知でない texture も使われないので、黙って捨てず理由を警告する（#481）。未知の場合は上の警告だけにする
                 else if (def.Texture is { } ignored)
                     _report.Warn($"{file}: textures の 3 面がそろっているため texture は使われません: {ignored}");
@@ -518,7 +519,7 @@ public class ModLoader
             }
             else if (def.Texture is { } pattern && !TextureAtlasLayout.IsKnown(pattern))
             {
-                _report.Warn($"{file}: texture が未知のパターンです: {pattern}");
+                _report.Warn($"{file}: texture が未知の模様です: {pattern}{KnownPatternsNote()}");
                 def = def with { Texture = null };
             }
             try
@@ -561,7 +562,7 @@ public class ModLoader
             }
             else if (!TextureAtlasLayout.IsKnown(value))
             {
-                _report.Warn($"{file}: textures.{faceKeys[f]} が未知のパターンです: {value}");
+                _report.Warn($"{file}: textures.{faceKeys[f]} が未知の模様です: {value}{KnownPatternsNote()}");
                 values[f] = null;
             }
         }
@@ -1037,9 +1038,9 @@ public class ModLoader
                 if (_items.TryIdOf(ing.Item, out var itemId)) ingredients.Add(new RecipeIngredient(itemId, ing.Count));
                 else { missing = ing.Item; break; }
             }
-            if (missing is not null) { _report.Warn($"{file}: 材料が存在しない項目を指しています: {missing}"); continue; }
+            if (missing is not null) { _report.Warn($"{file}: 材料のアイテムが存在しない: {missing}"); continue; }
             if (!_items.TryIdOf(r.Result.Item, out var resultId))
-            { _report.Warn($"{file}: 完成品が存在しない項目を指しています: {r.Result.Item}"); continue; }
+            { _report.Warn($"{file}: 完成品のアイテムが存在しない: {r.Result.Item}"); continue; }
 
             try
             {
@@ -1079,6 +1080,9 @@ public class ModLoader
     }
 
     // ID 重複の警告に付ける「残した方のファイル」の説明。記録がないもの（自動登録など）は付けない。
+    // 模様の名前の警告に付ける、使える模様の一覧（texture は模様か絵の名前だけを受ける）
+    private static string KnownPatternsNote() => $"（使える模様: {string.Join("、", ProceduralTile.Patterns)}）";
+
     private static string DuplicateKeptNote(Dictionary<string, string> filesById, string id)
         => filesById.TryGetValue(id, out var kept) ? $"（{kept} の定義を使い、このファイルは読み飛ばします）" : "";
 
@@ -1101,7 +1105,8 @@ public class ModLoader
                 _report.Warn($"{file}: behavior が存在しない行動定義を指しています: {bh}");
                 def = def with { Behavior = null };
             }
-            if (!Entities.TryAdd(def)) _report.Warn($"{file}: エンティティ ID が重複しています: {def.Id}");
+            if (!Entities.TryAdd(def)) _report.Warn($"{file}: エンティティ ID が重複しています: {def.Id}{DuplicateKeptNote(_entityFiles, def.Id)}");
+            else _entityFiles[def.Id] = file;
         }
     }
 
