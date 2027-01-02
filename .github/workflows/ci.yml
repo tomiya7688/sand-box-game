@@ -85,7 +85,10 @@ jobs:
       # Godot.NET.Sdk は NuGet から入るため、ビルドに Godot の実体は要らない
       # 警告が 1 つでもあれば失敗する（-warnaserror）。終了コードで判定するので、出力の言語には依らない（#211）
       - name: Build (警告 0・エラー 0)
-        run: dotnet build SandBoxGame.csproj --nologo -warnaserror
+        # DevKit の Godot 側も警告なしで通ることを確かめる（出荷ビルドは印なしで除外。#261）
+        run: SANDBOX_DEVKIT=1 dotnet build SandBoxGame.csproj --nologo -warnaserror
+      - name: 出荷ビルドに DevKit が入らないこと（#261）
+        run: bash tests/tools/devkit-shipping-test.sh
 
   local-gate-checks:
     runs-on: ubuntu-latest
