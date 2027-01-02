@@ -1,0 +1,1 @@
+{ "id": "anim:liquid", "initial": "wobble", "states": { "wobble": { "animation": "anim:liquid_wobble", "transitions": [] } } }

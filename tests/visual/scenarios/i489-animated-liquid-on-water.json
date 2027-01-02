@@ -1,0 +1,21 @@
+{
+  "name": "i489-animated-liquid-on-water",
+  "fixture_mods": ["i489-anim-liquid"],
+  "setup": {
+    "player": [8.5, 11.5, 13.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -25,
+    "blocks": [
+      { "block": "base:stone", "fill": [6, 8, 6, 11, 8, 11] },
+      { "block": "base:water", "fill": [7, 9, 8, 10, 9, 8] },
+      { "block": "anim:liquid", "pos": [8, 10, 8] },
+      { "block": "anim:liquid", "pos": [9, 9, 8] }
+    ]
+  },
+  "steps": [
+    { "wait": 1.0 },
+    { "snap": "01-animated-liquid-on-and-beside-water", "within_seconds": 5, "expect": [
+        { "block_at": { "pos": [8, 10, 8], "block": "anim:liquid" } },
+        { "block_at": { "pos": [8, 9, 8], "block": "base:water" } } ] }
+  ]
+}

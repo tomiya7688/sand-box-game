@@ -58,6 +58,23 @@ public class ChunkMesherAnimatedLiquidTests
     }
 
     [Fact]
+    public void StackedSameAnimatedLiquid_EmitsNoWaterGeometry_SoNoCornerIsLifted()
+    {
+        // 同じ ID でアニメーションする液体の積み重ね（#489 の 2・3）。水として描かないので、水のメッシュに角が出ない
+        var reg = new BlockRegistry();
+        var animLiquid = reg.Register(new BlockDefinition("t:anim_liquid", false, new Color32(132, 204, 196), Liquid: true));
+        var world = new World(reg);
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.Set(5, 5, 5, animLiquid);
+        chunk.Set(5, 6, 5, animLiquid);
+        world.AddChunk(chunk);
+
+        var mesh = new ChunkMesher().Build(world, new ChunkPos(0, 0), reg, new HashSet<ushort> { animLiquid });
+
+        Assert.Empty(mesh.Water.Vertices);
+    }
+
+    [Fact]
     public void SolidBlock_BesideAnimatedLiquid_KeepsItsFaceTowardIt()
     {
         var reg = new BlockRegistry();

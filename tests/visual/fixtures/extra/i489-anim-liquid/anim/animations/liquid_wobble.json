@@ -1,0 +1,2 @@
+{ "id": "anim:liquid_wobble", "duration": 2.0, "loop": true, "pivot": [0.5, 0, 0.5],
+  "keyframes": [ { "time": 0.0, "rotation": [0, 0, 0], "ease": "linear" }, { "time": 2.0, "rotation": [0, 0, 360] } ] }
