@@ -127,7 +127,7 @@ public sealed class World
         {
             if (!_behaviorByBlock.TryGetValue(chunk.Get(x, y, z), out var def)) continue;
             if (chunk.GetBehaviorState(x, y, z) is null)
-                chunk.SetBehaviorState(x, y, z, new BlockBehaviorState(def.Initial, 0, false, 0));
+                chunk.SetInitialBehaviorState(x, y, z, new BlockBehaviorState(def.Initial, 0, false, 0));
             _active.Add(new WorldPos(origin.X + x, y, origin.Z + z));
         }
     }

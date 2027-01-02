@@ -86,6 +86,13 @@ public sealed class Chunk
         SaveDirty = true;
     }
 
+    /// <summary>
+    /// 読み込み・生成で決まる初期の動きの状態を入れる。SaveDirty は変えない（同じ内容を読み込みのたびに作り直せるので、保存しなくてよい）。
+    /// 生成しただけの新しいワールドのチャンクが全部 dirty にならないように、World.RegisterBehaviors だけが使う。
+    /// </summary>
+    internal void SetInitialBehaviorState(int lx, int y, int lz, BlockBehaviorState state)
+        => BehaviorStates[Index(lx, y, lz)] = state;
+
     /// <summary>向きを取得する。無ければ null。</summary>
     public Facing? GetFacing(int lx, int y, int lz)
         => Facings.TryGetValue(Index(lx, y, lz), out var f) ? f : null;
