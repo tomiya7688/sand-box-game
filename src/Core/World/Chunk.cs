@@ -39,6 +39,12 @@ public sealed class Chunk
     /// </summary>
     public bool ReadOnly { get; internal set; }
 
+    /// <summary>ブロック・状態・向きが変わった位置（チャンク内インデックス）を World に知らせる。World に入っている間だけ付く。</summary>
+    internal Action<Chunk, int>? Changed;
+
+    /// <summary>右クリックの記録など、そのマス自身だけに関係する状態の変化を知らせる。</summary>
+    internal Action<Chunk, int>? SelfChanged;
+
     /// <summary>ブロックごとの動きの状態。キーはブロック配列と同じチャンク内インデックス。</summary>
     public IDictionary<int, BlockBehaviorState> BehaviorStates { get; } = new Dictionary<int, BlockBehaviorState>();
 
@@ -56,7 +62,10 @@ public sealed class Chunk
     /// <summary>その位置の動きの状態を消す。消したものがあれば保存対象なので SaveDirty を立てる。</summary>
     public void ClearBehaviorState(int lx, int y, int lz)
     {
-        if (BehaviorStates.Remove(Index(lx, y, lz))) SaveDirty = true;
+        int idx = Index(lx, y, lz);
+        if (!BehaviorStates.Remove(idx)) return;
+        SaveDirty = true;
+        Changed?.Invoke(this, idx);
     }
 
     public ushort Get(int lx, int y, int lz) => _blocks[Index(lx, y, lz)];
@@ -73,6 +82,7 @@ public sealed class Chunk
         int idx = Index(lx, y, lz);
         _blocks[idx] = id;
         if (UnknownNames.Count > 0) UnknownNames.Remove(idx);
+        Changed?.Invoke(this, idx);
     }
 
     /// <summary>動きの状態を取得する。保存されていなければ null。</summary>
@@ -82,8 +92,13 @@ public sealed class Chunk
     /// <summary>動きの状態を書き込む。ブロックIDは変更しない。保存対象なので SaveDirty を立てる。</summary>
     public void SetBehaviorState(int lx, int y, int lz, BlockBehaviorState state)
     {
-        BehaviorStates[Index(lx, y, lz)] = state;
+        int idx = Index(lx, y, lz);
+        bool had = BehaviorStates.TryGetValue(idx, out var old);
+        BehaviorStates[idx] = state;
         SaveDirty = true;
+        // 隣が読むのは状態の名前だけ（出力する信号も状態で決まる）。経過や受信信号の変化では隣を起こさない
+        if (!had || old.CurrentState != state.CurrentState) Changed?.Invoke(this, idx);
+        else if (old.InteractPending != state.InteractPending) SelfChanged?.Invoke(this, idx);
     }
 
     /// <summary>
@@ -103,12 +118,13 @@ public sealed class Chunk
         int idx = Index(lx, y, lz);
         Facings[idx] = facing;
         SaveDirty = true;
+        Changed?.Invoke(this, idx);
     }
 
     /// <summary>その位置の向きを消す。</summary>
     public void ClearFacing(int lx, int y, int lz)
     {
         int idx = Index(lx, y, lz);
-        Facings.Remove(idx);
+        if (Facings.Remove(idx)) Changed?.Invoke(this, idx);
     }
 }

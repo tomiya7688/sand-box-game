@@ -559,16 +559,9 @@ public partial class Main : Node3D
         // 保存（下の定期保存と地形の管理）は続けるので、データは失われない。止めた間の時間は溜めない。
         if (!_artScreen.IsOpen && !_player.TimeStopped)
         {
-            var ticksBefore = _ticks.TickCount;
-            _ticks.Advance(delta);
+            // ティックと、その分の数値の変化・復帰・日の進み（規則は Core の GameProgress。ブラウザと共用）
+            GameProgress.Advance(_ticks, delta, _playerState, _dayCycle);
             foreach (var w in _engine.DrainWarnings()) Warn(w);
-            // 今フレームで進んだ分の tick ごとに、数値の変化と死亡後の復帰カウントを 1 回ずつ進める
-            for (var t = ticksBefore; t < _ticks.TickCount; t++)
-            {
-                _playerState?.AdvanceStatTicks(1);
-                _playerState?.TickRespawn();
-                _dayCycle.Advance(1);
-            }
         }
         if (_playerState != null) _hud?.SetStatLine(StatText.Line(_playerState));
         _saveTimer = FiniteCoordinate.AddElapsed(_saveTimer, delta);

@@ -28,7 +28,7 @@ public class MainStartRefusalWiringTests
     /// <summary>ポーズ中（Esc のメニュー）とアートエディタ中は、時間（ティック・空腹・復帰・日の進み）を進めない（#513、#495）。</summary>
     [Fact]
     public void TimeAdvances_OnlyWhenNotPausedAndEditorClosed()
-        => Assert.Matches(@"if \(!_artScreen\.IsOpen && !_player\.TimeStopped\)\s*\{\s*var ticksBefore = _ticks\.TickCount;", Source());
+        => Assert.Matches(@"if \(!_artScreen\.IsOpen && !_player\.TimeStopped\)\s*\{\s*(//[^\n]*\s*)?GameProgress\.Advance\(_ticks,", Source());
 
     /// <summary>未捕捉の例外は log に残してから投げ直す（Issue #322）。_Ready と _Process の両方。</summary>
     [Theory]

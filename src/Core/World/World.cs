@@ -39,6 +39,7 @@ public sealed class World
     {
         _behaviorByBlock = behaviorByBlock ?? throw new ArgumentNullException(nameof(behaviorByBlock));
         _active = active ?? throw new ArgumentNullException(nameof(active));
+        Watch(active);
         _capacityById = behaviorByBlock
             .Where(kv => kv.Value.ContainerCapacity is not null)
             .ToDictionary(kv => kv.Key, kv => kv.Value.ContainerCapacity!.Value);
@@ -70,7 +71,15 @@ public sealed class World
 
     public IEnumerable<Chunk> LoadedChunks => _chunks.Values;
 
-    public Chunk? GetChunk(ChunkPos pos) => _chunks.TryGetValue(pos, out var c) ? c : null;
+    public Chunk? GetChunk(ChunkPos pos)
+    {
+        // 同じチャンクを続けて引くことが多い（当たり判定・メッシュ・動き）ので、直前の 1 つを覚える
+        if (_last is { } last && last.Pos.CX == pos.CX && last.Pos.CZ == pos.CZ) return last;
+        if (!_chunks.TryGetValue(pos, out var c)) return null;
+        return _last = c;
+    }
+
+    private Chunk? _last;
 
     /// <summary>
     /// p を含むチャンクの面（メッシュ）が作り直し済みか。読み込まれていないチャンクは作り直す対象が無いので済みとする。
@@ -86,6 +95,9 @@ public sealed class World
         _chunks[chunk.Pos] = chunk;
         RegisterBehaviors(chunk);
         RegisterLights(chunk);
+        chunk.Changed = WakeAround;
+        chunk.SelfChanged = WakeSelf;
+        WakeBorders(chunk.Pos);
         // 隣のチャンクの接続（塀の腕など）は、このチャンクの中身で変わりうるので再メッシュ対象にする
         var pos = chunk.Pos;
         MarkMeshDirty(new ChunkPos(pos.CX - 1, pos.CZ));
@@ -129,6 +141,61 @@ public sealed class World
             if (chunk.GetBehaviorState(x, y, z) is null)
                 chunk.SetInitialBehaviorState(x, y, z, new BlockBehaviorState(def.Initial, 0, false, 0));
             _active.Add(new WorldPos(origin.X + x, y, origin.Z + z));
+        }
+    }
+
+    // 変化を知らせる相手（エンジンが調べる位置の集合）。眠っている位置を、周りが変わったら起こす
+    private readonly List<ActiveBehaviorSet> _watchers = new();
+
+    internal void Watch(ActiveBehaviorSet active)
+    {
+        if (!_watchers.Contains(active)) _watchers.Add(active);
+    }
+
+    // 変わったマスと、その 6 面の隣を起こす。動きの条件（neighbor と受信信号）が読むのはこの範囲だけ
+    private void WakeAround(Chunk chunk, int index)
+    {
+        var p = PosOf(chunk, index);
+        foreach (var active in _watchers)
+        {
+            active.Wake(p);
+            active.Wake(p with { X = p.X + 1 });
+            active.Wake(p with { X = p.X - 1 });
+            active.Wake(p with { Y = p.Y + 1 });
+            active.Wake(p with { Y = p.Y - 1 });
+            active.Wake(p with { Z = p.Z + 1 });
+            active.Wake(p with { Z = p.Z - 1 });
+        }
+    }
+
+    private void WakeSelf(Chunk chunk, int index)
+    {
+        var p = PosOf(chunk, index);
+        foreach (var active in _watchers) active.Wake(p);
+    }
+
+    private static WorldPos PosOf(Chunk chunk, int index)
+    {
+        var origin = chunk.Pos.ToWorldOrigin();
+        return new WorldPos(origin.X + index % Chunk.SizeXZ, index / (Chunk.SizeXZ * Chunk.SizeXZ),
+            origin.Z + index / Chunk.SizeXZ % Chunk.SizeXZ);
+    }
+
+    // チャンクが増減すると、接する 4 チャンクの端のマスから見える隣が変わる
+    private void WakeBorders(ChunkPos pos)
+    {
+        var o = pos.ToWorldOrigin();
+        foreach (var active in _watchers)
+        {
+            if (active.Positions.Count == 0) continue;
+            for (int y = 0; y < Chunk.Height; y++)
+            for (int i = 0; i < Chunk.SizeXZ; i++)
+            {
+                active.Wake(new WorldPos(o.X - 1, y, o.Z + i));
+                active.Wake(new WorldPos(o.X + Chunk.SizeXZ, y, o.Z + i));
+                active.Wake(new WorldPos(o.X + i, y, o.Z - 1));
+                active.Wake(new WorldPos(o.X + i, y, o.Z + Chunk.SizeXZ));
+            }
         }
     }
 
@@ -179,7 +246,12 @@ public sealed class World
 
     public bool RemoveChunk(ChunkPos pos)
     {
-        if (!_chunks.Remove(pos)) return false;
+        if (!_chunks.TryGetValue(pos, out var removed)) return false;
+        removed.Changed = null;
+        removed.SelfChanged = null;
+        _chunks.Remove(pos);
+        _last = null;
+        WakeBorders(pos);
         _lights.Remove(pos);
         // 外したチャンクの位置を有効集合から外す。残ると次のティックで毎回複製される（#277）
         if (_active is not null)

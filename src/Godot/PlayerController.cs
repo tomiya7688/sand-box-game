@@ -851,56 +851,28 @@ public partial class PlayerController : Camera3D
             return;
         }
         var d = -GlobalTransform.Basis.Z;
-        var hit = RaycastLook();
-        if (hit is not { } h) return;
-
-        // 行動定義が interact を宣言したブロックへの右クリックは設置ではなく操作（Interact）にする
-        if (place && !Sneaking && _engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId()))
+        var o = GlobalPosition;
+        // 何をするかの規則は Core（ブラウザと共用、#532）
+        var edit = BlockEditRules.Decide(place, _world, _engine, RaycastLook(), _hasSelection ? _selectedId : null,
+            HeldItemId(), Sneaking, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), Hidden);
+        switch (edit.Kind)
         {
-            // 容器（チェストなど）は右クリックで中身を 1 個出し入れする（#69）。それ以外は行動の操作
-            if (_world.ContainerCapacityAt(h.Block) is { } capacity) { OperateContainer(h.Block, capacity); return; }
-            // 動作の対象外（有効集合に無い）のブロックは Interact が何もしないので、理由を出す（#108）
-            if (!_engine.IsActiveAt(h.Block))
-            {
-                _showMessage("この動きブロックは今は操作できません（動作の対象外）");
-                return;
-            }
-            RunGuarded("操作", () => _engine.Interact(h.Block, _actor));
-            return;
+            case BlockEditKind.Message:
+                _showMessage(edit.Message!);
+                break;
+            case BlockEditKind.Interact:
+                RunGuarded("操作", () => _engine?.Interact(edit.Pos, _actor));
+                break;
+            case BlockEditKind.Container:
+                OperateContainer(edit.Pos, edit.Capacity);
+                break;
+            case BlockEditKind.Place:
+                RecordUnit("ブロックを置く", () => _world.SetBlock(edit.Pos, edit.Id, edit.Facing));
+                break;
+            case BlockEditKind.Break:
+                RecordUnit("ブロックを壊す", () => _world.SetBlock(edit.Pos, 0));
+                break;
         }
-
-        // 視点がブロック内（Adjacent == Block）の場合は設置しない（PlaceTarget と同じ規則）。理由を一言出す（#101）
-        if (place && PlaceTarget() is null)
-        {
-            _showMessage("ここには置けません（視点がブロックの中にあります）");
-            return;
-        }
-        var target = place ? h.Adjacent : h.Block;
-
-        if (place)
-        {
-            // 設置ブロック未決定（初期値の登録なし）のときは置かない（空気を置かないため）
-            if (!_hasSelection)
-            {
-                _showMessage(InitialBlockChoice.NoSelectionNotice);
-                return;
-            }
-            // 予告と同じ規則（空気のマスだけ、範囲内、読み込み済み）。空気でないマスには置かない。理由を一言出す（#101）
-            if (PlacementRefusal(target) is { } refusal)
-            {
-                _showMessage($"置けません: {refusal}");
-                return;
-            }
-            RecordUnit("ブロックを置く", () => _world.SetBlock(target, _selectedId, FacingMath.FromLook(d.X, d.Z)));
-            return;
-        }
-        // 未読み込みチャンクや高さ範囲外への SetBlock は例外になるため、事前に確認する
-        if (target.Y < 0 || target.Y >= Chunk.Height || _world.GetChunk(target.Chunk) is null) return;
-        // 世界の底は壊せない。記録に残さず、理由だけを出す（保存の案内は Main が出す）
-        if (_world.IsFloorLocked(target)) { _showMessage("世界の底は壊せません"); return; }
-        // 壊せないブロック（unbreakable）は記録に残さず、理由だけを出す
-        if (_world.IsUnbreakable(target)) { _showMessage("このブロックは壊せません"); return; }
-        RecordUnit("ブロックを壊す", () => _world.SetBlock(target, 0));
     }
 
     /// <summary>容器の右クリック。持ち物の選択（HeldItemId）を使い、結果の一言を出す。中身は ContainerStore に入る。</summary>
