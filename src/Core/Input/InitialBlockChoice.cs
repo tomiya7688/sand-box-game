@@ -36,6 +36,6 @@ public static class InitialBlockChoice
             return new Choice(placeable[0], warning);
         }
 
-        return new Choice(null, $"設置ブロックの初期値 {initialName ?? "(未指定)"} が未登録で、設置可能なアイテムも無いため、ブロックを置けない");
+        return new Choice(null, $"設置ブロックの初期値 {initialName ?? "（未指定）"} が未登録で、設置可能なアイテムも無いため、ブロックを置けない");
     }
 }

@@ -35,7 +35,7 @@ if [ ! -f "$OUT/water-parity.json" ]; then
   echo "water-parity.json が無い（godot.log を見る。終了コード $rc）" >&2
   exit 3
 fi
-jq -r '"結果: " + (if .passed then "一致" else "不一致" end) + " (許容 " + (.tolerance|tostring) + ", 最大の差 " + (.max_abs_diff|tostring) + ")"' "$OUT/water-parity.json"
+jq -r '"結果: " + (if .passed then "一致" else "不一致" end) + "（許容 " + (.tolerance|tostring) + "、最大の差 " + (.max_abs_diff|tostring) + "）"' "$OUT/water-parity.json"
 jq -r '.times[] | "t=\(.t) 一致=\(.passed) 最大の差=\(.max_abs_diff)"' "$OUT/water-parity.json"
 case "$rc" in
   0) exit 0 ;;

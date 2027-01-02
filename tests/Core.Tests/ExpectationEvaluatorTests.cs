@@ -50,7 +50,7 @@ public class ExpectationEvaluatorTests
         var r = ExpectationEvaluator.Evaluate(probe, new LookBlockExpect(null));
         Assert.Equal("look_block", r.Kind);
         Assert.True(r.Passed);
-        Assert.Equal("(なし)", r.Expected);
+        Assert.Equal("（なし）", r.Expected);
         Assert.Null(r.Actual);
     }
 

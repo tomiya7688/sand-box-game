@@ -88,7 +88,7 @@ public sealed partial class VisualCheckHarness : Node
         // 視点の位置のチャンクを読み込ませるため、位置だけは準備の前に移す。ブロックと向きは準備ができてから適用する
         var s = scenario.Setup;
         player.GlobalPosition = new Vector3((float)s.PlayerX, (float)s.PlayerY, (float)s.PlayerZ);
-        // 読込と設定の間は落ちないように飛行で浮かせる（台本の flying は設定の後に反映する）
+        // 読み込みと設定の間は落ちないように飛行で浮かせる（台本の flying は設定の後に反映する）
         player.Flying = true;
     }
 
@@ -101,7 +101,7 @@ public sealed partial class VisualCheckHarness : Node
         switch (_phase)
         {
             case Phase.WaitReady:
-                if (_elapsed > ReadyTimeoutSeconds) { Fail("チャンクの読込が時間内に終わらなかった"); return; }
+                if (_elapsed > ReadyTimeoutSeconds) { Fail("チャンクの読み込みが時間内に終わらなかった"); return; }
                 if (IsReady()) ApplySetup();
                 break;
             case Phase.Settle:
@@ -121,7 +121,7 @@ public sealed partial class VisualCheckHarness : Node
 
     private int _settleUntil;
 
-    /// <summary>台本のブロックと視点の位置のチャンクが読込済みで、メッシュの作り直しが残っておらず、30 フレーム経った。</summary>
+    /// <summary>台本のブロックと視点の位置のチャンクが読み込み済みで、メッシュの作り直しが残っておらず、30 フレーム経った。</summary>
     private bool IsReady()
     {
         if (_frames < ReadyFrames) return false;
@@ -133,7 +133,7 @@ public sealed partial class VisualCheckHarness : Node
         return MeshesSettled();
     }
 
-    /// <summary>読込済みのどのチャンクも、メッシュの作り直しが残っていない。</summary>
+    /// <summary>読み込み済みのどのチャンクも、メッシュの作り直しが残っていない。</summary>
     private bool MeshesSettled()
     {
         foreach (var chunk in _world.LoadedChunks)

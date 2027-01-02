@@ -757,7 +757,7 @@ public partial class PlayerController : Camera3D
             var copyId = StructureNames.UserId(name);
             _selection.KeepSelectionById(copyId, _library.Entries);
             foreach (var w in report.Warnings) _warn(w);
-            var text = $"コピーしました: {copyId}（右クリックで置けます）";
+            var text = $"コピーした: {copyId}（右クリックで置けます）";
             _showMessage(text);
             GD.Print(text);
         }

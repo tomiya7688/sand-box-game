@@ -12,10 +12,10 @@ public interface IGameProbe
     /// <summary>視線の先のブロックの名前。何にも当たらなければ null。</summary>
     string? LookBlock();
 
-    /// <summary>指定位置のブロックの名前。未読込・範囲外は null。</summary>
+    /// <summary>指定位置のブロックの名前。未読み込み・範囲外は null。</summary>
     string? BlockAt(WorldPos pos);
 
-    /// <summary>指定位置のブロックの状態名。動きを持たない・未読込は null。</summary>
+    /// <summary>指定位置のブロックの状態名。動きを持たない・未読み込みは null。</summary>
     string? StateAt(WorldPos pos);
 
     /// <summary>プレイヤーの目の位置。分からなければ null。</summary>

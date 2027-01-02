@@ -6,7 +6,7 @@ public sealed record CheckOutcome(string Kind, bool Passed, string Expected, str
 /// <summary>Expectation を IGameProbe の値と照らして、結果を返す。</summary>
 public static class ExpectationEvaluator
 {
-    private const string NothingText = "(なし)";
+    private const string NothingText = "（なし）";
 
     public static CheckOutcome Evaluate(IGameProbe probe, Expectation e) => e switch
     {
@@ -81,7 +81,7 @@ public static class ExpectationEvaluator
         PointLuminanceRatioExpect r => $"輝度比 {(r.Min is null ? "" : ">= " + F(r.Min.Value))}{(r.Min is not null && r.Max is not null ? " かつ " : "")}{(r.Max is null ? "" : "<= " + F(r.Max.Value))}",
         PointFogDistanceExpect f => $"霧距離の差 >= {F(f.MinGain)}",
         RegionVariationExpect v => $"輝度の標準偏差 >= {F(v.MinStdDev)}",
-        FrameDiffRatioExpect f => $"前の撮影({f.Against})との差の割合 {RangeText(f.Min, f.Max)}",
+        FrameDiffRatioExpect f => $"前の撮影（{f.Against}）との差の割合 {RangeText(f.Min, f.Max)}",
         PointFoamBrightnessExpect f => $"泡の輝度差 >= {F(f.MinDelta)}",
         PointColorDistanceExpect c => $"平均色の距離 {RangeText(c.Min, c.Max)}",
         PointBlueRedDeltaExpect d => $"青赤差の差 >= {F(d.MinDelta)}",

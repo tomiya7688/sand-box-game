@@ -37,8 +37,8 @@ public sealed record UndoOutcome(UndoStatus Status, IReadOnlyList<WorldPos> Cell
         string refused = redo ? "やり直せません" : "戻せません";
         return Status switch
         {
-            UndoStatus.Undone => "元に戻しました",
-            UndoStatus.Redone => "やり直しました",
+            UndoStatus.Undone => "元に戻した",
+            UndoStatus.Redone => "やり直した",
             UndoStatus.NothingToUndo => "戻せるものがありません",
             UndoStatus.NothingToRedo => "やり直せるものがありません",
             UndoStatus.Blocked => $"{refused}: 後から変わったブロックがあります（{Cells.Count} 個）",

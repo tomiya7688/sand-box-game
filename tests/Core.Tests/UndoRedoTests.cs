@@ -154,9 +154,9 @@ public class UndoRedoTests
     public void Describe_NamesTheDirection()
     {
         var cells = new[] { new WorldPos(0, 0, 0) };
-        Assert.Equal("元に戻しました", new UndoOutcome(UndoStatus.Undone, cells).Describe(redo: false));
+        Assert.Equal("元に戻した", new UndoOutcome(UndoStatus.Undone, cells).Describe(redo: false));
         Assert.Equal("戻せるものがありません", new UndoOutcome(UndoStatus.NothingToUndo, cells).Describe(redo: false));
-        Assert.Equal("やり直しました", new UndoOutcome(UndoStatus.Redone, cells).Describe(redo: true));
+        Assert.Equal("やり直した", new UndoOutcome(UndoStatus.Redone, cells).Describe(redo: true));
         Assert.Equal("やり直せるものがありません", new UndoOutcome(UndoStatus.NothingToRedo, cells).Describe(redo: true));
         Assert.Equal("戻せません: 後から変わったブロックがあります（1 個）", new UndoOutcome(UndoStatus.Blocked, cells).Describe(redo: false));
         Assert.Equal("やり直せません: 後から変わったブロックがあります（1 個）", new UndoOutcome(UndoStatus.Blocked, cells).Describe(redo: true));

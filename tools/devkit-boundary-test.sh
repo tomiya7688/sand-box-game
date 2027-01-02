@@ -22,7 +22,7 @@ expect() {
   out="$(bash "$CHECK" "$dir" 2>&1)"
   got=$?
   if [ "$got" -ne "$want" ]; then
-    echo "FAIL: $name (期待 $want、実際 $got)"
+    echo "FAIL: $name（期待 $want、実際 $got）"
     echo "$out" | sed 's/^/    /'
     fail=1
   else

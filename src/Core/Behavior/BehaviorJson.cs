@@ -509,7 +509,7 @@ internal static class BehaviorJson
     }
 
     // spread の中身 {"dir": 方向, "into": [ID, ...]}。into は 1〜8 個の空でない配列で、どちらも必須。
-    // 置くのはこのブロック自身の ID。into に無いブロック名は、読込時（ModLoader）に捨てる。
+    // 置くのはこのブロック自身の ID。into に無いブロック名は、読み込み時（ModLoader）に捨てる。
     private static SpreadEffect? ParseSpread(JsonElement v, string path, out string error)
     {
         error = "";

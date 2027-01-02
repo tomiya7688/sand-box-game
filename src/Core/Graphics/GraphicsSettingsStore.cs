@@ -69,7 +69,7 @@ public static class GraphicsSettingsStore
                 || ver.ValueKind != JsonValueKind.Number
                 || !ver.TryGetInt32(out var v) || v != CurrentVersion)
             {
-                var shown = root.TryGetProperty("version", out var vv) ? vv.GetRawText() : "(無し)";
+                var shown = root.TryGetProperty("version", out var vv) ? vv.GetRawText() : "（無し）";
                 warnings.Add($"version が不正です（{shown}、期待値 {CurrentVersion}）。");
             }
 

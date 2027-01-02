@@ -75,12 +75,12 @@ public static class WorldInfoStore
         var invalid = FindInvalidValue(info);
         if (invalid != null)
         {
-            return new WorldInfoSaveResult(false, $"範囲外の値のため world.json を保存しない。（{invalid}）");
+            return new WorldInfoSaveResult(false, $"範囲外の値のため world.json を保存しない（{invalid}）。");
         }
         // 一部だけの地点は、次回の Load で拒否されるので書かずに失敗を返す（#481）
         if (FindPartialSpawn(info) is { } partialSave)
         {
-            return new WorldInfoSaveResult(false, $"リスポーン地点が一部だけのため world.json を保存しない。（{partialSave}）");
+            return new WorldInfoSaveResult(false, $"リスポーン地点が一部だけのため world.json を保存しない（{partialSave}）。");
         }
 
         // 対になっていないサロゲートは JSON に書くと黙って U+FFFD になるので、書かずに失敗を返す
@@ -133,7 +133,7 @@ public static class WorldInfoStore
         // 読んだ "Generator" の中の孤立サロゲートは書き直せず JsonException になる。定期保存でゲームを落とさず、失敗を返す（#378）
         catch (JsonException e)
         {
-            return new WorldInfoSaveResult(false, $"JSON に書けない値があるため world.json を保存しない。（{e.GetType().Name}: {e.Message}）");
+            return new WorldInfoSaveResult(false, $"JSON に書けない値があるため world.json を保存しない（{e.GetType().Name}: {e.Message}）。");
         }
         catch
         {

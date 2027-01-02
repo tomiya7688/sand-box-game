@@ -30,7 +30,7 @@ public static class Program
             if (!result.Ok)
             {
                 failures++;
-                Console.Error.WriteLine($"保存に失敗しました: {name}（{result.Error}）");
+                Console.Error.WriteLine($"保存に失敗した: {name}（{result.Error}）");
             }
         }
 
@@ -39,7 +39,7 @@ public static class Program
             return 1;
         }
 
-        Console.WriteLine($"書き出しました: {textures}（{BaseBlockArt.Names.Length} 枚）");
+        Console.WriteLine($"書き出した: {textures}（{BaseBlockArt.Names.Length} 枚）");
         return 0;
     }
 }

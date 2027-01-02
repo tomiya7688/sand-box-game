@@ -12,7 +12,7 @@ public class VisualCheckResultTests
 
     private static SnapResult FailingSnap() => new(
         4, "look", "02-look.png", false,
-        new[] { new CheckOutcome("look_block", false, "(なし)", "base:stone") });
+        new[] { new CheckOutcome("look_block", false, "（なし）", "base:stone") });
 
     [Fact]
     public void Passed_False_WhenAnySnapFails()
@@ -58,7 +58,7 @@ public class VisualCheckResultTests
     public void ToJson_NullActual_IsJsonNull()
     {
         var snap = new SnapResult(0, "s", null, false,
-            new[] { new CheckOutcome("look_block", false, "(なし)", null) });
+            new[] { new CheckOutcome("look_block", false, "（なし）", null) });
         var r = new VisualCheckResult("door", new[] { snap }, null);
         using var doc = JsonDocument.Parse(r.ToJson());
         var check = doc.RootElement.GetProperty("snaps")[0].GetProperty("checks")[0];
@@ -78,10 +78,10 @@ public class VisualCheckResultTests
     public void ToJson_DoesNotEscapeJapanese()
     {
         var snap = new SnapResult(0, "s", null, false,
-            new[] { new CheckOutcome("look_block", false, "(なし)", null) });
+            new[] { new CheckOutcome("look_block", false, "（なし）", null) });
         var r = new VisualCheckResult("扉", new[] { snap }, null);
         var json = r.ToJson();
-        Assert.Contains("(なし)", json);
+        Assert.Contains("（なし）", json);
         Assert.Contains("扉", json);
         Assert.DoesNotContain("\\u", json);
     }
