@@ -394,9 +394,17 @@ public sealed class PlayerState
         }
     }
 
-    /// <summary>数値を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントと、tick の端数は消える。</summary>
+    /// <summary>
+    /// 死亡中なら、数値を初期値に戻し、位置をリスポーン地点へ移す。復帰のカウントと、tick の端数は消える。
+    /// 生存中の呼び出しは何もしない（Issue #381。生きたまま全回復や移動ができないように）。
+    /// </summary>
     public void Respawn()
     {
+        if (!IsDead)
+        {
+            return;
+        }
+
         foreach (var def in _defs)
         {
             _stats[def.Id] = def.Initial;

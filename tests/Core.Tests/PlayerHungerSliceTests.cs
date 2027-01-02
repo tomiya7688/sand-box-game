@@ -74,6 +74,7 @@ public class PlayerHungerSliceTests
     public void Respawn_ResetsHunger()
     {
         var state = NewPlayer(0);
+        state.ReduceHealth(state.Health); // 生存中の Respawn は無視される（#381）
 
         state.Respawn();
 

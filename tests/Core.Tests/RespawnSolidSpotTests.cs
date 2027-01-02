@@ -25,6 +25,7 @@ public class RespawnSolidSpotTests
         world.SetBlock(P, stone);
         var state = new PlayerState(P) { RespawnResolver = p => RespawnSpot.Resolve(world, p) };
 
+        state.ReduceHealth(state.Health); // 生存中の Respawn は無視される（#381）
         state.Respawn();
 
         Assert.Equal(new WorldPos(P.X, P.Y + 1, P.Z), state.Position);
@@ -38,6 +39,7 @@ public class RespawnSolidSpotTests
         world.SetBlock(new WorldPos(P.X, P.Y - 1, P.Z), stone);
         var state = new PlayerState(P) { RespawnResolver = p => RespawnSpot.Resolve(world, p) };
 
+        state.ReduceHealth(state.Health); // 生存中の Respawn は無視される（#381）
         state.Respawn();
 
         Assert.Equal(P, state.Position);
