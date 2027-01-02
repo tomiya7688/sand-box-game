@@ -70,7 +70,8 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
     }
 
     /// <summary>地表の高さ。丸めは Math.Floor（負の側でも一貫した向きに丸まる）。
-    /// 値ノイズは [-1,1] なので h は 48〜79 に収まるが、念のため [1, Height-2] に clamp する。</summary>
+    /// 値ノイズは [-1,1] なので h は 48〜79 に収まるが、念のため [1, Height-2] に clamp する。
+    /// Ruling (#454): 上端の clamp は Height-2（254）のまま。y=255 を地表にしない（上に 1 ブロックの空きを残す）。現在の振幅では到達しない。</summary>
     private static int SurfaceHeight(long seed, int wx, int wz)
     {
         double n1 = ValueNoise(seed, wx, wz, Cell1, 1);
@@ -103,7 +104,9 @@ public sealed class NoiseTerrainGenerator : IWorldGenerator
     /// <summary>smoothstep: 3t² − 2t³。格子の境界で傾きが 0 になり、継ぎ目が目立たない。</summary>
     private static double Smooth(double t) => t * t * (3 - 2 * t);
 
-    /// <summary>格子点の値 [-1,1]。シード・格子座標・オクターブから SplitMix64 風の混合で作る（プロセスをまたいで不変）。</summary>
+    /// <summary>格子点の値 [-1,1]。シード・格子座標・オクターブから SplitMix64 風の混合で作る（プロセスをまたいで不変）。
+    /// Ruling (#208): seed + C*(octave+1) の形は seed S+C の第1層と S の第2層が重なるが、直さない（既存ワールドの未生成チャンクの地形が変わるため）。
+    /// 記録の試験: Issue208OctaveSeedRulingTests。</summary>
     private static double Lattice(long seed, int gx, int gz, int octave)
     {
         unchecked
