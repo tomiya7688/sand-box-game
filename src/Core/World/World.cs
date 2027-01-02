@@ -71,7 +71,15 @@ public sealed class World
 
     public IEnumerable<Chunk> LoadedChunks => _chunks.Values;
 
-    public Chunk? GetChunk(ChunkPos pos) => _chunks.TryGetValue(pos, out var c) ? c : null;
+    public Chunk? GetChunk(ChunkPos pos)
+    {
+        // 同じチャンクを続けて引くことが多い（当たり判定・メッシュ・動き）ので、直前の 1 つを覚える
+        if (_last is { } last && last.Pos.CX == pos.CX && last.Pos.CZ == pos.CZ) return last;
+        if (!_chunks.TryGetValue(pos, out var c)) return null;
+        return _last = c;
+    }
+
+    private Chunk? _last;
 
     /// <summary>
     /// p を含むチャンクの面（メッシュ）が作り直し済みか。読み込まれていないチャンクは作り直す対象が無いので済みとする。
@@ -88,6 +96,7 @@ public sealed class World
         RegisterBehaviors(chunk);
         RegisterLights(chunk);
         chunk.Changed = WakeAround;
+        chunk.SelfChanged = WakeSelf;
         WakeBorders(chunk.Pos);
         // 隣のチャンクの接続（塀の腕など）は、このチャンクの中身で変わりうるので再メッシュ対象にする
         var pos = chunk.Pos;
@@ -146,9 +155,7 @@ public sealed class World
     // 変わったマスと、その 6 面の隣を起こす。動きの条件（neighbor と受信信号）が読むのはこの範囲だけ
     private void WakeAround(Chunk chunk, int index)
     {
-        var origin = chunk.Pos.ToWorldOrigin();
-        var p = new WorldPos(origin.X + index % Chunk.SizeXZ, index / (Chunk.SizeXZ * Chunk.SizeXZ),
-            origin.Z + index / Chunk.SizeXZ % Chunk.SizeXZ);
+        var p = PosOf(chunk, index);
         foreach (var active in _watchers)
         {
             active.Wake(p);
@@ -159,6 +166,19 @@ public sealed class World
             active.Wake(p with { Z = p.Z + 1 });
             active.Wake(p with { Z = p.Z - 1 });
         }
+    }
+
+    private void WakeSelf(Chunk chunk, int index)
+    {
+        var p = PosOf(chunk, index);
+        foreach (var active in _watchers) active.Wake(p);
+    }
+
+    private static WorldPos PosOf(Chunk chunk, int index)
+    {
+        var origin = chunk.Pos.ToWorldOrigin();
+        return new WorldPos(origin.X + index % Chunk.SizeXZ, index / (Chunk.SizeXZ * Chunk.SizeXZ),
+            origin.Z + index / Chunk.SizeXZ % Chunk.SizeXZ);
     }
 
     // チャンクが増減すると、接する 4 チャンクの端のマスから見える隣が変わる
@@ -228,7 +248,9 @@ public sealed class World
     {
         if (!_chunks.TryGetValue(pos, out var removed)) return false;
         removed.Changed = null;
+        removed.SelfChanged = null;
         _chunks.Remove(pos);
+        _last = null;
         WakeBorders(pos);
         _lights.Remove(pos);
         // 外したチャンクの位置を有効集合から外す。残ると次のティックで毎回複製される（#277）

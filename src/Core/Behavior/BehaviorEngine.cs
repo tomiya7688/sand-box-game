@@ -22,16 +22,20 @@ public sealed class BehaviorEngine
     // chance 条件の乱数の種。同じ種・同じ位置・同じティックなら必ず同じ結果になる
     private readonly long _seed;
     // 定義ごとの modSeed（定義 ID の固定ハッシュ）
-    private readonly Dictionary<BehaviorDefinition, ulong> _modSeeds = new();
+    // 定義は record なので、辞書は参照で引く（既定の等値は全欄を比べ、位置ごとに何度も引くと遅い）
+    private readonly Dictionary<BehaviorDefinition, ulong> _modSeeds = new(ReferenceEqualityComparer.Instance);
     // chance 条件ごとの塩（定義の中での通し番号）。同じ位置・同じティックでも条件ごとに別の値にする
     private readonly Dictionary<ChanceCondition, int> _chanceSalts = new(ReferenceEqualityComparer.Instance);
     // 実行中の Tick のワールドのティック数
     private long _worldTick;
-    private static readonly IReadOnlyDictionary<NeighborDir, NeighborInfo> NoNeighbors =
-        new Dictionary<NeighborDir, NeighborInfo>();
+    // 隣の情報は NeighborDir の値を添字にした配列（位置ごとに辞書を作らない）
+    private static readonly int NeighborDirCount = Enum.GetValues<NeighborDir>().Length;
+    private static readonly NeighborInfo?[] NoNeighbors = new NeighborInfo?[NeighborDirCount];
 
     // 定義ごとに、neighbor 条件が使う dir（重複なし）
-    private readonly Dictionary<BehaviorDefinition, NeighborDir[]> _neighborDirs = new();
+    private readonly Dictionary<BehaviorDefinition, NeighborDir[]> _neighborDirs = new(ReferenceEqualityComparer.Instance);
+    // 信号を出す状態を持つ定義があるか
+    private bool _hasEmitters;
 
     // 右クリックした操作者。そのブロックの次の処理で使って捨てる。保存しない
     private readonly Dictionary<WorldPos, PlayerState> _actors = new();
@@ -101,6 +105,7 @@ public sealed class BehaviorEngine
             foreach (var t in def.States[name].Transitions) AssignSalts(t.When, ref salt);
 
         _neighborDirs[def] = dirs.ToArray();
+        _hasEmitters |= def.States.Values.Any(st => st.Signal is > 0);
     }
 
     /// <summary>
@@ -171,19 +176,23 @@ public sealed class BehaviorEngine
         var touched = new HashSet<WorldPos>();
 
         // (1) 受信信号を先に全て求める。出力の変化は次のティックで隣に届く
-        var received = new Dictionary<WorldPos, int>(positions.Length);
+        var received = new int[positions.Length];
         // 隣の情報も、ブロックの書き戻しが始まる前に全位置分を集める（neighbor を使う定義の位置だけ）
-        var neighbors = new Dictionary<WorldPos, IReadOnlyDictionary<NeighborDir, NeighborInfo>>();
-        foreach (var pos in positions)
+        var neighbors = new NeighborInfo?[]?[positions.Length];
+        Func<WorldPos, int> emittedAt = EmittedAt;
+        for (int i = 0; i < positions.Length; i++)
         {
+            var pos = positions[i];
             if (!TryResolve(pos, out _, out var d)) continue;
-            received[pos] = SignalCalculator.ReceivedAt(_world, pos, EmittedAt);
+            // 信号を出す定義が 1 つも無ければ、受信はどこも 0
+            if (_hasEmitters) received[i] = SignalCalculator.ReceivedAt(_world, pos, emittedAt);
             var dirs = _neighborDirs[d];
-            if (dirs.Length > 0) neighbors[pos] = CollectNeighbors(pos, dirs);
+            if (dirs.Length > 0) neighbors[i] = CollectNeighbors(pos, dirs);
         }
 
-        foreach (var pos in positions)
+        for (int i = 0; i < positions.Length; i++)
         {
+            var pos = positions[i];
             if (touched.Contains(pos)) continue;
             if (!TryResolve(pos, out var chunk, out var def))
             {
@@ -201,8 +210,7 @@ public sealed class BehaviorEngine
             var blockBefore = chunk.Get(pos.LocalX, pos.Y, pos.LocalZ);
             _actors.Remove(pos, out var actor);
             if (!before.InteractPending) actor = null;
-            var after = Step(def, pos, before, received.GetValueOrDefault(pos),
-                neighbors.GetValueOrDefault(pos) ?? NoNeighbors, actor, touched, out var matched);
+            var after = Step(def, pos, before, received[i], neighbors[i] ?? NoNeighbors, actor, touched, out var matched);
             // 条件がどれも成り立たず、時間や乱数にもよらない状態は、周りが変わるまで結果が同じなので眠らせる
             if (!matched && !before.InteractPending && after == before && OnlyReactsToChanges(def.States[before.CurrentState]))
                 _active.Sleep(pos);
@@ -254,7 +262,7 @@ public sealed class BehaviorEngine
     /// <summary>1 ブロック分の状態を 1 ティック進めた結果を返す。</summary>
     private BlockBehaviorState Step(
         BehaviorDefinition def, WorldPos pos, BlockBehaviorState s, int receivedSignal,
-        IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, PlayerState? actor, HashSet<WorldPos> touched,
+        NeighborInfo?[] neighbors, PlayerState? actor, HashSet<WorldPos> touched,
         out bool matched)
     {
         matched = false;
@@ -355,15 +363,15 @@ public sealed class BehaviorEngine
         }
     }
 
-    private bool Evaluate(Condition c, BlockBehaviorState s, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors, WorldPos pos, PlayerState? actor, ulong modSeed) => c switch
+    private bool Evaluate(Condition c, BlockBehaviorState s, NeighborInfo?[] neighbors, WorldPos pos, PlayerState? actor, ulong modSeed) => c switch
     {
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
         PlayerOnCondition => StandingProbe?.Invoke(pos) ?? false,
         ChanceCondition ch => ChanceHash(_seed, modSeed, pos, _worldTick, _chanceSalts[ch]) % (uint)ch.Den < (uint)ch.Num,
-        AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
-        AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
+        AllCondition all => EvaluateAll(all.Items, s, neighbors, pos, actor, modSeed),
+        AnyCondition any => EvaluateAny(any.Items, s, neighbors, pos, actor, modSeed),
         NotCondition n => !Evaluate(n.Inner, s, neighbors, pos, actor, modSeed),
         HasItemCondition has => actor!.Count(has.Item) >= has.Count,
         StatBelowCondition sb => actor!.TryGetStat(sb.Stat, out var stat) && stat < sb.Value,
@@ -383,6 +391,20 @@ public sealed class BehaviorEngine
         NotCondition n => OnlyReactsToChanges(n.Inner),
         _ => false,
     };
+
+    private bool EvaluateAll(IReadOnlyList<Condition> items, BlockBehaviorState s, NeighborInfo?[] neighbors, WorldPos pos, PlayerState? actor, ulong modSeed)
+    {
+        for (int i = 0; i < items.Count; i++)
+            if (!Evaluate(items[i], s, neighbors, pos, actor, modSeed)) return false;
+        return true;
+    }
+
+    private bool EvaluateAny(IReadOnlyList<Condition> items, BlockBehaviorState s, NeighborInfo?[] neighbors, WorldPos pos, PlayerState? actor, ulong modSeed)
+    {
+        for (int i = 0; i < items.Count; i++)
+            if (Evaluate(items[i], s, neighbors, pos, actor, modSeed)) return true;
+        return false;
+    }
 
     private static bool UsesActor(Condition c) => c switch
     {
@@ -445,9 +467,9 @@ public sealed class BehaviorEngine
     }
 
     /// <summary>集めておいた隣の情報と照らす。</summary>
-    private bool MatchNeighbor(NeighborCondition nb, IReadOnlyDictionary<NeighborDir, NeighborInfo> neighbors)
+    private bool MatchNeighbor(NeighborCondition nb, NeighborInfo?[] neighbors)
     {
-        if (!neighbors.TryGetValue(nb.Dir, out var info)) return false;
+        if ((uint)nb.Dir >= (uint)neighbors.Length || neighbors[(int)nb.Dir] is not { } info) return false;
         if (nb.Block is not null && _world.Registry.Get(info.BlockId).Name != nb.Block) return false;
         if (nb.State is not null && info.State != nb.State) return false;
         return true;
@@ -469,10 +491,10 @@ public sealed class BehaviorEngine
     /// 位置の隣を、ティック開始時のワールドから引く。相対方向は自分の向きで絶対方向に直す
     /// （向きが無ければ North として扱う）。結果のキーは条件に書かれた dir のまま。
     /// </summary>
-    private IReadOnlyDictionary<NeighborDir, NeighborInfo> CollectNeighbors(WorldPos pos, NeighborDir[] dirs)
+    private NeighborInfo?[] CollectNeighbors(WorldPos pos, NeighborDir[] dirs)
     {
         var facing = _world.GetFacing(pos) ?? Facing.North;
-        var result = new Dictionary<NeighborDir, NeighborInfo>(dirs.Length);
+        var result = new NeighborInfo?[NeighborDirCount];
         foreach (var dir in dirs)
         {
             var np = DirectionMath.Offset(pos, DirectionMath.Resolve(dir, facing));
@@ -480,7 +502,7 @@ public sealed class BehaviorEngine
             string? state = null;
             if (TryResolve(np, out var chunk, out var def))
                 state = CurrentOrInitial(chunk, np, def).CurrentState;
-            result[dir] = new NeighborInfo(_world.GetBlock(np), state);
+            result[(int)dir] = new NeighborInfo(_world.GetBlock(np), state);
         }
         return result;
     }

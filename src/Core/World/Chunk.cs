@@ -42,6 +42,9 @@ public sealed class Chunk
     /// <summary>ブロック・状態・向きが変わった位置（チャンク内インデックス）を World に知らせる。World に入っている間だけ付く。</summary>
     internal Action<Chunk, int>? Changed;
 
+    /// <summary>右クリックの記録など、そのマス自身だけに関係する状態の変化を知らせる。</summary>
+    internal Action<Chunk, int>? SelfChanged;
+
     /// <summary>ブロックごとの動きの状態。キーはブロック配列と同じチャンク内インデックス。</summary>
     public IDictionary<int, BlockBehaviorState> BehaviorStates { get; } = new Dictionary<int, BlockBehaviorState>();
 
@@ -90,10 +93,12 @@ public sealed class Chunk
     public void SetBehaviorState(int lx, int y, int lz, BlockBehaviorState state)
     {
         int idx = Index(lx, y, lz);
-        bool same = BehaviorStates.TryGetValue(idx, out var old) && old == state;
+        bool had = BehaviorStates.TryGetValue(idx, out var old);
         BehaviorStates[idx] = state;
         SaveDirty = true;
-        if (!same) Changed?.Invoke(this, idx);
+        // 隣が読むのは状態の名前だけ（出力する信号も状態で決まる）。経過や受信信号の変化では隣を起こさない
+        if (!had || old.CurrentState != state.CurrentState) Changed?.Invoke(this, idx);
+        else if (old.InteractPending != state.InteractPending) SelfChanged?.Invoke(this, idx);
     }
 
     /// <summary>
