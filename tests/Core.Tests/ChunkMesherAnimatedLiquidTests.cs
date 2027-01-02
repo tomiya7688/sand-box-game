@@ -34,6 +34,30 @@ public class ChunkMesherAnimatedLiquidTests
     }
 
     [Fact]
+    public void StaticWater_UnderAnimatedLiquid_SideFacesKeepTheirSurfaceHeight()
+    {
+        var reg = new BlockRegistry();
+        var water = reg.Register(new BlockDefinition("t:water", false, new Color32(132, 204, 196), Liquid: true));
+        var animLiquid = reg.Register(new BlockDefinition("t:anim_liquid", false, new Color32(132, 204, 196), Liquid: true));
+        var world = new World(reg);
+        var chunk = new Chunk(new ChunkPos(0, 0));
+        chunk.Set(5, 5, 5, water);
+        chunk.Set(5, 6, 5, animLiquid);
+        world.AddChunk(chunk);
+
+        var mesh = new ChunkMesher().Build(world, new ChunkPos(0, 0), reg, new HashSet<ushort> { animLiquid });
+
+        // 上がアニメーションする液体でも、水の側面は持ち上がらず（y+1.0 にならず）水面の高さ 0.875 で止まる（#489）
+        var sideTops = new List<float>();
+        for (int i = 0; i < mesh.Water.Vertices.Count; i++)
+            if (mesh.Water.Normals[i].Y == 0f) sideTops.Add(mesh.Water.Vertices[i].Y);
+
+        Assert.Equal(4 * 4, sideTops.Count);
+        foreach (var y in sideTops)
+            Assert.True(y < 5 + 0.9f, $"side top corner lifted to {y}, expected about {5 + 0.875f}");
+    }
+
+    [Fact]
     public void SolidBlock_BesideAnimatedLiquid_KeepsItsFaceTowardIt()
     {
         var reg = new BlockRegistry();
