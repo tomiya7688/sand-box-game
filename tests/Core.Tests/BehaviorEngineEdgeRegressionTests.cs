@@ -112,6 +112,56 @@ public class BehaviorEngineEdgeRegressionTests
         Assert.Empty(rig.Engine.DrainWarnings());
     }
 
+    // #128 / #165 項目1: 動かせないブロックに押し出しが当たると、理由を 1 回だけ警告する（黙って飛ばさない）
+    [Fact]
+    public void PushBlockedByImmovable_WarnsOnce()
+    {
+        var rig = new Rig(TwoState("test:piston", new TimerCondition(1), new PushEffect(NeighborDir.Up, 2, null, 2)));
+        var anvil = rig.Registry.Register(new BlockDefinition("test:anvil", true, Gray, null, null, null, Movable: false));
+        var pos = new WorldPos(4, 10, 4);
+        rig.World.SetBlock(pos, rig.World.Registry.IdOf("test:piston_block"));
+        rig.World.SetBlock(new WorldPos(4, 11, 4), anvil);
+
+        rig.Engine.Tick();
+        var first = rig.Engine.DrainWarnings();
+        rig.Engine.Tick();
+        var second = rig.Engine.DrainWarnings();
+
+        var warning = Assert.Single(first);
+        Assert.Contains("(4, 10, 4)", warning);
+        Assert.Empty(second);
+        Assert.Equal("a", rig.StateAt(pos)!.Value.CurrentState);
+    }
+
+    // #165 項目1: 作用を計画できない遷移は飛ばして次の遷移へ入るが、飛ばしたことを警告する
+    [Fact]
+    public void FailedOnEnter_WarnsAndFallsThroughToNextTransition()
+    {
+        var def = new BehaviorDefinition(
+            "test:fall_through", "a",
+            new Dictionary<string, StateDefinition>
+            {
+                ["a"] = new(null, null, new[]
+                {
+                    new Transition(new TimerCondition(1), "b"),
+                    new Transition(new TimerCondition(1), "c"),
+                }),
+                ["b"] = new(null, null, Array.Empty<Transition>()) { OnEnter = new StateEffect[] { new PushEffect(NeighborDir.Up, 2, null, 2) } },
+                ["c"] = new(null, null, Array.Empty<Transition>()),
+            });
+        var rig = new Rig(def);
+        var anvil = rig.Registry.Register(new BlockDefinition("test:anvil", true, Gray, null, null, null, Movable: false));
+        var pos = new WorldPos(4, 10, 4);
+        rig.World.SetBlock(pos, rig.World.Registry.IdOf("test:fall_through_block"));
+        rig.World.SetBlock(new WorldPos(4, 11, 4), anvil);
+
+        rig.Engine.Tick();
+
+        var warning = Assert.Single(rig.Engine.DrainWarnings());
+        Assert.Contains("(4, 10, 4)", warning);
+        Assert.Equal("c", rig.StateAt(pos)!.Value.CurrentState);
+    }
+
     // #162: clear に空気を指定しても、空気のマスへは何も書かない
     [Fact]
     public void RetractClearingAir_PlansNoWriteOnAir()
