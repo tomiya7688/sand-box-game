@@ -1,0 +1,138 @@
+{
+ "name": "issue-498-size-kept",
+ "setup": {
+  "player": [
+   8.5,
+   10.0,
+   8.5
+  ],
+  "yaw_degrees": 0,
+  "pitch_degrees": -30,
+  "blocks": [
+   {
+    "block": "base:stone",
+    "pos": [
+     8,
+     9,
+     5
+    ]
+   }
+  ]
+ },
+ "steps": [
+  {
+   "wait": 1.0
+  },
+  {
+   "key": "F4"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "move": [
+    38,
+    27
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "move": [
+    365,
+    27
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "01-size-dropdown-open",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "move": [
+    370,
+    67
+   ]
+  },
+  {
+   "wait": 0.3
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "02-size-16-chosen",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  },
+  {
+   "move": [
+    500,
+    300
+   ]
+  },
+  {
+   "wait": 0.2
+  },
+  {
+   "click": "left"
+  },
+  {
+   "wait": 0.5
+  },
+  {
+   "snap": "03-size-still-16-after-canvas-click",
+   "expect": [
+    {
+     "block_at": {
+      "pos": [
+       8,
+       9,
+       5
+      ],
+      "block": "base:stone"
+     }
+    }
+   ]
+  }
+ ]
+}
