@@ -875,8 +875,9 @@ public partial class Main : Node3D
             if (saved is null || saved.Ok) return WorldInfoSaveOutcome.Written;
             if (saved.SkippedForChunks)
             {
-                // チャンクの保存が残っているための見送り。失敗の文にしない（#365）
-                Warn(FailureText.Describe("ワールド情報は書かなかった（チャンクの保存が残っている）", saved.Error, _worldInfoPath));
+                // チャンクの保存が残っているための見送り。失敗ではないので画面には出さず、ログだけに残す（#365）。
+                // 終了時の文（ResultMessage の Skipped）は変えない
+                GD.Print(FailureText.Describe("ワールド情報は書かなかった（チャンクの保存が残っている）", saved.Error, _worldInfoPath));
                 return WorldInfoSaveOutcome.Skipped;
             }
             Warn(FailureText.Describe("ワールド情報の保存に失敗した", saved.Error, _worldInfoPath));
