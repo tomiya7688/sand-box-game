@@ -8,6 +8,7 @@ namespace SandBox.Core;
 ///  - キー 3 は構造物モード中は角を置く操作。通常モードでは枠 index 2 を選ぶ。
 ///  - テンキーの 1〜9 は、どのモードでも枠 1〜9 を選ぶ（2・3 を含む）。
 ///  - Ctrl・Command・Shift・Alt が 1 つでも押されていれば、枠は選ばない（Ctrl+数字の誤作動を防ぐ。#136）。
+///  - ただし走行中（running）の Ctrl は走りのキーなので、数字の修飾には数えない（#534。Minecraft と同じ）。
 /// 範囲外の枠（バーに無い枠）かどうかは PlaceableSlots.AtSlot が決める。ここは「どの枠を指すか」だけを決める。
 /// </summary>
 public static class HotbarKeys
@@ -16,9 +17,10 @@ public static class HotbarKeys
     /// <param name="digit">キーに書かれた数字（1〜9）。</param>
     /// <param name="keypad">テンキーから来たなら true。</param>
     /// <param name="structureMode">構造物モード中なら true。</param>
-    public static int? SlotFor(int digit, bool keypad, bool structureMode, bool ctrl, bool meta, bool shift, bool alt)
+    /// <param name="running">走行中（Ctrl で走っている）なら true。そのときの Ctrl は修飾に数えない。</param>
+    public static int? SlotFor(int digit, bool keypad, bool structureMode, bool ctrl, bool meta, bool shift, bool alt, bool running = false)
     {
-        if (!ShortcutModifiers.IsNoModifier(ctrl, meta, shift, alt)) return null;
+        if (!ShortcutModifiers.IsNoModifier(ctrl && !running, meta, shift, alt)) return null;
         if (digit < 1 || digit > PlaceableSlots.Count) return null;
         if (keypad) return digit - 1;
         if (digit == 2) return null;

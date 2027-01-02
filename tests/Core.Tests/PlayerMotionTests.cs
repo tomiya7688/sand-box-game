@@ -271,4 +271,75 @@ public class PlayerMotionTests
         var body = PlayerMotion.Body(r.Position);
         Assert.Equal(allowed, SinglePlacement.CanPlace(r.World, new WorldPos(8, y, 8), body, r.Blocks.IdOf(block)));
     }
+
+    [Fact]
+    public void Sneak_walks_at_30_percent_speed()
+    {
+        // #534: しゃがみ（Shift）は Minecraft と同じく 0.3 倍で歩く
+        var r = new Room();
+        r.Run(0.5);
+        r.Hold(MoveKey.Down);
+        r.Hold(MoveKey.Forward);
+        var z = r.Position.Z;
+        r.Run(2);
+        float moved = z - r.Position.Z;
+        Assert.InRange(moved, PlayerMotion.WalkSpeed * 0.3 * 2 - 0.3, PlayerMotion.WalkSpeed * 0.3 * 2 + 0.05);
+    }
+
+    [Fact]
+    public void Sneak_overrides_sprint()
+    {
+        var r = new Room();
+        r.Run(0.5);
+        r.Hold(MoveKey.Down);
+        r.Hold(MoveKey.Sprint);
+        r.Hold(MoveKey.Forward);
+        var z = r.Position.Z;
+        r.Run(2);
+        Assert.InRange(z - r.Position.Z, PlayerMotion.WalkSpeed * 0.3 * 2 - 0.3, PlayerMotion.WalkSpeed * 0.3 * 2 + 0.05);
+        Assert.False(r.Motion.Sprinting);
+    }
+
+    [Fact]
+    public void Sneak_stops_at_the_edge_and_walking_falls_off()
+    {
+        // #534: しゃがみは縁で止まる。普通に歩くと落ちる（対照）。床は x が 9 以上だけ空気にする
+        static Room Ledge()
+        {
+            var room = new Room();
+            for (int x = 9; x < 32; x++)
+            for (int z = -16; z < 32; z++)
+                room.World.SetBlock(new WorldPos(x, 9, z), PlaceableSlots.AirId, Facing.North);
+            return room;
+        }
+
+        var sneaking = Ledge();
+        sneaking.Run(0.5);
+        sneaking.Hold(MoveKey.Down);
+        sneaking.Hold(MoveKey.Right);
+        sneaking.Run(3);
+        Assert.True(sneaking.Position.X < 9.35f, sneaking.Position.ToString());
+        Assert.Equal(10f, sneaking.Feet, 3);
+
+        var walking = Ledge();
+        walking.Run(0.5);
+        walking.Hold(MoveKey.Right);
+        walking.Run(3);
+        Assert.True(walking.Position.X > 12f, walking.Position.ToString());
+    }
+
+    [Fact]
+    public void Sprinting_is_reported_while_running()
+    {
+        var r = new Room();
+        r.Run(0.5);
+        Assert.False(r.Motion.Sprinting);
+        r.Hold(MoveKey.Forward);
+        r.Hold(MoveKey.Sprint);
+        r.Run(0.2);
+        Assert.True(r.Motion.Sprinting);
+        r.Keys.Set(MoveKey.Forward, false);
+        r.Run(0.2);
+        Assert.False(r.Motion.Sprinting);
+    }
 }

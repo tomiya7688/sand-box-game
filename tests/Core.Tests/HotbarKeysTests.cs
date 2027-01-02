@@ -65,6 +65,37 @@ public class HotbarKeysTests
         Assert.Null(Slot(4, keypad: true, ctrl: ctrl, meta: meta, shift: shift, alt: alt));
     }
 
+    [Fact]
+    public void CtrlDigit_SelectsWhileRunning_BecauseCtrlIsTheSprintKey()
+    {
+        // #534: Ctrl は走りのキー（Minecraft と同じ）。走行中は Ctrl+数字で持ち替えられる。
+        Assert.Equal(3, HotbarKeys.SlotFor(4, false, false, ctrl: true, meta: false, shift: false, alt: false, running: true));
+        Assert.Equal(0, HotbarKeys.SlotFor(1, true, false, ctrl: true, meta: false, shift: false, alt: false, running: true));
+    }
+
+    [Fact]
+    public void CtrlDigit_StillSelectsNothing_WhileStanding()
+    {
+        // #136: 止まっているときの Ctrl+数字は無反応のまま（Ctrl+1 で枠が変わらない）。
+        Assert.Null(HotbarKeys.SlotFor(1, false, false, ctrl: true, meta: false, shift: false, alt: false, running: false));
+    }
+
+    [Fact]
+    public void CtrlDigit_WhileRunning_Key2StillDoesNotToggleOrSelect()
+    {
+        // #136: 走行中でも Ctrl+2 は構造物モードを切り替えない（枠も選ばない）。
+        Assert.Null(HotbarKeys.SlotFor(2, false, false, ctrl: true, meta: false, shift: false, alt: false, running: true));
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]  // Command（macOS）
+    [InlineData(false, true, false)]  // Shift
+    [InlineData(false, false, true)]  // Alt
+    public void OtherModifiers_WhileRunning_StillSelectNothing(bool meta, bool shift, bool alt)
+    {
+        Assert.Null(HotbarKeys.SlotFor(1, false, false, ctrl: true, meta: meta, shift: shift, alt: alt, running: true));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(10)]

@@ -17,6 +17,8 @@ public sealed class PlayerMotion
     public const double JumpVelocity = 0.42, Gravity = 0.08, Drag = 0.98;
     /// <summary>はしごの上り・下りの上限・横移動の上限（ブロック/刻み）。</summary>
     public const double ClimbUp = 0.2, ClimbDown = 0.15, ClimbSide = 0.15;
+    /// <summary>しゃがみ（Shift を押したまま歩く）の速さの倍率。Minecraft と同じ 0.3（#534）。しゃがみ中は走れず、地面では縁で止まる。</summary>
+    public const double SneakFactor = 0.3;
     /// <summary>走り始められる空腹の下限（これより多いとき）。</summary>
     public const int SprintHungerThreshold = 6;
     public const double TickSeconds = 0.05, DoubleTapSeconds = 0.35;
@@ -38,6 +40,9 @@ public sealed class PlayerMotion
     }
 
     public bool OnGround { get; private set; }
+
+    /// <summary>直前の刻みで走っていたか（Ctrl で走っている間。Ctrl+数字の持ち替えに使う。#534）。</summary>
+    public bool Sprinting { get; private set; }
 
     /// <summary>目の位置が eye のときの体の箱。</summary>
     public static Aabb Body(Vec3 eye) => BodyAt(eye.X, eye.Y - EyeHeight, eye.Z);
@@ -115,13 +120,17 @@ public sealed class PlayerMotion
     private void Tick(BlockCollision blocks, float yaw, MovementKeys keys, bool canSprint)
     {
         var move = keys.Intent();
-        bool sprint = canSprint && move.Walk > 0 && (_tapSprint || keys.IsHeld(MoveKey.Sprint));
-        double speed = (Flying ? (sprint ? FlySprintSpeed : FlySpeed) : (sprint ? SprintSpeed : WalkSpeed)) * TickSeconds;
+        // Shift は飛行中は下降、歩行中はしゃがみ（#534）
+        bool sneak = !Flying && keys.IsHeld(MoveKey.Down);
+        bool sprint = canSprint && !sneak && move.Walk > 0 && (_tapSprint || keys.IsHeld(MoveKey.Sprint));
+        Sprinting = sprint;
+        double speed = (Flying ? (sprint ? FlySprintSpeed : FlySpeed) : (sprint ? SprintSpeed : WalkSpeed)) * TickSeconds * (sneak ? SneakFactor : 1);
         double sin = Math.Sin(yaw), cos = Math.Cos(yaw);
         // 前は (-sin, -cos)、右は (cos, -sin)。斜めでも速くならないように長さ 1 にする
         double dx = -sin * move.Walk + cos * move.Strafe, dz = -cos * move.Walk - sin * move.Strafe;
         double length = Math.Sqrt(dx * dx + dz * dz);
         if (length > 0) { dx = dx / length * speed; dz = dz / length * speed; }
+        if (sneak && OnGround && !Flying) (dx, dz) = BackOffFromEdge(blocks, dx, dz);
 
         bool jump = _jumpPressed || keys.IsHeld(MoveKey.Up);
         _jumpPressed = false;
@@ -150,6 +159,30 @@ public sealed class PlayerMotion
         if (hitVertical) _vy = 0;
         if ((hitSide || jump) && blocks.IsClimbable(Cell(_x, _y, _z))) _vy = ClimbUp;
         _vy = (_vy - Gravity) * Drag;
+    }
+
+    /// <summary>
+    /// しゃがみの縁止め。動いた先で足元に床が無くなるなら、その向きの動きを止める（Minecraft の safe walk）。
+    /// 斜めで床が無いときは、床のある一方の軸だけ動かす。
+    /// </summary>
+    private (double Dx, double Dz) BackOffFromEdge(BlockCollision blocks, double dx, double dz)
+    {
+        if (Supported(blocks, _x + dx, _z + dz)) return (dx, dz);
+        if (Supported(blocks, _x + dx, _z)) return (dx, 0);
+        if (Supported(blocks, _x, _z + dz)) return (0, dz);
+        return (0, 0);
+    }
+
+    /// <summary>体を (x, z) に置いたとき、足の下に上面がちょうど足元の高さの床があるか。</summary>
+    private bool Supported(BlockCollision blocks, double x, double z)
+    {
+        var body = BodyAt(x, _y, z);
+        foreach (var box in Collect(blocks, body, 0, -StepHeight, 0))
+        {
+            if (Math.Abs(box.MaxY - _y) > 1e-3) continue;
+            if (Overlap(body.MinX, body.MaxX, box.MinX, box.MaxX) && Overlap(body.MinZ, body.MaxZ, box.MinZ, box.MaxZ)) return true;
+        }
+        return false;
     }
 
     /// <summary>

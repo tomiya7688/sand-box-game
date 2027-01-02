@@ -210,7 +210,7 @@ public partial class PlayerController : Camera3D
         }
         else if (@event is InputEventKey { Pressed: true, Echo: false } digit
             && DigitOfKey(digit.Keycode) is var (number, keypad)
-            && HotbarKeys.SlotFor(number, keypad, _selection.Active, digit.CtrlPressed, digit.MetaPressed, digit.ShiftPressed, digit.AltPressed) is int slot)
+            && HotbarKeys.SlotFor(number, keypad, _selection.Active, digit.CtrlPressed, digit.MetaPressed, digit.ShiftPressed, digit.AltPressed, running: _motion.Sprinting) is int slot)
         {
             SelectSlot(slot);
         }
