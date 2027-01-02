@@ -28,7 +28,7 @@ public class ChunkSerializerFacingRecordTests
         var (reg, chunk, door) = DoorChunk();
         var ser = new ChunkSerializer();
 
-        var result = ser.Deserialize(ser.Serialize(chunk, reg), Origin, reg);
+        var result = ser.Deserialize(ToVersion(ser.Serialize(chunk, reg), 3), Origin, reg);
 
         Assert.False(result.Corrupt);
         Assert.Equal(door, result.Chunk!.Get(5, 5, 5));
@@ -67,7 +67,10 @@ public class ChunkSerializerFacingRecordTests
         using var body = new MemoryStream();
         using (var gz = new GZipStream(new MemoryStream(v3, gzipStart, v3.Length - gzipStart), CompressionMode.Decompress))
             gz.CopyTo(body);
-        int length = (int)body.Length - 4 * (3 - version);
+        // 状態は 0 件。向きの行は落とし、版にある節の件数（0）だけを残す
+        const int blockBytes = Chunk.SizeXZ * Chunk.Height * Chunk.SizeXZ * 2;
+        int length = blockBytes + (version >= 2 ? 4 : 0) + (version >= 3 ? 4 : 0);
+        if (version >= 3) body.GetBuffer().AsSpan(blockBytes + 4, 4).Clear();
 
         using var ms = new MemoryStream();
         ms.Write(v3, 0, gzipStart);

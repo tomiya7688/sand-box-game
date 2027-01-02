@@ -25,7 +25,7 @@ public sealed class World
     public bool IsUnbreakable(WorldPos p)
     {
         ushort id = GetBlock(p);
-        return id != 0 && Registry.Get(id).Unbreakable;
+        return id != 0 && Registry.GetOrMissing(id).Unbreakable;
     }
 
     private IReadOnlyDictionary<ushort, BehaviorDefinition>? _behaviorByBlock;
@@ -139,7 +139,7 @@ public sealed class World
         for (int y = 0; y < Chunk.Height; y++)
         for (int z = 0; z < Chunk.SizeXZ; z++)
         for (int x = 0; x < Chunk.SizeXZ; x++)
-            if (Registry.Get(chunk.Get(x, y, z)).Light > 0)
+            if (Registry.GetOrMissing(chunk.Get(x, y, z)).Light > 0)
                 SetLightSource(new WorldPos(origin.X + x, y, origin.Z + z), true);
     }
 
@@ -164,7 +164,7 @@ public sealed class World
     private void UpdateLight(WorldPos p, ushort previous, ushort id)
     {
         if (!Registry.HasLightSources || previous == id) return;
-        var before = Registry.Get(previous);
+        var before = Registry.GetOrMissing(previous);
         var after = Registry.Get(id);
         SetLightSource(p, after.Light > 0);
         var cp = p.Chunk;
@@ -217,7 +217,7 @@ public sealed class World
         if (p.Y < 0 || p.Y >= Chunk.Height) return null;
         var chunk = GetChunk(p.Chunk);
         if (chunk?.GetFacing(p.LocalX, p.Y, p.LocalZ) is not { } facing) return null;
-        return Registry.Get(chunk.Get(p.LocalX, p.Y, p.LocalZ)).Shape?.HasFacing == true ? facing : null;
+        return Registry.GetOrMissing(chunk.Get(p.LocalX, p.Y, p.LocalZ)).Shape?.HasFacing == true ? facing : null;
     }
 
     public void SetBlock(WorldPos p, ushort id) => SetBlock(p, id, Facing.North);

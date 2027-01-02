@@ -31,7 +31,8 @@ public class AutosaveUnhandledRegressionTests : IDisposable
         var ex = Record.Exception(() => result = new AutosaveRunner().Run(world, save, reg, int.MaxValue));
 
         Assert.Null(ex);
-        var warning = Assert.Single(result!.Warnings);
+        // 想定外の例外は内部エラーの区分に出る（#379）
+        var warning = Assert.Single(result!.InternalErrors);
         Assert.Contains("テスト用: 想定外の例外", warning);
     }
 }

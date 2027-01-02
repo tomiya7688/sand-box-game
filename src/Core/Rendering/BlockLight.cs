@@ -42,7 +42,7 @@ public sealed class BlockLight
         foreach (var p in world.LightSourcesAround(chunk))
         {
             if (hiddenCells.Contains(p)) continue;
-            int level = registry.Get(world.GetBlock(p)).Light;
+            int level = registry.GetOrMissing(world.GetBlock(p)).Light;
             // チャンク（と 1 マス外の、面が向くマス）に届かない光源は広げない
             int away = Distance(p.X, origin.X - 1, origin.X + Chunk.SizeXZ) + Distance(p.Z, origin.Z - 1, origin.Z + Chunk.SizeXZ);
             if (level <= away) continue;
@@ -59,7 +59,7 @@ public sealed class BlockLight
                 {
                     var n = new WorldPos(p.X + dx, p.Y + dy, p.Z + dz);
                     if (light.At(n) >= level - 1) continue;
-                    if (!hiddenCells.Contains(n) && Blocks(registry.Get(world.GetBlock(n)))) continue;
+                    if (!hiddenCells.Contains(n) && Blocks(registry.GetOrMissing(world.GetBlock(n)))) continue;
                     light._levels[n] = level - 1;
                     byLevel[level - 1].Add(n);
                 }

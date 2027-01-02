@@ -62,6 +62,8 @@ public sealed class ChunkMesher
         int baseX = pos.CX * Chunk.SizeXZ;
         int baseZ = pos.CZ * Chunk.SizeXZ;
         var light = BlockLight.Compute(world, pos, registry, hiddenCells);
+        // 未登録の ID の警告は 1 回の組み立てにつき ID ごとに 1 件
+        var missingIds = new HashSet<ushort>();
 
         for (int y = 0; y < Chunk.Height; y++)
         for (int lz = 0; lz < Chunk.SizeXZ; lz++)
@@ -71,7 +73,9 @@ public sealed class ChunkMesher
             if (id == 0) continue;
             int wx = baseX + lx, wz = baseZ + lz;
             if (hiddenCells.Contains(new WorldPos(wx, y, wz))) continue;
-            var def = registry.Get(id);
+            var def = registry.GetOrMissing(id);
+            if (id >= registry.Count && missingIds.Add(id))
+                mesh.Warnings.Add($"チャンク {pos} に未登録のブロック ID {id} があるため、代替の見た目で描きました。");
 
             // 液体は固体のメッシュに入れず、水のサーフェスへ出す（形・不透明の分岐より前）
             if (def.Liquid)
@@ -202,7 +206,7 @@ public sealed class ChunkMesher
     /// </summary>
     private static bool Covers(BlockRegistry registry, IReadOnlySet<ushort> animatedBlockIds, ushort id)
     {
-        var d = registry.Get(id);
+        var d = registry.GetOrMissing(id);
         return d.IsOpaque && d.Shape is null && !d.Liquid && !animatedBlockIds.Contains(id);
     }
 
@@ -224,10 +228,10 @@ public sealed class ChunkMesher
         ushort aboveId = ReadCell(world, hiddenCells, new WorldPos(wx, y + 1, wz));
         bool aboveSame = aboveId == id;
         // #182 の境目: 上に別の（アニメーションしない）液体があるとき、その下面がこの境目を描く。上面の高さは 1.0 まで伸ばす
-        bool aboveWater = aboveId != 0 && registry.Get(aboveId).Liquid && !animatedBlockIds.Contains(aboveId);
+        bool aboveWater = aboveId != 0 && registry.GetOrMissing(aboveId).Liquid && !animatedBlockIds.Contains(aboveId);
         bool aboveJoins = aboveSame || aboveWater;
         ushort belowId = ReadCell(world, hiddenCells, new WorldPos(wx, y - 1, wz));
-        bool belowOtherWater = belowId != id && belowId != 0 && registry.Get(belowId).Liquid && !animatedBlockIds.Contains(belowId);
+        bool belowOtherWater = belowId != id && belowId != 0 && registry.GetOrMissing(belowId).Liquid && !animatedBlockIds.Contains(belowId);
 
         foreach (var (dx, dy, dz, corners) in Faces)
         {
@@ -237,7 +241,7 @@ public sealed class ChunkMesher
             if (dy == 1)
             {
                 // アニメーションする液体は水として描かれないので、上の面を省いてはいけない（#489）
-                if (neighbor != 0 && ((registry.Get(neighbor).Liquid && !animatedBlockIds.Contains(neighbor)) || Covers(registry, animatedBlockIds, neighbor))) continue;
+                if (neighbor != 0 && ((registry.GetOrMissing(neighbor).Liquid && !animatedBlockIds.Contains(neighbor)) || Covers(registry, animatedBlockIds, neighbor))) continue;
             }
             else if (neighbor == id || Covers(registry, animatedBlockIds, neighbor))
             {
@@ -293,7 +297,7 @@ public sealed class ChunkMesher
     /// <summary>液体でない不透明ブロックなら true（岸の数え方と同じ「固体」）。</summary>
     private static bool IsSolidCell(World world, BlockRegistry registry, IReadOnlySet<WorldPos> hiddenCells, int x, int y, int z)
     {
-        var d = registry.Get(ReadCell(world, hiddenCells, new WorldPos(x, y, z)));
+        var d = registry.GetOrMissing(ReadCell(world, hiddenCells, new WorldPos(x, y, z)));
         return d.IsOpaque && !d.Liquid;
     }
 
@@ -309,7 +313,7 @@ public sealed class ChunkMesher
         {
             var cell = ReadCell(world, hiddenCells, new WorldPos(px + dx, y, pz + dz));
             // 仕様 4.d: 液体でない不透明ブロックは形の有無を問わず岸（#18）
-            var d = registry.Get(cell);
+            var d = registry.GetOrMissing(cell);
             if (d.IsOpaque && !d.Liquid) n++;
         }
         return n / 4f;

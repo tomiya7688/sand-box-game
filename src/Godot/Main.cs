@@ -369,6 +369,13 @@ public partial class Main : Node3D
         ShowPendingWarnings();
     }
 
+    private void ReportInternalError(string text)
+    {
+        GD.PushError(text);
+        _warnings.Add(text);
+        ShowPendingWarnings();
+    }
+
     /// <summary>アイテムバーの枠に出すブロックの絵。作れなければ警告して null（枠は絵を出さない）。</summary>
     private Texture2D? ItemBarIcon(BlockDefinition def)
     {
@@ -806,6 +813,8 @@ public partial class Main : Node3D
         var result = _autosave.Run(_world, _save, _registry, maxChunks, retryGaveUp);
         _savePending = result.Pending > 0;
         foreach (var w in result.Warnings) Warn(w);
+        // 内部エラー（プログラムの不具合の可能性）は警告でなくエラーとして出す（#379）
+        foreach (var error in result.InternalErrors) ReportInternalError(error);
         foreach (var pos in result.GaveUp) Warn($"チャンク {pos} の保存を諦めた（連続失敗の上限）。ディスクの空きを確認してほしい。");
         UpdateGaveUpLabel();
         string? message = result.Message;

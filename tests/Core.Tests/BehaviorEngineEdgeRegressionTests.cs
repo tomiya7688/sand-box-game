@@ -175,6 +175,30 @@ public class BehaviorEngineEdgeRegressionTests
         Assert.Empty(plan!);
     }
 
+    // #162 項目2: 同じ空きマスを狙う競合は (Y, Z, X) 順の先が勝つ（設計どおり）。置いた順によらず同じ結果で、負けた側は警告する
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TwoPushersIntoSameCell_LowerPositionWins_RegardlessOfPlacementOrder(bool reversed)
+    {
+        var rig = new Rig(
+            TwoState("test:east", new TimerCondition(1), new PushEffect(NeighborDir.East, 4, "test:head", 2)),
+            TwoState("test:west", new TimerCondition(1), new PushEffect(NeighborDir.West, 4, "test:head", 2)));
+        var head = rig.Registry.Register(new BlockDefinition("test:head", true, Gray, Movable: false));
+        var west = new WorldPos(3, 10, 4);
+        var east = new WorldPos(5, 10, 4);
+        var placements = new[] { (west, "test:east_block"), (east, "test:west_block") };
+        if (reversed) Array.Reverse(placements);
+        foreach (var (pos, name) in placements) rig.World.SetBlock(pos, rig.Registry.IdOf(name));
+
+        rig.Engine.Tick();
+
+        Assert.Equal(head, rig.World.GetBlock(new WorldPos(4, 10, 4)));
+        Assert.Equal("b", rig.StateAt(west)!.Value.CurrentState);
+        Assert.Equal("a", rig.StateAt(east)!.Value.CurrentState);
+        Assert.Contains("(5, 10, 4)", Assert.Single(rig.Engine.DrainWarnings()));
+    }
+
     // #329: 状態を消したら保存対象になる。無い状態を消しても変わらない
     [Fact]
     public void ClearBehaviorState_MarksSaveDirty()
