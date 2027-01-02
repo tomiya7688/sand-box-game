@@ -1,7 +1,7 @@
 {
   "name": "feat2-material-preview",
   "setup": {
-    "player": [8.5, 10.5, 16.5],
+    "player": [4.5, 10.5, 16.5],
     "yaw_degrees": 0,
     "pitch_degrees": -5,
     "blocks": [
@@ -13,7 +13,11 @@
       { "block": "base:stone", "pos": [9, 9, 10] },
       { "block": "base:stone", "pos": [10, 9, 10] },
       { "block": "base:stone", "pos": [11, 9, 10] },
-      { "block": "base:stone", "pos": [12, 9, 10] }
+      { "block": "base:stone", "pos": [12, 9, 10] },
+      { "block": "base:stone", "pos": [13, 9, 10] },
+      { "block": "base:stone", "pos": [14, 9, 10] },
+      { "block": "base:stone", "pos": [15, 9, 10] },
+      { "block": "base:stone", "pos": [16, 9, 10] }
     ]
   },
   "steps": [
