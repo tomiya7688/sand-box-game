@@ -20,8 +20,15 @@ public class MainStartRefusalWiringTests
     [Theory]
     [InlineData(@"void ProcessBody\(double delta\)\s*\{\s*if \(_startRefused\) return;")]
     [InlineData(@"void _UnhandledInput\(InputEvent @event\)\s*\{\s*if \(_startRefused\) return;")]
-    [InlineData(@"if \(what != NotificationWMCloseRequest\) return;\s*(//[^\n]*\s*)*if \(_startRefused\) \{ GetTree\(\)\.Quit\(\); return; \}")]
+    // 閉じる要求は RequestClose に集める（ポーズの「終了」と同じ処理。#513）。起動中止の確認は RequestClose の先頭
+    [InlineData(@"if \(what != NotificationWMCloseRequest\) return;\s*RequestClose\(\);")]
+    [InlineData(@"void RequestClose\(\)\s*\{\s*(//[^\n]*\s*)*if \(_startRefused\) \{ GetTree\(\)\.Quit\(\); return; \}")]
     public void RefusedStart_IsGuarded(string pattern) => Assert.Matches(pattern, Source());
+
+    /// <summary>ポーズ中（Esc のメニュー）とアートエディタ中は、時間（ティック・空腹・復帰・日の進み）を進めない（#513、#495）。</summary>
+    [Fact]
+    public void TimeAdvances_OnlyWhenNotPausedAndEditorClosed()
+        => Assert.Matches(@"if \(!_artScreen\.IsOpen && !_player\.TimeStopped\)\s*\{\s*var ticksBefore = _ticks\.TickCount;", Source());
 
     /// <summary>未捕捉の例外は log に残してから投げ直す（Issue #322）。_Ready と _Process の両方。</summary>
     [Theory]

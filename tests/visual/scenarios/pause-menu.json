@@ -1,0 +1,31 @@
+{
+  "name": "pause-menu",
+  "setup": {
+    "flying": false,
+    "player": [8.5, 11.5, 16.5],
+    "yaw_degrees": 0,
+    "pitch_degrees": -10,
+    "blocks": [
+      { "block": "base:stone", "fill": [0, 8, 0, 20, 8, 30] }
+    ]
+  },
+  "steps": [
+    { "wait": 2.0 },
+    { "snap": "00-playing", "expect": [ { "player_in": { "from": [8.0, 8.9, 15.5], "to": [9.0, 12.0, 17.5] } } ] },
+    { "key": "Escape" },
+    { "wait": 0.6 },
+    { "snap": "01-paused-menu", "expect": [ { "player_in": { "from": [8.0, 8.9, 15.5], "to": [9.0, 12.0, 17.5] } } ] },
+    { "keydown": "w" },
+    { "wait": 1.5 },
+    { "keyup": "w" },
+    { "wait": 0.3 },
+    { "snap": "02-paused-w-held-no-move", "expect": [ { "player_in": { "from": [8.0, 8.9, 15.5], "to": [9.0, 12.0, 17.5] } } ] },
+    { "key": "Escape" },
+    { "wait": 0.6 },
+    { "keydown": "w" },
+    { "wait": 1.0 },
+    { "keyup": "w" },
+    { "wait": 0.5 },
+    { "snap": "03-resumed-moved", "expect": [ { "player_in": { "from": [8.0, 8.9, 11.0], "to": [9.0, 12.0, 15.0] } } ] }
+  ]
+}

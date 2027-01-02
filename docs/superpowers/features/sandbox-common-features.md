@@ -41,7 +41,7 @@
 | 松明・光源 | 実装済 | 全作品（mods/base/blocks/torch.json。block の light） |
 | ベッド | 未実装 #314 | Minecraft、DQB2 |
 | 設定画面 | 未実装 #307 | 全作品（docs/superpowers/specs/2026-12-25-settings-compare.md） |
-| ポーズ画面（メニュー） | 未実装 #311 | 全作品 |
+| ポーズ画面（メニュー） | 実装済 | 全作品 |
 | 自動保存 | 実装済 | 全作品（src/Core/Storage/AutosaveRunner.cs、tests/Core.Tests/ChunkSaveFailureWorldInfoTests.cs） |
 | 自然な地形の生成 | 実装済 | 全作品（src/Core/Generation/TerrainOneGenerator.cs、tests/Core.Tests/TerrainOneTimingTests.cs、tests/Core.Tests/TerrainOneGeneratorTests.cs、台本 tests/visual/scenarios/visual-terrain1.json） |
 | 水中の移動 | 未実装 #243 | 全作品 |

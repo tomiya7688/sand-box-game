@@ -24,11 +24,21 @@ public class ControlsHelpTests
     }
 
     [Fact]
-    public void Esc_KeepsItsMouseCaptureMeaning()
+    public void Esc_OpensThePauseMenu()
     {
-        // Esc の意味は #306 で決める。ここでは今の意味（マウスの取り込み切り替え）のままであることだけを見る。
+        // #513: Esc はポーズのメニューの開閉（時間と移動を止める）。一覧もそれを書く
         var esc = ControlsHelp.Entries.Single(e => e.Keys == "Esc");
-        Assert.Contains("マウス", esc.Action);
+        Assert.Contains("ポーズ", esc.Action);
+        Assert.Contains("止まる", esc.Action);
+    }
+
+    [Fact]
+    public void RightClick_ExplainsSneakPlacesInstead()
+    {
+        // #482: 右クリックは操作（扉など）か設置。しゃがみ中は設置になる、と一覧に出す
+        var right = ControlsHelp.Entries.Single(e => e.Keys == "右クリック");
+        Assert.Contains("操作", right.Action);
+        Assert.Contains("しゃがみ", right.Action);
     }
 
     [Fact]

@@ -122,19 +122,42 @@ public partial class PlayerController : Camera3D
     /// <summary>マウス状態の決まり（Esc の切り替え、エディタの開閉）。Godot 非依存の Core 側。</summary>
     private readonly MouseCaptureState _mouse = new();
 
+    /// <summary>ポーズのメニューが開いているか（Esc で開閉する。時間と移動を止める。#513）。</summary>
+    public bool Paused => _mouse.Paused;
+
+    /// <summary>時間（ティック・空腹・モブ・液体）を止めているか。ポーズ中またはアートエディタ中。Main が時間を進めるかの判定に使う。</summary>
+    public bool TimeStopped => _mouse.TimeStopped;
+
     /// <summary>
     /// アートエディタが開いている間、入力と移動を止める。
     /// このクラスは _UnhandledInput と _Process だけを使うので、その 2 つを止める。
-    /// 閉じるとマウスは必ず取り込み（Captured）に戻る。
+    /// 閉じるとマウスは必ず取り込み（Captured）に戻る（ポーズ中を除く）。
     /// </summary>
     public void SetEditing(bool editing)
     {
         if (editing == _mouse.Editing) return;
         _mouse.SetEditing(editing);
+        ApplyFrozen();
+    }
+
+    /// <summary>ポーズのメニューの「再開」。取り込みに戻り、時間と移動が進む。</summary>
+    public void Resume()
+    {
+        _mouse.Resume();
+        ApplyFrozen();
+    }
+
+    /// <summary>
+    /// 止める状態（ポーズ・エディタ）の見た目と入力を、マウス状態に合わせる。
+    /// 止めている間は、移動・予告・ヒントを出さない。ポーズ中は Esc だけを受ける（Editing 中は入力を止める）。
+    /// </summary>
+    private void ApplyFrozen()
+    {
         // 開閉のどちらでも、入力が止まっている間に離された移動キーは届かない。古い判定も残さない（#136）
         _keys.Clear();
         _ghostCheck.Forget();
-        if (editing)
+        bool frozen = _mouse.TimeStopped;
+        if (frozen)
         {
             _showHint(null);
             _materialLine = null;
@@ -142,14 +165,9 @@ public partial class PlayerController : Camera3D
             if (_previewBox is not null) _previewBox.Visible = false;
             _ghost?.HideGhost();
             _ghostRefusal = null;
-            SetProcessUnhandledInput(false);
-            SetProcess(false);
         }
-        else
-        {
-            SetProcessUnhandledInput(true);
-            SetProcess(true);
-        }
+        SetProcess(!frozen);
+        SetProcessUnhandledInput(!_mouse.Editing);
         ApplyMouseMode();
     }
 
@@ -182,27 +200,28 @@ public partial class PlayerController : Camera3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        // 視点・クリック・Esc はすべて内部の _mouse を見る（Godot の Input.MouseMode は見ない。#166）
+        // Esc はポーズの開閉（Minecraft と同じ。#513）。ポーズ中は Esc 以外を受けない
+        if (@event is InputEventKey { Keycode: Key.Escape } esc && EscapeKeyFilter.ShouldHandle(esc.Pressed, esc.Echo))
+        {
+            _mouse.Escape();
+            ApplyFrozen();
+            return;
+        }
+        if (_mouse.Paused) return;
+        // 視点・クリックは内部の _mouse を見る（Godot の Input.MouseMode は見ない。#166）
         if (@event is InputEventMouseMotion motion && _mouse.Mode == MouseCaptureMode.Captured)
         {
             _yaw = LookLimits.WrapYaw(_yaw - motion.Relative.X * MouseSensitivity, _yaw);
             _pitch = LookLimits.ClampPitch(_pitch - motion.Relative.Y * MouseSensitivity, _pitch);
             Rotation = new Vector3(_pitch, _yaw, 0);
         }
-        else if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
-            && _mouse.Mode == MouseCaptureMode.Visible)
-        {
-            // Esc で解放したあとの左クリックは、ブロックを壊さずに取り込み直すだけ（#287）
-            _mouse.Click();
-            ApplyMouseMode();
-        }
         else if (@event is InputEventMouseButton { Pressed: true } button && _mouse.Mode == MouseCaptureMode.Captured)
         {
             if (button.ButtonIndex == MouseButton.Left) EditBlock(place: false);
             else if (button.ButtonIndex == MouseButton.Right)
             {
-                // 操作できるブロックの上では操作を優先する（#482）。それ以外の構造物モードは構造物を置く
-                if (_selection.Active && RightClickRule.Decide(HasTarget(), InteractUnderCursor()) == RightClickAction.Place) PlaceStructure();
+                // 操作できるブロックの上では操作を優先する（#482）。しゃがみ中は操作せず置く（Minecraft と同じ）。それ以外の構造物モードは構造物を置く
+                if (_selection.Active && RightClickRule.Decide(HasTarget(), InteractUnderCursor(), Sneaking) == RightClickAction.Place) PlaceStructure();
                 else EditBlock(place: true);
             }
             else if (button.ButtonIndex == MouseButton.Middle) PickBlock();
@@ -271,11 +290,6 @@ public partial class PlayerController : Camera3D
         {
             cut.Move(pageKey.Keycode == Key.Pageup ? +1 : -1);
             ShowCut();
-        }
-        else if (@event is InputEventKey { Keycode: Key.Escape } esc && EscapeKeyFilter.ShouldHandle(esc.Pressed, esc.Echo))
-        {
-            _mouse.Escape();
-            ApplyMouseMode();
         }
         else if (@event is InputEventKey { Echo: false } moveKey && MoveKeyOf(moveKey.Keycode) is { } mk)
         {
@@ -368,10 +382,10 @@ public partial class PlayerController : Camera3D
     {
         if (_world is null || _registry is null) return null;
         // 高さ固定中は、視線が何にも当たらなくても（空中でも）固定した層の上に置ける。操作できるブロックの上だけは予告を出さない
-        if (_layerLock.Enabled) return InteractUnderCursor() ? null : LockedPlaceTarget();
+        if (_layerLock.Enabled) return InteractUnderCursor() && !Sneaking ? null : LockedPlaceTarget();
         if (RaycastLook() is not { } h || h.Adjacent == h.Block) return null;
-        // interact を宣言したブロックへの右クリックは設置ではなく操作になるので、予告を出さない
-        if (_engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId())) return null;
+        // interact を宣言したブロックへの右クリックは設置ではなく操作になるので、予告を出さない（しゃがみ中は設置）
+        if (!Sneaking && _engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId())) return null;
         return h.Adjacent;
     }
 
@@ -411,7 +425,7 @@ public partial class PlayerController : Camera3D
             : null;
         // 右クリックが操作になる対象（interact を宣言したブロック）の上では予告を出さない（#482、RightClickRule と同じ判定）
         if (entry is null || PlaceTarget() is not { } target
-            || !RightClickRule.ShowsStructurePreview(HasTarget(), InteractUnderCursor()))
+            || !RightClickRule.ShowsStructurePreview(HasTarget(), InteractUnderCursor(), Sneaking))
         {
             _ghost.HideGhost();
             _ghostRefusal = null;
@@ -616,6 +630,9 @@ public partial class PlayerController : Camera3D
     /// <summary>視線の先に何かブロックが当たっているか。</summary>
     private bool HasTarget() => RaycastLook() is not null;
 
+    /// <summary>しゃがんでいるか（歩行中の Shift。飛行中は下降なので数えない）。しゃがみ中の右クリックは設置になる（#482）。</summary>
+    private bool Sneaking => _mouse.Mode == MouseCaptureMode.Captured && !_motion.Flying && _keys.IsHeld(MoveKey.Down);
+
     /// <summary>視線の先のブロックが操作できる（interact を宣言し、持ち物がその対象）か。</summary>
     private bool InteractUnderCursor()
     {
@@ -797,7 +814,7 @@ public partial class PlayerController : Camera3D
     private void PlaceOnLockedLayer()
     {
         if (_world is null) return;
-        if (InteractUnderCursor())
+        if (!Sneaking && InteractUnderCursor())
         {
             var hit = RaycastLook();
             if (hit is { } h) RunGuarded("操作", () => _engine?.Interact(h.Block, _actor));
@@ -837,7 +854,7 @@ public partial class PlayerController : Camera3D
         if (hit is not { } h) return;
 
         // 行動定義が interact を宣言したブロックへの右クリックは設置ではなく操作（Interact）にする
-        if (place && _engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId()))
+        if (place && !Sneaking && _engine is not null && _engine.AcceptsInteract(_world.GetBlock(h.Block), HeldItemId()))
         {
             // 容器（チェストなど）は右クリックで中身を 1 個出し入れする（#69）。それ以外は行動の操作
             if (_world.ContainerCapacityAt(h.Block) is { } capacity) { OperateContainer(h.Block, capacity); return; }
