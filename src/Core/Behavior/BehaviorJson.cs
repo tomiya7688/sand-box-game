@@ -9,9 +9,10 @@ internal static class BehaviorJson
     private static readonly string[] Allowed = { "id", "initial", "states", "interact", "interact_items", "container" };
     private static readonly string[] ContainerAllowed = { "capacity" };
     private static readonly string[] StateAllowed = { "animation", "signal", "transitions", "on_enter" };
-    private static readonly string[] EffectKeys = { "push", "retract", "fall", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn", "stat" };
+    private static readonly string[] EffectKeys = { "push", "retract", "fall", "take", "give", "replace", "area_replace", "craft", "damage", "restore_hunger", "set_respawn", "stat", "spread" };
     private static readonly string[] FallAllowed = { "dir", "ticks" };
     private static readonly string[] ReplaceAllowed = { "block" };
+    private static readonly string[] SpreadAllowed = { "dir", "into" };
     private static readonly string[] AreaReplaceAllowed = { "radius", "block" };
     private static readonly string[] CraftAllowed = { "station" };
     private static readonly string[] ItemCountAllowed = { "item", "count" };
@@ -345,6 +346,7 @@ internal static class BehaviorJson
             case "restore_hunger": return ParseRestoreHunger(v, keyPath, out error);
             case "set_respawn": return ParseSetRespawn(v, keyPath, out error);
             case "stat": return ParseStatEffect(v, keyPath, out error);
+            case "spread": return ParseSpread(v, keyPath, out error);
             default:
                 if (!TryItemCount(v, keyPath, key, out var item, out var count, out error)) return null;
                 return key == "take" ? new TakeEffect(item, count) : new GiveEffect(item, count);
@@ -506,6 +508,34 @@ internal static class BehaviorJson
         return new ReplaceEffect(block);
     }
 
+    // spread の中身 {"dir": 方向, "into": [ID, ...]}。into は 1〜8 個の空でない配列で、どちらも必須。
+    // 置くのはこのブロック自身の ID。into に無いブロック名は、読込時（ModLoader）に捨てる。
+    private static SpreadEffect? ParseSpread(JsonElement v, string path, out string error)
+    {
+        error = "";
+        if (v.ValueKind != JsonValueKind.Object) { error = JsonPath.Error(path, "spread がオブジェクトではありません"); return null; }
+        if (JsonKeys.TryFindUnknown(v, SpreadAllowed, out var unknownKey))
+        { error = JsonPath.Error(path, $"未知のキーです: {unknownKey}"); return null; }
+        if (!TryEffectDir(v, path, out var dir, out error)) return null;
+        var intoPath = JsonPath.Prop(path, "into");
+        if (!v.TryGetProperty("into", out var intoEl) || intoEl.ValueKind != JsonValueKind.Array)
+        { error = JsonPath.Error(intoPath, "into が無いか配列ではありません"); return null; }
+        var count = intoEl.GetArrayLength();
+        if (count < 1 || count > EffectLimits.MaxSpreadInto)
+        { error = JsonPath.Error(intoPath, $"into は 1〜{EffectLimits.MaxSpreadInto} 個の配列である必要があります"); return null; }
+        var into = new List<string>(count);
+        var i = 0;
+        foreach (var item in intoEl.EnumerateArray())
+        {
+            var itemPath = JsonPath.Index(intoPath, i++);
+            if (item.ValueKind != JsonValueKind.String) { error = JsonPath.Error(itemPath, "into の要素が文字列ではありません"); return null; }
+            var name = item.GetString()!;
+            if (!NamespacedId.TryParse(name, out _)) { error = JsonPath.Error(itemPath, $"不正な ID です: {name}"); return null; }
+            into.Add(name);
+        }
+        return new SpreadEffect(dir, into);
+    }
+
     // area_replace の中身 {"radius": 1〜最大半径, "block": ID}。どちらも必須。空気は "base:air"（replace と同じ）。
     private static AreaReplaceEffect? ParseAreaReplace(JsonElement v, string path, out string error)
     {
@@ -558,7 +588,7 @@ internal static class BehaviorJson
         return true;
     }
 
-    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "all", "any", "not", "neighbor", "chance", "has", "stat_below" };
+    private static readonly string[] ConditionKeys = { "timer", "signal_at_least", "player_interact", "player_on", "all", "any", "not", "neighbor", "chance", "has", "stat_below" };
     private static readonly string[] NeighborAllowed = { "dir", "block", "state" };
     private static readonly string[] ChanceAllowed = { "num", "den" };
 

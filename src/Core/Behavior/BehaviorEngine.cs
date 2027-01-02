@@ -569,6 +569,9 @@ public sealed class BehaviorEngine
             case SetRespawnEffect s:
                 CheckRange(s.Up, 1, EffectLimits.MaxRespawnUp, "Up", $"{defId}: 状態 {stateName} の set_respawn の up");
                 break;
+            case SpreadEffect sp:
+                CheckRange(sp.Into.Count, 1, EffectLimits.MaxSpreadInto, "Into", $"{defId}: 状態 {stateName} の spread の into の個数");
+                break;
         }
     }
 
