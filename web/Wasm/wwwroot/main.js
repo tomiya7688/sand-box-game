@@ -1,4 +1,4 @@
-// #532 の試作。?bench なら計測だけ、無ければ地形を描いて歩く（WASD・Space（2 回で飛行）・Shift・Ctrl、矢印で視点）。
+// #532 の試作。?bench なら計測だけ、無ければ地形を描いて歩く（WASD・Space（2 回で飛行）・Shift（しゃがみ）・Ctrl（走り）、矢印で視点、E で見ているドアの開閉）。
 import { dotnet } from './_framework/dotnet.js';
 
 const log = document.getElementById('log');
@@ -79,6 +79,8 @@ async function play() {
   const moveKeys = { KeyW: 0, KeyS: 1, KeyA: 2, KeyD: 3, Space: 4, ShiftLeft: 5, ShiftRight: 5, ControlLeft: 6, ControlRight: 6 };
   addEventListener('keydown', e => {
     if (e.code in moveKeys) { e.preventDefault(); if (!e.repeat) api.Press(moveKeys[e.code]); }
+    // E は見ているブロックの操作（ドアの開閉など）。Godot 版の右クリックに当たる（#534）
+    if (e.code === 'KeyE' && !e.repeat) api.InteractLooked(yaw, pitch);
     keys[e.code] = true;
   });
   addEventListener('keyup', e => keys[e.code] = false);

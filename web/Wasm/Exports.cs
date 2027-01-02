@@ -13,6 +13,12 @@ public static partial class Exports
     private const string ModsRoot = "/mods";
     private static Scenario _scenario = null!;
     private static World _world = null!;
+    // 開いたドアなどの動き（Godot 版の Main と同じ組み立て。#534）
+    private static readonly Dictionary<ushort, BehaviorDefinition> BehaviorByBlock = new();
+    private static readonly ActiveBehaviorSet Active = new();
+    private static BehaviorEngine _engine = null!;
+    private static BlockCollision _collision = null!;
+    private static double _tickSeconds;
     private static readonly List<MeshData> Meshes = new();
     private static readonly Dictionary<string, ArtTile> Arts = new();
 
@@ -28,6 +34,11 @@ public static partial class Exports
     public static int Load()
     {
         _scenario = new Scenario(ModsRoot);
+        for (int id = 0; id < _scenario.Blocks.Count; id++)
+        {
+            var def = _scenario.Blocks.Get((ushort)id);
+            if (def.Behavior is { } bh && _scenario.Behaviors.TryGet(bh, out var bd)) BehaviorByBlock[(ushort)id] = bd;
+        }
         return _scenario.Blocks.Count;
     }
 
@@ -73,6 +84,10 @@ public static partial class Exports
         var spawn = _scenario.Terrain.Spawn;
         var center = new WorldPos(spawn.X, spawn.Y, spawn.Z).Chunk;
         _world = new World(_scenario.Blocks);
+        // チャンクを足す前に動きを結び付ける（Godot 版の Main と同じ順）
+        _world.BindBehaviors(BehaviorByBlock, Active);
+        _engine = new BehaviorEngine(_world, BehaviorByBlock, Active, Scenario.Seed, _scenario.Items, _scenario.Loader.Recipes);
+        _collision = new BlockCollision(_world, PoseAt);
         for (int cz = -radius - 1; cz <= radius + 1; cz++)
         for (int cx = -radius - 1; cx <= radius + 1; cx++)
             _world.AddChunk(_scenario.Terrain.Generator.Generate(new ChunkPos(center.CX + cx, center.CZ + cz), Scenario.Seed));
@@ -83,6 +98,7 @@ public static partial class Exports
             Meshes.Add(mesher.Build(_world, new ChunkPos(center.CX + cx, center.CZ + cz), _scenario.Blocks));
         // 開始位置は Godot 版の新しいワールド（Main）と同じ
         _position = new Vec3(spawn.X + 0.5f, spawn.Y + 3, spawn.Z + 0.5f);
+        _tickSeconds = 0;
         return Meshes.Count;
     }
 
@@ -140,10 +156,40 @@ public static partial class Exports
         Keys.Set(MoveKey.Up, up);
         Keys.Set(MoveKey.Down, down);
         Keys.Set(MoveKey.Sprint, sprint);
-        _position = Motion.Update(new BlockCollision(_world), _position, dt, (float)yaw, Keys);
+        // 動きの定義（開いたドアなど）は 1/20 秒の刻みで進める（Godot 版の TickScheduler と同じ速さ）
+        _tickSeconds += dt;
+        while (_tickSeconds >= PlayerMotion.TickSeconds) { _tickSeconds -= PlayerMotion.TickSeconds; _engine.Tick(); }
+        _position = Motion.Update(_collision, _position, dt, (float)yaw, Keys);
         return new double[] { _position.X, _position.Y, _position.Z };
     }
 
     [JSExport]
     public static bool Flying() => Motion.Flying;
+
+    // 開いたドアの姿勢（Godot 版の PlayerController.AnimationPoseAt と同じ）
+    private static (AnimationDefinition, float)? PoseAt(WorldPos p) =>
+        _engine.CurrentPlayback(p) is { } playback && _scenario.Animations.TryGet(playback.AnimationId, out var def)
+            ? (def, playback.StartSeconds) : null;
+
+    /// <summary>
+    /// 見ている方向（yaw・pitch はラジアン）で手の届く最初のブロックを右クリックと同じく操作する（ドアの開閉など）。
+    /// 操作できたら true。最初のブロックが操作できなければ、その先は見ない。
+    /// </summary>
+    [JSExport]
+    public static bool InteractLooked(double yaw, double pitch)
+    {
+        double cp = Math.Cos(pitch);
+        double dx = -Math.Sin(yaw) * cp, dy = Math.Sin(pitch), dz = -Math.Cos(yaw) * cp;
+        for (double t = 0; t <= PlayerMotion.Reach; t += 0.05)
+        {
+            var p = new WorldPos((int)Math.Floor(_position.X + dx * t), (int)Math.Floor(_position.Y + dy * t), (int)Math.Floor(_position.Z + dz * t));
+            if (_world.GetChunk(p.Chunk) is null) return false;
+            var id = _world.GetBlock(p);
+            if (id == PlaceableSlots.AirId) continue;
+            if (!_engine.AcceptsInteract(id)) return false;
+            _engine.Interact(p);
+            return true;
+        }
+        return false;
+    }
 }

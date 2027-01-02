@@ -12,10 +12,14 @@ public sealed class Scenario
     public LoadReport Report { get; } = new();
     public ModLoader Loader { get; }
     public TerrainOneStart Terrain { get; }
+    // 開いたドアなどの動き（#534）。ネイティブ版と同じく mods の行動とアニメーションを読む
+    public ItemRegistry Items { get; } = new();
+    public BehaviorRegistry Behaviors { get; } = new();
+    public AnimationRegistry Animations { get; } = new();
 
     public Scenario(string modsRoot)
     {
-        Loader = new ModLoader(Blocks, new ItemRegistry(), Report);
+        Loader = new ModLoader(Blocks, Items, Report, Behaviors, Animations);
         Loader.LoadMods(modsRoot);
         var warnings = new List<string>();
         Terrain = TerrainOneStart.Create(Blocks, Loader.Biomes, Loader.WorldGen, Loader.Ores, Seed, null, warnings,
