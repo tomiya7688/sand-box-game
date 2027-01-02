@@ -5,7 +5,7 @@ namespace Core.Tests;
 
 // Issue #284 項目 1: 大文字小文字だけが違う既存のファイル（Stone.art.json）があると、
 // 大文字小文字を区別しない環境（Windows・macOS）で別の絵を読み書きして上書きしてしまう。
-// Linux でも、大文字のファイルがあるフォルダでは同じ判定になることを確かめる（Windows・macOS での実行は未実施）。
+// Linux でも、大文字のファイルがあるフォルダでは同じ判定になることを確かめる（Windows・macOS では CI の core-tests で走る）。
 public class ArtCaseCollisionTests : IDisposable
 {
     private readonly string _root;
@@ -38,7 +38,8 @@ public class ArtCaseCollisionTests : IDisposable
         Assert.False(result.Ok);
         Assert.Contains("大文字小文字", result.Error);
         Assert.Equal("{\"keep\":true}", File.ReadAllText(other));
-        Assert.False(File.Exists(Path.Combine(TextureDir, "stone.art.json")));
+        // Windows・macOS では File.Exists("stone.art.json") が Stone.art.json にも一致するので、実際の名前で確かめる
+        Assert.Equal(new[] { "Stone.art.json" }, Directory.GetFiles(TextureDir).Select(Path.GetFileName));
     }
 
     [Fact]

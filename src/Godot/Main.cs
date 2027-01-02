@@ -157,6 +157,10 @@ public partial class Main : Node3D
         }
     }
 
+    /// <summary>mods と絵を置くフォルダ（出力版では実行ファイルの横。Core の ContentRoot）。</summary>
+    private static string ContentRootDir() => ContentRoot.Resolve(
+        !OS.HasFeature("editor"), OS.GetName() == "macOS", OS.GetExecutablePath(), ProjectSettings.GlobalizePath("res://"));
+
     private void ReadyBody()
     {
         _registry = new BlockRegistry();
@@ -168,7 +172,7 @@ public partial class Main : Node3D
         var loader = new ModLoader(_registry, _items, report, behaviors, _animations, structures);
         loader.LoadMods(Config.ModsDir is { Length: > 0 } modsDir
                 ? modsDir // 検査用: エンジン部分（mods/base）だけで動かすときなどに差し替える
-                : ProjectSettings.GlobalizePath("res://mods"));
+                : System.IO.Path.Combine(ContentRootDir(), "mods"));
         // mod の絵（art:）を載せた atlas で材質を作る
         var arts = ArtTileLoader.Load(_registry.ArtTextureNames, loader.ArtTexturePaths, Warn);
         // 未加工の atlas は、アイテムバーの枠に出すブロックの絵にも使う（#263）
@@ -193,7 +197,7 @@ public partial class Main : Node3D
         // 世界と絵の保存先はここで一度だけ決める（隔離モードでは退避先も含めて一時フォルダ）
         var saveRoots = IsolatedSaveRoots.Resolve(IsIsolated(), Config.SaveRootDir, new SaveRoots(
             World: Config.SaveRootDir ?? ProjectSettings.GlobalizePath("user://"),
-            Art: string.IsNullOrWhiteSpace(Config.ArtRootDir) ? ProjectSettings.GlobalizePath("res://") : Config.ArtRootDir,
+            Art: string.IsNullOrWhiteSpace(Config.ArtRootDir) ? ContentRootDir() : Config.ArtRootDir,
             Fallback: ProjectSettings.GlobalizePath("user://art")),
             explicitArtDir: Config.ArtRootDir);
         var saveDir = System.IO.Path.Combine(saveRoots.World, "world");

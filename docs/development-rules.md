@@ -35,6 +35,7 @@
 - テスト: `dotnet test tests/Core.Tests`
 - ビルド: `dotnet build SandBoxGame.csproj --nologo`（警告 0・エラー 0 を維持）
 - MOD 検査: `dotnet run --project tools/ModCheck -- mods`
+- デスクトップ向けの出力: `bash tools/export/export.sh [linux|windows|macos]`（Godot 4.3 mono の出力テンプレートが必要）。出力版は `mods` を実行ファイルの横（macOS はアプリの `Contents/Resources`）から読む。macOS 版は署名していないので、mac で `codesign --force --deep --sign - SandBoxGame.app` が必要な場合がある（未確認）。
 - ライセンス分類: 新しいファイル/フォルダを足したら `LICENSE` の別表に `[ENGINE]` または `[GAME]` を追記する（`tools/license-check/check.sh` で確認）。
 - 機能一覧検査: `python3 -I tools/feature-checklist/check.py`（CI と同じ検査）。
 - 不要な一時ファイルや作業済み worktree は、コミット済みか不要であることを確認して片付ける。

@@ -1,0 +1,3 @@
+# 改行はどの OS でも LF（Windows の autocrlf で、テストが読むファイルとソースが変わらないように。#532）
+* text=auto eol=lf
+*.png binary

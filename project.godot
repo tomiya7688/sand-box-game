@@ -21,3 +21,5 @@ project/assembly_name="SandBoxGame"
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
+; macOS の universal（arm64 を含む）出力に必要（#532）
+textures/vram_compression/import_etc2_astc=true

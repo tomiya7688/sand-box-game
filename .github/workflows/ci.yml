@@ -18,6 +18,8 @@ env:
   GODOT_ZIP: "Godot_v4.3-stable_mono_linux_x86_64.zip"
   # 公式の SHA512-SUMS.txt（4.3-stable）に載っている値。取得した zip をこれで検証する（#211）
   GODOT_SHA512: "33d0539bc368ff6f30b5f15d64ec893da8639bd607df83050b5df746c3d30da99238c26dd03a16d7fe31b3a3e58680aeb5545af8784d8ce01edeff07b061ac80"
+  GODOT_TEMPLATES: "Godot_v4.3-stable_mono_export_templates.tpz"
+  GODOT_TEMPLATES_SHA512: "76796c1df810ecf351b48f303e5525100597be48043d3206bab7c44bd0bc576fb944b4b788619eb9848c31b4245ae0df6f3d665e63d4a083f6dae829919e8e8d"
 
 jobs:
   license-check:
@@ -60,8 +62,13 @@ jobs:
       - run: dotnet build tools/ArtGen/ArtGen.csproj --nologo -warnaserror
       - run: dotnet build tools/DevKit/DevKit.csproj --nologo -warnaserror
 
+  # Core の試験は 3 OS で走らせる（パス・大文字小文字・改行の違いを見つける。#532）
   core-tests:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -104,6 +111,42 @@ jobs:
         run: python3 -I tools/feature-checklist/check.py </dev/null
       - name: 本体のビルド
         run: dotnet build SandBoxGame.csproj --nologo -v q
+
+  # デスクトップ向けの出力（#532）。3 つとも Linux の上で出力する。成果物は配らない（出力できることの検査だけ）
+  export:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux, windows, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
+      - name: Download Godot and export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/${GODOT_ZIP}"
+          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/${GODOT_TEMPLATES}"
+          echo "${GODOT_SHA512}  $RUNNER_TEMP/godot.zip" | sha512sum -c -
+          echo "${GODOT_TEMPLATES_SHA512}  $RUNNER_TEMP/templates.tpz" | sha512sum -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          dir="$HOME/.local/share/godot/export_templates/4.3.stable.mono"
+          mkdir -p "$dir"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" -d "$dir"
+      - name: Export
+        run: |
+          export GODOT="$RUNNER_TEMP/godot/Godot_v4.3-stable_mono_linux_x86_64/Godot_v4.3-stable_mono_linux.x86_64"
+          bash tools/export/export.sh ${{ matrix.target }}
+      - name: 出力版が起動してワールドを保存できること
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb
+          bash tools/export/smoke.sh build/export/linux
 
   modcheck:
     runs-on: ubuntu-latest
