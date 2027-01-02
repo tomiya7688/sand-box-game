@@ -616,9 +616,10 @@ public partial class PlayerController : Camera3D
         var o = GlobalPosition;
         var d = -GlobalTransform.Basis.Z;
         var registry = _registry;
-        // 断面で隠したブロックは視線に当たらない（#76）。表示しているものだけを狙える
+        // 断面で隠したブロックは視線に当たらない（#76）。表示しているものだけを狙える。
+        // 未登録の ID は代替の立方体で描くので、視線にも固体として当てる（例外にしない。#380）
         return VoxelRaycast.Cast(_world, new Vec3(o.X, o.Y, o.Z), new Vec3(d.X, d.Y, d.Z), (float)reach,
-            id => registry.Get(id).IsOpaque || registry.Get(id).Shape is not null, _cut);
+            id => !registry.TryGet(id, out var def) || def.IsOpaque || def.Shape is not null, _cut);
     }
 
     private void ShowSelection()

@@ -87,4 +87,58 @@ public class HudWarningsTests
         w.EndRound();
         Assert.Null(w.TakeMessage());
     }
+
+    [Fact]
+    public void Startup_StaysVisibleWhileLoading_ThenCountsFifteenSecondsFromReady()
+    {
+        // #228: 起動の警告は読み込みが終わる（操作できる）まで消さず、そこから 15 秒数える
+        var w = new HudWarnings();
+        w.Add("MOD の読み込みの警告");
+        var held = w.TakeScreen();
+        Assert.Equal("MOD の読み込みの警告", held!.Value.Text);
+        Assert.True(double.IsPositiveInfinity(held.Value.Seconds));
+
+        w.Add("ワールド情報の警告");
+        var heldMore = w.TakeScreen();
+        Assert.Equal("MOD の読み込みの警告\nワールド情報の警告", heldMore!.Value.Text);
+        Assert.True(double.IsPositiveInfinity(heldMore.Value.Seconds));
+
+        var ready = w.FinishLoading();
+        Assert.Equal("MOD の読み込みの警告\nワールド情報の警告", ready!.Value.Text);
+        Assert.Equal(15.0, ready.Value.Seconds);
+        Assert.Equal(15.0, HudWarnings.StartupShowSeconds);
+    }
+
+    [Fact]
+    public void AfterReady_NewWarningsUseRuntimeSeconds_AndOnlyTheNewText()
+    {
+        var w = new HudWarnings();
+        w.Add("起動の警告");
+        w.TakeScreen();
+        w.FinishLoading();
+        w.Add("後の警告");
+        var m = w.TakeScreen();
+        Assert.Equal("後の警告", m!.Value.Text);
+        Assert.Equal(8.0, m.Value.Seconds);
+        Assert.Equal(8.0, HudWarnings.RuntimeShowSeconds);
+    }
+
+    [Fact]
+    public void FinishLoading_WithoutWarnings_ReturnsNull_AndOnlyOnce()
+    {
+        var w = new HudWarnings();
+        Assert.Null(w.FinishLoading());
+        Assert.False(w.Loading);
+        w.Add("x");
+        Assert.Null(w.FinishLoading());
+    }
+
+    [Fact]
+    public void StartupHeldText_WithMoreThanThree_ShowsCountOfRest()
+    {
+        var w = new HudWarnings();
+        foreach (var t in new[] { "a", "b", "c", "d" }) w.Add(t);
+        w.TakeScreen();
+        Assert.Equal("a\nb\nc\nほか 1 件の警告（ログを見る）", w.FinishLoading()!.Value.Text);
+    }
 }
