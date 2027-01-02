@@ -730,7 +730,24 @@ public class ModLoader
                         dropped.Add(i);
                         continue;
                     }
-                    if (effect is PushEffect { Fill: { } fill } push && !_blocks.TryIdOf(fill, out _))
+                    if (effect is SpreadEffect spread)
+                    {
+                        // into のうち存在しない名前は警告して捨てる。1 つも残らなければ作用ごと捨てる（replace と同じ扱い）
+                        var known = spread.Into.Where(n => _blocks.TryIdOf(n, out _)).ToList();
+                        if (known.Count != spread.Into.Count)
+                        {
+                            foreach (var unknown in spread.Into.Where(n => !_blocks.TryIdOf(n, out _)))
+                                _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {effectWhere}.spread.into が存在しないブロックを指しています: {unknown}");
+                        }
+                        if (known.Count == 0)
+                        {
+                            _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {effectWhere}.spread の into に存在するブロックが無いため、この作用は捨てます");
+                            dropped.Add(i);
+                            continue;
+                        }
+                        if (known.Count != spread.Into.Count) fixedEffect = spread with { Into = known };
+                    }
+                    else if (effect is PushEffect { Fill: { } fill } push && !_blocks.TryIdOf(fill, out _))
                     {
                         _report.Warn($"{BehaviorFileOf(def.Id)}行動定義 {def.Id}: {effectWhere}.push.fill が存在しないブロックを指しています: {fill}");
                         fixedEffect = push with { Fill = null };

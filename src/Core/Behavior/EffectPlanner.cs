@@ -86,6 +86,10 @@ public sealed class EffectPlanner
                         overlay[origin] = targetId;
                     }
                     break;
+                case SpreadEffect spread:
+                    // 広がれなくても失敗にはしない（遷移は成立する）。置くのは、計画の中で今このブロックがあるマスの ID
+                    PlanSpread(origin, facing, spread, overlay, edits);
+                    break;
                 case AreaReplaceEffect area:
                     // 起点は replace と同じく、ロックされた床なら計画ごと失敗させる（#435）
                     if (IsLockedFloor(origin, overlay)) return null;
@@ -276,6 +280,27 @@ public sealed class EffectPlanner
             overlay[c1] = fillId;
         }
         return true;
+    }
+
+    /// <summary>
+    /// 向きの隣が into のどれかのブロックなら、そこへこのブロックと同じ ID を置く。隣が未読み込み・底の固定マス・into に無い・
+    /// 自分が空気（計画の中で消えている）なら何もしない。
+    /// </summary>
+    private void PlanSpread(WorldPos origin, Facing facing, SpreadEffect spread,
+        Dictionary<WorldPos, ushort> overlay, List<PlannedEdit> edits)
+    {
+        var dir = DirectionMath.Resolve(spread.Dir, facing);
+        var target = DirectionMath.Offset(origin, dir);
+        if (!IsLoaded(target) || IsLockedFloor(target, overlay)) return;
+        var self = Read(origin, overlay);
+        if (self == 0) return;
+        var here = Read(target, overlay);
+        // into の名前は読み込み時に存在するものだけが残る（ModLoader）。ここで見つからない名前は一致しない
+        var matches = spread.Into.Any(name => _world.Registry.TryIdOf(name, out var id) && id == here);
+        if (!matches) return;
+
+        edits.Add(new PlaceEdit(target, self, facing));
+        overlay[target] = self;
     }
 
     /// <summary>

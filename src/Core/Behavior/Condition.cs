@@ -1,6 +1,6 @@
 namespace SandBox.Core;
 
-/// <summary>遷移の条件。種類は、経過（Timer）・信号（SignalAtLeast）・右クリック（PlayerInteract）・隣接（Neighbor）・所持（Has）・確率（Chance）・操作者の数値（StatBelow）と、組み合わせ（All・Any・Not）、常に偽（Never）、数値の範囲（Stat）を加えた 12 種。</summary>
+/// <summary>遷移の条件。種類は、経過（Timer）・信号（SignalAtLeast）・右クリック（PlayerInteract）・プレイヤーが上に乗っている（PlayerOn）・隣接（Neighbor）・所持（Has）・確率（Chance）・操作者の数値（StatBelow）と、組み合わせ（All・Any・Not）、常に偽（Never）、数値の範囲（Stat）を加えた 13 種。</summary>
 public abstract record Condition;
 
 /// <summary>指定ティック数が経過した。</summary>
@@ -14,6 +14,12 @@ public sealed record ChanceCondition(int Num, int Den) : Condition;
 
 /// <summary>プレイヤーが右クリックした。</summary>
 public sealed record PlayerInteractCondition : Condition;
+
+/// <summary>
+/// プレイヤーの体が、このブロックの上に接している（感圧板など）。毎ティックの判定。
+/// 判定は <see cref="BehaviorEngine.StandingProbe"/> に任せる。探針が無ければ偽（プレイヤーがいないのと同じ）。
+/// </summary>
+public sealed record PlayerOnCondition : Condition;
 
 /// <summary>全ての条件を満たす。</summary>
 public sealed record AllCondition(IReadOnlyList<Condition> Items) : Condition;

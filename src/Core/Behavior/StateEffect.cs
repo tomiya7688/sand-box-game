@@ -19,6 +19,13 @@ public sealed record FallEffect(NeighborDir Dir, int Ticks) : StateEffect;
 /// <summary>このブロックの置かれたマスを、Block（ブロック名）のブロックに置き換える。ID への解決は実行時。</summary>
 public sealed record ReplaceEffect(string Block) : StateEffect;
 
+/// <summary>
+/// 向きの隣が Into（ブロック名の一覧）のどれかなら、その隣のマスへこのブロックと同じブロックを置く（広がり・流れ）。
+/// 置いた先は同じ行動定義なので、時間をかけて隣へ連鎖する。隣が Into に無い・読み込まれていない・底の固定マスなら何もしない（遷移は成立する）。
+/// 1 回の作用で置くのは 1 マスだけ。ID への解決は実行時。
+/// </summary>
+public sealed record SpreadEffect(NeighborDir Dir, IReadOnlyList<string> Into) : StateEffect;
+
 /// <summary>操作したプレイヤーの持ち物から Item を Count 個取り出す。足りなければ遷移ごと取りやめる。</summary>
 public sealed record TakeEffect(string Item, int Count) : StateEffect;
 
@@ -52,6 +59,8 @@ public static class EffectLimits
     public const int MaxRespawnUp = 8;
     /// <summary>area_replace 作用の radius の上限（マス）。半径内の全マスを計画するので、立方体の一辺が 2R+1 で止まるように小さく置く。</summary>
     public const int MaxAreaRadius = 4;
+    /// <summary>spread 作用の into に並べられるブロックの数の上限。</summary>
+    public const int MaxSpreadInto = 8;
     /// <summary>damage 作用の 1 回の上限。最大体力と同じ（1 回で必ず死ぬ値まで）。</summary>
     public const int MaxDamage = PlayerState.MaxHealthValue;
     /// <summary>restore_hunger 作用の 1 回の上限。最大空腹と同じ。</summary>

@@ -57,6 +57,12 @@ public sealed class BehaviorEngine
     /// </summary>
     public long TickCount { get; private set; }
 
+    /// <summary>
+    /// 条件 player_on の判定。引数はブロックの位置で、プレイヤーの体がその上に接していれば真を返す。
+    /// 体の形は Core が持たないので、画面側（Godot）が渡す。null のときは常に偽。保存せず、Tick の前に設定する。
+    /// </summary>
+    public Func<WorldPos, bool>? StandingProbe { get; set; }
+
     /// <summary>items / recipes は効果 craft（レシピの材料と完成品）に使う。省くと craft は何も作れない。</summary>
     public BehaviorEngine(
         World world,
@@ -346,6 +352,7 @@ public sealed class BehaviorEngine
         TimerCondition t => s.TicksInState >= t.Ticks,
         SignalAtLeastCondition sig => s.ReceivedSignal >= sig.Level,
         PlayerInteractCondition => s.InteractPending,
+        PlayerOnCondition => StandingProbe?.Invoke(pos) ?? false,
         ChanceCondition ch => ChanceHash(_seed, modSeed, pos, _worldTick, _chanceSalts[ch]) % (uint)ch.Den < (uint)ch.Num,
         AllCondition all => all.Items.All(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
         AnyCondition any => any.Items.Any(i => Evaluate(i, s, neighbors, pos, actor, modSeed)),
@@ -561,6 +568,9 @@ public sealed class BehaviorEngine
                 break;
             case SetRespawnEffect s:
                 CheckRange(s.Up, 1, EffectLimits.MaxRespawnUp, "Up", $"{defId}: 状態 {stateName} の set_respawn の up");
+                break;
+            case SpreadEffect sp:
+                CheckRange(sp.Into.Count, 1, EffectLimits.MaxSpreadInto, "Into", $"{defId}: 状態 {stateName} の spread の into の個数");
                 break;
         }
     }
