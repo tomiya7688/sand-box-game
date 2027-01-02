@@ -163,6 +163,33 @@ public class WorldInfoTests
         }
     }
 
+    // Issue #90: 読込の上限検査は X だけでなく Y / Z の両方にも効く（以前は X しか試験が無かった）
+    [Theory]
+    [InlineData(30000001, 0, 0)]
+    [InlineData(-30000001, 0, 0)]
+    [InlineData(0, 30000001, 0)]
+    [InlineData(0, -30000001, 0)]
+    [InlineData(0, 0, 30000001)]
+    [InlineData(0, 0, -30000001)]
+    public void WorldInfo_LoadExtremeCoordinate_OnAnyAxis_IsUnreadable(int x, int y, int z)
+    {
+        var path = TempPath();
+        string? backup = null;
+        try
+        {
+            File.WriteAllText(path, $"{{\"Seed\":42,\"PlayerX\":{x},\"PlayerY\":{y},\"PlayerZ\":{z},\"TickCount\":0}}");
+            var r = WorldInfoStore.Load(path);
+            backup = r.BackupPath;
+            Assert.Equal(WorldInfoLoadStatus.Unreadable, r.Status);
+            Assert.Null(r.Info);
+        }
+        finally
+        {
+            File.Delete(path);
+            if (backup != null) File.Delete(backup);
+        }
+    }
+
     [Theory]
     [InlineData(30000001, 0, 0)]
     [InlineData(-30000001, 0, 0)]
