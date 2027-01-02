@@ -461,7 +461,7 @@ public class ScenarioJsonTests
         Assert.Equal(new SandBox.Core.Range(100, 185), mean.R);
         Assert.Equal(new SandBox.Core.Range(130, 240), mean.G);
         Assert.Equal(new SandBox.Core.Range(105, 200), mean.B);
-        Assert.Equal(new SandBox.Core.Range(0.14, 0.4), mean.Saturation);
+        Assert.Equal(new SandBox.Core.Range(0.09, 0.4), mean.Saturation);
         var fog = Assert.IsType<PointFogDistanceExpect>(skySnap.Expect[4]);
         Assert.Equal(new WorldPoint(8.5, 9, 2.5), fog.Near);
         Assert.Equal(new WorldPoint(8.5, 9, -100), fog.Far);
@@ -491,7 +491,7 @@ public class ScenarioJsonTests
         Assert.Equal("base:stone", aoBlock.Block);
         var aoRatio = Assert.IsType<PointLuminanceRatioExpect>(aoSnap.Expect[1]);
         Assert.Equal(new WorldPoint(12.85, 9.0, 5.15), aoRatio.A);
-        Assert.Equal(new WorldPoint(9.5, 9.0, 7.0), aoRatio.B);
+        Assert.Equal(new WorldPoint(9.5, 9.0, 7.5), aoRatio.B);
         Assert.Equal(0.82, aoRatio.Max);
         Assert.Null(aoRatio.Min);
     }
@@ -509,9 +509,12 @@ public class ScenarioJsonTests
         Assert.Equal(9.5, ao.Setup.PlayerZ);
         Assert.Equal(0, ao.Setup.YawDegrees);
         Assert.Equal(-45, ao.Setup.PitchDegrees);
-        Assert.Equal(10, ao.Setup.Blocks.Count);
-        Assert.All(ao.Setup.Blocks, b => Assert.Equal("base:stone", b.Block));
-        Assert.All(ao.Setup.Blocks, b => Assert.Equal(9, b.Pos.Y));
+        // 壁は石 10 個（y=9）。測る 2 点の床は、模様の絵を持たない丸石にする（草の絵の斑で比が揺れないように）
+        Assert.Equal(12, ao.Setup.Blocks.Count);
+        var walls = ao.Setup.Blocks.Where(b => b.Pos.Y == 9).ToList();
+        Assert.Equal(10, walls.Count);
+        Assert.All(walls, b => Assert.Equal("base:stone", b.Block));
+        Assert.All(ao.Setup.Blocks.Except(walls), b => Assert.Equal(("base:cobblestone", 8), (b.Block, b.Pos.Y)));
     }
 
     // ---- region_variation ----
@@ -587,7 +590,8 @@ public class ScenarioJsonTests
         Assert.Equal(3, snap.Expect.Count);
         var blockAt = Assert.IsType<BlockAtExpect>(snap.Expect[0]);
         Assert.Equal(new WorldPos(10, 9, 4), blockAt.Pos);
-        Assert.Equal("base:stone", blockAt.Block);
+        // 縁の枠がある既定の模様を測るので、絵を持たない丸石を使う（石は絵 art:stone になった）
+        Assert.Equal("base:cobblestone", blockAt.Block);
         var rv = Assert.IsType<RegionVariationExpect>(snap.Expect[1]);
         Assert.Equal(new WorldPoint(10.5, 10.0, 4.5), rv.At);
         Assert.Equal(4, rv.Half);
