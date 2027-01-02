@@ -75,6 +75,30 @@ class GateTest(unittest.TestCase):
         rc, err = self.call("gpt-5")
         self.assertEqual(rc, 2, err)
 
+    def test_missing_model_is_refused(self):
+        # モデルの指定が無いと、継承で最も高価なモデルになる。止める（#494）
+        rc, err = self.run_gate(json.dumps({"tool_input": {"description": "作業"}}))
+        self.assertEqual(rc, 2, err)
+        self.assertNotIn("Traceback", err)
+
+    def test_full_opus_id_is_refused_without_crash(self):
+        rc, err = self.call("claude-opus-5-6")
+        self.assertEqual(rc, 2, err)
+        self.assertNotIn("Traceback", err)
+
+    def test_missing_ledger_warns_and_still_counts_from_zero(self):
+        # 台帳が無いと、sonnet / opus の上限の判定が 0 件から始まる。黙って始めず、警告を出す（#494）
+        rc, err = self.call("sonnet", "[fix] 修正")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("台帳", err)
+        self.assertTrue(os.path.exists(os.path.join(self.root, ".superpowers", "agent-budget.log")))
+
+    def test_existing_ledger_emits_no_warning(self):
+        self.seed_log(haiku=1)
+        rc, err = self.call("haiku")
+        self.assertEqual(rc, 0, err)
+        self.assertNotIn("台帳", err)
+
     def test_non_object_json_does_not_crash(self):
         # 入力が JSON として正しくてもオブジェクトでないとき、例外で落ちず 0（作業を止めない既定）
         rc, err = self.run_gate("[1]")
