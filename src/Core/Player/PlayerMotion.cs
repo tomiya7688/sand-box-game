@@ -131,6 +131,10 @@ public sealed class PlayerMotion
     private static WorldPos Cell(double x, double y, double z) =>
         new((int)Math.Floor(x), (int)Math.Floor(y + Epsilon), (int)Math.Floor(z));
 
+    // 足の下のマス（接地しているとき、立っている床のマス）
+    private static WorldPos Support(double x, double y, double z) =>
+        new((int)Math.Floor(x), (int)Math.Floor(y - Epsilon), (int)Math.Floor(z));
+
     private void Tick(BlockCollision blocks, float yaw, MovementKeys keys, bool canSprint)
     {
         var move = keys.Intent();
@@ -192,7 +196,9 @@ public sealed class PlayerMotion
         bool climbing = blocks.IsClimbable(Cell(_x, _y, _z));
         if (OnGround && _falling && !climbing)
         {
-            long total = (long)_pendingFallDamage + FallDamage.ForHeight(_fallTop - _y);
+            // 液体の中に着地したら 0（液体という性質で判定）。それ以外は、足の下のブロックの係数を掛ける（#467）
+            double multiplier = blocks.IsLiquid(Cell(_x, _y, _z)) ? 0.0 : blocks.FallMultiplier(Support(_x, _y, _z));
+            long total = (long)_pendingFallDamage + FallDamage.ForHeight(_fallTop - _y, multiplier);
             _pendingFallDamage = (int)Math.Min(total, int.MaxValue);
         }
         if (OnGround || climbing)

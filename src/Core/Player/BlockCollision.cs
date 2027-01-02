@@ -39,6 +39,14 @@ public sealed class BlockCollision
     public bool IsClimbable(WorldPos p) =>
         p.Y >= 0 && p.Y < Chunk.Height && IsLoaded(p) && _world.Registry.GetOrMissing(_world.GetBlock(p)).Climbable;
 
+    /// <summary>そのマスのブロックが液体か（落下ダメージを無くす。#467）。未読み込み・高さの外は偽。</summary>
+    public bool IsLiquid(WorldPos p) =>
+        p.Y >= 0 && p.Y < Chunk.Height && IsLoaded(p) && _world.Registry.GetOrMissing(_world.GetBlock(p)).Liquid;
+
+    /// <summary>そのマスのブロックの落下の係数（fall_multiplier）。未読み込み・高さの外・空気は 1。</summary>
+    public double FallMultiplier(WorldPos p) =>
+        p.Y >= 0 && p.Y < Chunk.Height && IsLoaded(p) ? _world.Registry.GetOrMissing(_world.GetBlock(p)).FallMultiplier : 1.0;
+
     /// <summary>
     /// マス p のブロックの当たり判定を into に足す。箱はマスの外へ出ることがある（柵の高さ 1.5、開いたドア）ので、
     /// 呼ぶ側は調べる範囲の周りのマスも含める。

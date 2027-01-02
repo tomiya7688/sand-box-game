@@ -22,4 +22,15 @@ public static class FallDamage
         var floor = Math.Floor(Math.Min(blocks, int.MaxValue));
         return (int)floor - Threshold;
     }
+
+    /// <summary>
+    /// 落下距離と係数（足の下のブロックの fall_multiplier。液体は 0）からダメージを返す（#467）。
+    /// 係数を掛けた後の端数は切り捨てる。係数が 0 以下・NaN のときは 0。係数 1 は <see cref="ForHeight(double)"/> と同じ。
+    /// </summary>
+    public static int ForHeight(double blocks, double multiplier)
+    {
+        if (double.IsNaN(multiplier) || multiplier <= 0) return 0;
+        var damage = ForHeight(blocks) * multiplier;
+        return (int)Math.Min(Math.Floor(damage), int.MaxValue);
+    }
 }
